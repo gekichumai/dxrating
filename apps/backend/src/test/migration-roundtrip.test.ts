@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { reversibleMigrations, runMigrationRoundTrip } from './migration-roundtrip'
 
 const REVERSIBLE = [
+  '20261128192336_net_asset_vocabulary',
   '20261123134726_backfill_email_verified_at',
   '20261123134711_email_verified_at',
   '20261107203237_cloud_save',

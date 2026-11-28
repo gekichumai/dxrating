@@ -20,6 +20,8 @@
     "flag:set": "tsx src/flag-set.ts",
     "test:migration-roundtrip": "tsx scripts/migration-roundtrip.ts",
     "migrations:lock": "tsx scripts/lock-migrations.ts",
+    "net-assets:index": "tsx scripts/net-assets/build-index.ts",
+    "net-assets:backfill": "tsx scripts/net-assets/backfill.ts",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "test:source-context": "node --test scripts/test-sentry-source-context.mjs",
