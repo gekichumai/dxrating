@@ -110,12 +110,11 @@ export interface FakeNetOptions {
   /** Resolves before the first music page is answered (to hold a job running) */
   gate?: Promise<void>
   /**
-   * The player profile pages and images (meta#88). Without it the home pages are empty and the nameplate pages and
-   * images answer 404, as for an import that does not read the profile.
+   * The player profile page and images (meta#88). Without it the home pages are empty and the images answer 404, as
+   * for an import that does not read the profile.
    */
   profile?: {
     home?: (origin: string) => string
-    nameplate?: (origin: string) => string
     /** Image bytes by URL; any other image answers 404 */
     images?: ReadonlyMap<string, Uint8Array>
   }
@@ -157,10 +156,6 @@ export function createFakeNet(options: FakeNetOptions) {
     if (([URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT] as string[]).includes(href)) return html('')
     // both: the player profile (meta#88)
     if (href === URLS.JP.HOMEPAGE || href === URLS.INTL.HOMEPAGE) return html(options.profile?.home?.(url.origin) ?? '')
-    if (href === URLS.JP.NAMEPLATE_PAGE || href === URLS.INTL.NAMEPLATE_PAGE) {
-      const page = options.profile?.nameplate?.(url.origin)
-      return page === undefined ? html('not found', 404) : html(page)
-    }
     if (url.pathname.startsWith('/maimai-mobile/img/')) {
       const image = options.profile?.images?.get(href)
       return image

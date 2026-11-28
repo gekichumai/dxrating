@@ -18,12 +18,7 @@ import { Agent, Headers, type RequestInit, fetch } from 'undici'
 import { parseMusicRecordNode } from './parseMusicRecordNode'
 import { parseRecentRecordNode } from './parseRecentRecordNode'
 import type { AchievementRecord } from './record'
-import {
-  parseCurrentNameplate,
-  parseHomePlayerProfile,
-  type NetAssetReference,
-  type NetPlayerProfilePage,
-} from './parsePlayerProfile'
+import { parseHomePlayerProfile, type NetAssetReference, type NetPlayerProfilePage } from './parsePlayerProfile'
 
 const parseNetResponse = <A>(parse: () => A) =>
   Effect.try({
@@ -55,7 +50,6 @@ export type NetStep =
   | 'aime_list'
   | 'aime_select'
   | 'home'
-  | 'nameplate'
   | 'image'
   | 'record_recent'
   | `record_music_${string}`
@@ -108,7 +102,6 @@ export function netStepOf(url: string): NetStep {
   if (path.includes('/aimeList/submit')) return 'aime_select'
   if (path.includes('/aimeList')) return 'aime_list'
   if (path.endsWith('/maimai-mobile/home/')) return 'home'
-  if (path.includes('/collection/nameplate')) return 'nameplate'
   if (path.includes('/maimai-mobile/img/')) return 'image'
   if (path.includes('/record/musicGenre/search')) {
     return `record_music_${MUSIC_DIFFICULTY_NAMES[parsed.searchParams.get('diff') ?? ''] ?? 'other'}`
@@ -545,23 +538,25 @@ export class Client {
     })
 
   /**
-   * The player's name, title, icon and nameplate (meta#88), after a login: the home page and the nameplate collection
-   * page. Best effort: a page that fails or does not parse leaves its fields out, and nothing here ever fails.
+   * The home page a login ended on (JP logins read it as their last step), kept so the player profile (meta#88) does
+   * not read it a second time
    */
-  protected fetchPlayerProfileAtEffect = (
-    region: 'jp' | 'intl',
-    urls: { readonly home: string; readonly nameplate: string },
-  ) =>
+  protected loginHomePage: string | undefined
+
+  /**
+   * The player's name, title and icon (meta#88), after a login: the home page, reused from the login when it read one.
+   * The nameplate collection page is not read until its markup is confirmed on a real account
+   * (`parseCurrentNameplate`). Best effort: a page that fails or does not parse leaves its fields out, and nothing here
+   * ever fails.
+   */
+  protected fetchPlayerProfileAtEffect = (region: 'jp' | 'intl', homeURL: string) =>
     Effect.gen({ self: this }, function* () {
-      const home = yield* this.fetchStrictPageEffect(urls.home).pipe(
-        Effect.map((page): NetPlayerProfilePage => parseHomePlayerProfile(page, region)),
-        Effect.orElseSucceed((): NetPlayerProfilePage => ({})),
+      const html = this.loginHomePage
+      const page = html === undefined ? this.fetchStrictPageEffect(homeURL) : parsePageEffect(html)
+      return yield* page.pipe(
+        Effect.map((document): NetPlayerProfile => parseHomePlayerProfile(document, region)),
+        Effect.orElseSucceed((): NetPlayerProfile => ({})),
       )
-      const plate = yield* this.fetchStrictPageEffect(urls.nameplate).pipe(
-        Effect.map((page) => parseCurrentNameplate(page, region)),
-        Effect.orElseSucceed(() => undefined),
-      )
-      return { ...home, ...(plate ? { plate } : {}) } satisfies NetPlayerProfile
     })
 
   /**
@@ -636,17 +631,20 @@ export class MaimaiNETJpClient extends Client {
         'INVALID_CREDENTIALS',
         id,
       )
-      for (const url of [URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT, URLS.JP.HOMEPAGE]) {
+      for (const url of [URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT]) {
         yield* this.stepEffect(url)
       }
+      // the same checks as a step; the page is kept for the player profile (meta#88)
+      const home = yield* this.fetchEffect(URLS.JP.HOMEPAGE)
+      if (home.kind === 'UnexpectedStatus') return yield* Effect.fail(unexpectedAnswerError(URLS.JP.HOMEPAGE, home))
+      this.loginHomePage = home.kind === 'Page' ? home.html : undefined
 
       yield* this.progress('auth:succeeded')
     })
 
   fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.JP.FRIEND_CODE_PAGE)
 
-  fetchPlayerProfileEffect = () =>
-    this.fetchPlayerProfileAtEffect('jp', { home: URLS.JP.HOMEPAGE, nameplate: URLS.JP.NAMEPLATE_PAGE })
+  fetchPlayerProfileEffect = () => this.fetchPlayerProfileAtEffect('jp', URLS.JP.HOMEPAGE)
 
   fetchRecentRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
@@ -726,8 +724,7 @@ export class MaimaiNETIntlClient extends Client {
 
   fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.INTL.FRIEND_CODE_PAGE)
 
-  fetchPlayerProfileEffect = () =>
-    this.fetchPlayerProfileAtEffect('intl', { home: URLS.INTL.HOMEPAGE, nameplate: URLS.INTL.NAMEPLATE_PAGE })
+  fetchPlayerProfileEffect = () => this.fetchPlayerProfileAtEffect('intl', URLS.INTL.HOMEPAGE)
 
   fetchRecentRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
