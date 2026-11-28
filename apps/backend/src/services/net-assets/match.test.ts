@@ -64,10 +64,12 @@ describe('NET asset matching', () => {
     const scaled = await (
       await import('sharp')
     )
-      .default(await asServedByNet(await syntheticPlate(2)))
+      .default(await syntheticPlate(2))
       .resize(1440, 232)
       .png()
       .toBuffer()
+      // maimai NET re-encodes the picture at the size it serves
+      .then(asServedByNet)
     const match = await Effect.runPromise(matchNetImage(index, 'plate', scaled, load))
     expect(match?.path).toBe('assetbundle/nameplate/ui_plate_000002.png')
   })
