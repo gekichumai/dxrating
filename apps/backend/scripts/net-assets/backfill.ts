@@ -5,8 +5,11 @@
 //     [--remote galvinr2:dxrating-assets] [--export <SDEZ export dir>] [--limit 100]
 //
 // For each unresolved row (oldest first): fetch the public NET image, match it with the hosted assets (read from
-// --export when given, else the CDN), else upload it as assetbundle/net-<kind>/<id>.png with
-// `rclone copyto --ignore-existing` and check the CDN serves it. Only the dxrating-assets bucket is accepted.
+// --export when given, else the CDN), and publish the matched asset (else the NET image) as
+// assetbundle/net-<kind>/<id>.png with `rclone copyto --ignore-existing`, checking the CDN serves it. Then each row an
+// import resolved to a game asset (assetbundle/icon/ui_icon_NNNNNN.png) is promoted the same way, so no answered URL
+// carries a game id. --no-upload writes nothing to the bucket: it only matches (pointing at the game asset until a
+// later run promotes it). Only the dxrating-assets bucket is accepted.
 import { execFile } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,7 +19,15 @@ import { parseArgs } from 'node:util'
 import { Effect } from 'effect'
 import pg from 'pg'
 import { shippedNetAssetIndex } from '../../src/services/net-assets/asset-index'
-import { assertAssetsRemote, backfillNetAssets, type UnresolvedNetAsset } from '../../src/services/net-assets/backfill'
+import {
+  assertAssetsRemote,
+  backfillNetAssets,
+  promoteNetAssets,
+  type BackfillDependencies,
+  type BackfillOutcome,
+  type ResolvedNetAsset,
+  type UnresolvedNetAsset,
+} from '../../src/services/net-assets/backfill'
 import { NET_ASSET_CDN_ORIGIN } from '../../src/services/net-assets/vocabulary'
 
 const { values } = parseArgs({
@@ -63,42 +74,64 @@ try {
   }))
   console.log(`${unresolved.length} unresolved${values['dry-run'] ? ' (dry run)' : ''}`)
 
-  const outcomes = await Effect.runPromise(
-    backfillNetAssets(
-      unresolved,
-      {
-        index: shippedNetAssetIndex(),
-        fetchNetImage: read,
-        loadHostedAsset: async (assetPath) => {
-          const file = exportFile(assetPath)
-          if (file) {
-            try {
-              return new Uint8Array(readFileSync(file))
-            } catch {
-              // not in the export: try the CDN
-            }
-          }
-          return readOptional(`${NET_ASSET_CDN_ORIGIN}/${assetPath}`)
-        },
-        upload: async (bytes, assetPath) => {
-          const file = path.join(scratch, path.basename(assetPath))
-          writeFileSync(file, bytes)
-          await run('rclone', ['copyto', '--ignore-existing', file, `${remote}/${assetPath}`])
-        },
-        readCdn: (assetPath) => readOptional(`${NET_ASSET_CDN_ORIGIN}/${assetPath}`),
-        recordResolution: async (id, cdnPath, resolvedBy) => {
-          const result = await pool.query(
-            `UPDATE net_asset_vocabulary SET cdn_path = $2, resolved_by = $3, resolved_at = now()
-           WHERE id = $1 AND cdn_path IS NULL`,
-            [id, cdnPath, resolvedBy],
-          )
-          return result.rowCount === 1
-        },
-        log: (line) => console.log(line),
-      },
-      { dryRun: values['dry-run'], upload: !values['no-upload'] },
-    ),
-  )
+  const dependencies: BackfillDependencies = {
+    index: shippedNetAssetIndex(),
+    fetchNetImage: read,
+    loadHostedAsset: async (assetPath) => {
+      const file = exportFile(assetPath)
+      if (file) {
+        try {
+          return new Uint8Array(readFileSync(file))
+        } catch {
+          // not in the export: try the CDN
+        }
+      }
+      return readOptional(`${NET_ASSET_CDN_ORIGIN}/${assetPath}`)
+    },
+    upload: async (bytes, assetPath) => {
+      const file = path.join(scratch, path.basename(assetPath))
+      writeFileSync(file, bytes)
+      await run('rclone', ['copyto', '--ignore-existing', file, `${remote}/${assetPath}`])
+    },
+    readCdn: (assetPath) => readOptional(`${NET_ASSET_CDN_ORIGIN}/${assetPath}`),
+    recordResolution: async (id, cdnPath, resolvedBy) => {
+      const result = await pool.query(
+        `UPDATE net_asset_vocabulary SET cdn_path = $2, resolved_by = $3, resolved_at = now()
+         WHERE id = $1 AND cdn_path IS NULL`,
+        [id, cdnPath, resolvedBy],
+      )
+      return result.rowCount === 1
+    },
+    recordPromotion: async (id, from, to) => {
+      const result = await pool.query(
+        `UPDATE net_asset_vocabulary SET cdn_path = $3, resolved_at = now() WHERE id = $1 AND cdn_path = $2`,
+        [id, from, to],
+      )
+      return result.rowCount === 1
+    },
+    log: (line) => console.log(line),
+  }
+  const outcomes: BackfillOutcome[] = [
+    ...(await Effect.runPromise(
+      backfillNetAssets(unresolved, dependencies, { dryRun: values['dry-run'], upload: !values['no-upload'] }),
+    )),
+  ]
+  if (!values['no-upload']) {
+    const { rows: resolved } = await pool.query<{ id: string; kind: 'icon' | 'plate'; cdn_path: string }>(
+      `SELECT id, kind, cdn_path FROM net_asset_vocabulary
+       WHERE cdn_path IS NOT NULL AND cdn_path NOT LIKE 'assetbundle/net-%' ORDER BY resolved_at LIMIT $1`,
+      [limit],
+    )
+    const promotable: ResolvedNetAsset[] = resolved.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      cdnPath: row.cdn_path,
+    }))
+    console.log(`${promotable.length} to promote to our own ids`)
+    outcomes.push(
+      ...(await Effect.runPromise(promoteNetAssets(promotable, dependencies, { dryRun: values['dry-run'] }))),
+    )
+  }
   const counts = outcomes.reduce<Record<string, number>>((total, { outcome }) => {
     total[outcome] = (total[outcome] ?? 0) + 1
     return total

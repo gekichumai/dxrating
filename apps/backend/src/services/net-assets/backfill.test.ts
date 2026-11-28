@@ -2,7 +2,7 @@ import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 import { asServedByNet, syntheticIcon } from '../../test/net-profile-fixtures'
 import { assetPath, decodeNetAssetIndex, packIndexEntries } from './asset-index'
-import { assertAssetsRemote, backfillNetAssets, type BackfillDependencies } from './backfill'
+import { assertAssetsRemote, backfillNetAssets, promoteNetAssets, type BackfillDependencies } from './backfill'
 import { fingerprint } from './fingerprint'
 
 const KNOWN = 'https://maimaidx-eng.com/maimai-mobile/img/Icon/1111111111111111.png'
@@ -42,6 +42,12 @@ const world = async (options: { cdnServesUploads?: boolean } = {}) => {
       resolutions.set(id, { cdnPath, resolvedBy })
       return true
     },
+    recordPromotion: async (id, from, to) => {
+      const current = resolutions.get(id)
+      if (current?.cdnPath !== from) return false
+      resolutions.set(id, { ...current, cdnPath: to })
+      return true
+    },
   }
   return { dependencies, bucket, resolutions, uploads }
 }
@@ -53,20 +59,64 @@ const rows = [
 ]
 
 describe('NET asset backfill', () => {
-  it('matches what we host, uploads the rest under our own id, and skips what is not an image', async () => {
+  it('publishes what we host, or else the NET image, under our own id, and skips what is not an image', async () => {
     const { dependencies, bucket, resolutions, uploads } = await world()
     const outcomes = await Effect.runPromise(backfillNetAssets(rows, dependencies))
+    const known = `assetbundle/net-icon/${rows[0]!.id}.png`
+    const unknown = `assetbundle/net-icon/${rows[1]!.id}.png`
     expect(outcomes).toEqual([
-      { id: rows[0]!.id, outcome: 'matched', cdnPath: 'assetbundle/icon/ui_icon_000007.png' },
-      { id: rows[1]!.id, outcome: 'uploaded', cdnPath: `assetbundle/net-icon/${rows[1]!.id}.png` },
+      { id: rows[0]!.id, outcome: 'matched', cdnPath: known },
+      { id: rows[1]!.id, outcome: 'uploaded', cdnPath: unknown },
       { id: rows[2]!.id, outcome: 'failed', reason: expect.stringContaining('NET image') },
     ])
-    expect(uploads).toEqual([`assetbundle/net-icon/${rows[1]!.id}.png`])
-    expect(bucket.get(`assetbundle/net-icon/${rows[1]!.id}.png`)).toEqual(await dependencies.fetchNetImage(UNKNOWN))
+    expect(uploads).toEqual([known, unknown])
+    // a match is the hosted asset's own bytes, never the NET re-encode
+    expect(bucket.get(known)).toEqual(bucket.get(assetPath('icon', 7)))
+    expect(bucket.get(unknown)).toEqual(await dependencies.fetchNetImage(UNKNOWN))
     expect(Object.fromEntries(resolutions)).toEqual({
-      [rows[0]!.id]: { cdnPath: 'assetbundle/icon/ui_icon_000007.png', resolvedBy: 'operator_match' },
-      [rows[1]!.id]: { cdnPath: `assetbundle/net-icon/${rows[1]!.id}.png`, resolvedBy: 'operator_upload' },
+      [rows[0]!.id]: { cdnPath: known, resolvedBy: 'operator_match' },
+      [rows[1]!.id]: { cdnPath: unknown, resolvedBy: 'operator_upload' },
     })
+    for (const { cdnPath } of resolutions.values()) expect(cdnPath).not.toMatch(/ui_icon|\d{6}/)
+  })
+
+  it('moves a row an import resolved to a game asset under our own id, leaving the game asset alone', async () => {
+    const { dependencies, bucket, resolutions } = await world()
+    const gameAsset = assetPath('icon', 7)
+    const id = 'dpa_indexed000000000'
+    resolutions.set(id, { cdnPath: gameAsset, resolvedBy: 'index' })
+    const hosted = bucket.get(gameAsset)
+
+    const dry = await Effect.runPromise(
+      promoteNetAssets([{ id, kind: 'icon', cdnPath: gameAsset }], dependencies, { dryRun: true }),
+    )
+    expect(dry).toEqual([{ id, outcome: 'promoted', cdnPath: `assetbundle/net-icon/${id}.png` }])
+    expect(resolutions.get(id)?.cdnPath).toBe(gameAsset)
+
+    const [outcome] = await Effect.runPromise(
+      promoteNetAssets([{ id, kind: 'icon', cdnPath: gameAsset }], dependencies),
+    )
+    expect(outcome).toEqual({ id, outcome: 'promoted', cdnPath: `assetbundle/net-icon/${id}.png` })
+    expect(resolutions.get(id)).toEqual({ cdnPath: `assetbundle/net-icon/${id}.png`, resolvedBy: 'index' })
+    expect(bucket.get(`assetbundle/net-icon/${id}.png`)).toEqual(hosted)
+    expect(bucket.get(gameAsset)).toEqual(hosted)
+
+    // a row that moved meanwhile keeps where it went
+    resolutions.set(id, { cdnPath: 'assetbundle/icon/ui_icon_000001.png', resolvedBy: 'manual' })
+    const [raced] = await Effect.runPromise(promoteNetAssets([{ id, kind: 'icon', cdnPath: gameAsset }], dependencies))
+    expect(raced).toEqual({ id, outcome: 'raced' })
+    expect(resolutions.get(id)?.resolvedBy).toBe('manual')
+  })
+
+  it('does not promote when the CDN does not serve the copy', async () => {
+    const { dependencies, resolutions } = await world({ cdnServesUploads: false })
+    const gameAsset = assetPath('icon', 7)
+    resolutions.set('dpa_indexed000000000', { cdnPath: gameAsset, resolvedBy: 'index' })
+    const [outcome] = await Effect.runPromise(
+      promoteNetAssets([{ id: 'dpa_indexed000000000', kind: 'icon', cdnPath: gameAsset }], dependencies),
+    )
+    expect(outcome).toEqual({ id: 'dpa_indexed000000000', outcome: 'failed', reason: expect.stringContaining('CDN') })
+    expect(resolutions.get('dpa_indexed000000000')?.cdnPath).toBe(gameAsset)
   })
 
   it('changes nothing on a dry run', async () => {
