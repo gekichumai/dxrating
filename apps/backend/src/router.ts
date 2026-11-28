@@ -426,6 +426,7 @@ const aliasesHandler = {
 import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
 import { holdCredentials } from './lib/credential-hygiene'
 import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
+import { playerProfileEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
@@ -902,7 +903,12 @@ const maimaiHandler = {
                 [client.fetchRecentRecordsEffect(), client.fetchMusicRecordsEffect()],
                 { concurrency: 'unbounded' },
               )
-              return { recentRecords, musicRecords }
+              // After the records, so it can never disturb them; bounded, and it never fails (meta#88)
+              const playerProfile = yield* playerProfileEffect({
+                pages: client.fetchPlayerProfileEffect(),
+                fetchImageEffect: client.fetchImageEffect,
+              })
+              return { recentRecords, musicRecords, ...(playerProfile ? { playerProfile } : {}) }
             }),
           ).pipe(Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error)))),
         (release) => Effect.sync(release),

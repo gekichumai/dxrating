@@ -319,6 +319,30 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
   `apps/web/src/setup/origin-trials.ts`. The trial runs through Chrome 160 and
   its token must be renewed; the protocol may still change incompatibly.
 
+## NET player profile and asset vocabulary (gekichumai/meta#88)
+
+The legacy NET import (`POST /api/v1/io/import/maimai-net`, `maimai.fetchRecords`) also answers an optional
+`playerProfile` (name, title and its rarity, `iconUrl`, `nameplateUrl`) for JP and intl. It is read after the records
+from the home page and the nameplate collection page (`fetchPlayerProfileEffect` in `src/lib/functions/client.ts`,
+parsers in `src/lib/functions/parsePlayerProfile.ts`), and is bounded and best effort
+(`src/services/net-assets/player-profile.ts`, 10 s): a failure leaves fields out and never fails the import. The
+nameplate page markup is synthetic and must be confirmed on a real account.
+
+- maimai NET serves icons and nameplates under hashed file names (`/maimai-mobile/img/Icon/<name>.png`). Those names
+  are the only key: `net_asset_vocabulary` gives each one our own id (`dpa_…`) and the object it shows in the
+  `dxrating-assets` bucket (`cdn_path`, NULL until known). Answers carry only the CDN URL
+  (`https://shama.dxrating.net/<cdn_path>`), never the NET name or a game id.
+- An import records each name it sees and, the first time (then at most every 6 hours), matches the NET image with
+  `src/services/net-assets/asset-index.data.ts`: coarse fingerprints of the hosted icons and nameplates, then a
+  full-size comparison with each shortlisted asset read from the CDN (`src/services/net-assets/match.ts`). Regenerate
+  the index from a local game export with `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after
+  uploading a new export.
+- The backend holds no bucket credentials. An operator resolves the rest locally with rclone:
+  `DATABASE_URL=… pnpm net-assets:backfill [--dry-run] [--no-upload] [--export <dir>]`
+  (`scripts/net-assets/backfill.ts`). It matches each unresolved name again, else uploads the NET image as
+  `assetbundle/net-<kind>/<id>.png` with `rclone copyto --ignore-existing` to `<remote>:dxrating-assets` only, and
+  records it once the CDN serves the same bytes.
+
 ## Deployment
 
 Deployed on Coolify with Docker Compose (`docker-compose.prod.yml`):

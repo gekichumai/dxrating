@@ -18,6 +18,12 @@ import { Agent, Headers, type RequestInit, fetch } from 'undici'
 import { parseMusicRecordNode } from './parseMusicRecordNode'
 import { parseRecentRecordNode } from './parseRecentRecordNode'
 import type { AchievementRecord } from './record'
+import {
+  parseCurrentNameplate,
+  parseHomePlayerProfile,
+  type NetAssetReference,
+  type NetPlayerProfilePage,
+} from './parsePlayerProfile'
 
 const parseNetResponse = <A>(parse: () => A) =>
   Effect.try({
@@ -49,6 +55,8 @@ export type NetStep =
   | 'aime_list'
   | 'aime_select'
   | 'home'
+  | 'nameplate'
+  | 'image'
   | 'record_recent'
   | `record_music_${string}`
   | 'other'
@@ -100,6 +108,8 @@ export function netStepOf(url: string): NetStep {
   if (path.includes('/aimeList/submit')) return 'aime_select'
   if (path.includes('/aimeList')) return 'aime_list'
   if (path.endsWith('/maimai-mobile/home/')) return 'home'
+  if (path.includes('/collection/nameplate')) return 'nameplate'
+  if (path.includes('/maimai-mobile/img/')) return 'image'
   if (path.includes('/record/musicGenre/search')) {
     return `record_music_${MUSIC_DIFFICULTY_NAMES[parsed.searchParams.get('diff') ?? ''] ?? 'other'}`
   }
@@ -309,6 +319,14 @@ type ClientFetchState =
   | 'fetch:music:in-progress:utage'
   | 'fetch:music:completed'
   | 'concluded'
+
+/** What {@link Client.fetchPlayerProfileAtEffect} read; every field is optional */
+export interface NetPlayerProfile extends NetPlayerProfilePage {
+  readonly plate?: NetAssetReference
+}
+
+/** Icons are 128 px squares and nameplates 720 × 116 today, a few dozen KB each */
+export const MAX_NET_IMAGE_BYTES = 2 * 1024 * 1024
 
 export interface ClientOptions {
   strictPages?: boolean
@@ -526,6 +544,56 @@ export class Client {
       catch: (cause) => new NetRequestError({ operation: 'publish maimai NET progress', cause }),
     })
 
+  /**
+   * The player's name, title, icon and nameplate (meta#88), after a login: the home page and the nameplate collection
+   * page. Best effort: a page that fails or does not parse leaves its fields out, and nothing here ever fails.
+   */
+  protected fetchPlayerProfileAtEffect = (
+    region: 'jp' | 'intl',
+    urls: { readonly home: string; readonly nameplate: string },
+  ) =>
+    Effect.gen({ self: this }, function* () {
+      const home = yield* this.fetchStrictPageEffect(urls.home).pipe(
+        Effect.map((page): NetPlayerProfilePage => parseHomePlayerProfile(page, region)),
+        Effect.orElseSucceed((): NetPlayerProfilePage => ({})),
+      )
+      const plate = yield* this.fetchStrictPageEffect(urls.nameplate).pipe(
+        Effect.map((page) => parseCurrentNameplate(page, region)),
+        Effect.orElseSucceed(() => undefined),
+      )
+      return { ...home, ...(plate ? { plate } : {}) } satisfies NetPlayerProfile
+    })
+
+  /**
+   * The bytes of a public maimai NET image (an icon or a nameplate), at most {@link MAX_NET_IMAGE_BYTES}. The URL is
+   * one {@link NetAssetReference} rebuilt from a NET origin, so this never reaches anywhere else.
+   */
+  fetchImageEffect = (asset: NetAssetReference) =>
+    Effect.gen({ self: this }, function* () {
+      const response = yield* this.requestEffect(asset.sourceUrl)
+      const contentType = response.headers.get('content-type') ?? ''
+      const length = Number(response.headers.get('content-length') ?? 0)
+      if (response.status !== 200 || !contentType.startsWith('image/') || length > MAX_NET_IMAGE_BYTES) {
+        yield* this.releaseEffect(response)
+        return yield* Effect.fail(
+          new NetRequestError({
+            operation: 'fetch maimai NET image',
+            cause: new Error(`maimai NET answered ${response.status} ${contentType}`),
+          }),
+        )
+      }
+      const bytes = yield* Effect.tryPromise({
+        try: () => response.arrayBuffer(),
+        catch: (cause) => new NetRequestError({ operation: 'read maimai NET image', cause }),
+      })
+      if (bytes.byteLength > MAX_NET_IMAGE_BYTES) {
+        return yield* Effect.fail(
+          new NetRequestError({ operation: 'fetch maimai NET image', cause: new Error('image too large') }),
+        )
+      }
+      return new Uint8Array(bytes)
+    })
+
   disposeEffect = () =>
     Effect.tryPromise({
       try: async () => {
@@ -576,6 +644,9 @@ export class MaimaiNETJpClient extends Client {
     })
 
   fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.JP.FRIEND_CODE_PAGE)
+
+  fetchPlayerProfileEffect = () =>
+    this.fetchPlayerProfileAtEffect('jp', { home: URLS.JP.HOMEPAGE, nameplate: URLS.JP.NAMEPLATE_PAGE })
 
   fetchRecentRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
@@ -654,6 +725,9 @@ export class MaimaiNETIntlClient extends Client {
     })
 
   fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.INTL.FRIEND_CODE_PAGE)
+
+  fetchPlayerProfileEffect = () =>
+    this.fetchPlayerProfileAtEffect('intl', { home: URLS.INTL.HOMEPAGE, nameplate: URLS.INTL.NAMEPLATE_PAGE })
 
   fetchRecentRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
