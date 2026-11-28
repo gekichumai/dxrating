@@ -34,14 +34,55 @@ const AchievementRecordSchema = z.object({
 })
 
 const MusicRecordSchema = AchievementRecordSchema
+
+const JudgementRowSchema = z.object({
+  criticalPerfect: z.number().int(),
+  perfect: z.number().int(),
+  great: z.number().int(),
+  good: z.number().int(),
+  miss: z.number().int(),
+})
+
+const CountOfTotalSchema = z.object({ achieved: z.number().int(), total: z.number().int() })
+
+// gekichumai/meta#90: a play's judgement table, read from its playlog detail page. Sent only when the request asks
+// for `playlogDetails` and the page could be read; older clients never see it.
+const PlaylogDetailSchema = z
+  .object({
+    judgements: z.object({
+      tap: JudgementRowSchema,
+      hold: JudgementRowSchema,
+      slide: JudgementRowSchema,
+      touch: JudgementRowSchema.nullable().describe('null on STD charts, which have no TOUCH notes'),
+      break: JudgementRowSchema,
+    }),
+    fast: z.number().int().nullable(),
+    late: z.number().int().nullable(),
+    maxCombo: CountOfTotalSchema.nullable(),
+    maxSync: CountOfTotalSchema.nullable().describe('null for a play without a sync partner'),
+  })
+  .describe("The play's judgement table, FAST/LATE, MAX COMBO and MAX SYNC from maimai NET's playlog detail page")
+
 const RecentRecordSchema = AchievementRecordSchema.and(
   z.object({
     play: z.object({
       track: z.number(),
       timestamp: z.string().optional(),
     }),
+    playlogDetail: PlaylogDetailSchema.optional(),
   }),
 )
+
+const PlaylogDetailsRequestSchema = z
+  .object({
+    after: z.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe('Only plays strictly after this instant (the newest play the caller already has); omit for all'),
+  })
+  .describe(
+    'Also read the playlog detail page of each new recent play (at most 50, best effort) and return its judgement table as `playlogDetail`',
+  )
 
 const ChartOgImageInputSchema = z.object({
   songId: z.string(),
@@ -61,6 +102,18 @@ const ChartOgImageOutputSchema = z.object({
   body: z.instanceof(Blob),
 })
 
+/** `POST /io/import/maimai-net`, exported for tests */
+export const MaimaiFetchRecordsInputSchema = z.object({
+  id: z.string(),
+  password: z.string(),
+  region: z.enum(['jp', 'intl']),
+  playlogDetails: PlaylogDetailsRequestSchema.optional(),
+})
+export const MaimaiFetchRecordsOutputSchema = z.object({
+  recentRecords: z.array(RecentRecordSchema),
+  musicRecords: z.array(MusicRecordSchema),
+})
+
 export const appContract = oc.router({
   ...publicContractRoutes,
   ...privateContractRoutes,
@@ -75,19 +128,8 @@ export const appContract = oc.router({
         }),
         credentials('sega'),
       )
-      .input(
-        z.object({
-          id: z.string(),
-          password: z.string(),
-          region: z.enum(['jp', 'intl']),
-        }),
-      )
-      .output(
-        z.object({
-          recentRecords: z.array(RecentRecordSchema),
-          musicRecords: z.array(MusicRecordSchema),
-        }),
-      ),
+      .input(MaimaiFetchRecordsInputSchema)
+      .output(MaimaiFetchRecordsOutputSchema),
   },
   chartOgImage: {
     render: oc

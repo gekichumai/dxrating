@@ -17,7 +17,8 @@ import { URLS } from './URLS'
 import { Agent, Headers, type RequestInit, fetch } from 'undici'
 import { parseMusicRecordNode } from './parseMusicRecordNode'
 import { parseRecentRecordNode } from './parseRecentRecordNode'
-import type { AchievementRecord } from './record'
+import { parsePlaylogDetailPage, parsePlaylogIdx } from './parsePlaylogDetail'
+import type { AchievementRecord, PlaylogDetail, RecentRecord } from './record'
 
 const parseNetResponse = <A>(parse: () => A) =>
   Effect.try({
@@ -50,6 +51,7 @@ export type NetStep =
   | 'aime_select'
   | 'home'
   | 'record_recent'
+  | 'record_playlog_detail'
   | `record_music_${string}`
   | 'other'
 
@@ -103,6 +105,7 @@ export function netStepOf(url: string): NetStep {
   if (path.includes('/record/musicGenre/search')) {
     return `record_music_${MUSIC_DIFFICULTY_NAMES[parsed.searchParams.get('diff') ?? ''] ?? 'other'}`
   }
+  if (path.includes('/maimai-mobile/record/playlogDetail')) return 'record_playlog_detail'
   if (/\/maimai-mobile\/record\/?$/.test(path)) return 'record_recent'
   // the international SEGA ID callback (?ssid=...) and the JP login page
   if (/\/maimai-mobile\/?$/.test(path)) return parsed.searchParams.has('ssid') ? 'login_callback' : 'login_page'
@@ -339,6 +342,12 @@ export function parseFriendCode(page: Document): string | null {
 
 export type StateUpdateCallback = (newState: ClientFetchState) => void | Promise<void>
 
+/** A record of the recent page with the `idx` its detail button submits (undefined when it has none) */
+export interface RecentPlay {
+  readonly record: RecentRecord
+  readonly playlogIdx?: string
+}
+
 export class Client {
   #cookies = new Map<string, Cookie[]>()
   #agent: Agent | undefined
@@ -518,6 +527,39 @@ export class Client {
       }),
     )
 
+  /**
+   * The recent page's records, each with its playlog detail `idx`. The progress states and failures are those of the
+   * recent records fetch.
+   */
+  protected fetchRecentPlaysAtEffect = (url: string) =>
+    Effect.gen({ self: this }, function* () {
+      yield* this.progress('fetch:recent:in-progress')
+      const recentRecordsPage = yield* this.fetchRecordPageEffect(url)
+      if (!recentRecordsPage) {
+        return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
+      }
+      const plays = yield* parseNetResponse(() =>
+        Array.from(recentRecordsPage.querySelectorAll('.wrapper > div.p_10')).flatMap((node): RecentPlay[] => {
+          const playlogIdx = parsePlaylogIdx(node)
+          return parseRecentRecordNode(node).map((record) => (playlogIdx ? { record, playlogIdx } : { record }))
+        }),
+      )
+      yield* this.progress('fetch:recent:completed')
+      return plays
+    })
+
+  /**
+   * One play's playlog detail page, read: `null` when the page has no readable judgement table. Fails like any strict
+   * page (a redirect, an error page, maintenance), without the record page retry: details are best effort.
+   */
+  protected fetchPlaylogDetailAtEffect = (
+    base: string,
+    idx: string,
+  ): Effect.Effect<PlaylogDetail | null, NetImportError | NetRequestError> =>
+    this.fetchStrictPageEffect(`${base}?idx=${encodeURIComponent(idx)}`).pipe(
+      Effect.flatMap((page) => parseNetResponse(() => parsePlaylogDetailPage(page))),
+    )
+
   protected progress = (state: ClientFetchState) =>
     Effect.tryPromise({
       try: async () => {
@@ -577,19 +619,12 @@ export class MaimaiNETJpClient extends Client {
 
   fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.JP.FRIEND_CODE_PAGE)
 
+  fetchRecentPlaysEffect = () => this.fetchRecentPlaysAtEffect(URLS.JP.RECORD_RECENT_PAGE)
+
   fetchRecentRecordsEffect = () =>
-    Effect.gen({ self: this }, function* () {
-      yield* this.progress('fetch:recent:in-progress')
-      const recentRecordsPage = yield* this.fetchRecordPageEffect(URLS.JP.RECORD_RECENT_PAGE)
-      if (!recentRecordsPage) {
-        return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
-      }
-      const records = yield* parseNetResponse(() =>
-        Array.from(recentRecordsPage.querySelectorAll('.wrapper > div.p_10')).flatMap(parseRecentRecordNode),
-      )
-      yield* this.progress('fetch:recent:completed')
-      return records
-    })
+    this.fetchRecentPlaysEffect().pipe(Effect.map((plays) => plays.map((play) => play.record)))
+
+  fetchPlaylogDetailEffect = (idx: string) => this.fetchPlaylogDetailAtEffect(URLS.JP.RECORD_PLAYLOG_DETAIL_PAGE, idx)
 
   fetchMusicRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
@@ -655,21 +690,12 @@ export class MaimaiNETIntlClient extends Client {
 
   fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.INTL.FRIEND_CODE_PAGE)
 
+  fetchRecentPlaysEffect = () => this.fetchRecentPlaysAtEffect(URLS.INTL.RECORD_RECENT_PAGE)
+
   fetchRecentRecordsEffect = () =>
-    Effect.gen({ self: this }, function* () {
-      yield* this.progress('fetch:recent:in-progress')
+    this.fetchRecentPlaysEffect().pipe(Effect.map((plays) => plays.map((play) => play.record)))
 
-      const recentRecordsPage = yield* this.fetchRecordPageEffect(URLS.INTL.RECORD_RECENT_PAGE)
-      if (!recentRecordsPage) {
-        return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
-      }
-      const records = yield* parseNetResponse(() =>
-        Array.from(recentRecordsPage.querySelectorAll('.wrapper > div.p_10')).flatMap(parseRecentRecordNode),
-      )
-
-      yield* this.progress('fetch:recent:completed')
-      return records
-    })
+  fetchPlaylogDetailEffect = (idx: string) => this.fetchPlaylogDetailAtEffect(URLS.INTL.RECORD_PLAYLOG_DETAIL_PAGE, idx)
 
   fetchMusicRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {

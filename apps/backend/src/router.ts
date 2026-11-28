@@ -425,6 +425,7 @@ const aliasesHandler = {
 
 import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
 import { holdCredentials } from './lib/credential-hygiene'
+import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
 import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
@@ -889,7 +890,7 @@ const songOgImageHandler = {
 const maimaiHandler = {
   fetchRecords: os.maimai.fetchRecords.handler(
     handlerGen(function* ({ input }) {
-      const { id, password, region } = input
+      const { id, password, region, playlogDetails } = input
       const startedAt = yield* Clock.currentTimeMillis
       // Filtered from telemetry while the request runs, whatever the body's framing (design §7.2)
       const records = yield* Effect.acquireUseRelease(
@@ -898,10 +899,34 @@ const maimaiHandler = {
           withMaimaiNETClient(region, (client) =>
             Effect.gen(function* () {
               yield* client.loginEffect({ id, password })
-              const [recentRecords, musicRecords] = yield* Effect.all(
-                [client.fetchRecentRecordsEffect(), client.fetchMusicRecordsEffect()],
-                { concurrency: 'unbounded' },
-              )
+              // meta#90: with `playlogDetails`, each new play's detail page follows the recent page (best effort)
+              const recent = playlogDetails
+                ? client.fetchRecentPlaysEffect().pipe(
+                    Effect.flatMap((plays) =>
+                      attachPlaylogDetailsEffect(client, plays, {
+                        after: playlogDetails.after ? new Date(playlogDetails.after) : null,
+                      }),
+                    ),
+                    Effect.tap((outcome) =>
+                      Effect.sync(() =>
+                        Sentry.addBreadcrumb({
+                          message: 'Fetched playlog details',
+                          category: 'fetch',
+                          data: {
+                            requested: outcome.requested,
+                            attached: outcome.attached,
+                            stoppedBy: outcome.stoppedBy ?? 'none',
+                          },
+                          level: 'info',
+                        }),
+                      ),
+                    ),
+                    Effect.map((outcome) => outcome.records),
+                  )
+                : client.fetchRecentRecordsEffect()
+              const [recentRecords, musicRecords] = yield* Effect.all([recent, client.fetchMusicRecordsEffect()], {
+                concurrency: 'unbounded',
+              })
               return { recentRecords, musicRecords }
             }),
           ).pipe(Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error)))),
