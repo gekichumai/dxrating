@@ -77,7 +77,8 @@ describe('NET asset backfill', () => {
       [rows[0]!.id]: { cdnPath: known, resolvedBy: 'operator_match' },
       [rows[1]!.id]: { cdnPath: unknown, resolvedBy: 'operator_upload' },
     })
-    for (const { cdnPath } of resolutions.values()) expect(cdnPath).not.toMatch(/ui_icon|\d{6}/)
+    for (const { cdnPath } of resolutions.values())
+      expect(cdnPath).toMatch(/^assetbundle\/net-icon\/dpa_[a-z0-9]{16}\.png$/)
   })
 
   it('moves a row an import resolved to a game asset under our own id, leaving the game asset alone', async () => {
