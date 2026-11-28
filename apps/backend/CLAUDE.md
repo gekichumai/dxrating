@@ -337,7 +337,7 @@ real account first, so `nameplateUrl` is never sent today.
 - An import records each name it sees and, the first time (then at most every 6 hours; at once again if the import ran
   out of time mid-match), matches the NET image with `src/services/net-assets/asset-index.data.ts`: coarse fingerprints
   of the hosted icons and nameplates, then a full-size comparison with each shortlisted asset read from the CDN
-  (`src/services/net-assets/match.ts`). Such a row points at the hosted game asset (`assetbundle/icon/ui_icon_NNNNNN.png`)
+  (`src/services/net-assets/match.ts`). Such a row points at the hosted game asset (the game-numbered `ui_icon_<NNNNNN>.png` object)
   until the operator promotes it. Regenerate the index from a local game export with
   `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after uploading a new export.
 - The backend holds no bucket credentials. An operator resolves the rest locally with rclone:

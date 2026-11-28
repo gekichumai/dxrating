@@ -48,7 +48,7 @@ export const loadHostedAssetEffect = (path: string) =>
 export const playerProfileEffect = <R>(source: PlayerProfileSource<R>, resolver: Partial<NetAssetResolver<R>> = {}) =>
   Effect.gen(function* () {
     const profile = yield* source.pages.pipe(
-      Effect.timeoutOrElse({ duration: PLAYER_PROFILE_PAGES_TIMEOUT, orElse: () => Effect.succeed(undefined) }),
+      Effect.timeoutOrElse({ duration: PLAYER_PROFILE_PAGES_TIMEOUT, orElse: () => nothing }),
     )
     if (!profile) return undefined
     const resolve = (asset: NetAssetReference | undefined) =>
