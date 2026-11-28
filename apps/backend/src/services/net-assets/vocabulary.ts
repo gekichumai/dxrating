@@ -1,6 +1,9 @@
 /**
  * The NET asset vocabulary (`net_asset_vocabulary`, meta#88): what a maimai NET icon or nameplate file name resolves
- * to on our CDN. Only the CDN URL ever leaves this module.
+ * to on our CDN. Only the CDN URL ever leaves this module. An import's own match points at the hosted game asset
+ * (`assetbundle/icon/ui_icon_NNNNNN.png`), since the backend cannot write to the bucket; the operator script then
+ * publishes it under our id (`assetbundle/net-<kind>/<id>.png`) and moves the row there. Clients treat the URL as
+ * opaque, so the move needs nothing from them.
  */
 import { randomBytes } from 'node:crypto'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
@@ -31,7 +34,7 @@ export function newNetAssetId(): string {
   return id
 }
 
-/** Where the operator script uploads a NET image that matches nothing we host */
+/** Where the operator script publishes a NET asset under our own id: the matched hosted asset, else the NET image */
 export const uploadedNetAssetPath = (kind: NetAssetReference['kind'], id: string) => `assetbundle/net-${kind}/${id}.png`
 
 /** How long an import waits before trying again to match a file name that matched nothing */
@@ -87,9 +90,20 @@ export const resolveNetAsset = Effect.fn('NetAssets.resolve')(function* <R>(
   )
   if (claimed.length === 0) return undefined
 
+  // An import that gives up mid-match (its time budget ran out) hands the attempt back, so the next import tries again
+  // at once rather than in 6 hours
+  const releaseClaim = database
+    .query('NetAssets.releaseClaim', (db) =>
+      db
+        .update(netAssetVocabulary)
+        .set({ match_attempted_at: null })
+        .where(and(eq(netAssetVocabulary.id, row.id), isNull(netAssetVocabulary.cdn_path))),
+    )
+    .pipe(Effect.ignore)
   const match = yield* resolver.loadNetImage(asset).pipe(
     Effect.flatMap((image) => matchNetImage(resolver.index, asset.kind, image, resolver.loadHostedAsset)),
     Effect.orElseSucceed(() => undefined),
+    Effect.onInterrupt(() => releaseClaim),
   )
   if (!match) return undefined
 

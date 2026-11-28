@@ -8,7 +8,8 @@
  * fetch an image on maimai NET.
  *
  * The home page markup follows a real international page; the nameplate page is synthetic and must be confirmed on a
- * real account. Every field is optional: a page that does not match yields less, never an error.
+ * real account, so the import does not read it yet (a wrong plate would be worse than none). Every field is optional:
+ * a page that does not match yields less, never an error.
  */
 
 export type NetAssetKind = 'icon' | 'plate'

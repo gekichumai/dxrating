@@ -120,6 +120,24 @@ describe('NET asset vocabulary resolution', () => {
     expect(await vocabulary()).toMatchObject([{ source_key: 'dead0000dead0000', cdn_path: null, seen_count: 4 }])
   })
 
+  it('hands the attempt back when an import gives up mid-match, so the next import tries at once', async () => {
+    const { value, calls } = await resolver()
+    const slow: NetAssetResolver<never> = { ...value, loadNetImage: () => Effect.never }
+    const gaveUp = await runApp(
+      resolveNetAsset(icon, slow).pipe(Effect.timeoutOrElse({ duration: '200 millis', orElse: () => Effect.void })),
+    )
+    expect(gaveUp).toBe(undefined)
+    expect(await vocabulary()).toMatchObject([{ source_key: icon.sourceKey, cdn_path: null }])
+    expect((await pool.query(`SELECT match_attempted_at FROM net_asset_vocabulary`)).rows[0].match_attempted_at).toBe(
+      null,
+    )
+
+    expect(await runApp(resolveNetAsset(icon, value))).toBe(
+      'https://shama.dxrating.net/assetbundle/icon/ui_icon_000777.png',
+    )
+    expect(calls.net).toBe(1)
+  })
+
   it('keeps a resolution the operator recorded while an import was matching', async () => {
     const { value } = await resolver()
     const racing: NetAssetResolver<never> = {

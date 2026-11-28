@@ -77,7 +77,7 @@ export async function asServedByNet(image: Buffer): Promise<Buffer> {
   const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   for (let index = 0; index < data.length; index++) {
     if (index % 4 === 3) continue
-    data[index] = Math.max(0, Math.min(255, data[index]! + ((index * 7) % 7) - 3))
+    data[index] = Math.max(0, Math.min(255, data[index]! + ((index * 7919) % 7) - 3))
   }
   return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
     .png()
