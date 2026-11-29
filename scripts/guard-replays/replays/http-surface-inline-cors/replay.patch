@@ -1,16 +1,16 @@
 diff --git a/apps/backend/src/app.ts b/apps/backend/src/app.ts
-index 67538433..f6a26aa4 100644
+index 9a5aa1ff..a0c2b02f 100644
 --- a/apps/backend/src/app.ts
 +++ b/apps/backend/src/app.ts
-@@ -61,6 +61,7 @@ import {
+@@ -63,6 +63,7 @@ import {
    MCP_SERVER_CARD_PATH,
  } from '@gekichumai/api-contract'
  import { cors } from './cors'
 +import { cors as honoCors } from 'hono/cors'
+ import { APP_UPDATE_CACHE_TAG } from './services/app-update'
  import { credentialHygiene, holdCredentials, isCredentialPath } from './lib/credential-hygiene'
  import { netImportHandler } from './services/cloud-save/net-import-route'
- import { McpCatalogSource } from './services/application'
-@@ -290,7 +291,18 @@ app.onError((err, c) => {
+@@ -294,7 +295,18 @@ app.onError((err, c) => {
  // While the server drains on shutdown, readiness (/health) fails and new requests are refused; in-flight ones finish.
  app.use('*', refuseWhileDraining)
  
