@@ -427,7 +427,11 @@ import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } fr
 import { netImportOrpcError } from './services/functions/fetch-net-records/orpc-errors'
 import { holdCredentials } from './lib/credential-hygiene'
 import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
-import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
+import {
+  recordNetFailure,
+  recordNetSuccess,
+  recordPlaylogDetails,
+} from './services/functions/fetch-net-records/telemetry'
 import { playerProfileEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
@@ -909,20 +913,7 @@ const maimaiHandler = {
                         after: playlogDetails.after ? new Date(playlogDetails.after) : null,
                       }),
                     ),
-                    Effect.tap((outcome) =>
-                      Effect.sync(() =>
-                        Sentry.addBreadcrumb({
-                          message: 'Fetched playlog details',
-                          category: 'fetch',
-                          data: {
-                            requested: outcome.requested,
-                            attached: outcome.attached,
-                            stoppedBy: outcome.stoppedBy ?? 'none',
-                          },
-                          level: 'info',
-                        }),
-                      ),
-                    ),
+                    Effect.tap((outcome) => Effect.sync(() => recordPlaylogDetails(region, 'api', outcome))),
                     Effect.map((outcome) => outcome.records),
                   )
                 : client.fetchRecentRecordsEffect()
