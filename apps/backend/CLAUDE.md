@@ -422,8 +422,12 @@ node dist/app-update-set.js ios show
 curl -s https://miruku.dxrating.net/api/v1/app-update/ios
 ```
 
-The iOS app checks at launch and when it returns to the foreground, at most every 3 hours; while it shows the forced
-screen it checks on every return. So a change reaches each app at its next launch, or its next return after that
+Forcing stays on until `unforce` or `off`: a later `announce` keeps the stored minimum (after `force 0.6.1`, a routine
+`announce 0.7.0` still forces every app below 0.6.1). Every write that leaves a minimum in place prints `STILL FORCING`
+(or `FORCED UPDATE` when it sets a new one); run `unforce` once the fixed version has been out for a while.
+
+The iOS app checks at launch and when it returns to the foreground, at most every 3 hours after a successful check
+(a failed one is retried after 5 minutes); while it shows the forced screen it checks on every return. So a change reaches each app at its next launch, or its next return after that
 interval, and switching forcing off frees a forced app the next time it is opened.
 
 ## Deployment

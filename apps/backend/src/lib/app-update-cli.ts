@@ -209,3 +209,26 @@ export const nextAppUpdatePolicy = (
     }
   }
 }
+
+/**
+ * What the operator must not miss about forcing after a write: a new minimum locks older apps out (an emergency
+ * tool), and a write that keeps an earlier minimum (a routine `announce` after a `force`) is still forcing.
+ */
+export const forcingNotice = (
+  platform: string,
+  stored: StoredAppUpdatePolicy | null,
+  next: NextPolicy,
+): string | null => {
+  if (next.kind !== 'write' || next.policy.minimumVersion === null) return null
+  const minimum = next.policy.minimumVersion
+  if (minimum !== stored?.minimumVersion) {
+    return (
+      `FORCED UPDATE: every ${platform} app below ${minimum} will show only "update required" until it is updated. ` +
+      `Use this for emergencies only, and switch it off with \`${platform} unforce\` as soon as you can.`
+    )
+  }
+  return (
+    `STILL FORCING: every ${platform} app below ${minimum} still shows only "update required" (set earlier). ` +
+    `Run \`${platform} unforce\` to stop forcing and keep the announcement.`
+  )
+}

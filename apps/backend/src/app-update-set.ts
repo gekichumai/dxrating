@@ -8,6 +8,7 @@ import { Database, DatabaseLive } from './db/index'
 import { appUpdatePolicies } from './db/schema'
 import {
   APP_UPDATE_USAGE,
+  forcingNotice,
   nextAppUpdatePolicy,
   parseAppUpdateArgs,
   type StoredAppUpdatePolicy,
@@ -74,16 +75,8 @@ const program = Effect.gen(function* () {
     return
   }
   const by = invocation.by ?? userInfo().username ?? 'operator'
-  if (
-    next.kind === 'write' &&
-    next.policy.minimumVersion !== null &&
-    next.policy.minimumVersion !== stored?.minimumVersion
-  ) {
-    yield* Effect.logWarning(
-      `FORCED UPDATE: every ${platform} app below ${next.policy.minimumVersion} will show only "update required" until ` +
-        'it is updated. Use this for emergencies only, and switch it off with `unforce` as soon as you can.',
-    )
-  }
+  const notice = forcingNotice(platform, stored, next)
+  if (notice) yield* Effect.logWarning(notice)
   if (dryRun) {
     yield* Effect.logInfo(
       `Dry run, nothing written. Would store: ${next.kind === 'delete' ? 'nothing' : JSON.stringify(next.policy)}`,

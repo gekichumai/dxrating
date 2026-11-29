@@ -2,7 +2,7 @@
 import { compareAppVersions, isAppVersion } from '@gekichumai/api-contract'
 import { describe, expect, it } from 'vitest'
 import { toPublicAppUpdatePolicy, type AppUpdatePolicyRow } from '../services/app-update'
-import { nextAppUpdatePolicy, parseAppUpdateArgs, type StoredAppUpdatePolicy } from './app-update-cli'
+import { forcingNotice, nextAppUpdatePolicy, parseAppUpdateArgs, type StoredAppUpdatePolicy } from './app-update-cli'
 
 const stored = (fields: Partial<StoredAppUpdatePolicy> = {}): StoredAppUpdatePolicy => ({
   latestVersion: '0.6.0',
@@ -170,6 +170,21 @@ describe('the policy a command stores', () => {
     expect(nextAppUpdatePolicy(stored(), { kind: 'unforce' })).toEqual({ kind: 'unchanged' })
     expect(nextAppUpdatePolicy(stored(), { kind: 'off' })).toEqual({ kind: 'delete' })
     expect(nextAppUpdatePolicy(null, { kind: 'off' })).toEqual({ kind: 'unchanged' })
+  })
+
+  it('warns on every write that leaves an app forced, not only when the minimum changes', () => {
+    const forced = stored({ minimumVersion: '0.6.0' })
+    const force = nextAppUpdatePolicy(stored(), { kind: 'force', version: '0.6.0' })
+    expect(forcingNotice('ios', stored(), force)).toMatch(/^FORCED UPDATE: every ios app below 0\.6\.0/)
+    // A routine announcement after an emergency keeps forcing below 0.6.0: say so.
+    const routine = nextAppUpdatePolicy(forced, { kind: 'announce', version: '0.7.0' })
+    expect(routine).toMatchObject({ kind: 'write', policy: { minimumVersion: '0.6.0' } })
+    expect(forcingNotice('ios', forced, routine)).toMatch(/^STILL FORCING: .*below 0\.6\.0.*ios unforce/)
+    expect(forcingNotice('ios', forced, nextAppUpdatePolicy(forced, { kind: 'unforce' }))).toBeNull()
+    expect(
+      forcingNotice('ios', stored(), nextAppUpdatePolicy(stored(), { kind: 'announce', version: '0.7.0' })),
+    ).toBeNull()
+    expect(forcingNotice('ios', forced, nextAppUpdatePolicy(forced, { kind: 'off' }))).toBeNull()
   })
 
   it('accepts only an https store URL', () => {
