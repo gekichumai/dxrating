@@ -428,7 +428,6 @@ import { netImportOrpcError } from './services/functions/fetch-net-records/orpc-
 import { holdCredentials } from './lib/credential-hygiene'
 import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
 import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
-import { netImportFailure } from './services/functions/fetch-net-records/net-import-errors'
 import { detectRequestLocale } from './lib/auth-locale'
 import { playerProfileEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
@@ -940,23 +939,25 @@ const maimaiHandler = {
             }),
           ).pipe(
             Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error))),
-            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise
-            Effect.mapError(netImportOrpcError),
+            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502
+            // otherwise, with a sentence in the request's language (gekichumai/dxrating-ios#242)
+            Effect.catch((error) =>
+              Effect.gen(function* () {
+                const now = new Date(yield* Clock.currentTimeMillis)
+                const answer = netImportOrpcError(error, {
+                  region,
+                  now,
+                  locale: detectRequestLocale(context.reqHeaders),
+                })
+                const retryAfterSeconds = answer instanceof ORPCError ? answer.data?.retryAfterSeconds : undefined
+                if (retryAfterSeconds !== undefined) {
+                  context.resHeaders?.set('Retry-After', String(retryAfterSeconds))
+                }
+                return yield* Effect.fail(answer)
+              }),
+            ),
           ),
         (release) => Effect.sync(release),
-      ).pipe(
-        // maimai NET's failures answer their own status and reason, never a bare 500 (dxrating-ios#242)
-        Effect.catch((error) =>
-          Effect.gen(function* () {
-            const now = new Date(yield* Clock.currentTimeMillis)
-            const failure = netImportFailure(error, { region, now, locale: detectRequestLocale(context.reqHeaders) })
-            if (!failure) return yield* Effect.fail(error)
-            if (failure.retryAfterSeconds !== undefined) {
-              context.resHeaders?.set('Retry-After', String(failure.retryAfterSeconds))
-            }
-            return yield* Effect.fail(failure.error)
-          }),
-        ),
       )
       const finishedAt = yield* Clock.currentTimeMillis
       yield* Effect.sync(() =>

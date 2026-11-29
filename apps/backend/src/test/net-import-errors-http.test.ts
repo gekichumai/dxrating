@@ -1,5 +1,5 @@
 // gekichumai/dxrating-ios#242: the NET import route answers maimai NET's failures with their own status, a stable
-// `data.reason` and a localized sentence, never a bare 500 "Internal Server Error". Against the real route with a
+// `data.code` and a localized sentence, never a bare 500 "Internal Server Error". Against the real route with a
 // synthetic maimai NET (no SEGA request, no real account).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -65,7 +65,7 @@ describe('NET import failures', () => {
     downNet(answer)
     const result = await importNet('jp')
     expect(result.status).toBe(503)
-    expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { reason: 'NET_MAINTENANCE' } })
+    expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
     expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
     expect(result.text).not.toMatch(/internal server error/i)
     // the end is only known inside the daily window (net-import-errors.test.ts), and then also sent as Retry-After
@@ -79,7 +79,7 @@ describe('NET import failures', () => {
     const english = await importNet('intl', { language: 'en-US,en;q=0.9' })
     expect(english.status).toBe(503)
     expect(english.body.message).toBe('maimai NET is under maintenance. Try again after it ends.')
-    expect(english.body.data).toEqual({ reason: 'NET_MAINTENANCE' })
+    expect(english.body.data).toEqual({ code: 'NET_MAINTENANCE' })
     expect(english.headers.get('retry-after')).toBeNull()
 
     expect((await importNet('intl', { language: 'zh-Hans-CN' })).body.message).toContain('正在维护')
@@ -91,7 +91,7 @@ describe('NET import failures', () => {
     for (const region of ['jp', 'intl'] as const) {
       const result = await importNet(region, { password: 'wrong-fixture-password' })
       expect(result.status).toBe(400)
-      expect(result.body).toMatchObject({ code: 'BAD_REQUEST', data: { reason: 'INVALID_CREDENTIALS' } })
+      expect(result.body).toMatchObject({ code: 'BAD_REQUEST', data: { code: 'INVALID_CREDENTIALS' } })
       expect(result.text).not.toContain(SEGA_ID)
       expect(result.text).not.toContain('wrong-fixture-password')
     }
@@ -103,7 +103,7 @@ describe('NET import failures', () => {
     }
     const result = await importNet('jp', { language: 'en' })
     expect(result.status).toBe(502)
-    expect(result.body).toMatchObject({ code: 'BAD_GATEWAY', data: { reason: 'NET_UNAVAILABLE' } })
+    expect(result.body).toMatchObject({ code: 'BAD_GATEWAY', data: { code: 'NET_UNREACHABLE' } })
     expect(result.body.message).toContain('scores you already imported are safe')
     expect(result.text).not.toContain('upstream connection reset')
   })

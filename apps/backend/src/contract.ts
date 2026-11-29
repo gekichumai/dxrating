@@ -135,16 +135,22 @@ export const MaimaiFetchRecordsOutputSchema = z.object({
   playerProfile: NetPlayerProfileSchema.optional(),
 })
 
+/** The `data` of a maimai NET failure of `POST /io/import/maimai-net` (`netImportOrpcError`) */
+const netFailureData = <C extends [string, ...string[]]>(codes: C) =>
+  z.object({
+    code: z.enum(codes).meta({ description: 'The stable NET failure code, the same as the SSE route sends' }),
+    netErrorCode: z.string().optional().meta({ description: 'The ERROR CODE maimai NET showed on its error page' }),
+  })
+
 /**
  * The failures of `POST /io/import/maimai-net` that come from maimai NET (gekichumai/dxrating-ios#242): each has its
- * status and a stable `data.reason`. `message` is a sentence in the request's Accept-Language, for clients that show
- * it as it is; others word `data.reason` themselves. Anything else is a plain 500.
+ * status and a stable `data.code`. `message` is a fixed sentence in the request's Accept-Language, for clients that
+ * show it as it is; others word `data.code` themselves. Anything else is a plain 500.
  */
 export const MaimaiFetchRecordsErrors = {
   SERVICE_UNAVAILABLE: {
     message: 'maimai NET is under maintenance',
-    data: z.object({
-      reason: z.literal('NET_MAINTENANCE'),
+    data: netFailureData(['NET_MAINTENANCE']).extend({
       retryAfter: z.iso.datetime().optional().meta({
         description: 'When the maintenance ends, if known (the daily 4:00-7:00 JST window of the Japanese server)',
       }),
@@ -158,15 +164,15 @@ export const MaimaiFetchRecordsErrors = {
   },
   BAD_REQUEST: {
     message: 'maimai NET did not accept the SEGA ID or password',
-    data: z.object({ reason: z.literal('INVALID_CREDENTIALS') }),
+    data: netFailureData(['INVALID_CREDENTIALS']),
   },
   UNPROCESSABLE_CONTENT: {
     message: 'maimai NET offered no usable Aime card',
-    data: z.object({ reason: z.literal('AIME_CARD_UNAVAILABLE') }),
+    data: netFailureData(['AIME_CARD_UNAVAILABLE']),
   },
   BAD_GATEWAY: {
     message: 'maimai NET could not be read',
-    data: z.object({ reason: z.literal('NET_UNAVAILABLE') }),
+    data: netFailureData(['TOKEN_ERROR', 'UNKNOWN_ERROR', 'INTERNAL_ERROR', 'NET_UNREACHABLE']),
   },
 } as const
 
