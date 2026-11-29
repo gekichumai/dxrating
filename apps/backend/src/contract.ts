@@ -84,6 +84,26 @@ const PlaylogDetailsRequestSchema = z
     'Also read the playlog detail page of each new recent play (at most 50, best effort) and return its judgement table as `playlogDetail`',
   )
 
+/**
+ * The player as maimai NET shows them (meta#88), added in 2026-11: optional, and every field in it optional, so older
+ * clients keep working. Icons and nameplates are full CDN URLs (https://shama.dxrating.net/...), never maimai NET's
+ * file names or game ids; one we cannot resolve yet is left out.
+ */
+const NetPlayerProfileSchema = z.object({
+  name: z.string().optional().meta({ description: "The player's name on maimai NET" }),
+  title: z
+    .object({
+      text: z.string(),
+      rarity: z
+        .string()
+        .optional()
+        .meta({ description: 'The colour of the title: normal, bronze, silver, gold, rainbow...' }),
+    })
+    .optional(),
+  iconUrl: z.url().optional().meta({ description: "The player's icon on the DXRating CDN" }),
+  nameplateUrl: z.url().optional().meta({ description: "The player's nameplate on the DXRating CDN" }),
+})
+
 const ChartOgImageInputSchema = z.object({
   songId: z.string(),
   type: z.string(),
@@ -112,6 +132,7 @@ export const MaimaiFetchRecordsInputSchema = z.object({
 export const MaimaiFetchRecordsOutputSchema = z.object({
   recentRecords: z.array(RecentRecordSchema),
   musicRecords: z.array(MusicRecordSchema),
+  playerProfile: NetPlayerProfileSchema.optional(),
 })
 
 export const appContract = oc.router({

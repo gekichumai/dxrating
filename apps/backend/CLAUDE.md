@@ -327,6 +327,35 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
   `apps/web/src/setup/origin-trials.ts`. The trial runs through Chrome 160 and
   its token must be renewed; the protocol may still change incompatibly.
 
+## NET player profile and asset vocabulary (gekichumai/meta#88)
+
+The legacy NET import (`POST /api/v1/io/import/maimai-net`, `maimai.fetchRecords`) also answers an optional
+`playerProfile` (name, title and its rarity, `iconUrl`, `nameplateUrl`) for JP and intl. It is read after the records
+from the home page (`fetchPlayerProfileEffect` in `src/lib/functions/client.ts`, parsers in
+`src/lib/functions/parsePlayerProfile.ts`); a JP login already ends on the home page, so JP reuses it. It is bounded
+and best effort (`src/services/net-assets/player-profile.ts`: 5 s for the page, then 5 s for the pictures, so a slow
+match drops only the pictures): a failure leaves fields out and never fails the import. The nameplate collection page
+is not read yet: its parser (`parseCurrentNameplate`) was written against a synthetic page and must be confirmed on a
+real account first, so `nameplateUrl` is never sent today.
+
+- maimai NET serves icons and nameplates under hashed file names (`/maimai-mobile/img/Icon/<name>.png`). Those names
+  are the only key: `net_asset_vocabulary` gives each one our own id (`dpa_…`) and the object it shows in the
+  `dxrating-assets` bucket (`cdn_path`, NULL until known). Answers carry only the CDN URL
+  (`https://shama.dxrating.net/<cdn_path>`), never the NET name.
+- An import records each name it sees and, the first time (then at most every 6 hours; at once again if the import ran
+  out of time mid-match), matches the NET image with `src/services/net-assets/asset-index.data.ts`: coarse fingerprints
+  of the hosted icons and nameplates, then a full-size comparison with each shortlisted asset read from the CDN
+  (`src/services/net-assets/match.ts`). Such a row points at the hosted game asset (the game-numbered `ui_icon_<NNNNNN>.png` object)
+  until the operator promotes it. Regenerate the index from a local game export with
+  `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after uploading a new export.
+- The backend holds no bucket credentials. An operator resolves the rest locally with rclone:
+  `DATABASE_URL=… pnpm net-assets:backfill [--dry-run] [--no-upload] [--export <dir>]`
+  (`scripts/net-assets/backfill.ts`). It matches each unresolved name again and publishes the matched asset (else the
+  NET image) as `assetbundle/net-<kind>/<id>.png`, then promotes rows an import resolved to a game asset the same way,
+  so answered URLs end up under our own id with no game number. Uploads use `rclone copyto --ignore-existing` to
+  `<remote>:dxrating-assets` only, and a row moves only once the CDN serves the same bytes. `--no-upload` writes
+  nothing to the bucket.
+
 ## Deployment
 
 Deployed on Coolify with Docker Compose (`docker-compose.prod.yml`):
