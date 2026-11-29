@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recordPlayerProfile, recordPlaylogDetails } from './telemetry'
 
-// What the Sentry SDK receives (the SDK is faked, not our wrapper): the player profile and the playlog details of an import
-// (gekichumai/dxrating-ios#245)
+// What the Sentry SDK receives (the SDK is faked, not our wrapper): the player profile and the playlog details of an
+// import (gekichumai/dxrating-ios#245)
 const { count, warn, addBreadcrumb } = vi.hoisted(() => ({ count: vi.fn(), warn: vi.fn(), addBreadcrumb: vi.fn() }))
 vi.mock('@sentry/node', async (original) => {
   const actual = await original<typeof import('@sentry/node')>()
