@@ -424,6 +424,7 @@ const aliasesHandler = {
 }
 
 import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
+import { netImportOrpcError } from './services/functions/fetch-net-records/orpc-errors'
 import { holdCredentials } from './lib/credential-hygiene'
 import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
 import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
@@ -935,7 +936,11 @@ const maimaiHandler = {
               })
               return { recentRecords, musicRecords, ...(playerProfile ? { playerProfile } : {}) }
             }),
-          ).pipe(Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error)))),
+          ).pipe(
+            Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error))),
+            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise
+            Effect.mapError(netImportOrpcError),
+          ),
         (release) => Effect.sync(release),
       )
       const finishedAt = yield* Clock.currentTimeMillis
