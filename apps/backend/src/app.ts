@@ -49,6 +49,8 @@ import {
 import { appContract } from './contract'
 import {
   API_CLIENT_HEADER,
+  APP_UPDATE_PLATFORMS,
+  appUpdatePath,
   ARCADE_VENUES_PATH,
   CLOUD_SAVE_NET_IMPORT_ROUTE,
   CORS_GROUP_PATHS,
@@ -61,6 +63,7 @@ import {
   MCP_SERVER_CARD_PATH,
 } from '@gekichumai/api-contract'
 import { cors } from './cors'
+import { APP_UPDATE_CACHE_TAG } from './services/app-update'
 import { credentialHygiene, holdCredentials, isCredentialPath } from './lib/credential-hygiene'
 import { netImportHandler } from './services/cloud-save/net-import-route'
 import { McpCatalogSource } from './services/application'
@@ -157,6 +160,7 @@ const PUBLIC_LIST_CACHE_TAGS: Record<string, string> = {
   '/api/v1/tags': 'tags',
   '/api/v1/aliases': 'aliases',
   '/api/v1/announcements': 'announcements',
+  ...Object.fromEntries(APP_UPDATE_PLATFORMS.map((platform) => [appUpdatePath(platform), APP_UPDATE_CACHE_TAG])),
 }
 // Browsers always revalidate, which the edge answers with a 304, so a client that refetches right after its own
 // write is never held on a copy in its own cache. The edge keeps a copy for a minute and then revalidates it in the

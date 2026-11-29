@@ -437,6 +437,7 @@ import { playerProfileWithReportEffect } from './services/net-assets/player-prof
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
+import { getAppUpdatePolicy } from './services/app-update'
 
 const TrendingSeriesSchema = Schema.Struct({
   breakdown_value: Schema.optional(Schema.Unknown),
@@ -1069,6 +1070,14 @@ const announcementsHandler = {
   ),
 }
 
+const appUpdateHandler = {
+  get: os.appUpdate.get.handler(
+    handlerGen(function* ({ input }) {
+      return yield* getAppUpdatePolicy(input.platform)
+    }),
+  ),
+}
+
 const featuresHandler = {
   get: os.features.get.use(requireSession).handler(
     handlerGen(function* ({ context }) {
@@ -1161,6 +1170,7 @@ const sessionsHandler = {
 
 export const appRouter = os.router({
   announcements: announcementsHandler,
+  appUpdate: appUpdateHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,
