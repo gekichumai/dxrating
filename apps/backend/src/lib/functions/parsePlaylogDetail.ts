@@ -3,9 +3,18 @@ import type { CountOfTotal, JudgementRow, JudgementTable, PlaylogDetail } from '
 // The playlog detail page of maimai DX NET (`/maimai-mobile/record/playlogDetail/?idx=…`): the judgement table, FAST
 // and LATE, MAX COMBO and MAX SYNC of one recent play (gekichumai/meta#90, research in meta#24).
 //
-// Written against synthetic pages shaped like the selectors the community tools (mai-tools) read; it has not been
-// checked against a real account's page. Every reader is defensive: a page it cannot read gives `null` (no detail) and
-// never fails the import.
+// Written against the real markup (gekichumai/dxrating-ios#245; the pages are in `__fixtures__/pages/`, each naming
+// where its structure comes from). What the real page looks like, and what the first, synthetic version got wrong:
+// - The table's first row is the header: an empty <th>, then five <td> holding only the judgement images
+//   (criticalperfect.png … miss.png), so its cells have no text at all.
+// - Each note row is labelled by an image in its <th> (tap.png, hold.png, slide.png, touch.png, break.png), then five
+//   <td> counts. A note type the chart does not have (TOUCH on a STD chart) is a row of blank cells (the first holds
+//   U+3000).
+// - FAST and LATE are images (fast.png, late.png), each followed by its count in a <div>: no words in the text.
+// - MAX COMBO and MAX SYNC are "641/1126" next to the maxcombo.png / maxsync.png images; a single play's MAX SYNC is
+//   "―".
+// Images are matched on their file name only: a page saved by a browser points them at a local folder.
+// Every reader is defensive: a page it cannot read gives `null` (no detail) and never fails the import.
 
 /**
  * The `idx` the recent page's detail button submits for one record (`<input type="hidden" name="idx" value="…">` in
@@ -16,37 +25,84 @@ export function parsePlaylogIdx(record: Element): string | undefined {
   return value ? value : undefined
 }
 
+export const NOTE_KINDS = ['tap', 'hold', 'slide', 'touch', 'break'] as const
+export type NoteKind = (typeof NOTE_KINDS)[number]
+
+/** One `<tr>` of `.playlog_notes_detail` */
+export interface NotesDetailRow {
+  /** The note type its `<th>` image names, when it has one */
+  readonly kind?: NoteKind
+  /** The text of its `<td>` cells */
+  readonly cells: readonly string[]
+  /** Every `<td>` holds an image and no text: the header row of judgement icons */
+  readonly iconCells?: boolean
+}
+
 const ZERO_ROW: JudgementRow = { criticalPerfect: 0, perfect: 0, great: 0, good: 0, miss: 0 }
 
+/** `tap.png`, `./playlog_detail_files/tap.png`, `https://…/img/playlog/tap.png?ver=1.30` */
+const imageNamed = (src: string | null | undefined, name: string) =>
+  new RegExp(`(?:^|/)${name}\\.png(?:[?#].*)?$`, 'i').test(src ?? '')
+
+const kindOfImage = (src: string | null | undefined): NoteKind | undefined =>
+  NOTE_KINDS.find((kind) => imageNamed(src, kind))
+
+const isHeader = (row: NotesDetailRow) =>
+  !row.kind &&
+  (row.iconCells === true ||
+    (row.cells.some((cell) => /[A-Za-z]/.test(cell)) && !row.cells.some((cell) => /\d/.test(cell))))
+
+const BLANK = /^(?:|-|―)$/
+
+/** One note row's last five cells, or null when they are all blank (a note type the chart does not have) */
+function parseRow(cells: readonly string[]): JudgementRow | null {
+  const values = cells.slice(-5).map((cell) => cell.replace(/[\s,]/g, ''))
+  if (values.every((value) => BLANK.test(value))) return null
+  const numbers = values.map((value) => {
+    if (!/^\d{1,5}$/.test(value)) throw new Error(`not a judgement count: ${JSON.stringify(value)}`)
+    return Number.parseInt(value, 10)
+  })
+  const [criticalPerfect, perfect, great, good, miss] = numbers as [number, number, number, number, number]
+  return { criticalPerfect, perfect, great, good, miss }
+}
+
 /**
- * The judgement table from the text of `.playlog_notes_detail`'s cells, one array per `<tr>`. Expects the five note
- * rows in on-screen order (TAP, HOLD, SLIDE, TOUCH, BREAK), each ending in five cells (CRITICAL PERFECT, PERFECT,
- * GREAT, GOOD, MISS). A header row (labels, no digits) is skipped; a TOUCH row with blank cells (STD charts) is `null`.
- * Throws when the rows don't have that shape. Ported from `parseNotesDetailCells` on `feat/playlog-judgement-inverse`.
+ * The judgement table from the rows of `.playlog_notes_detail`. The header row (judgement icons or labels, no counts)
+ * is skipped. Rows are taken by the note type their image names when all five are labelled that way, else in
+ * on-screen order (TAP, HOLD, SLIDE, TOUCH, BREAK). Each row ends in five counts (CRITICAL PERFECT, PERFECT, GREAT,
+ * GOOD, MISS); a blank row is `null` for TOUCH (STD charts) and all zeros for the others (a chart without BREAK
+ * notes). Throws when the rows don't have that shape.
  */
-export function parseNotesDetailCells(rows: string[][]): JudgementTable {
-  const isHeader = (cells: string[]) => cells.some((cell) => /[A-Za-z]/.test(cell)) && !cells.some((c) => /\d/.test(c))
-  const noteRows = rows.filter((cells) => cells.length >= 5 && !isHeader(cells))
-  if (noteRows.length !== 5) throw new Error(`expected 5 note rows, got ${noteRows.length}`)
-  const parse = (cells: string[]): JudgementRow | null => {
-    const values = cells.slice(-5).map((cell) => cell.replace(/[\s,]/g, ''))
-    if (values.every((value) => value === '' || value === '-' || value === '―')) return null
-    const numbers = values.map((value) => {
-      if (!/^\d{1,5}$/.test(value)) throw new Error(`not a judgement count: ${JSON.stringify(value)}`)
-      return Number.parseInt(value, 10)
-    })
-    const [criticalPerfect, perfect, great, good, miss] = numbers as [number, number, number, number, number]
-    return { criticalPerfect, perfect, great, good, miss }
+export function parseNotesDetailRows(rows: readonly NotesDetailRow[]): JudgementTable {
+  const noteRows = rows.filter((row) => row.cells.length >= 5 && !isHeader(row))
+  const labelled = new Map(noteRows.flatMap((row) => (row.kind ? [[row.kind, row] as const] : [])))
+  let byKind: Record<NoteKind, NotesDetailRow>
+  if (labelled.size === NOTE_KINDS.length && noteRows.length === NOTE_KINDS.length) {
+    byKind = Object.fromEntries(labelled) as Record<NoteKind, NotesDetailRow>
+  } else if (noteRows.length === NOTE_KINDS.length && labelled.size === 0) {
+    const [tap, hold, slide, touch, brk] = noteRows as [
+      NotesDetailRow,
+      NotesDetailRow,
+      NotesDetailRow,
+      NotesDetailRow,
+      NotesDetailRow,
+    ]
+    byKind = { tap, hold, slide, touch, break: brk }
+  } else {
+    throw new Error(`expected 5 note rows, got ${noteRows.length} (${labelled.size} labelled)`)
   }
-  const [tap, hold, slide, touch, brk] = noteRows.map(parse)
   return {
-    tap: tap ?? ZERO_ROW,
-    hold: hold ?? ZERO_ROW,
-    slide: slide ?? ZERO_ROW,
-    touch: touch ?? null,
-    break: brk ?? ZERO_ROW,
+    tap: parseRow(byKind.tap.cells) ?? ZERO_ROW,
+    hold: parseRow(byKind.hold.cells) ?? ZERO_ROW,
+    slide: parseRow(byKind.slide.cells) ?? ZERO_ROW,
+    touch: parseRow(byKind.touch.cells),
+    break: parseRow(byKind.break.cells) ?? ZERO_ROW,
   }
 }
+
+/** {@link parseNotesDetailRows} on bare cell texts, one array per `<tr>` (rows in on-screen order) */
+export const parseNotesDetailCells = (rows: string[][]): JudgementTable =>
+  parseNotesDetailRows(rows.map((cells) => ({ cells })))
 
 const rowTotal = (row: JudgementRow) => row.criticalPerfect + row.perfect + row.great + row.good + row.miss
 
@@ -55,20 +111,38 @@ const text = (node: { textContent: string | null } | null | undefined) =>
 
 const toNumber = (digits: string) => Number.parseInt(digits.replace(/,/g, ''), 10)
 
-/** FAST and LATE from `.playlog_fl_block`, whatever their nesting: each label followed by its count */
-function parseFastLate(page: Document): { fast: number | null; late: number | null } {
-  const block = text(page.querySelector('.playlog_fl_block'))
-  const count = (label: string) => {
-    const match = new RegExp(`${label}\\D{0,20}?(\\d[\\d,]*)`, 'i').exec(block)
-    return match ? toNumber(match[1]!) : null
-  }
-  return { fast: count('FAST'), late: count('LATE') }
+/** The one count in a piece of text ("16", "1,024"), or null */
+const countIn = (value: string) => {
+  const matches = value.match(/\d[\d,]*/g)
+  return matches?.length === 1 ? toNumber(matches[0]!) : null
 }
 
-/** "612/700" in the `.playlog_score_block` whose icon is `maxcombo` / `maxsync`; null when absent or "―" */
-function parseCountBlock(page: Document, icon: RegExp): CountOfTotal | null {
+const childElements = (node: Element) =>
+  Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1)
+
+/**
+ * FAST and LATE from `.playlog_fl_block`: the count next to the fast.png / late.png image (the real page), else the
+ * block's two child elements in order, FAST first
+ */
+function parseFastLate(page: Document): { fast: number | null; late: number | null } {
+  const block = page.querySelector('.playlog_fl_block')
+  if (!block) return { fast: null, late: null }
+  const byIcon = (name: string) => {
+    const icon = Array.from(block.querySelectorAll('img')).find((img) => imageNamed(img.getAttribute('src'), name))
+    const holder = icon?.parentNode as Element | null | undefined
+    return holder && holder !== block ? countIn(text(holder)) : null
+  }
+  const fast = byIcon('fast')
+  const late = byIcon('late')
+  if (fast !== null || late !== null) return { fast, late }
+  const [first, second] = childElements(block)
+  return { fast: first ? countIn(text(first)) : null, late: second ? countIn(text(second)) : null }
+}
+
+/** "612/700" in the `.playlog_score_block` whose image is `maxcombo` / `maxsync`; null when absent or "―" */
+function parseCountBlock(page: Document, icon: string): CountOfTotal | null {
   for (const block of Array.from(page.querySelectorAll('.playlog_score_block'))) {
-    const isMatch = Array.from(block.querySelectorAll('img')).some((img) => icon.test(img.getAttribute('src') ?? ''))
+    const isMatch = Array.from(block.querySelectorAll('img')).some((img) => imageNamed(img.getAttribute('src'), icon))
     if (!isMatch) continue
     const match = /(\d[\d,]*)\s*\/\s*(\d[\d,]*)/.exec(text(block))
     if (!match) return null
@@ -79,20 +153,28 @@ function parseCountBlock(page: Document, icon: RegExp): CountOfTotal | null {
   return null
 }
 
+/** The rows of `.playlog_notes_detail`, read as {@link NotesDetailRow}s */
+export function readNotesDetailRows(table: Element): NotesDetailRow[] {
+  return Array.from(table.querySelectorAll('tr')).map((tr) => {
+    const kind = kindOfImage(tr.querySelector('th img')?.getAttribute('src'))
+    const tds = Array.from(tr.querySelectorAll('td'))
+    const cells = tds.map((td) => td.textContent?.trim() ?? '')
+    const iconCells = tds.length > 0 && tds.every((td, index) => cells[index] === '' && td.querySelector('img'))
+    return { ...(kind ? { kind } : {}), cells, iconCells }
+  })
+}
+
 /**
  * Everything a playlog detail page adds to its recent record, or `null` when the page has no readable judgement
- * table (a login page, an error page, a changed layout). FAST/LATE, MAX COMBO and MAX SYNC are each `null` when
- * missing; the table alone decides whether there is a detail.
+ * table (a login page, an error page, a changed layout, a play without notes). FAST/LATE, MAX COMBO and MAX SYNC are
+ * each `null` when missing; the table alone decides whether there is a detail.
  */
 export function parsePlaylogDetailPage(page: Document): PlaylogDetail | null {
   const table = page.querySelector('.playlog_notes_detail')
   if (!table) return null
-  const rows = Array.from(table.querySelectorAll('tr')).map((tr) =>
-    Array.from(tr.querySelectorAll('td')).map((td) => td.textContent?.trim() ?? ''),
-  )
   let judgements: JudgementTable
   try {
-    judgements = parseNotesDetailCells(rows)
+    judgements = parseNotesDetailRows(readNotesDetailRows(table))
   } catch {
     return null
   }
@@ -104,7 +186,7 @@ export function parsePlaylogDetailPage(page: Document): PlaylogDetail | null {
   return {
     judgements,
     ...parseFastLate(page),
-    maxCombo: parseCountBlock(page, /maxcombo/i),
-    maxSync: parseCountBlock(page, /maxsync/i),
+    maxCombo: parseCountBlock(page, 'maxcombo'),
+    maxSync: parseCountBlock(page, 'maxsync'),
   }
 }

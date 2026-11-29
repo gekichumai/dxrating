@@ -7,8 +7,9 @@
  * from the region's own origin and the file name, never copied from the page, so a page can only ever make the server
  * fetch an image on maimai NET.
  *
- * The home page markup follows a real international page; the nameplate page is synthetic and must be confirmed on a
- * real account, so the import does not read it yet (a wrong plate would be worse than none). Every field is optional:
+ * The home page markup follows real pages (`__fixtures__/pages/player-block-*.html`: International, and 中国, whose
+ * markup 日本 shares); the nameplate page is synthetic and must be confirmed on a real account, so the import does not
+ * read it yet (a wrong plate would be worse than none). Every field is optional:
  * a page that does not match yields less, never an error.
  */
 
@@ -61,7 +62,9 @@ export function netAssetFromSource(
 ): NetAssetReference | undefined {
   if (!src) return undefined
   const directory = ASSET_DIRECTORY[kind]
-  const match = new RegExp(`/maimai-mobile/img/${directory}/([^/?#]+)\\.png(?:[?#].*)?$`).exec(src)
+  // Absolute or root-relative (`…/maimai-mobile/img/Icon/<name>.png`), or relative to /maimai-mobile/ (`img/Icon/…`,
+  // which JiETNG-maimai-dx-bot handles on 日本 pages): the path only names the file, the origin is always the region's
+  const match = new RegExp(`(?:/maimai-mobile/|^(?:\\./)?)img/${directory}/([^/?#]+)\\.png(?:[?#].*)?$`).exec(src)
   const sourceKey = match?.[1]
   if (!sourceKey || !SOURCE_KEY.test(sourceKey)) return undefined
   return {
@@ -81,7 +84,10 @@ const rarityOf = (trophy: Element | null) =>
 /** The name, title and icon of the player block on the home page */
 export function parseHomePlayerProfile(page: Document | undefined, region: 'jp' | 'intl'): NetPlayerProfilePage {
   if (!page) return {}
-  const block = page.querySelector('.basic_block') ?? page
+  // The player block: the first `basic_block` with a name in it (a page may show other `basic_block`s first), else the
+  // first one
+  const blocks = Array.from(page.querySelectorAll('.basic_block'))
+  const block = blocks.find((candidate) => candidate.querySelector('.name_block')) ?? blocks[0] ?? page
   const name = cleanText(block.querySelector('.name_block')?.textContent, MAX_NAME_LENGTH)
   const trophy = block.querySelector('.trophy_block')
   const titleText = cleanText(trophy?.textContent, MAX_TITLE_LENGTH)

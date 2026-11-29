@@ -74,3 +74,48 @@ export function recordNetFailure(region: string, route: NetRoute, error: unknown
     upstream_message: net?.upstreamMessage ?? 'none',
   })
 }
+// The playlog details of an import (gekichumai/dxrating-ios#245). They are best effort and never fail an import, so
+// without these nobody could tell from production why a breakdown was missing.
+//
+// - net_fetch.playlog_details (counter) per import that asked for details, with `stopped_by`, and
+//   net_fetch.playlog_detail_pages (counter) of pages by `result` (attached, unreadable, not_attached).
+// - A breadcrumb with the same numbers, so a traced import says what happened.
+
+/** What {@link recordPlaylogDetails} needs of an attach outcome (see `PlaylogDetailsOutcome`) */
+export interface PlaylogDetailsTelemetry {
+  readonly wanted: number
+  readonly requested: number
+  readonly attached: number
+  readonly unreadable: number
+  readonly stoppedBy?: string
+}
+
+export function recordPlaylogDetails(region: string, route: NetRoute, outcome: PlaylogDetailsTelemetry) {
+  const stoppedBy = outcome.stoppedBy ?? 'none'
+  // wanted but never attached: unreadable pages, the page that failed, and the ones after a stop
+  const notAttached = outcome.wanted - outcome.attached - outcome.unreadable
+  Sentry.addBreadcrumb({
+    category: 'fetch',
+    message: 'Fetched playlog details',
+    level: 'info',
+    data: {
+      region,
+      wanted: outcome.wanted,
+      requested: outcome.requested,
+      attached: outcome.attached,
+      unreadable: outcome.unreadable,
+      notAttached,
+      stoppedBy,
+    },
+  })
+  const attributes = { region, route }
+  Sentry.metrics.count('net_fetch.playlog_details', 1, { attributes: { ...attributes, stopped_by: stoppedBy } })
+  for (const [result, count] of [
+    ['attached', outcome.attached],
+    ['unreadable', outcome.unreadable],
+    ['not_attached', notAttached],
+  ] as const) {
+    if (count > 0)
+      Sentry.metrics.count('net_fetch.playlog_detail_pages', count, { attributes: { ...attributes, result } })
+  }
+}

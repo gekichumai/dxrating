@@ -1,11 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NetImportError } from '../../../lib/functions/client'
-import { NO_SUCCESS_WINDOW_MS, netOutcome, recordNetFailure, recordNetSuccess } from './telemetry'
+import { NO_SUCCESS_WINDOW_MS, netOutcome, recordNetFailure, recordNetSuccess, recordPlaylogDetails } from './telemetry'
 
-const { count, distribution, warn } = vi.hoisted(() => ({ count: vi.fn(), distribution: vi.fn(), warn: vi.fn() }))
+const { count, distribution, warn, addBreadcrumb } = vi.hoisted(() => ({
+  count: vi.fn(),
+  distribution: vi.fn(),
+  warn: vi.fn(),
+  addBreadcrumb: vi.fn(),
+}))
 vi.mock('@sentry/node', async (original) => {
   const actual = await original<typeof import('@sentry/node')>()
-  return { ...actual, metrics: { ...actual.metrics, count, distribution }, logger: { ...actual.logger, warn } }
+  return {
+    ...actual,
+    addBreadcrumb,
+    metrics: { ...actual.metrics, count, distribution },
+    logger: { ...actual.logger, warn },
+  }
 })
 
 afterEach(() => {
@@ -77,5 +87,24 @@ describe('maimai NET import telemetry', () => {
     recordNetSuccess('intl', 'api', { durationMs: 1, recent: 1, music: 1 })
     recordNetFailure('intl', 'sse', new NetImportError('INVALID_CREDENTIALS'))
     expect(outage()).toHaveLength(1)
+  })
+
+  it('counts playlog detail pages by result and why the fetching stopped', () => {
+    recordPlaylogDetails('intl', 'api', { wanted: 10, requested: 6, attached: 4, unreadable: 1, stoppedBy: 'failure' })
+    expect(count).toHaveBeenCalledWith('net_fetch.playlog_details', 1, {
+      attributes: { region: 'intl', route: 'api', stopped_by: 'failure' },
+    })
+    const pages = count.mock.calls.filter(([name]) => name === 'net_fetch.playlog_detail_pages')
+    expect(pages).toEqual([
+      ['net_fetch.playlog_detail_pages', 4, { attributes: { region: 'intl', route: 'api', result: 'attached' } }],
+      ['net_fetch.playlog_detail_pages', 1, { attributes: { region: 'intl', route: 'api', result: 'unreadable' } }],
+      ['net_fetch.playlog_detail_pages', 5, { attributes: { region: 'intl', route: 'api', result: 'not_attached' } }],
+    ])
+    expect(addBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Fetched playlog details',
+        data: expect.objectContaining({ wanted: 10, attached: 4, notAttached: 5, stoppedBy: 'failure' }),
+      }),
+    )
   })
 })
