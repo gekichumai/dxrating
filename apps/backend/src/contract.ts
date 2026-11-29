@@ -135,6 +135,41 @@ export const MaimaiFetchRecordsOutputSchema = z.object({
   playerProfile: NetPlayerProfileSchema.optional(),
 })
 
+/**
+ * The failures of `POST /io/import/maimai-net` that come from maimai NET (gekichumai/dxrating-ios#242): each has its
+ * status and a stable `data.reason`. `message` is a sentence in the request's Accept-Language, for clients that show
+ * it as it is; others word `data.reason` themselves. Anything else is a plain 500.
+ */
+export const MaimaiFetchRecordsErrors = {
+  SERVICE_UNAVAILABLE: {
+    message: 'maimai NET is under maintenance',
+    data: z.object({
+      reason: z.literal('NET_MAINTENANCE'),
+      retryAfter: z.iso.datetime().optional().meta({
+        description: 'When the maintenance ends, if known (the daily 4:00-7:00 JST window of the Japanese server)',
+      }),
+      retryAfterSeconds: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .meta({ description: 'Seconds until `retryAfter`; also sent as `Retry-After`' }),
+    }),
+  },
+  BAD_REQUEST: {
+    message: 'maimai NET did not accept the SEGA ID or password',
+    data: z.object({ reason: z.literal('INVALID_CREDENTIALS') }),
+  },
+  UNPROCESSABLE_CONTENT: {
+    message: 'maimai NET offered no usable Aime card',
+    data: z.object({ reason: z.literal('AIME_CARD_UNAVAILABLE') }),
+  },
+  BAD_GATEWAY: {
+    message: 'maimai NET could not be read',
+    data: z.object({ reason: z.literal('NET_UNAVAILABLE') }),
+  },
+} as const
+
 export const appContract = oc.router({
   ...publicContractRoutes,
   ...privateContractRoutes,
@@ -149,6 +184,7 @@ export const appContract = oc.router({
         }),
         credentials('sega'),
       )
+      .errors(MaimaiFetchRecordsErrors)
       .input(MaimaiFetchRecordsInputSchema)
       .output(MaimaiFetchRecordsOutputSchema),
   },

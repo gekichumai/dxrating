@@ -428,6 +428,8 @@ import { netImportOrpcError } from './services/functions/fetch-net-records/orpc-
 import { holdCredentials } from './lib/credential-hygiene'
 import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
 import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
+import { netImportFailure } from './services/functions/fetch-net-records/net-import-errors'
+import { detectRequestLocale } from './lib/auth-locale'
 import { playerProfileEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
@@ -891,7 +893,7 @@ const songOgImageHandler = {
 
 const maimaiHandler = {
   fetchRecords: os.maimai.fetchRecords.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
       const { id, password, region, playlogDetails } = input
       const startedAt = yield* Clock.currentTimeMillis
       // Filtered from telemetry while the request runs, whatever the body's framing (design §7.2)
@@ -942,6 +944,19 @@ const maimaiHandler = {
             Effect.mapError(netImportOrpcError),
           ),
         (release) => Effect.sync(release),
+      ).pipe(
+        // maimai NET's failures answer their own status and reason, never a bare 500 (dxrating-ios#242)
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            const now = new Date(yield* Clock.currentTimeMillis)
+            const failure = netImportFailure(error, { region, now, locale: detectRequestLocale(context.reqHeaders) })
+            if (!failure) return yield* Effect.fail(error)
+            if (failure.retryAfterSeconds !== undefined) {
+              context.resHeaders?.set('Retry-After', String(failure.retryAfterSeconds))
+            }
+            return yield* Effect.fail(failure.error)
+          }),
+        ),
       )
       const finishedAt = yield* Clock.currentTimeMillis
       yield* Effect.sync(() =>
