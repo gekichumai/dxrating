@@ -53,7 +53,8 @@ when the body has `playlogDetails: { after? }` (gekichumai/meta#90): plays after
 time inside a 40 s budget, stopping at the first page that fails (`src/services/functions/fetch-net-records/playlog-details.ts`,
 parser `src/lib/functions/parsePlaylogDetail.ts`). Each such record gets an optional `playlogDetail` (judgement table,
 FAST/LATE, MAX COMBO, MAX SYNC); nothing is stored. Without the field the route behaves as before. The parser is
-written against synthetic pages (`src/lib/functions/__synthetic__/`); `__fixtures__/` holds recorded pages only.
+written against synthetic pages (`src/lib/functions/__synthetic__/`); `src/lib/functions/__fixtures__/` holds recorded
+pages only.
 
 ## Environment Variables
 
