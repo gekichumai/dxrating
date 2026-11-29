@@ -349,10 +349,12 @@ real account first, so `nameplateUrl` is never sent today.
   are the only key: `net_asset_vocabulary` gives each one our own id (`dpa_…`) and the object it shows in the
   `dxrating-assets` bucket (`cdn_path`, NULL until known). Answers carry only the CDN URL
   (`https://shama.dxrating.net/<cdn_path>`), never the NET name.
-- An import records each name it sees and, the first time (then at most every 6 hours; at once again if the import ran
-  out of time mid-match), matches the NET image with `src/services/net-assets/asset-index.data.ts`: coarse fingerprints
-  of the hosted icons and nameplates, then a full-size comparison with each shortlisted asset read from the CDN
-  (`src/services/net-assets/match.ts`). Such a row points at the hosted game asset (the game-numbered `ui_icon_<NNNNNN>.png` object)
+- An import records each name it sees and, the first time, matches the NET image with
+  `src/services/net-assets/asset-index.data.ts`: coarse fingerprints of the hosted icons and nameplates, then a
+  full-size comparison with each shortlisted asset read from the CDN (`src/services/net-assets/match.ts`, 3.5 s per
+  read: shama.dxrating.net is not cached at the edge). A match that finished and found nothing (no close asset, or
+  none the same picture) is tried again after 6 hours; one that could not finish (the NET image or a shortlisted
+  asset could not be read or timed out) after 2 minutes; one the import gave up on (its 5 s ran out) at once. Such a row points at the hosted game asset (the game-numbered `ui_icon_<NNNNNN>.png` object)
   until the operator promotes it. Regenerate the index from a local game export with
   `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after uploading a new export.
 - The backend holds no bucket credentials. An operator resolves the rest locally with rclone:
@@ -362,6 +364,21 @@ real account first, so `nameplateUrl` is never sent today.
   so answered URLs end up under our own id with no game number. Uploads use `rclone copyto --ignore-existing` to
   `<remote>:dxrating-assets` only, and a row moves only once the CDN serves the same bytes. `--no-upload` writes
   nothing to the bucket.
+- The shipped index covers the export it was built from (`source` in `asset-index.data.ts`, `SDEZ 1.70.00` today).
+  An icon or nameplate added to the game after it has no close asset, so imports cannot resolve it and answer no
+  `iconUrl` until the operator runs the backfill, which publishes the NET image itself under our id when nothing
+  matches. When to run it: Sentry shows `net_profile.asset` counts with `outcome` `no-candidate` or `no-match`, and
+  the warning log "maimai NET picture not in the asset index: run net-assets:backfill" (with `kind` and the index's
+  export). The rows waiting are `SELECT kind, seen_count, last_seen_at, match_attempted_at FROM net_asset_vocabulary
+  WHERE cdn_path IS NULL ORDER BY seen_count DESC`. Then, from a machine with rclone set up for the bucket:
+  `DATABASE_URL=… pnpm --filter @gekichumai/backend net-assets:backfill --dry-run` (prints what it would match and
+  publish), the same without `--dry-run`, and, after a newer game export is uploaded, `pnpm net-assets:index` and a
+  deploy so imports match those pictures themselves.
+- Observability (gekichumai/dxrating-ios#245): every import adds a breadcrumb and counts `net_profile.page` (`read`,
+  `empty`, `timeout`, `error`) and, per picture the page showed, `net_profile.asset` with `kind` and `outcome`
+  (`cached`, `matched`, `no-candidate`, `no-match`, `claimed-elsewhere`, `timeout`, `error`;
+  `src/services/functions/fetch-net-records/telemetry.ts`). A database error while resolving is reported to Sentry at
+  warning level and the import goes on. None of it carries a name, a title or a NET file name.
 
 ## Deployment
 
