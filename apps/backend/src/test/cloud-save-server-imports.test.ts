@@ -70,7 +70,7 @@ vi.mock('../services/cloud-save/import-catalog', async () => {
 
 import { canonicalSha256 } from '../services/cloud-save/jobs'
 import { NET_IMPORT_GLOBAL_CONCURRENCY, runningNetImports } from '../services/cloud-save/net-import-route'
-import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
+import { CLOUD_SAVE_EXPECTED_USER_HEADER, NET_IMPORT_SSE_EVENTS } from '@gekichumai/api-contract'
 import { cloudSaveRateLimits } from '../services/rate-limit'
 import { CloudSaveBusy } from '../services/cloud-save/errors'
 import { SAVE_LOCK_TIMEOUT_MS } from '../services/cloud-save/saves'
@@ -94,6 +94,7 @@ import {
   netRecord,
   postNetImport,
 } from './server-import-fixtures'
+import { syntheticHomePage } from './net-profile-fixtures'
 import { cleanDatabase, getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 
 const SEGA_ID = 'synthetic-sega-id'
@@ -240,6 +241,67 @@ describe('maimai NET server import', () => {
 
     const pulled = await api(user.cookie, 'GET', `/saves/${user.saveId}/changes?since=0`)
     expect(pulled.body.records.map((r: any) => r.provenance.verification)).toEqual(['verified', 'verified', 'verified'])
+  })
+
+  it('answers the player profile with the job (dxrating-ios#245), and stores none of it', async () => {
+    const iconName = '5e7e5e7e5e7e5e7e'
+    const assetId = 'dpa_jobprofile000001'
+    await pool.query(
+      `INSERT INTO net_asset_vocabulary (id, kind, source_key, source_url, cdn_path, resolved_by, resolved_at)
+       VALUES ($1, 'icon', $2, $3, $4, 'manual', now())`,
+      [
+        assetId,
+        iconName,
+        `https://maimaidx.jp/maimai-mobile/img/Icon/${iconName}.png`,
+        `assetbundle/net-icon/${assetId}.png`,
+      ],
+    )
+    try {
+      const user = await newUser()
+      const net = createFakeNet({
+        id: SEGA_ID,
+        password: PASSWORD,
+        records: NET_RECORDS,
+        profile: { home: (origin) => syntheticHomePage(origin, iconName) },
+      })
+      upstream.net = net.fetch
+      const body = netBody()
+      const response = await postNetImport(user.cookie, user.saveId, body)
+      const done = response.events.at(-1)!
+      expect(done.event).toBe('done')
+      expect(done.data.job).toMatchObject({ status: 'succeeded', counts: { inserted: 3 } })
+      expect(done.data.playerProfile).toEqual({
+        name: 'ＳＹＮＴＨ☆',
+        title: { text: 'シンセティック', rarity: 'gold' },
+        iconUrl: `https://shama.dxrating.net/assetbundle/net-icon/${assetId}.png`,
+      })
+      expect(NET_IMPORT_SSE_EVENTS.done.parse(done.data)).toEqual(done.data)
+      // the NET file name never leaves the server, and nothing about the player is stored with the job
+      expect(JSON.stringify(response.events)).not.toContain(iconName)
+      const job = await jobRow(done.data.job.id)
+      expect(JSON.stringify(job)).not.toContain('ＳＹＮＴＨ')
+      const fetched = await api(user.cookie, 'GET', `/imports/${done.data.job.id}`)
+      expect(fetched.status).toBe(200)
+      expect(JSON.stringify(fetched.body)).not.toContain('playerProfile')
+      // a replay answers the job as stored: no profile
+      const replay = await postNetImport(user.cookie, user.saveId, body)
+      expect(replay.events.at(-1)!.data.playerProfile).toBeUndefined()
+      expect((await pool.query(`SELECT seen_count FROM net_asset_vocabulary WHERE id = $1`, [assetId])).rows).toEqual([
+        { seen_count: 2 },
+      ])
+    } finally {
+      await pool.query(`DELETE FROM net_asset_vocabulary`)
+    }
+  })
+
+  it('answers no profile, and still succeeds, when maimai NET shows none', async () => {
+    const user = await newUser()
+    upstream.net = createFakeNet({ id: SEGA_ID, password: PASSWORD, records: NET_RECORDS }).fetch
+    const response = await postNetImport(user.cookie, user.saveId, netBody({ region: 'intl' }))
+    const done = response.events.at(-1)!
+    expect(done.event).toBe('done')
+    expect(done.data.job.status).toBe('succeeded')
+    expect('playerProfile' in done.data).toBe(false)
   })
 
   it('falls back to a hash of the SEGA ID when the friend code page cannot be read', async () => {

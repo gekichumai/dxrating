@@ -710,7 +710,7 @@ export const cloudSaveContract = {
  * {@link NetImportInputSchema}; same session, feature, rate-limit and error rules as the oRPC routes (a running job
  * answers 409 with {@link CloudSaveErrorDataSchemas.importInProgress} before the stream starts). Events:
  * - `progress`: {@link NetImportProgressEventSchema}, repeated
- * - `done`: {@link ImportResultDTOSchema}, last
+ * - `done`: {@link NetImportDoneEventSchema} (the job, and the player profile when one was read), last
  * - `error`: {@link NetImportErrorEventSchema}, last
  *
  * The SEGA ID and password are used for this request only: never stored, never logged (§7.2).
@@ -742,8 +742,30 @@ export const NetImportErrorEventSchema = z.object({
   jobId: ImportJobIdSchema.nullable(),
 })
 
+/**
+ * The player as maimai NET shows them (meta#88), the same optional shape as the legacy NET import's `playerProfile`.
+ * Icons and nameplates are full CDN URLs (https://shama.dxrating.net/...), never maimai NET's file names.
+ */
+export const NetImportPlayerProfileSchema = z.object({
+  name: PgText.optional(),
+  title: z.object({ text: PgText, rarity: PgText.optional() }).optional(),
+  iconUrl: z.url().optional(),
+  nameplateUrl: z.url().optional(),
+})
+export type NetImportPlayerProfile = z.output<typeof NetImportPlayerProfileSchema>
+
+/**
+ * The `done` event: {@link ImportResultDTOSchema}, plus the player profile the job read after the records when there
+ * was one (gekichumai/dxrating-ios#245). The profile is never stored: a replayed key and `GET /imports/{id}` answer
+ * the job without it, and a backend that predates it never sends it.
+ */
+export const NetImportDoneEventSchema = ImportResultDTOSchema.extend({
+  playerProfile: NetImportPlayerProfileSchema.optional(),
+})
+export type NetImportDoneEvent = z.output<typeof NetImportDoneEventSchema>
+
 export const NET_IMPORT_SSE_EVENTS = {
   progress: NetImportProgressEventSchema,
-  done: ImportResultDTOSchema,
+  done: NetImportDoneEventSchema,
   error: NetImportErrorEventSchema,
 } as const
