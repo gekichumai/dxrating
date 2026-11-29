@@ -1002,3 +1002,55 @@ export const announcements = pgTable(
     index('announcements_ends_at').on(table.ends_at),
   ],
 )
+/**
+ * The vocabulary of maimai NET player icons and nameplates (meta#88). maimai NET serves each one under a hashed file
+ * name; a row gives that name our own stable id and, once known, the object in the `dxrating-assets` bucket it shows.
+ * APIs answer only the CDN URL of `cdn_path`: never the NET file name, and never a game id. A NET import records each
+ * name it sees and tries to match it with the shipped fingerprint index (`resolved_by = 'index'`); the operator script
+ * (`scripts/net-assets/backfill.ts`) resolves the rest, matching or uploading under `assetbundle/net-<kind>/<id>.png`.
+ */
+export const netAssetVocabulary = pgTable(
+  'net_asset_vocabulary',
+  {
+    id: text('id').primaryKey(), // 'dpa_' + 16 of [a-z0-9]
+    kind: text('kind', { enum: ['icon', 'plate'] }).notNull(),
+    /** The file name maimai NET serves the image under, without `.png` */
+    source_key: text('source_key').notNull(),
+    /** The public maimai NET URL the image was first seen at */
+    source_url: text('source_url').notNull(),
+    /** The object's path in `dxrating-assets`; NULL until known */
+    cdn_path: text('cdn_path'),
+    resolved_by: text('resolved_by', { enum: ['index', 'operator_match', 'operator_upload', 'manual'] }),
+    resolved_at: timestamptz('resolved_at'),
+    /** When an import last tried to match it; retried at most every 6 hours */
+    match_attempted_at: timestamptz('match_attempted_at'),
+    seen_count: integer('seen_count').default(1).notNull(),
+    first_seen_at: timestamptz('first_seen_at').defaultNow().notNull(),
+    last_seen_at: timestamptz('last_seen_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('net_asset_vocabulary_source_key').on(table.kind, table.source_key),
+    index('net_asset_vocabulary_unresolved')
+      .on(table.first_seen_at)
+      .where(sql`${table.cdn_path} IS NULL`),
+    check('net_asset_vocabulary_id_check', sql`${table.id} ~ '^dpa_[a-z0-9]{16}$'`),
+    check('net_asset_vocabulary_kind_check', sql`${table.kind} IN ('icon', 'plate')`),
+    check('net_asset_vocabulary_source_key_check', sql`${table.source_key} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+    check(
+      'net_asset_vocabulary_source_url_check',
+      sql`${table.source_url} ~ '^https://(maimaidx\\.jp|maimaidx-eng\\.com)/maimai-mobile/img/(Icon|NamePlate)/[A-Za-z0-9_-]{1,64}\\.png$'`,
+    ),
+    check(
+      'net_asset_vocabulary_cdn_path_check',
+      sql`${table.cdn_path} ~ '^assetbundle/[a-z0-9_-]+/[A-Za-z0-9_-]+\\.png$'`,
+    ),
+    check(
+      'net_asset_vocabulary_resolved_by_check',
+      sql`${table.resolved_by} IN ('index', 'operator_match', 'operator_upload', 'manual')`,
+    ),
+    check(
+      'net_asset_vocabulary_resolution_check',
+      sql`(${table.cdn_path} IS NULL) = (${table.resolved_by} IS NULL) AND (${table.cdn_path} IS NULL) = (${table.resolved_at} IS NULL)`,
+    ),
+  ],
+)
