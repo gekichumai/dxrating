@@ -68,9 +68,32 @@ describe('NET import failures', () => {
     expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
     expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
     expect(result.text).not.toMatch(/internal server error/i)
-    // the end is only known inside the daily window (net-import-errors.test.ts), and then also sent as Retry-After
+    // the end is only known inside the daily window (orpc-errors-messages.test.ts, and the pinned-clock case below),
+    // and then also sent as Retry-After
     if (result.body.data.retryAfter) {
       expect(result.headers.get('retry-after')).toBe(String(result.body.data.retryAfterSeconds))
+    }
+  })
+
+  it("sends the end of Japan's daily window as retryAfter and Retry-After inside it", async () => {
+    // 05:26 JST, when the owner tapped import (gekichumai/dxrating-ios#242); only Date is faked, so I/O still runs
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-29T20:26:00.000Z'))
+    try {
+      downNet(() => html(scheduledPage))
+      const result = await importNet('jp')
+      expect(result.status).toBe(503)
+      expect(result.body.data).toEqual({
+        code: 'NET_MAINTENANCE',
+        retryAfter: '2026-11-29T22:00:00.000Z',
+        retryAfterSeconds: 5640,
+      })
+      expect(result.headers.get('retry-after')).toBe('5640')
+      expect(result.body.message).toBe(
+        'maimai NETは日本時間7:00までメンテナンス中です。終了後にもう一度お試しください。',
+      )
+    } finally {
+      vi.useRealTimers()
     }
   })
 
