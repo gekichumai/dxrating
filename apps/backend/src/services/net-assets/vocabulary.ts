@@ -13,7 +13,7 @@ import { netAssetVocabulary } from '../../db/schema'
 import type { NetRequestError } from '../../lib/functions/client'
 import type { NetAssetReference } from '../../lib/functions/parsePlayerProfile'
 import type { NetAssetIndex } from './asset-index'
-import { matchNetImage } from './match'
+import { compareNetImage, type HostedAssetMiss } from './match'
 
 /** The public CDN in front of the `dxrating-assets` bucket */
 export const NET_ASSET_CDN_ORIGIN = 'https://shama.dxrating.net'
@@ -39,22 +39,60 @@ export const uploadedNetAssetPath = (kind: NetAssetReference['kind'], id: string
 
 /** How long an import waits before trying again to match a file name that matched nothing */
 export const MATCH_RETRY_INTERVAL = sql`interval '6 hours'`
+/**
+ * How long an import waits before trying again after a match it could not finish: the NET image or a shortlisted
+ * hosted asset could not be read (a timeout, an error). Short, so one bad moment does not hide an icon for 6 hours.
+ */
+export const MATCH_FAILURE_RETRY_DELAY = sql`interval '2 minutes'`
+
+/**
+ * What became of one sighting, for telemetry (never stored): `cached` the table already knew it; `matched` this
+ * import matched it; `no-candidate` nothing in the index is close (a picture newer than the index: the operator's
+ * backfill resolves it); `no-match` compared every close asset and none is the same picture; `claimed-elsewhere`
+ * another import is matching it, or it was tried recently; `timeout` a hosted asset read timed out; `error` the NET
+ * image could not be read or decoded, or a hosted asset could not be read.
+ */
+export type NetAssetOutcome =
+  | 'cached'
+  | 'matched'
+  | 'no-candidate'
+  | 'no-match'
+  | 'claimed-elsewhere'
+  | 'timeout'
+  | 'error'
+
+export interface NetAssetResolution {
+  /** The CDN URL, when the name resolves */
+  readonly url?: string
+  readonly outcome: NetAssetOutcome
+}
+
+const resolution = (outcome: NetAssetOutcome, cdnPath?: string | null): NetAssetResolution =>
+  cdnPath ? { url: netAssetCdnUrl(cdnPath), outcome } : { outcome }
 
 export interface NetAssetResolver<R> {
   readonly index: NetAssetIndex
   /** The NET image's bytes (the NET client's session, a public URL) */
   readonly loadNetImage: (asset: NetAssetReference) => Effect.Effect<Uint8Array, NetRequestError, R>
-  /** A hosted asset at full size, or undefined when it cannot be read */
-  readonly loadHostedAsset: (path: string) => Effect.Effect<Uint8Array | undefined, never, R>
+  /** A hosted asset at full size, or why it cannot be read (undefined: unreadable) */
+  readonly loadHostedAsset: (path: string) => Effect.Effect<Uint8Array | HostedAssetMiss | undefined, never, R>
 }
 
 /**
- * Records a sighting of a NET file name and answers the CDN URL it resolves to, or undefined while unknown. A name
- * seen for the first time (or not matched for 6 hours) is matched against the index once, by whichever import claims
- * the attempt first. Fails on a database error only; a NET image that cannot be read or matched leaves the row
- * unresolved for the operator script.
+ * Records a sighting of a NET file name and answers the CDN URL it resolves to, or undefined while unknown. See
+ * {@link resolveNetAssetOutcome}.
  */
-export const resolveNetAsset = Effect.fn('NetAssets.resolve')(function* <R>(
+export const resolveNetAsset = <R>(asset: NetAssetReference, resolver: NetAssetResolver<R>) =>
+  resolveNetAssetOutcome(asset, resolver).pipe(Effect.map((resolution) => resolution.url))
+
+/**
+ * Records a sighting of a NET file name and answers the CDN URL it resolves to (undefined while unknown) with what
+ * happened. A name seen for the first time is matched against the index once, by whichever import claims the attempt
+ * first. A finished match that found nothing (`no-candidate`, `no-match`) keeps the claim for 6 hours; one that could
+ * not finish (the NET image or a hosted asset could not be read) is tried again after 2 minutes, and one interrupted
+ * (the import ran out of time) at once. Fails on a database error only.
+ */
+export const resolveNetAssetOutcome = Effect.fn('NetAssets.resolve')(function* <R>(
   asset: NetAssetReference,
   resolver: NetAssetResolver<R>,
 ) {
@@ -69,8 +107,8 @@ export const resolveNetAsset = Effect.fn('NetAssets.resolve')(function* <R>(
       })
       .returning({ id: netAssetVocabulary.id, cdn_path: netAssetVocabulary.cdn_path }),
   )
-  if (!row) return undefined
-  if (row.cdn_path) return netAssetCdnUrl(row.cdn_path)
+  if (!row) return resolution('error')
+  if (row.cdn_path) return resolution('cached', row.cdn_path)
 
   const claimed = yield* database.query('NetAssets.claimMatch', (db) =>
     db
@@ -88,7 +126,7 @@ export const resolveNetAsset = Effect.fn('NetAssets.resolve')(function* <R>(
       )
       .returning({ id: netAssetVocabulary.id }),
   )
-  if (claimed.length === 0) return undefined
+  if (claimed.length === 0) return resolution('claimed-elsewhere')
 
   // An import that gives up mid-match (its time budget ran out) hands the attempt back, so the next import tries again
   // at once rather than in 6 hours
@@ -100,12 +138,26 @@ export const resolveNetAsset = Effect.fn('NetAssets.resolve')(function* <R>(
         .where(and(eq(netAssetVocabulary.id, row.id), isNull(netAssetVocabulary.cdn_path))),
     )
     .pipe(Effect.ignore)
-  const match = yield* resolver.loadNetImage(asset).pipe(
-    Effect.flatMap((image) => matchNetImage(resolver.index, asset.kind, image, resolver.loadHostedAsset)),
-    Effect.orElseSucceed(() => undefined),
+  // A match that could not finish keeps the attempt for 2 minutes only: the claim looks 6 hours old by then
+  const retrySoon = database
+    .query('NetAssets.retryMatchSoon', (db) =>
+      db
+        .update(netAssetVocabulary)
+        .set({ match_attempted_at: sql`now() - ${MATCH_RETRY_INTERVAL} + ${MATCH_FAILURE_RETRY_DELAY}` })
+        .where(and(eq(netAssetVocabulary.id, row.id), isNull(netAssetVocabulary.cdn_path))),
+    )
+    .pipe(Effect.ignore)
+  const result = yield* resolver.loadNetImage(asset).pipe(
+    Effect.flatMap((image) => compareNetImage(resolver.index, asset.kind, image, resolver.loadHostedAsset)),
+    Effect.catch(() => Effect.succeed({ kind: 'failed' } as const)),
     Effect.onInterrupt(() => releaseClaim),
   )
-  if (!match) return undefined
+  if (result.kind === 'failed' || result.kind === 'incomplete') {
+    yield* retrySoon
+    return resolution(result.kind === 'incomplete' && result.reason === 'timeout' ? 'timeout' : 'error')
+  }
+  if (result.kind !== 'matched') return resolution(result.kind)
+  const { match } = result
 
   const [resolved] = yield* database.query('NetAssets.recordMatch', (db) =>
     db
@@ -123,5 +175,5 @@ export const resolveNetAsset = Effect.fn('NetAssets.resolve')(function* <R>(
         .from(netAssetVocabulary)
         .where(eq(netAssetVocabulary.id, row.id)),
     ))[0]?.cdn_path
-  return cdnPath ? netAssetCdnUrl(cdnPath) : undefined
+  return cdnPath ? resolution('matched', cdnPath) : resolution('error')
 })

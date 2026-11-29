@@ -430,10 +430,11 @@ import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-recor
 import {
   recordNetFailure,
   recordNetSuccess,
+  recordPlayerProfile,
   recordPlaylogDetails,
 } from './services/functions/fetch-net-records/telemetry'
 import { detectRequestLocale } from './lib/auth-locale'
-import { playerProfileEffect } from './services/net-assets/player-profile'
+import { playerProfileWithReportEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
@@ -922,10 +923,11 @@ const maimaiHandler = {
                 concurrency: 'unbounded',
               })
               // After the records, so it can never disturb them; bounded, and it never fails (meta#88)
-              const playerProfile = yield* playerProfileEffect({
+              const { profile: playerProfile, report } = yield* playerProfileWithReportEffect({
                 pages: client.fetchPlayerProfileEffect(),
                 fetchImageEffect: client.fetchImageEffect,
               })
+              yield* Effect.sync(() => recordPlayerProfile(region, 'api', report))
               return { recentRecords, musicRecords, ...(playerProfile ? { playerProfile } : {}) }
             }),
           ).pipe(
