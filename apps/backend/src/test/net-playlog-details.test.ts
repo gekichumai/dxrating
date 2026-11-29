@@ -53,7 +53,7 @@ describe.each([
     const detailURLs = request.mock.calls.map(([url]) => url as string).filter((url) => url.includes('playlogDetail'))
     // only the 13:38 play is new; its idx is URL-encoded
     expect(detailURLs).toEqual([`${base}/maimai-mobile/record/playlogDetail/?idx=49%2C1793191080`])
-    expect(outcome).toMatchObject({ wanted: 1, requested: 1, attached: 1, unreadable: 0 })
+    expect(outcome).toMatchObject({ wanted: 1, requested: 1, attached: 1, unreadable: 0, noNotes: 0 })
     expect(outcome.records).toHaveLength(3)
     expect(outcome.records[0]?.playlogDetail).toMatchObject({
       judgements: { tap: { criticalPerfect: 301, perfect: 140, great: 22, good: 3, miss: 4 } },

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DOMParser } from 'xmldom-qsa'
-import { parseNotesDetailCells, parsePlaylogDetailPage, parsePlaylogIdx } from './parsePlaylogDetail'
+import { NO_NOTES, parseNotesDetailCells, parsePlaylogDetailPage, parsePlaylogIdx } from './parsePlaylogDetail'
 import { parseRecentRecordNode } from './parseRecentRecordNode'
 
 // Real maimai NET markup (gekichumai/dxrating-ios#245): `__fixtures__/pages/` holds pages with the structure of real
@@ -19,6 +19,12 @@ const row = (criticalPerfect: number, perfect = 0, great = 0, good = 0, miss = 0
   good,
   miss,
 })
+
+/** The judgement table a page reads into, or undefined when it reads into none */
+const judgementsOf = (html: string) => {
+  const detail = parsePlaylogDetailPage(parse(html))
+  return detail && detail !== NO_NOTES ? detail.judgements : undefined
+}
 
 /** The BREAK row of a real page with its counts replaced by `cells` */
 const withBreakCells = (html: string, cells: string) =>
@@ -89,7 +95,7 @@ describe('playlog detail page (real markup)', () => {
     for (const cells of [blank, zeros]) {
       const html = withBreakCells(page('playlog-detail-jp-std.html'), cells)
       expect(html).not.toBe(page('playlog-detail-jp-std.html'))
-      expect(parsePlaylogDetailPage(parse(html))?.judgements).toEqual({
+      expect(judgementsOf(html)).toEqual({
         tap: row(564, 279, 19, 1, 2),
         hold: row(49, 20),
         slide: row(149, 0, 2),
@@ -106,7 +112,7 @@ describe('playlog detail page (real markup)', () => {
     const shuffled = rows.reduce((result, original, index) => result.replace(original, `@@${index}@@`), html)
     const reversed = rows.reduce((result, _, index) => result.replace(`@@${index}@@`, rows[4 - index]!), shuffled)
     expect(reversed).not.toBe(html)
-    expect(parsePlaylogDetailPage(parse(reversed))?.judgements).toMatchObject({
+    expect(judgementsOf(reversed)).toMatchObject({
       tap: row(490, 285, 25, 4, 5),
       touch: row(55, 2),
       break: row(22, 30, 2),
@@ -120,7 +126,7 @@ describe('playlog detail page (real markup)', () => {
     expect(parsePlaylogDetailPage(parse(html))).toMatchObject({ fast: 1016, late: 2006 })
   })
 
-  it('answers null for a page without a readable table (login page, error page, changed layout, no notes)', () => {
+  it('answers null for a page without a readable table (login page, error page, changed layout)', () => {
     expect(parsePlaylogDetailPage(parse(recorded('intl-error-page.html')))).toBeNull()
     expect(parsePlaylogDetailPage(parse('<html><body><form><input name="segaId" /></form></body></html>'))).toBeNull()
     // a row missing
@@ -133,10 +139,15 @@ describe('playlog detail page (real markup)', () => {
     expect(
       parsePlaylogDetailPage(parse(page('playlog-detail-jp-std.html').replace('<td>564</td>', '<td>?</td>'))),
     ).toBeNull()
-    // every row blank (a KALEIDXSCOPE stage shows no notes)
-    expect(
-      parsePlaylogDetailPage(parse(page('playlog-detail-jp-std.html').replace(/<td>\d+<\/td>/g, '<td></td>'))),
-    ).toBeNull()
+  })
+
+  it('tells a play without notes (every labelled row blank) apart from a page it cannot read', () => {
+    // a KALEIDXSCOPE stage: the table and its five labelled rows are there, every count blank or zero
+    for (const cell of ['<td></td>', '<td>0</td>']) {
+      const html = page('playlog-detail-jp-std.html').replace(/<td>\d+<\/td>/g, cell)
+      expect(html).toContain('break.png')
+      expect(parsePlaylogDetailPage(parse(html))).toBe(NO_NOTES)
+    }
   })
 
   it('keeps the table when the counters are missing', () => {
@@ -167,6 +178,44 @@ describe('notes detail cells', () => {
       touch: row(30),
       break: row(40, 3, 1),
     })
+  })
+
+  it('reads a blank CRITICAL PERFECT as 0 on every row but BREAK (the row shape without it)', () => {
+    expect(
+      parseNotesDetailCells([
+        ['', '512', '30', '4', '1'],
+        ['　', '60', '2', '0', '0'],
+        ['-', '70', '1', '1', '0'],
+        ['', '', '', '', ''],
+        ['40', '3', '1', '0', '0'],
+      ]),
+    ).toEqual({
+      tap: row(0, 512, 30, 4, 1),
+      hold: row(0, 60, 2),
+      slide: row(0, 70, 1, 1),
+      touch: null,
+      break: row(40, 3, 1),
+    })
+    // BREAK always shows CRITICAL PERFECT: a blank one there is not a row we know
+    expect(() =>
+      parseNotesDetailCells([
+        ['512', '30', '4', '1', '0'],
+        ['60', '2', '0', '0', '0'],
+        ['70', '1', '1', '0', '0'],
+        ['', '', '', '', ''],
+        ['', '3', '1', '0', '0'],
+      ]),
+    ).toThrow()
+    // a blank cell after the first is still not a count
+    expect(() =>
+      parseNotesDetailCells([
+        ['512', '', '4', '1', '0'],
+        ['60', '2', '0', '0', '0'],
+        ['70', '1', '1', '0', '0'],
+        ['', '', '', '', ''],
+        ['40', '3', '1', '0', '0'],
+      ]),
+    ).toThrow()
   })
 
   it('throws on a table of another shape', () => {

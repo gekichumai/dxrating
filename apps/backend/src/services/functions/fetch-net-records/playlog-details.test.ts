@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { NetImportError } from '../../../lib/functions/client'
 import type { RecentPlay } from '../../../lib/functions/client'
 import type { PlaylogDetail, RecentRecord } from '../../../lib/functions/record'
+import { NO_NOTES, type NoNotes } from '../../../lib/functions/parsePlaylogDetail'
 import { attachPlaylogDetailsEffect, isNewPlay, MAX_PLAYLOG_DETAILS, type PlaylogDetailClient } from './playlog-details'
 
 // meta#90: one detail page per new play, best effort. Made-up plays only (the page parser has its own tests).
@@ -31,7 +32,7 @@ const stamp = (minute: number) => `2026-11-20T12:${String(minute).padStart(2, '0
 const play = (minute: number, idx: string | null = `idx-${minute}`): RecentPlay =>
   idx ? { record: record(minute), playlogIdx: idx } : { record: record(minute) }
 
-const stubClient = (answer: (idx: string) => Effect.Effect<PlaylogDetail | null, NetImportError>) => {
+const stubClient = (answer: (idx: string) => Effect.Effect<PlaylogDetail | NoNotes | null, NetImportError>) => {
   const requested: string[] = []
   const client: PlaylogDetailClient = {
     fetchPlaylogDetailEffect: (idx) => {
@@ -97,11 +98,11 @@ describe('attaching playlog details', () => {
   })
 
   it('goes past a page it cannot read, and stops after three in a row', async () => {
-    // a KALEIDXSCOPE stage (no notes) among ordinary plays: only that play goes without a table
+    // one odd page among ordinary plays: only that play goes without a table
     const one = stubClient((idx) => Effect.succeed(idx === 'idx-44' ? null : detail(0)))
     const skipped = await run(attachPlaylogDetailsEffect(one.client, [play(45), play(44), play(43)], {}))
     expect(one.requested).toEqual(['idx-45', 'idx-44', 'idx-43'])
-    expect(skipped).toMatchObject({ wanted: 3, requested: 3, attached: 2, unreadable: 1 })
+    expect(skipped).toMatchObject({ wanted: 3, requested: 3, attached: 2, unreadable: 1, noNotes: 0 })
     expect(skipped.stoppedBy).toBeUndefined()
     expect(skipped.records.map((r) => Boolean(r.playlogDetail))).toEqual([true, false, true])
 
@@ -112,6 +113,29 @@ describe('attaching playlog details', () => {
     )
     expect(none.requested).toEqual(['idx-45', 'idx-44', 'idx-43'])
     expect(empty).toMatchObject({ stoppedBy: 'unreadable', wanted: 5, requested: 3, attached: 0, unreadable: 3 })
+  })
+
+  it('goes past plays without notes however many there are, and counts them apart from unreadable pages', async () => {
+    // four KALEIDXSCOPE stages in a row, then an ordinary play: not a layout change, so nothing stops
+    const { client, requested } = stubClient((idx) => Effect.succeed(idx === 'idx-41' ? detail(0) : NO_NOTES))
+    const plays = [45, 44, 43, 42, 41].map((minute) => play(minute))
+    const outcome = await run(attachPlaylogDetailsEffect(client, plays, {}))
+    expect(requested).toEqual(['idx-45', 'idx-44', 'idx-43', 'idx-42', 'idx-41'])
+    expect(outcome).toMatchObject({ wanted: 5, requested: 5, attached: 1, unreadable: 0, noNotes: 4 })
+    expect(outcome.stoppedBy).toBeUndefined()
+    expect(outcome.records.map((r) => Boolean(r.playlogDetail))).toEqual([false, false, false, false, true])
+
+    // a play without notes reads fine, so it breaks a run of unreadable pages
+    const mixed = stubClient((idx) => Effect.succeed(idx === 'idx-43' ? NO_NOTES : null))
+    const broken = await run(
+      attachPlaylogDetailsEffect(
+        mixed.client,
+        [45, 44, 43, 42, 41, 40].map((minute) => play(minute)),
+        {},
+      ),
+    )
+    expect(mixed.requested).toEqual(['idx-45', 'idx-44', 'idx-43', 'idx-42', 'idx-41', 'idx-40'])
+    expect(broken).toMatchObject({ stoppedBy: 'unreadable', unreadable: 5, noNotes: 1 })
   })
 
   it('requests at most 50 pages', async () => {

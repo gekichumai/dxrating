@@ -78,7 +78,9 @@ export function recordNetFailure(region: string, route: NetRoute, error: unknown
 // without these nobody could tell from production why a breakdown was missing.
 //
 // - net_fetch.playlog_details (counter) per import that asked for details, with `stopped_by`, and
-//   net_fetch.playlog_detail_pages (counter) of pages by `result` (attached, unreadable, not_attached).
+//   net_fetch.playlog_detail_pages (counter) of pages by `result` (attached, unreadable, no_notes, not_attached).
+//   `unreadable` is a page the parser could not read (a layout change shows here); `no_notes` is a page read whose
+//   play has no notes (a KALEIDXSCOPE stage), kept apart so ordinary play does not look like a parser break.
 // - A breadcrumb with the same numbers, so a traced import says what happened.
 
 /** What {@link recordPlaylogDetails} needs of an attach outcome (see `PlaylogDetailsOutcome`) */
@@ -87,13 +89,15 @@ export interface PlaylogDetailsTelemetry {
   readonly requested: number
   readonly attached: number
   readonly unreadable: number
+  readonly noNotes?: number
   readonly stoppedBy?: string
 }
 
 export function recordPlaylogDetails(region: string, route: NetRoute, outcome: PlaylogDetailsTelemetry) {
   const stoppedBy = outcome.stoppedBy ?? 'none'
-  // wanted but never attached: unreadable pages, the page that failed, and the ones after a stop
-  const notAttached = outcome.wanted - outcome.attached - outcome.unreadable
+  const noNotes = outcome.noNotes ?? 0
+  // wanted but never attached: the page that failed and the ones after a stop
+  const notAttached = outcome.wanted - outcome.attached - outcome.unreadable - noNotes
   Sentry.addBreadcrumb({
     category: 'fetch',
     message: 'Fetched playlog details',
@@ -104,6 +108,7 @@ export function recordPlaylogDetails(region: string, route: NetRoute, outcome: P
       requested: outcome.requested,
       attached: outcome.attached,
       unreadable: outcome.unreadable,
+      noNotes,
       notAttached,
       stoppedBy,
     },
@@ -113,6 +118,7 @@ export function recordPlaylogDetails(region: string, route: NetRoute, outcome: P
   for (const [result, count] of [
     ['attached', outcome.attached],
     ['unreadable', outcome.unreadable],
+    ['no_notes', noNotes],
     ['not_attached', notAttached],
   ] as const) {
     if (count > 0)

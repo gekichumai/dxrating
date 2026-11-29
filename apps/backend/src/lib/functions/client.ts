@@ -17,7 +17,7 @@ import { URLS } from './URLS'
 import { Agent, Headers, type RequestInit, fetch } from 'undici'
 import { parseMusicRecordNode } from './parseMusicRecordNode'
 import { parseRecentRecordNode } from './parseRecentRecordNode'
-import { parsePlaylogDetailPage, parsePlaylogIdx } from './parsePlaylogDetail'
+import { type NoNotes, parsePlaylogDetailPage, parsePlaylogIdx } from './parsePlaylogDetail'
 import type { AchievementRecord, PlaylogDetail, RecentRecord } from './record'
 import { parseHomePlayerProfile, type NetAssetReference, type NetPlayerProfilePage } from './parsePlayerProfile'
 
@@ -560,13 +560,14 @@ export class Client {
     })
 
   /**
-   * One play's playlog detail page, read: `null` when the page has no readable judgement table. Fails like any strict
+   * One play's playlog detail page, read: `'no-notes'` when its table counts no notes (a KALEIDXSCOPE stage), `null`
+   * when the page has no readable judgement table. Fails like any strict
    * page (a redirect, an error page, maintenance), without the record page retry: details are best effort.
    */
   protected fetchPlaylogDetailAtEffect = (
     base: string,
     idx: string,
-  ): Effect.Effect<PlaylogDetail | null, NetImportError | NetRequestError> =>
+  ): Effect.Effect<PlaylogDetail | NoNotes | null, NetImportError | NetRequestError> =>
     this.fetchStrictPageEffect(`${base}?idx=${encodeURIComponent(idx)}`).pipe(
       Effect.flatMap((page) => parseNetResponse(() => parsePlaylogDetailPage(page))),
     )

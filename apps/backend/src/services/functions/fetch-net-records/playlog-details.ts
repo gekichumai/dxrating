@@ -1,5 +1,6 @@
 import { Clock, Effect } from 'effect'
 import type { NetImportError, NetRequestError, RecentPlay } from '../../../lib/functions/client'
+import { NO_NOTES, type NoNotes } from '../../../lib/functions/parsePlaylogDetail'
 import type { PlaylogDetail, RecentRecord } from '../../../lib/functions/record'
 
 // Per-play judgement tables for a NET import (gekichumai/meta#90). The owner's decisions: one playlog detail page per
@@ -7,10 +8,11 @@ import type { PlaylogDetail, RecentRecord } from '../../../lib/functions/record'
 // tables are kept on the device only (nothing here is stored).
 //
 // Details are best effort and never fail an import. A page that fails (an error page, a redirect, a timeout) stops the
-// fetching: the next ones would most likely fail the same way, and each costs a request to SEGA. A page that answers
-// but cannot be read (a KALEIDXSCOPE stage shows no notes) leaves its play without a table and the fetching goes on,
-// unless {@link MAX_UNREADABLE_IN_A_ROW} pages in a row cannot be read (the layout changed: stop asking). The plays
-// without a table are returned as they were. The pages are requested one at a time, inside a time budget, so a slow
+// fetching: the next ones would most likely fail the same way, and each costs a request to SEGA. A play without notes
+// (a KALEIDXSCOPE stage: the table is there, every row blank) has no table to attach, and the fetching goes on. A page
+// that answers but cannot be read leaves its play without a table and the fetching goes on too, unless
+// {@link MAX_UNREADABLE_IN_A_ROW} pages in a row cannot be read (the layout changed: stop asking). The plays without a
+// table are returned as they were. The pages are requested one at a time, inside a time budget, so a slow
 // NET cannot push the whole import past the app's request timeout.
 
 /** The recent page lists 50 plays; never more detail pages than that per import */
@@ -31,7 +33,9 @@ export interface PlaylogDetailsRequest {
 }
 
 export interface PlaylogDetailClient {
-  fetchPlaylogDetailEffect: (idx: string) => Effect.Effect<PlaylogDetail | null, NetImportError | NetRequestError>
+  fetchPlaylogDetailEffect: (
+    idx: string,
+  ) => Effect.Effect<PlaylogDetail | NoNotes | null, NetImportError | NetRequestError>
 }
 
 export interface PlaylogDetailsOutcome {
@@ -44,6 +48,8 @@ export interface PlaylogDetailsOutcome {
   readonly attached: number
   /** Detail pages that answered but had no readable table */
   readonly unreadable: number
+  /** Detail pages read whose table counts no notes (a KALEIDXSCOPE stage): nothing to attach, and not a misread */
+  readonly noNotes: number
   /**
    * Why fetching stopped before the last new play, if it did: a page `failure` (error page, redirect, NET error), a
    * page `timeout`, {@link MAX_UNREADABLE_IN_A_ROW} `unreadable` pages in a row, or the time `budget`
@@ -79,6 +85,7 @@ export const attachPlaylogDetailsEffect = (
     let requested = 0
     let attached = 0
     let unreadable = 0
+    let noNotes = 0
     let unreadableInARow = 0
     let stoppedBy: PlaylogDetailsOutcome['stoppedBy']
     for (const play of wanted) {
@@ -89,7 +96,9 @@ export const attachPlaylogDetailsEffect = (
       }
       requested += 1
       const answer = yield* client.fetchPlaylogDetailEffect(play.idx).pipe(
-        Effect.map((detail) => (detail ? ({ detail } as const) : ('unreadable' as const))),
+        Effect.map((detail) =>
+          detail === NO_NOTES ? ('no-notes' as const) : detail ? ({ detail } as const) : ('unreadable' as const),
+        ),
         Effect.timeoutOrElse({ duration: PLAYLOG_DETAIL_TIMEOUT, orElse: () => Effect.succeed('timeout' as const) }),
         Effect.orElseSucceed(() => 'failure' as const),
       )
@@ -106,7 +115,12 @@ export const attachPlaylogDetailsEffect = (
         }
         continue
       }
+      // a page that reads, with or without notes, says the layout still parses
       unreadableInARow = 0
+      if (answer === 'no-notes') {
+        noNotes += 1
+        continue
+      }
       records[play.index] = { ...play.record, playlogDetail: answer.detail }
       attached += 1
     }
@@ -116,6 +130,7 @@ export const attachPlaylogDetailsEffect = (
       requested,
       attached,
       unreadable,
+      noNotes,
       ...(stoppedBy ? { stoppedBy } : {}),
     } satisfies PlaylogDetailsOutcome
   })

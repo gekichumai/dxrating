@@ -13,8 +13,16 @@ import type { CountOfTotal, JudgementRow, JudgementTable, PlaylogDetail } from '
 // - FAST and LATE are images (fast.png, late.png), each followed by its count in a <div>: no words in the text.
 // - MAX COMBO and MAX SYNC are "641/1126" next to the maxcombo.png / maxsync.png images; a single play's MAX SYNC is
 //   "―".
+// - A play without notes (a KALEIDXSCOPE stage) still has the table with its five labelled rows, all blank: that page
+//   reads as {@link NO_NOTES}, not as a page that could not be read.
+// - An older row shape leaves CRITICAL PERFECT blank on TAP, HOLD, SLIDE and TOUCH and gives it only on BREAK
+//   (TonalidadeHidrica/maimai-scraping's `parse_judge_count_row`): the blank cell reads as 0.
 // Images are matched on their file name only: a page saved by a browser points them at a local folder.
 // Every reader is defensive: a page it cannot read gives `null` (no detail) and never fails the import.
+
+/** A page whose judgement table is there but counts no notes at all (a KALEIDXSCOPE stage): no detail, not a misread */
+export const NO_NOTES = 'no-notes'
+export type NoNotes = typeof NO_NOTES
 
 /**
  * The `idx` the recent page's detail button submits for one record (`<input type="hidden" name="idx" value="…">` in
@@ -54,11 +62,16 @@ const isHeader = (row: NotesDetailRow) =>
 
 const BLANK = /^(?:|-|―)$/
 
-/** One note row's last five cells, or null when they are all blank (a note type the chart does not have) */
-function parseRow(cells: readonly string[]): JudgementRow | null {
+/**
+ * One note row's last five cells, or null when they are all blank (a note type the chart does not have). Unless
+ * `requireCriticalPerfect` (BREAK), a blank CRITICAL PERFECT before four counts reads as 0: the older row shape that
+ * shows CRITICAL PERFECT on BREAK only.
+ */
+function parseRow(cells: readonly string[], requireCriticalPerfect = false): JudgementRow | null {
   const values = cells.slice(-5).map((cell) => cell.replace(/[\s,]/g, ''))
   if (values.every((value) => BLANK.test(value))) return null
-  const numbers = values.map((value) => {
+  const numbers = values.map((value, index) => {
+    if (index === 0 && !requireCriticalPerfect && BLANK.test(value)) return 0
     if (!/^\d{1,5}$/.test(value)) throw new Error(`not a judgement count: ${JSON.stringify(value)}`)
     return Number.parseInt(value, 10)
   })
@@ -71,7 +84,7 @@ function parseRow(cells: readonly string[]): JudgementRow | null {
  * is skipped. Rows are taken by the note type their image names when all five are labelled that way, else in
  * on-screen order (TAP, HOLD, SLIDE, TOUCH, BREAK). Each row ends in five counts (CRITICAL PERFECT, PERFECT, GREAT,
  * GOOD, MISS); a blank row is `null` for TOUCH (STD charts) and all zeros for the others (a chart without BREAK
- * notes). Throws when the rows don't have that shape.
+ * notes). A blank CRITICAL PERFECT is 0 on every row but BREAK. Throws when the rows don't have that shape.
  */
 export function parseNotesDetailRows(rows: readonly NotesDetailRow[]): JudgementTable {
   const noteRows = rows.filter((row) => row.cells.length >= 5 && !isHeader(row))
@@ -96,7 +109,7 @@ export function parseNotesDetailRows(rows: readonly NotesDetailRow[]): Judgement
     hold: parseRow(byKind.hold.cells) ?? ZERO_ROW,
     slide: parseRow(byKind.slide.cells) ?? ZERO_ROW,
     touch: parseRow(byKind.touch.cells),
-    break: parseRow(byKind.break.cells) ?? ZERO_ROW,
+    break: parseRow(byKind.break.cells, true) ?? ZERO_ROW,
   }
 }
 
@@ -165,11 +178,12 @@ export function readNotesDetailRows(table: Element): NotesDetailRow[] {
 }
 
 /**
- * Everything a playlog detail page adds to its recent record, or `null` when the page has no readable judgement
- * table (a login page, an error page, a changed layout, a play without notes). FAST/LATE, MAX COMBO and MAX SYNC are
- * each `null` when missing; the table alone decides whether there is a detail.
+ * Everything a playlog detail page adds to its recent record; {@link NO_NOTES} when the table reads but counts no
+ * notes (a KALEIDXSCOPE stage); `null` when the page has no readable judgement table (a login page, an error page, a
+ * changed layout). FAST/LATE, MAX COMBO and MAX SYNC are each `null` when missing; the table alone decides whether
+ * there is a detail.
  */
-export function parsePlaylogDetailPage(page: Document): PlaylogDetail | null {
+export function parsePlaylogDetailPage(page: Document): PlaylogDetail | NoNotes | null {
   const table = page.querySelector('.playlog_notes_detail')
   if (!table) return null
   let judgements: JudgementTable
@@ -182,7 +196,7 @@ export function parsePlaylogDetailPage(page: Document): PlaylogDetail | null {
     (sum, row) => sum + (row ? rowTotal(row) : 0),
     0,
   )
-  if (total === 0) return null
+  if (total === 0) return NO_NOTES
   return {
     judgements,
     ...parseFastLate(page),
