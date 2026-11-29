@@ -10,7 +10,7 @@ import {
   type NetAssetIndex,
 } from './asset-index'
 import { comparePictures, fingerprint, isSamePicture } from './fingerprint'
-import { matchNetImage } from './match'
+import { compareNetImage, matchNetImage, type HostedAssetMiss } from './match'
 
 /** Synthetic hosted assets: icons 1-6 (5 and 6 differ only by a 6 px badge), plates 1-3 */
 const hosted = async () => {
@@ -79,6 +79,39 @@ describe('NET asset matching', () => {
     expect(await Effect.runPromise(matchNetImage(index, 'icon', await syntheticIcon(40), load))).toBe(undefined)
     const unreadable = () => Effect.sync((): Uint8Array | undefined => undefined)
     expect(await Effect.runPromise(matchNetImage(index, 'icon', await syntheticIcon(3), unreadable))).toBe(undefined)
+  })
+
+  it('tells "nothing close", "compared and none the same" and "could not read a candidate" apart', async () => {
+    const { index, load } = await hosted()
+    const compare = (
+      net: Uint8Array,
+      loader: (path: string) => Effect.Effect<Uint8Array | HostedAssetMiss | undefined>,
+    ) => Effect.runPromise(compareNetImage(index, 'icon', net, loader))
+    // a picture we do not host and that nothing in the index is close to (an icon newer than the export)
+    expect(await compare(await syntheticIcon(40), load)).toEqual({ kind: 'no-candidate' })
+    const net = await asServedByNet(await syntheticIcon(3))
+    // close assets, read and compared, none the same picture
+    const other = () => Effect.promise(async () => new Uint8Array(await syntheticIcon(4)))
+    expect(await compare(net, other)).toMatchObject({ kind: 'no-match' })
+    // a close asset that could not be read: the answer is not final
+    expect(await compare(net, () => Effect.sync((): Uint8Array | undefined => undefined))).toEqual({
+      kind: 'incomplete',
+      reason: 'unreadable',
+      compared: 0,
+    })
+    expect(await compare(net, () => Effect.succeed('timeout' as const))).toEqual({
+      kind: 'incomplete',
+      reason: 'timeout',
+      compared: 0,
+    })
+    expect(await compare(net, () => Effect.succeed(new TextEncoder().encode('<html>')))).toMatchObject({
+      kind: 'incomplete',
+      reason: 'unreadable',
+    })
+    expect(await compare(net, load)).toMatchObject({
+      kind: 'matched',
+      match: { path: 'assetbundle/icon/ui_icon_000003.png' },
+    })
   })
 
   it('fails on bytes that are not an image', async () => {
