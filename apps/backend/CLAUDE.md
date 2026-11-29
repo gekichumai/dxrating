@@ -50,11 +50,18 @@ and verifying a signed-in account's address with the browser's token (see "Email
 
 `POST /api/v1/io/import/maimai-net` (the app's on-device NET import) also reads each new play's playlog detail page
 when the body has `playlogDetails: { after? }` (gekichumai/meta#90): plays after `after`, at most 50, one page at a
-time inside a 40 s budget, stopping at the first page that fails (`src/services/functions/fetch-net-records/playlog-details.ts`,
-parser `src/lib/functions/parsePlaylogDetail.ts`). Each such record gets an optional `playlogDetail` (judgement table,
-FAST/LATE, MAX COMBO, MAX SYNC); nothing is stored. Without the field the route behaves as before. The parser is
-written against synthetic pages (`src/lib/functions/__synthetic__/`); `src/lib/functions/__fixtures__/` holds recorded
-pages only.
+time inside a 40 s budget, stopping at the first page that fails or times out, and after 3 pages in a row it cannot
+read (one unreadable page only leaves its play without a table). A play without notes (a KALEIDXSCOPE stage: the table
+is there, every row blank) reads as `no-notes`: no table, and it never counts toward that stop
+(`src/services/functions/fetch-net-records/playlog-details.ts`, parser `src/lib/functions/parsePlaylogDetail.ts`).
+Each such record gets an optional `playlogDetail` (judgement table, FAST/LATE, MAX COMBO, MAX SYNC); nothing is stored.
+Without the field the route behaves as before. The parsers are tested on pages with the real markup
+(`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's header row is five image cells,
+the rows are labelled by images, FAST and LATE are images followed by numbers); each page's header comment names the
+open-source project it comes from and what was changed. Recorded error pages stay directly in
+`src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
+`net_fetch.playlog_detail_pages` metrics (pages attached, unreadable, no notes, not attached; why the fetching
+stopped). A rise in `unreadable` means the parser no longer reads NET's page.
 
 The route's maimai NET failures are typed (#706, gekichumai/dxrating-ios#242,
 `src/services/functions/fetch-net-records/orpc-errors.ts`, declared with `.errors` on the contract): maintenance is 503

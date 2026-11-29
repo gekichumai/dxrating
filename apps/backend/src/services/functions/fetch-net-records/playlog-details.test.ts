@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { NetImportError } from '../../../lib/functions/client'
 import type { RecentPlay } from '../../../lib/functions/client'
 import type { PlaylogDetail, RecentRecord } from '../../../lib/functions/record'
+import { NO_NOTES, type NoNotes } from '../../../lib/functions/parsePlaylogDetail'
 import { attachPlaylogDetailsEffect, isNewPlay, MAX_PLAYLOG_DETAILS, type PlaylogDetailClient } from './playlog-details'
 
-// meta#90: one detail page per new play, best effort. Synthetic plays only.
+// meta#90: one detail page per new play, best effort. Made-up plays only (the page parser has its own tests).
 const detail = (miss: number): PlaylogDetail => ({
   judgements: {
     tap: { criticalPerfect: 100 - miss, perfect: 0, great: 0, good: 0, miss },
@@ -31,7 +32,7 @@ const stamp = (minute: number) => `2026-11-20T12:${String(minute).padStart(2, '0
 const play = (minute: number, idx: string | null = `idx-${minute}`): RecentPlay =>
   idx ? { record: record(minute), playlogIdx: idx } : { record: record(minute) }
 
-const stubClient = (answer: (idx: string) => Effect.Effect<PlaylogDetail | null, NetImportError>) => {
+const stubClient = (answer: (idx: string) => Effect.Effect<PlaylogDetail | NoNotes | null, NetImportError>) => {
   const requested: string[] = []
   const client: PlaylogDetailClient = {
     fetchPlaylogDetailEffect: (idx) => {
@@ -86,20 +87,55 @@ describe('attaching playlog details', () => {
     expect(outcome.records[1]).toBe(plays[1]!.record)
   })
 
-  it('stops at the first page that fails or cannot be read, and keeps what it has', async () => {
+  it('stops at the first page that fails, and keeps what it has', async () => {
     const failing = stubClient((idx) =>
       idx === 'idx-44' ? Effect.fail(new NetImportError('UNKNOWN_ERROR')) : Effect.succeed(detail(0)),
     )
     const failed = await run(attachPlaylogDetailsEffect(failing.client, [play(45), play(44), play(43)], {}))
     expect(failing.requested).toEqual(['idx-45', 'idx-44'])
-    expect(failed.stoppedBy).toBe('failure')
+    expect(failed).toMatchObject({ stoppedBy: 'failure', wanted: 3, requested: 2, attached: 1, unreadable: 0 })
     expect(failed.records.map((r) => Boolean(r.playlogDetail))).toEqual([true, false, false])
+  })
 
-    const unreadable = stubClient(() => Effect.succeed(null))
-    const empty = await run(attachPlaylogDetailsEffect(unreadable.client, [play(45), play(44)], {}))
-    expect(unreadable.requested).toEqual(['idx-45'])
-    expect(empty.stoppedBy).toBe('failure')
-    expect(empty.attached).toBe(0)
+  it('goes past a page it cannot read, and stops after three in a row', async () => {
+    // one odd page among ordinary plays: only that play goes without a table
+    const one = stubClient((idx) => Effect.succeed(idx === 'idx-44' ? null : detail(0)))
+    const skipped = await run(attachPlaylogDetailsEffect(one.client, [play(45), play(44), play(43)], {}))
+    expect(one.requested).toEqual(['idx-45', 'idx-44', 'idx-43'])
+    expect(skipped).toMatchObject({ wanted: 3, requested: 3, attached: 2, unreadable: 1, noNotes: 0 })
+    expect(skipped.stoppedBy).toBeUndefined()
+    expect(skipped.records.map((r) => Boolean(r.playlogDetail))).toEqual([true, false, true])
+
+    // a layout the parser no longer reads: stop asking SEGA after three pages
+    const none = stubClient(() => Effect.succeed(null))
+    const empty = await run(
+      attachPlaylogDetailsEffect(none.client, [play(45), play(44), play(43), play(42), play(41)], {}),
+    )
+    expect(none.requested).toEqual(['idx-45', 'idx-44', 'idx-43'])
+    expect(empty).toMatchObject({ stoppedBy: 'unreadable', wanted: 5, requested: 3, attached: 0, unreadable: 3 })
+  })
+
+  it('goes past plays without notes however many there are, and counts them apart from unreadable pages', async () => {
+    // four KALEIDXSCOPE stages in a row, then an ordinary play: not a layout change, so nothing stops
+    const { client, requested } = stubClient((idx) => Effect.succeed(idx === 'idx-41' ? detail(0) : NO_NOTES))
+    const plays = [45, 44, 43, 42, 41].map((minute) => play(minute))
+    const outcome = await run(attachPlaylogDetailsEffect(client, plays, {}))
+    expect(requested).toEqual(['idx-45', 'idx-44', 'idx-43', 'idx-42', 'idx-41'])
+    expect(outcome).toMatchObject({ wanted: 5, requested: 5, attached: 1, unreadable: 0, noNotes: 4 })
+    expect(outcome.stoppedBy).toBeUndefined()
+    expect(outcome.records.map((r) => Boolean(r.playlogDetail))).toEqual([false, false, false, false, true])
+
+    // a play without notes reads fine, so it breaks a run of unreadable pages
+    const mixed = stubClient((idx) => Effect.succeed(idx === 'idx-43' ? NO_NOTES : null))
+    const broken = await run(
+      attachPlaylogDetailsEffect(
+        mixed.client,
+        [45, 44, 43, 42, 41, 40].map((minute) => play(minute)),
+        {},
+      ),
+    )
+    expect(mixed.requested).toEqual(['idx-45', 'idx-44', 'idx-43', 'idx-42', 'idx-41', 'idx-40'])
+    expect(broken).toMatchObject({ stoppedBy: 'unreadable', unreadable: 5, noNotes: 1 })
   })
 
   it('requests at most 50 pages', async () => {
@@ -136,6 +172,6 @@ describe('attaching playlog details', () => {
       }),
     )
     expect(requested).toEqual(['idx-45'])
-    expect(outcome.stoppedBy).toBe('failure')
+    expect(outcome.stoppedBy).toBe('timeout')
   })
 })
