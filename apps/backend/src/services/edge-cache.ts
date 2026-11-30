@@ -16,6 +16,7 @@ export const EDGE_CACHE_TAGS = [
   'tags',
   'aliases',
   'announcements',
+  'app-update',
   'og-image',
 ] as const
 

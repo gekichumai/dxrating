@@ -1054,3 +1054,31 @@ export const netAssetVocabulary = pgTable(
     ),
   ],
 )
+/**
+ * The app update policy of each platform (gekichumai/dxrating-ios#244), served by GET /api/v1/app-update/{platform}.
+ * One row per platform; no row means nothing announced and nothing forced. The operator CLI (`src/app-update-set.ts`)
+ * is the only writer and validates a whole policy before it writes. Values are checked again on every read, so a row
+ * edited by hand that breaks a rule is served as the safe default (and reported), never as a 500 or a forced update.
+ * Text columns map language tags to text, like `announcements`, so a new language needs no migration.
+ */
+export const appUpdatePolicies = pgTable(
+  'app_update_policies',
+  {
+    platform: text('platform').primaryKey(),
+    latest_version: text('latest_version'),
+    minimum_version: text('minimum_version'),
+    store_url: text('store_url'),
+    summary: jsonb('summary')
+      .$type<Record<string, string>>()
+      .default(sql`'{}'::jsonb`)
+      .notNull(),
+    changelog_markdown: jsonb('changelog_markdown')
+      .$type<Record<string, string>>()
+      .default(sql`'{}'::jsonb`)
+      .notNull(),
+    /** Who ran the CLI (`--by`, else the shell user), for the record */
+    updated_by: text('updated_by').notNull(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [check('app_update_policies_platform_check', sql`${table.platform} ~ '^[a-z][a-z0-9_-]{0,31}$'`)],
+)

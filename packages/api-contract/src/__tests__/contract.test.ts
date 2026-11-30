@@ -11,6 +11,7 @@ describe('publicAppContract', () => {
   it('exposes browser-callable routes without backend-only routes', () => {
     expect(Object.keys(publicAppContract)).toEqual([
       'announcements',
+      'appUpdate',
       'tags',
       'comments',
       'aliases',
