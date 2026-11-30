@@ -12,6 +12,7 @@ import { log } from 'evlog'
 import type { Database } from '../../db/index'
 import { reportFailure, Sentry } from '../../lib/functions/sentry'
 import { CloudSaveBadRequest, CloudSaveBusy, CloudSaveNotFound } from './errors'
+import type { PlayerProfileOutput } from '../net-assets/player-profile'
 import { importCatalog } from './import-catalog'
 import {
   canonicalSha256,
@@ -68,6 +69,11 @@ export interface UpstreamFetch {
   normalize: (catalog: SongCatalog) => RatingImportResult
   sourceAccountId: string | null
   sourceAccountKind: SourceAccountKind | null
+  /**
+   * The player as the upstream shows them (maimai NET only, meta#88), answered with the job and never stored
+   * (gekichumai/dxrating-ios#245)
+   */
+  playerProfile?: PlayerProfileOutput
 }
 
 export interface ServerImportStart {
@@ -164,6 +170,8 @@ export interface ServerImportOutcome {
   revision: number
   /** Set when the job failed */
   errorCode: ServerImportErrorCode | null
+  /** What the fetch read of the player, when the job succeeded and it read something; never stored */
+  playerProfile?: PlayerProfileOutput
 }
 
 const failureCodeOf = (error: unknown): ServerImportErrorCode => {
@@ -249,7 +257,7 @@ export const runServerImport = <R>(
       skippedMasked: skipped.skippedMasked,
       rejected: skipped.rejected,
     }
-    return yield* completeImportJob(database, {
+    const completed = yield* completeImportJob(database, {
       userId: started.userId,
       saveId: job.save_id,
       jobId: job.id,
@@ -257,6 +265,7 @@ export const runServerImport = <R>(
       extraCounts,
       rejections,
     })
+    return fetched.playerProfile ? { ...completed, playerProfile: fetched.playerProfile } : completed
   })
 
   const fail = (code: ServerImportErrorCode) =>

@@ -388,6 +388,11 @@ real account first, so `nameplateUrl` is never sent today.
   (`cached`, `matched`, `no-candidate`, `no-match`, `claimed-elsewhere`, `timeout`, `error`;
   `src/services/functions/fetch-net-records/telemetry.ts`). A database error while resolving is reported to Sentry at
   warning level and the import goes on. None of it carries a name, a title or a NET file name.
+- The server-side NET import job (`POST /api/v1/saves/{id}/imports/maimai-net`, `fetchNetImport` in
+  `src/services/cloud-save/upstream-imports.ts`) reads the profile the same way after the records (same bounds, never
+  failing the job) and answers it as `playerProfile` in its SSE `done` event (`NetImportDoneEventSchema`). It is not
+  stored: a replayed idempotency key and `GET /imports/{id}` answer the job without it, and it is not part of the
+  payload hash.
 
 ## App update policy (gekichumai/dxrating-ios#244)
 
