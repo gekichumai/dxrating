@@ -2,6 +2,7 @@ import { oc as contractBuilder } from '@orpc/contract'
 import { openapi } from '@orpc/openapi'
 import { z } from 'zod'
 import { announcementsContract } from './announcements.ts'
+import { appUpdateContract } from './app-update.ts'
 import { credentials } from './credentials.ts'
 import { SUPPORTED_LOCALES } from './locales.ts'
 
@@ -266,6 +267,7 @@ export const ArcadeVenueDetailInputSchema = z.object({
 
 export const publicContractRoutes = {
   announcements: announcementsContract,
+  appUpdate: appUpdateContract,
   tags: {
     list: oc
       .meta(

@@ -1,3 +1,4 @@
+import { APP_UPDATE_PLATFORMS, appUpdatePath } from './app-update.ts'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from './private/cloud-save.ts'
 
 /**
@@ -61,7 +62,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
     credentials: true,
   },
   /**
-   * Reads of the tag, alias and announcement lists, which the edge shares between every caller. The edge ignores
+   * Reads of the tag, alias and announcement lists and the app update policies, which the edge shares between every caller. The edge ignores
    * `Vary: Origin`, so a cached copy must not carry one caller's reflected origin: they answer `*` without credentials.
    * Writes on the same paths (POST /aliases) are `api`.
    */
@@ -102,7 +103,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
 /** The paths of every group but `api`, which answers the rest. `publicList` answers only their GET and HEAD. */
 export const CORS_GROUP_PATHS = {
   catalog: [ARCADE_VENUES_PATH, DXDATA_PATH, DXDATA_V2_PATH, DXDATA_V2_COMMUNITY_PATH],
-  publicList: ['/api/v1/tags', '/api/v1/aliases', '/api/v1/announcements'],
+  publicList: ['/api/v1/tags', '/api/v1/aliases', '/api/v1/announcements', ...APP_UPDATE_PLATFORMS.map(appUpdatePath)],
   mcp: [MCP_PATH, MCP_SERVER_CARD_PATH],
 } satisfies Partial<Record<CorsGroup, string[]>>
 

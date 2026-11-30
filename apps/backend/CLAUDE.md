@@ -389,6 +389,56 @@ real account first, so `nameplateUrl` is never sent today.
   `src/services/functions/fetch-net-records/telemetry.ts`). A database error while resolving is reported to Sentry at
   warning level and the import goes on. None of it carries a name, a title or a NET file name.
 
+## App update policy (gekichumai/dxrating-ios#244)
+
+`GET /api/v1/app-update/{platform}` (`ios` today) tells DXRating's own apps about updates: `latestVersion` (an older
+app may offer the update with a gentle banner), `minimumVersion` (an older app must update before it can be used),
+the `storeUrl`, and for the latest version a one-line `summary` and a detailed `changelogMarkdown`, each a map by
+language tag with the shared `locales` table (the viewer's tag, its fallbacks, then `en`), as announcements do. The
+app compares its own version, so the answer is the same for every caller: it is in the `publicList` CORS group and
+cached at the edge for a minute under the Cache-Tag `app-update`. Contract: `packages/api-contract/src/app-update.ts`;
+read: `src/services/app-update.ts`; table: `app_update_policies` (one row per platform).
+
+- No row: nothing announced, nothing forced. That is the production default; leave it until a release needs it.
+- Every read checks the row again (versions are `major.minor.patch`, a minimum needs a latest and is never above it,
+  the store URL is https, text is text). A row that breaks a rule is served as the safe default and reported to
+  Sentry, never as a 500 or a forced update.
+- A forced update locks every older app out until it is updated, and App Review expects apps to keep working: use it
+  only for an emergency (a crash in a core flow, an urgent content fix), and switch it off as soon as the fix is out.
+  The app also ignores it unless a newer version is announced, and forgets a forced answer after an hour.
+- Only the operator CLI (`src/app-update-set.ts`, logic in `src/lib/app-update-cli.ts`) writes the table. It
+  validates the whole policy, prints what apps will read, then purges the edge copy (with `CLOUDFLARE_ZONE_ID` and
+  `CLOUDFLARE_CACHE_PURGE_TOKEN`; without them the edge refreshes within a few minutes). `--dry-run` writes nothing;
+  `--by <name>` records who ran it.
+
+Runbook. In production, open a terminal in the backend container (Coolify) and run `node dist/app-update-set.js`;
+locally, `pnpm --filter @gekichumai/backend app-update`. Announce a version only once it is live in the App Store.
+
+```bash
+# 1. Announce an optional update (the app shows a gentle banner, at most once per version)
+node dist/app-update-set.js ios announce 0.6.0 --summary "en=Faster imports" --summary "ja=インポートが速くなりました"
+
+# 2. Force an update below version X (emergency only)
+node dist/app-update-set.js ios announce 0.6.1 --force-below 0.6.1   # X is not announced yet: announce and force
+node dist/app-update-set.js ios force 0.6.1                         # X is already announced
+
+# 3. Switch it off
+node dist/app-update-set.js ios unforce   # stop forcing, keep the optional update
+node dist/app-update-set.js ios off       # nothing announced, nothing forced
+
+# Check what apps read
+node dist/app-update-set.js ios show
+curl -s https://miruku.dxrating.net/api/v1/app-update/ios
+```
+
+Forcing stays on until `unforce` or `off`: a later `announce` keeps the stored minimum (after `force 0.6.1`, a routine
+`announce 0.7.0` still forces every app below 0.6.1). Every write that leaves a minimum in place prints `STILL FORCING`
+(or `FORCED UPDATE` when it sets a new one); run `unforce` once the fixed version has been out for a while.
+
+The iOS app checks at launch and when it returns to the foreground, at most every 3 hours after a successful check
+(a failed one is retried after 5 minutes); while it shows the forced screen it checks on every return. So a change reaches each app at its next launch, or its next return after that
+interval, and switching forcing off frees a forced app the next time it is opened.
+
 ## Deployment
 
 Deployed on Coolify with Docker Compose (`docker-compose.prod.yml`):

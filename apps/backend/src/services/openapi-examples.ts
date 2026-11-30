@@ -182,6 +182,25 @@ export const publicApiOperationExamples = {
       ],
     },
   },
+  'appUpdate.get': {
+    parameters: { platform: 'ios' },
+    response: {
+      platform: 'ios',
+      latestVersion: '0.6.0',
+      minimumVersion: null,
+      storeUrl: 'https://apps.apple.com/app/id6797069834',
+      summary: {
+        en: 'Faster imports and a new play history.',
+        ja: 'インポートが速くなり、プレー履歴が新しくなりました。',
+      },
+      changelogMarkdown: { en: '## 0.6.0\n\n- Faster imports\n- A new play history' },
+      locales: {
+        supported: ['en', 'ja', 'zh-Hant'],
+        fallbacks: { 'zh-Hant': ['zh-Hans'] },
+      },
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    },
+  },
   'aliases.list': {
     parameters: { idScheme: 'public' },
     response: [
