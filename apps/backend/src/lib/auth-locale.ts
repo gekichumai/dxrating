@@ -55,3 +55,8 @@ export const detectAuthLocale = (headers: Headers | undefined): SupportedLocale 
   const fromCookie = parseCookie(headers.get('cookie') ?? '')[LOCALE_COOKIE_NAME]
   return isSupportedLocale(fromCookie) ? fromCookie : null
 }
+/**
+ * The language of any other localized API message, negotiated the same way: the NET import's failures
+ * (gekichumai/dxrating-ios#242), whose message old iOS versions show as it is.
+ */
+export const detectRequestLocale = detectAuthLocale

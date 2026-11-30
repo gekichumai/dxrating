@@ -4,6 +4,8 @@ type OperationExamples = {
   parameters?: Readonly<Record<string, unknown>>
   request?: unknown
   response: unknown
+  /** One example body per documented error status (the contract's `.errors`) */
+  errors?: Readonly<Record<string, unknown>>
 }
 
 const songId = 'dsng_d9dbdcaw9v'
@@ -296,6 +298,38 @@ export const publicApiOperationExamples = {
       ],
       musicRecords: [achievementRecord],
     },
+    // gekichumai/dxrating-ios#242: maimai NET's failures, each with its reason; the message follows Accept-Language
+    errors: {
+      '400': {
+        defined: true,
+        code: 'BAD_REQUEST',
+        status: 400,
+        message: 'maimai NET did not accept the SEGA ID or password. Check them and try again.',
+        data: { code: 'INVALID_CREDENTIALS' },
+      },
+      '422': {
+        defined: true,
+        code: 'UNPROCESSABLE_CONTENT',
+        status: 422,
+        message: 'Signed in to maimai NET, but found no Aime card to use. Check the Aime registered on maimai NET.',
+        data: { code: 'AIME_CARD_UNAVAILABLE' },
+      },
+      '502': {
+        defined: true,
+        code: 'BAD_GATEWAY',
+        status: 502,
+        message:
+          'maimai NET could not be read. Try again later. The scores you already imported are safe. (ERROR CODE 200004)',
+        data: { code: 'UNKNOWN_ERROR', netErrorCode: '200004' },
+      },
+      '503': {
+        defined: true,
+        code: 'SERVICE_UNAVAILABLE',
+        status: 503,
+        message: 'maimai NET is under maintenance until 7:00 (Japan time). Try again after that.',
+        data: { code: 'NET_MAINTENANCE', retryAfter: '2026-11-29T22:00:00.000Z', retryAfterSeconds: 5640 },
+      },
+    },
   },
 } satisfies Record<string, OperationExamples>
 
@@ -357,6 +391,17 @@ export const addPublicApiExamplesToOpenApi = (document: OpenAPI.OpenAPIObject): 
 
       let documentedResponse = false
       for (const status of Object.keys(operation.responses ?? {})) {
+        if (/^[45]\d\d$/.test(status)) {
+          const errorOrReference = operation.responses?.[status as `${number}`]
+          if (!errorOrReference || isReference(errorOrReference)) continue
+          const errorMedia = getJsonContent(errorOrReference.content)
+          if (!errorMedia) continue
+          const errorExample = examples.errors?.[status]
+          if (errorExample === undefined)
+            throw new Error(`Public OpenAPI error ${operationId} ${status} has no example`)
+          addMediaExample(errorMedia, `${operation.summary ?? operationId} error ${status}`, errorExample)
+          continue
+        }
         if (!/^2\d\d$/.test(status)) continue
         const responseOrReference = operation.responses?.[status as `${number}`]
         if (!responseOrReference || isReference(responseOrReference)) continue
