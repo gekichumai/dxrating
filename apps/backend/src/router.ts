@@ -433,10 +433,12 @@ import {
   recordPlayerProfile,
   recordPlaylogDetails,
 } from './services/functions/fetch-net-records/telemetry'
+import { detectRequestLocale } from './lib/auth-locale'
 import { playerProfileWithReportEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
+import { getAppUpdatePolicy } from './services/app-update'
 
 const TrendingSeriesSchema = Schema.Struct({
   breakdown_value: Schema.optional(Schema.Unknown),
@@ -896,7 +898,7 @@ const songOgImageHandler = {
 
 const maimaiHandler = {
   fetchRecords: os.maimai.fetchRecords.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
       const { id, password, region, playlogDetails } = input
       const startedAt = yield* Clock.currentTimeMillis
       // Filtered from telemetry while the request runs, whatever the body's framing (design §7.2)
@@ -931,8 +933,23 @@ const maimaiHandler = {
             }),
           ).pipe(
             Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error))),
-            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise
-            Effect.mapError(netImportOrpcError),
+            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502
+            // otherwise, with a sentence in the request's language (gekichumai/dxrating-ios#242)
+            Effect.catch((error) =>
+              Effect.gen(function* () {
+                const now = new Date(yield* Clock.currentTimeMillis)
+                const answer = netImportOrpcError(error, {
+                  region,
+                  now,
+                  locale: detectRequestLocale(context.reqHeaders),
+                })
+                const retryAfterSeconds = answer instanceof ORPCError ? answer.data?.retryAfterSeconds : undefined
+                if (retryAfterSeconds !== undefined) {
+                  context.resHeaders?.set('Retry-After', String(retryAfterSeconds))
+                }
+                return yield* Effect.fail(answer)
+              }),
+            ),
           ),
         (release) => Effect.sync(release),
       )
@@ -1069,6 +1086,14 @@ const announcementsHandler = {
   ),
 }
 
+const appUpdateHandler = {
+  get: os.appUpdate.get.handler(
+    handlerGen(function* ({ input }) {
+      return yield* getAppUpdatePolicy(input.platform)
+    }),
+  ),
+}
+
 const featuresHandler = {
   get: os.features.get.use(requireSession).handler(
     handlerGen(function* ({ context }) {
@@ -1161,6 +1186,7 @@ const sessionsHandler = {
 
 export const appRouter = os.router({
   announcements: announcementsHandler,
+  appUpdate: appUpdateHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,

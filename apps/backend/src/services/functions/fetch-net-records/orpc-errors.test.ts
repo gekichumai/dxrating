@@ -21,8 +21,9 @@ describe('what POST /io/import/maimai-net answers when maimai NET fails', () => 
     const mapped = answer(net)
     expect(mapped.code).toBe('SERVICE_UNAVAILABLE')
     expect(statusOf(mapped)).toBe(503)
-    expect(mapped.message).toBe('maimai NET or the SEGA ID login is under maintenance.')
-    expect(mapped.data).toEqual({ code: 'NET_MAINTENANCE' })
+    // outside the daily window (the default context's region and time may be inside it, so only the start is fixed)
+    expect(mapped.message).toMatch(/^maimai NET is under maintenance/)
+    expect(mapped.data).toMatchObject({ code: 'NET_MAINTENANCE' })
     expect(mapped.cause).toBe(net)
     expect(classifyFailure(mapped)).toEqual({ report: false })
   })
@@ -48,7 +49,10 @@ describe('what POST /io/import/maimai-net answers when maimai NET fails', () => 
       }),
     )
     expect(statusOf(mapped)).toBe(502)
-    expect(mapped.message).toBe('maimai NET showed its error page (ERROR CODE 200004).')
+    // a fixed sentence (gekichumai/dxrating-ios#242), with SEGA's error code for support
+    expect(mapped.message).toBe(
+      'maimai NET could not be read. Try again later. The scores you already imported are safe. (ERROR CODE 200004)',
+    )
     expect(mapped.data).toEqual({ code: 'UNKNOWN_ERROR', netErrorCode: '200004' })
     expect(classifyFailure(mapped)).toEqual({
       report: true,
@@ -64,7 +68,10 @@ describe('what POST /io/import/maimai-net answers when maimai NET fails', () => 
       }),
     )
     expect(statusOf(mapped)).toBe(502)
-    expect(mapped.message).toBe('Could not reach maimai NET. Try again later.')
+    expect(mapped.message).toBe(
+      'maimai NET could not be read. Try again later. The scores you already imported are safe.',
+    )
+    expect(mapped.message).not.toContain('ECONNREFUSED')
     expect(mapped.data).toEqual({ code: 'NET_UNREACHABLE' })
   })
 
