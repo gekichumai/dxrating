@@ -1,0 +1,21 @@
+diff --git a/apps/web/src/components/song/SongSheetContent.tsx b/apps/web/src/components/song/SongSheetContent.tsx
+index 660bf4ff..9760dc8c 100644
+--- a/apps/web/src/components/song/SongSheetContent.tsx
++++ b/apps/web/src/components/song/SongSheetContent.tsx
+@@ -311,8 +311,14 @@ const UtageKindBadge: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
+ // Its own component, so the clock that keeps "N days ago" current re-renders only this line
+ const SheetReleaseDate: FC<{ releaseDate: string }> = ({ releaseDate }) => {
+   const locale = useLocale()
+-  const now = useMinuteNow()
+-  const parts = useMemo(() => formatSheetReleaseDateParts(releaseDate, locale, now), [releaseDate, locale, now])
++  const date = new Date(releaseDate)
++  const parts = {
++    absoluteDate: date.toLocaleString(locale, { dateStyle: 'medium' }),
++    relativeDate: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
++      Math.floor((date.getTime() - Date.now()) / (1000 * 60 * 60 * 24)),
++      'day',
++    ),
++  }
+ 
+   return <p className="m-0 text-sm text-fg-2">{m.sheet_releaseDate(parts, { locale })}</p>
+ }

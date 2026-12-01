@@ -1,4 +1,5 @@
 import type { DifficultyEnum, Sheet, Song, TypeEnum } from '@gekichumai/dxdata'
+import type { ScoreValidationRule } from './score-validation'
 
 export type Region = 'jp' | 'intl' | 'cn' | '_generic'
 
@@ -69,27 +70,52 @@ export type Best50Bucket = 'b15' | 'b35'
 export type ComboFlag = 'fc' | 'fcp' | 'ap' | 'app' | null
 export type SyncFlag = 'fs' | 'fsp' | 'fsd' | 'fsdp' | 'sync' | null
 
-export interface RatingEntry {
+export interface PlaySource {
+  provider: ImportProvider
+  providerId?: string | number
+  providerSongName?: string
+  best50Bucket?: Best50Bucket
+}
+
+/** One play as the web stores it (the local save, rating files, the cloud save's calculator view) */
+export interface StoredPlay {
   /** Public sheet ID (`dsht_…`) */
   sheetId: string
-  identity: SheetIdentity
+  identity?: SheetIdentity
   achievementRate: number
   comboFlag?: ComboFlag
   syncFlag?: SyncFlag
   /** The DX score of the play, when the source reports one */
   dxScore?: number
-  source?: {
-    provider: ImportProvider
-    providerId?: string | number
-    providerSongName?: string
-    best50Bucket?: Best50Bucket
-  }
+  source?: PlaySource
+  providerConfig?: { divingFish?: { ratingEligibility: Best50Bucket | null } }
 }
+
+export type RatingEntryFields = Omit<StoredPlay, 'identity' | 'providerConfig'> & { identity: SheetIdentity }
+
+declare const useToRatingEntries: unique symbol
+
+/** One play as `calculateBest50` reads it, from `toRatingEntries` or an import normalizer */
+export type RatingEntry = RatingEntryFields & { readonly [useToRatingEntries]: true }
 
 export interface ImportWarning {
   provider: ImportProvider
-  /** `masked-score`: the provider hid the row's real values (a privacy setting of the player) */
-  code: 'sheet-not-found' | 'invalid-difficulty' | 'invalid-type' | 'invalid-achievement' | 'masked-score'
+  /**
+   * `masked-score`: the provider hid the row's real values (a privacy setting of the player).
+   * `impossible-score`: the row breaks a hard consistency rule (`rules`, see `score-validation.ts`); it is rejected,
+   * never clamped.
+   */
+  code:
+    | 'sheet-not-found'
+    | 'invalid-difficulty'
+    | 'invalid-type'
+    | 'invalid-achievement'
+    | 'masked-score'
+    | 'impossible-score'
   message: string
   row: unknown
+  /** The chart the row resolved to, when it did (`impossible-score`) */
+  sheetId?: string
+  /** The broken rules of an `impossible-score` row, in rule order */
+  rules?: ScoreValidationRule[]
 }

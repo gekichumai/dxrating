@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  maimai DX NET (日本, maimaidx.jp), /maimai-mobile/record/playlogDetail/: a DX MASTER play with TOUCH notes, played
+  with another player (MAX SYNC has a value, a matching rank icon is shown).
+  Structure and numbers copied from a real page published in github.com/landcelita/maimai
+  (src/scraping/playlog_detail.html). That copy was saved by a browser ("Save Page As"), so its images point at
+  ./playlog_detail_files/ instead of the NET host and the table has the <tbody> the browser adds; both are kept, so
+  the parser must key on image file names, not on the host. Trimmed to the play and its detail block; removed: the
+  header, the menus, the tour members, the arcade name, the matching players and the footer. Nothing identifies a
+  player.
+-->
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>maimai DX NET－Record－</title>
+  </head>
+  <body>
+    <div class="wrapper main_wrapper t_c">
+      <img src="./playlog_detail_files/title_playlog.png" class="title m_10" />
+
+      <div class="p_10 t_l f_0 v_b">
+        <div class="playlog_top_container p_r">
+          <img src="./playlog_detail_files/diff_master.png" class="playlog_diff v_b" />
+          <div class="sub_title t_c f_r f_11">
+            <span class="red f_b v_b">TRACK 04</span>　<span class="v_b">2023/01/14 23:10</span>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+        <div class="playlog_master_container">
+          <div class="basic_block m_5 p_5 p_l_10 f_13 break">
+            <img src="./playlog_detail_files/clear.png" class="w_80 f_r" />Desperado Waltz
+          </div>
+          <div class="p_r f_0">
+            <img loading="lazy" src="./playlog_detail_files/9cf73e43ce65b3a9.png" class="music_img m_5 m_r_0 f_l" />
+            <img src="./playlog_detail_files/music_dx.png" class="playlog_music_kind_icon" />
+            <div class="playlog_result_block m_t_5 f_l">
+              <div class="playlog_achievement_label_block">
+                <img src="./playlog_detail_files/achievement.png" />
+              </div>
+              <img src="./playlog_detail_files/newrecord.png" class="playlog_achievement_newrecord" />
+              <div class="playlog_achievement_txt t_r">99<span class="f_20">.8346%</span></div>
+              <img src="./playlog_detail_files/ssplus.png" class="playlog_scorerank" />
+              <img src="./playlog_detail_files/line_02.png" class="playlog_scoreline f_r" />
+              <div class="playlog_result_innerblock basic_block p_5 f_13">
+                <div class="playlog_score_block playlog_score_block_star f_0">
+                  <img src="./playlog_detail_files/deluxscore.png" class="w_80" />
+                  <img src="./playlog_detail_files/newrecord.png" class="playlog_deluxscore_newrecord" />
+                  <div class="white p_r_5 f_15 f_r">2,852 / 3,306</div>
+                  <img src="./playlog_detail_files/dxstar_1.png" class="playlog_deluxscore_star" />
+                </div>
+                <img src="./playlog_detail_files/fc_dummy.png" class="h_35 m_5 f_l" />
+                <img src="./playlog_detail_files/fs_dummy.png" class="h_35 m_5 f_l" />
+                <img src="./playlog_detail_files/2nd.png" class="playlog_matching_icon f_r" />
+                <div class="clearfix"></div>
+              </div>
+              <div class="clearfix"></div>
+            </div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+      </div>
+      <div class="gray_block m_10 m_t_0 p_b_5 f_0">
+        <img src="./playlog_detail_files/character.png" class="m_t_5 f_l" />
+        <div class="clearfix"></div>
+        <img src="./playlog_detail_files/line_01.png" class="w_450 m_b_5" />
+        <img src="./playlog_detail_files/detail.png" class="f_l" />
+        <div class="playlog_fl_block m_b_5 f_r f_12">
+          <div class="w_96 f_l t_r">
+            <img src="./playlog_detail_files/fast.png" class="h_10 m_3 m_l_10 f_l" />
+            <div class="p_t_5">26</div>
+          </div>
+          <div class="w_96 f_l t_r">
+            <img src="./playlog_detail_files/late.png" class="h_10 m_3 m_l_10 f_l" />
+            <div class="p_t_5">8</div>
+          </div>
+        </div>
+        <div class="clearfix"></div>
+        <div class="p_5">
+          <table class="playlog_notes_detail t_r f_l f_11 f_b">
+            <tbody>
+              <tr>
+                <th></th>
+                <td class="t_c f_0"><img src="./playlog_detail_files/criticalperfect.png" /></td>
+                <td class="t_c f_0"><img src="./playlog_detail_files/perfect.png" /></td>
+                <td class="t_c f_0"><img src="./playlog_detail_files/great.png" /></td>
+                <td class="t_c f_0"><img src="./playlog_detail_files/good.png" /></td>
+                <td class="t_c f_0"><img src="./playlog_detail_files/miss.png" /></td>
+              </tr>
+              <tr>
+                <th class="f_0"><img src="./playlog_detail_files/tap.png" /></th>
+                <td>490</td>
+                <td>285</td>
+                <td>25</td>
+                <td>4</td>
+                <td>5</td>
+              </tr>
+              <tr>
+                <th class="f_0"><img src="./playlog_detail_files/hold.png" /></th>
+                <td>87</td>
+                <td>50</td>
+                <td>3</td>
+                <td>0</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <th class="f_0"><img src="./playlog_detail_files/slide.png" /></th>
+                <td>42</td>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <th class="f_0"><img src="./playlog_detail_files/touch.png" /></th>
+                <td>55</td>
+                <td>2</td>
+                <td>0</td>
+                <td>0</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <th class="f_0"><img src="./playlog_detail_files/break.png" /></th>
+                <td>22</td>
+                <td>30</td>
+                <td>2</td>
+                <td>0</td>
+                <td>0</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="playlog_rating_detail_block f_r t_l">
+            <div class="p_r p_3 p_l_0 f_l">
+              <img src="./playlog_detail_files/rating_base_rainbow.png" class="h_30 f_r" />
+              <div class="rating_block">15594</div>
+            </div>
+            <img src="./playlog_detail_files/rating_keep.png" class="h_20 m_t_10 f_r" />
+            <div class="t_r f_0">
+              <span class="f_l f_11 v_t">(+0)</span>
+            </div>
+          </div>
+          <div class="clearfix m_b_5"></div>
+          <div class="col2 f_l t_l f_0">
+            <div class="playlog_score_block p_5">
+              <img src="./playlog_detail_files/maxcombo.png" class="h_20" />
+              <div class="f_r f_14 white">484/1102</div>
+            </div>
+          </div>
+          <div class="col2 p_l_5 f_l t_l f_0">
+            <div class="playlog_score_block p_5">
+              <img src="./playlog_detail_files/maxsync.png" class="h_20" />
+              <div class="f_r f_14 white">633/1470</div>
+            </div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

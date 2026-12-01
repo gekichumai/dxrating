@@ -233,6 +233,8 @@ describe('Tag voting and removal', () => {
     const creator = await createUser('vote-c6@example.com', 'Creator')
     const tagId = await createTag(creator.id, 'Buried')
     const tagSongId = await attachTag(creator, tagId)
+    // Loaded once while visible, so the list is cached: the votes below must invalidate it
+    expect(await fetchGlobalTagSongs()).toHaveLength(1)
 
     // Creator's own downvote plus three others takes the score to -3.
     await vote(creator, tagSongId, -1)
@@ -281,6 +283,8 @@ describe('Tag voting and removal', () => {
     const creator = await createUser('detach-c1@example.com', 'Creator')
     const tagId = await createTag(creator.id, 'Removable')
     const tagSongId = await attachTag(creator, tagId)
+    // Cached while the association exists: the removal must invalidate it
+    expect(await fetchGlobalTagSongs()).toHaveLength(1)
 
     const res = await authenticatedFetch(`${getBaseUrl()}/api/v1/tags/detach`, creator.cookie, {
       method: 'POST',
@@ -319,6 +323,8 @@ describe('Tag voting and removal', () => {
     const other = await createUser('detach-o3@example.com', 'Other')
     const tagId = await createTag(creator.id, 'Foreign')
     const tagSongId = await attachTag(creator, tagId)
+    // Cached while the association exists: the removal must invalidate it
+    expect(await fetchGlobalTagSongs()).toHaveLength(1)
 
     const res = await authenticatedFetch(`${getBaseUrl()}/api/v1/tags/detach`, other.cookie, {
       method: 'POST',

@@ -2,10 +2,11 @@ import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { toV2Community } from '@gekichumai/dxdata/v2'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { SWRConfig } from 'swr'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLoadedCatalogDocumentForTests } from '../../../../catalog/clientCatalog'
-import { resetCommunityListsForTests } from '../../../../catalog/communityOverlay'
+import { type CommunityLists, resetCommunityListsForTests } from '../../../../catalog/communityOverlay'
+import { requestQueriesNamed } from '../../../../lib/query'
 import type { FlattenedSheet } from '../../../../songs'
 
 type Association = { id: number; tag_id: number; score: number }
@@ -16,28 +17,18 @@ const sheet = { id: chart.id, songId: song.id, type: chart.type, difficulty: cha
 
 const state = vi.hoisted(() => ({ sheetTags: [] as Association[] }))
 
-vi.mock('../../../../lib/auth-client', () => ({
-  authClient: { useSession: () => ({ data: null }) },
-}))
-
-vi.mock('../../../../lib/orpc', () => ({
-  apiClient: {
-    tags: {
-      sheetTags: vi.fn(async () =>
-        state.sheetTags.map((association) => ({
-          ...association,
-          song_id: song.id,
-          sheet_type: chart.type,
-          sheet_difficulty: chart.difficulty,
-          created_at: '2026-11-08T00:00:00Z',
-          created_by: 'user',
-          upvotes: Math.max(association.score, 0),
-          downvotes: Math.max(-association.score, 0),
-        })),
-      ),
-    },
-  },
-}))
+// The sheet's associations as the backend answers them now
+const sheetTagsResponse = () =>
+  state.sheetTags.map((association) => ({
+    ...association,
+    song_id: song.id,
+    sheet_type: chart.type,
+    sheet_difficulty: chart.difficulty,
+    created_at: '2026-11-08T00:00:00Z',
+    created_by: 'user',
+    upvotes: Math.max(association.score, 0),
+    downvotes: Math.max(-association.score, 0),
+  }))
 
 // The edge-cached overlay: it keeps answering with the copy from before any write
 const overlay = toV2Community(
@@ -59,15 +50,24 @@ const overlay = toV2Community(
 const { useSheetTagsDetailed } = await import('../useSheetTagsDetailed')
 const { useCombinedTags } = await import('../../../../models/useCombinedTags')
 
-const fetchMock = vi.fn(async () => Response.json(overlay))
+const fetchMock = vi.fn(async (request: RequestInfo | URL) => {
+  const url = new URL(request instanceof Request ? request.url : String(request), 'http://localhost')
+  return Response.json(url.pathname.endsWith('/api/v1/tags/sheet') ? sheetTagsResponse() : overlay)
+})
 
 const render = async () => {
+  const queryClient = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
   const hook = renderHook(() => ({ detailed: useSheetTagsDetailed(sheet), combined: useCombinedTags() }), { wrapper })
   await waitFor(() => expect(hook.result.current.detailed.data).toHaveLength(state.sheetTags.length))
-  return hook
+  // Reloads the shared list (here, a forced reload) and answers what the query cache now holds for it
+  const reloadShared = async () => {
+    await act(() => hook.result.current.combined.refetch())
+    return queryClient.getQueriesData<CommunityLists>(requestQueriesNamed('community'))[0]?.[1]
+  }
+  return { ...hook, reloadShared }
 }
 
 const tagIdsOn = (tagSongs: readonly { sheet_id?: string; tag_id: number }[] | undefined, sheetId: string) =>
@@ -96,17 +96,17 @@ describe('useSheetTagsDetailed refresh', () => {
       { id: 10, tag_id: 1, score: 1 },
       { id: 11, tag_id: 2, score: -2 },
     ]
-    const { result } = await render()
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1, 2])
+    const { result, reloadShared } = await render()
+    await waitFor(() => expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1, 2]))
 
     state.sheetTags = [{ id: 11, tag_id: 2, score: -2 }]
-    await act(() => result.current.detailed.mutate())
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([2])
+    await act(() => result.current.detailed.refresh())
+    await waitFor(() => expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([2]))
 
     // A reload of the shared list (here, a forced one) gets the stale edge copy again; the removal stays
-    await act(() => result.current.combined.mutate())
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([2])
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, otherChart.id)).toEqual([1])
+    const reloaded = await reloadShared()
+    expect(tagIdsOn(reloaded?.tagSongs, chart.id)).toEqual([2])
+    expect(tagIdsOn(reloaded?.tagSongs, otherChart.id)).toEqual([1])
   })
 
   it('drops an association a vote buries, and brings it back when a vote lifts it', async () => {
@@ -114,22 +114,21 @@ describe('useSheetTagsDetailed refresh', () => {
       { id: 10, tag_id: 1, score: 1 },
       { id: 11, tag_id: 2, score: -2 },
     ]
-    const { result } = await render()
+    const { result, reloadShared } = await render()
 
     state.sheetTags = [
       { id: 10, tag_id: 1, score: 1 },
       { id: 11, tag_id: 2, score: -3 },
     ]
-    await act(() => result.current.detailed.mutate())
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1])
-    await act(() => result.current.combined.mutate())
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1])
+    await act(() => result.current.detailed.refresh())
+    await waitFor(() => expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1]))
+    expect(tagIdsOn((await reloadShared())?.tagSongs, chart.id)).toEqual([1])
 
     state.sheetTags = [
       { id: 10, tag_id: 1, score: 1 },
       { id: 11, tag_id: 2, score: -2 },
     ]
-    await act(() => result.current.detailed.mutate())
-    expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1, 2])
+    await act(() => result.current.detailed.refresh())
+    await waitFor(() => expect(tagIdsOn(result.current.combined.data?.tagSongs, chart.id)).toEqual([1, 2]))
   })
 })

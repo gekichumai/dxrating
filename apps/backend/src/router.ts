@@ -1,8 +1,8 @@
-import * as Sentry from '@sentry/node'
 import { ORPCError, implement } from '@orpc/server'
 import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 import { Database } from './db/index'
+import { reportFailure, Sentry } from './lib/functions/sentry'
 import { Clock, Data, Duration, Effect, Schema, Semaphore } from 'effect'
 import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
@@ -29,7 +29,10 @@ import {
 import { eq, and, desc, asc, exists, gte, ilike, inArray, isNull, lte, notExists, or, sql, type SQL } from 'drizzle-orm'
 import { Authentication, type BackendAuth } from './auth'
 import { AppConfig } from './config'
-import { renderChartOgImageOutputEffect } from './services/functions/chart-og-image/index'
+import {
+  renderChartOgImageOutputEffect,
+  renderSongOgImageOutputEffect,
+} from './services/functions/chart-og-image/index'
 import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
@@ -222,64 +225,52 @@ const tagsHandler = {
   list: os.tags.list.handler(
     handlerGen(function* ({ input }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
-      const cached = yield* cache.get<TagsListResult>('tags:list')
-      let result: TagsListResult
-      if (cached) {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.hit', 1, { attributes: { key: 'tags:list' } }))
-        result = cached
-      } else {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.miss', 1, { attributes: { key: 'tags:list' } }))
+      const [allTags, allGroups, allTagSongs] = yield* Effect.all(
+        [
+          database.query('Tags.list', (db) =>
+            db
+              .select({
+                id: tags.id,
+                localized_name: tags.localized_name,
+                localized_description: tags.localized_description,
+                group_id: tags.group_id,
+              })
+              .from(tags)
+              .$withCache(),
+          ),
+          database.query('Tags.listGroups', (db) =>
+            db
+              .select({
+                id: tagGroups.id,
+                localized_name: tagGroups.localized_name,
+                color: tagGroups.color,
+              })
+              .from(tagGroups)
+              .$withCache(),
+          ),
+          database.query('Tags.listSongTags', (db) =>
+            db
+              .select({
+                song_id: tagSongs.song_id,
+                sheet_type: tagSongs.sheet_type,
+                sheet_difficulty: tagSongs.sheet_difficulty,
+                tag_id: tagSongs.tag_id,
+                score: tagSongScore,
+              })
+              .from(tagSongs)
+              .leftJoin(tagSongVotes, eq(tagSongVotes.tag_song_id, tagSongs.id))
+              .groupBy(tagSongs.id)
+              .orderBy(tagSongs.id)
+              .$withCache(),
+          ),
+        ],
+        { concurrency: 'unbounded' },
+      )
+      const result: TagsListResult = { tags: allTags, tagGroups: allGroups, tagSongs: allTagSongs }
 
-        const [allTags, allGroups, allTagSongs] = yield* Effect.all(
-          [
-            database.query('Tags.list', (db) =>
-              db
-                .select({
-                  id: tags.id,
-                  localized_name: tags.localized_name,
-                  localized_description: tags.localized_description,
-                  group_id: tags.group_id,
-                })
-                .from(tags),
-            ),
-            database.query('Tags.listGroups', (db) =>
-              db
-                .select({
-                  id: tagGroups.id,
-                  localized_name: tagGroups.localized_name,
-                  color: tagGroups.color,
-                })
-                .from(tagGroups),
-            ),
-            database.query('Tags.listSongTags', (db) =>
-              db
-                .select({
-                  song_id: tagSongs.song_id,
-                  sheet_type: tagSongs.sheet_type,
-                  sheet_difficulty: tagSongs.sheet_difficulty,
-                  tag_id: tagSongs.tag_id,
-                  score: tagSongScore,
-                })
-                .from(tagSongs)
-                .leftJoin(tagSongVotes, eq(tagSongVotes.tag_song_id, tagSongs.id))
-                .groupBy(tagSongs.id)
-                .orderBy(tagSongs.id),
-            ),
-          ],
-          { concurrency: 'unbounded' },
-        )
-
-        result = {
-          tags: allTags,
-          tagGroups: allGroups,
-          tagSongs: allTagSongs,
-        }
-        yield* cache.set('tags:list', result)
-      }
-
-      // The cache holds raw per-row scores; collapsing and gating happen per
+      // The query cache holds raw per-row scores (a vote write invalidates it, as
+      // the select reads tag_song_votes); collapsing and gating happen per
       // request so they always use the current catalog snapshot.
       const collapsed = yield* withCatalogIdentityErrors(
         catalogIdentities.collapseLegacyTagSongs(result.tagSongs, sumTagSongScores),
@@ -297,7 +288,6 @@ const tagsHandler = {
   attach: os.tags.attach.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
       if (!user) return yield* new UnauthorizedError()
@@ -360,10 +350,7 @@ const tagsHandler = {
             return { id: inserted.id, created: true }
           }),
         )
-        .pipe(
-          Effect.tap(({ created }) => (created ? cache.delete('tags:list') : Effect.void)),
-          Effect.uninterruptible,
-        )
+        .pipe(Effect.uninterruptible)
 
       return { id: result.id }
     }),
@@ -416,7 +403,6 @@ const tagsHandler = {
   vote: os.tags.vote.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const user = context.user
       if (!user) return yield* new UnauthorizedError()
 
@@ -447,11 +433,7 @@ const tagsHandler = {
             )
           }),
         )
-        .pipe(
-          // A vote can push an association across the visibility threshold.
-          Effect.tap(() => cache.delete('tags:list')),
-          Effect.uninterruptible,
-        )
+        .pipe(Effect.uninterruptible)
 
       return yield* readTagSongVoteBreakdown(group, user.id)
     }),
@@ -487,7 +469,6 @@ const tagsHandler = {
   detach: os.tags.detach.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const user = context.user
       if (!user) return yield* new UnauthorizedError()
 
@@ -513,10 +494,7 @@ const tagsHandler = {
       // Votes are removed by the tag_song_votes foreign key cascade.
       yield* database
         .query('Tags.detach', (db) => db.delete(tagSongs).where(inArray(tagSongs.id, group.ids)))
-        .pipe(
-          Effect.tap(() => cache.delete('tags:list')),
-          Effect.uninterruptible,
-        )
+        .pipe(Effect.uninterruptible)
 
       return { success: true }
     }),
@@ -689,30 +667,19 @@ const aliasesHandler = {
   list: os.aliases.list.handler(
     handlerGen(function* ({ input }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
-      const cached = yield* cache.get<AliasListResult>('aliases:list')
-      let result: AliasListResult
-      if (cached) {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.hit', 1, { attributes: { key: 'aliases:list' } }))
-        result = cached
-      } else {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.miss', 1, { attributes: { key: 'aliases:list' } }))
-
-        const rows = yield* database.query('Aliases.list', (db) =>
-          db
-            .select({
-              song_id: songAliases.song_id,
-              name: songAliases.name,
-            })
-            .from(songAliases)
-            .orderBy(songAliases.id),
-        )
-        // The same name can be submitted for a song more than once; list it once, in submission order
-        result = uniqueAliases(rows)
-
-        yield* cache.set('aliases:list', result)
-      }
+      const rows = yield* database.query('Aliases.list', (db) =>
+        db
+          .select({
+            song_id: songAliases.song_id,
+            name: songAliases.name,
+          })
+          .from(songAliases)
+          .orderBy(songAliases.id)
+          .$withCache(),
+      )
+      // The same name can be submitted for a song more than once; list it once, in submission order
+      const result = uniqueAliases(rows)
 
       if (input?.idScheme === 'public') {
         const publicIds = yield* withCatalogIdentityErrors(
@@ -732,7 +699,6 @@ const aliasesHandler = {
   create: os.aliases.create.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
       if (!user) return yield* new UnauthorizedError()
@@ -750,10 +716,7 @@ const aliasesHandler = {
             })
             .returning({ id: songAliases.id }),
         )
-        .pipe(
-          Effect.tap(() => cache.delete('aliases:list')),
-          Effect.uninterruptible,
-        )
+        .pipe(Effect.uninterruptible)
 
       return res[0]
     }),
@@ -761,11 +724,21 @@ const aliasesHandler = {
 }
 
 import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
+import { netImportOrpcError } from './services/functions/fetch-net-records/orpc-errors'
 import { holdCredentials } from './lib/credential-hygiene'
-import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
+import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
+import {
+  recordNetFailure,
+  recordNetSuccess,
+  recordPlayerProfile,
+  recordPlaylogDetails,
+} from './services/functions/fetch-net-records/telemetry'
+import { detectRequestLocale } from './lib/auth-locale'
+import { playerProfileWithReportEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
+import { getAppUpdatePolicy } from './services/app-update'
 
 const TrendingSeriesSchema = Schema.Struct({
   breakdown_value: Schema.optional(Schema.Unknown),
@@ -794,7 +767,7 @@ const queryTrending = Effect.fn('Analytics.queryTrending')(function* (projectId:
     }),
   })
   if (response.status < 200 || response.status >= 300) {
-    yield* Effect.sync(() => Sentry.captureException(new Error(`PostHog query failed: ${response.status}`)))
+    yield* Effect.sync(() => reportFailure(new Error(`PostHog query failed: ${response.status}`)))
     return undefined
   }
   return yield* HttpClientResponse.schemaBodyJson(TrendingResponseSchema)(response)
@@ -1174,27 +1147,31 @@ const arcadesHandler = {
   ),
 }
 
+/** Looks songs up in the published catalog: public song IDs, and the legacy IDs that pages indexed before still name */
+const ogImageSongLookup = Effect.gen(function* () {
+  const catalogIdentities = yield* CatalogIdentities
+  const catalogSource = yield* McpCatalogSource
+  const catalog = yield* catalogSource.current.pipe(
+    Effect.mapError(
+      (cause) => new ORPCError('SERVICE_UNAVAILABLE', { message: 'The song catalog is still loading', cause }),
+    ),
+  )
+  return (songId: string) =>
+    Effect.gen(function* () {
+      const published = catalog.songsById.get(songId)
+      if (published) return published.song
+      // a public ID the published catalog lacks names no song; only legacy IDs need the identity mapping
+      if (songId.startsWith('dsng_') || songId.startsWith('dsht_')) return null
+      const publicIds = yield* withCatalogIdentityErrors(catalogIdentities.translateSongIdsToPublic([songId]))
+      const publicId = publicIds.get(songId)
+      return (publicId === undefined ? undefined : catalog.songsById.get(publicId)?.song) ?? null
+    })
+})
+
 const chartOgImageHandler = {
   render: os.chartOgImage.render.handler(
     handlerGen(function* ({ input }) {
-      const catalogIdentities = yield* CatalogIdentities
-      const catalogSource = yield* McpCatalogSource
-      const catalog = yield* catalogSource.current.pipe(
-        Effect.mapError(
-          (cause) => new ORPCError('SERVICE_UNAVAILABLE', { message: 'The song catalog is still loading', cause }),
-        ),
-      )
-      // Pages link the public song ID; legacy song IDs stay valid for images that were indexed before.
-      const lookupSong = (songId: string) =>
-        Effect.gen(function* () {
-          const published = catalog.songsById.get(songId)
-          if (published) return published.song
-          // a public ID the published catalog lacks names no song; only legacy IDs need the identity mapping
-          if (songId.startsWith('dsng_') || songId.startsWith('dsht_')) return null
-          const publicIds = yield* withCatalogIdentityErrors(catalogIdentities.translateSongIdsToPublic([songId]))
-          const publicId = publicIds.get(songId)
-          return (publicId === undefined ? undefined : catalog.songsById.get(publicId)?.song) ?? null
-        })
+      const lookupSong = yield* ogImageSongLookup
       const output = yield* renderChartOgImageOutputEffect(input, lookupSong)
       if (!output) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Chart not found' }))
@@ -1205,10 +1182,24 @@ const chartOgImageHandler = {
   ),
 }
 
+const songOgImageHandler = {
+  render: os.songOgImage.render.handler(
+    handlerGen(function* ({ input }) {
+      const lookupSong = yield* ogImageSongLookup
+      const output = yield* renderSongOgImageOutputEffect(input, lookupSong)
+      if (!output) {
+        return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Song not found' }))
+      }
+
+      return { ...output, headers: Object.fromEntries(new Headers(output.headers)) }
+    }),
+  ),
+}
+
 const maimaiHandler = {
   fetchRecords: os.maimai.fetchRecords.handler(
-    handlerGen(function* ({ input }) {
-      const { id, password, region } = input
+    handlerGen(function* ({ input, context }) {
+      const { id, password, region, playlogDetails } = input
       const startedAt = yield* Clock.currentTimeMillis
       // Filtered from telemetry while the request runs, whatever the body's framing (design §7.2)
       const records = yield* Effect.acquireUseRelease(
@@ -1217,13 +1208,49 @@ const maimaiHandler = {
           withMaimaiNETClient(region, (client) =>
             Effect.gen(function* () {
               yield* client.loginEffect({ id, password })
-              const [recentRecords, musicRecords] = yield* Effect.all(
-                [client.fetchRecentRecordsEffect(), client.fetchMusicRecordsEffect()],
-                { concurrency: 'unbounded' },
-              )
-              return { recentRecords, musicRecords }
+              // meta#90: with `playlogDetails`, each new play's detail page follows the recent page (best effort)
+              const recent = playlogDetails
+                ? client.fetchRecentPlaysEffect().pipe(
+                    Effect.flatMap((plays) =>
+                      attachPlaylogDetailsEffect(client, plays, {
+                        after: playlogDetails.after ? new Date(playlogDetails.after) : null,
+                      }),
+                    ),
+                    Effect.tap((outcome) => Effect.sync(() => recordPlaylogDetails(region, 'api', outcome))),
+                    Effect.map((outcome) => outcome.records),
+                  )
+                : client.fetchRecentRecordsEffect()
+              const [recentRecords, musicRecords] = yield* Effect.all([recent, client.fetchMusicRecordsEffect()], {
+                concurrency: 'unbounded',
+              })
+              // After the records, so it can never disturb them; bounded, and it never fails (meta#88)
+              const { profile: playerProfile, report } = yield* playerProfileWithReportEffect({
+                pages: client.fetchPlayerProfileEffect(),
+                fetchImageEffect: client.fetchImageEffect,
+              })
+              yield* Effect.sync(() => recordPlayerProfile(region, 'api', report))
+              return { recentRecords, musicRecords, ...(playerProfile ? { playerProfile } : {}) }
             }),
-          ).pipe(Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error)))),
+          ).pipe(
+            Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error))),
+            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502
+            // otherwise, with a sentence in the request's language (gekichumai/dxrating-ios#242)
+            Effect.catch((error) =>
+              Effect.gen(function* () {
+                const now = new Date(yield* Clock.currentTimeMillis)
+                const answer = netImportOrpcError(error, {
+                  region,
+                  now,
+                  locale: detectRequestLocale(context.reqHeaders),
+                })
+                const retryAfterSeconds = answer instanceof ORPCError ? answer.data?.retryAfterSeconds : undefined
+                if (retryAfterSeconds !== undefined) {
+                  context.resHeaders?.set('Retry-After', String(retryAfterSeconds))
+                }
+                return yield* Effect.fail(answer)
+              }),
+            ),
+          ),
         (release) => Effect.sync(release),
       )
       const finishedAt = yield* Clock.currentTimeMillis
@@ -1249,7 +1276,7 @@ const maimaiNetHandler = {
     handlerGen(function* () {
       const cache = yield* ApplicationCache
       const regionStatus = Effect.fn('Maimai.netStatus')(function* (region: 'intl' | 'jp') {
-        const key = `net-status:${region}`
+        const key = `net-status:${region}` as const
         type Cached = { status: NetGatewayStatus; checkedAt: string }
         const cached = yield* cache.get<Cached>(key)
         if (cached) return cached
@@ -1359,6 +1386,14 @@ const announcementsHandler = {
   ),
 }
 
+const appUpdateHandler = {
+  get: os.appUpdate.get.handler(
+    handlerGen(function* ({ input }) {
+      return yield* getAppUpdatePolicy(input.platform)
+    }),
+  ),
+}
+
 const featuresHandler = {
   get: os.features.get.use(requireSession).handler(
     handlerGen(function* ({ context }) {
@@ -1451,12 +1486,14 @@ const sessionsHandler = {
 
 export const appRouter = os.router({
   announcements: announcementsHandler,
+  appUpdate: appUpdateHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,
   analytics: analyticsHandler,
   arcades: arcadesHandler,
   chartOgImage: chartOgImageHandler,
+  songOgImage: songOgImageHandler,
   maimai: maimaiHandler,
   maimaiNet: maimaiNetHandler,
   lxns: lxnsHandler,

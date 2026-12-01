@@ -2,8 +2,8 @@ import { CircularProgress, IconButton } from '@mui/material'
 import { type FC, useCallback, useState } from 'react'
 import { useAsync } from 'react-use'
 import MdiAccountCheck from '~icons/mdi/account-check'
-import MdiLogin from '~icons/mdi/login'
-import { authClient } from '../../../lib/auth-client'
+import MdiAccountCircleOutline from '~icons/mdi/account-circle-outline'
+import { useSettledSession } from '@/hooks/useSettledSession'
 import { LoginForm, loginFormTitleId } from '../../auth/LoginForm'
 import { ResponsiveDialog } from '../ResponsiveDialog'
 import { UserProfileModal } from './UserProfileModal'
@@ -57,7 +57,7 @@ export const UserChip: FC = () => {
   const locale = useLocale()
   const [open, setOpen] = useState<'auth' | 'profile' | null>(null)
   const [authPending, setAuthPending] = useState(false)
-  const { data: sessionData, isPending: pending } = authClient.useSession()
+  const { data: sessionData, isPending: pending } = useSettledSession()
   const session = sessionData?.session
   const user = sessionData?.user
   const handlePendingChange = useCallback((p: boolean) => setAuthPending(p), [])
@@ -99,7 +99,7 @@ export const UserChip: FC = () => {
           {session ? (
             <ProfileImage email={user?.email} image={user?.image} size="1.2em" />
           ) : (
-            <MdiLogin aria-hidden="true" />
+            <MdiAccountCircleOutline aria-hidden="true" />
           )}
         </IconButton>
       )}

@@ -13,6 +13,7 @@ on:
       - '.dockerignore'
       - '.github/workflows/backend.yml'
       - '.github/workflows/dxdata-producer-contract.yml'
+      - 'scripts/guard-replays/**'
   pull_request:
     branches:
       - main
@@ -24,6 +25,7 @@ on:
       - '.dockerignore'
       - '.github/workflows/backend.yml'
       - '.github/workflows/dxdata-producer-contract.yml'
+      - 'scripts/guard-replays/**'
   workflow_dispatch:
 
 concurrency:
@@ -127,6 +129,15 @@ jobs:
           pnpm --filter @gekichumai/oneshot-renderer build
           pnpm --filter @gekichumai/backend test
 
+      - name: Guard replays that need Postgres
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/dxrating_test
+          BETTER_AUTH_SECRET: ci_test_secret_1234567890
+          BETTER_AUTH_URL: http://localhost:3001
+          NODE_ENV: test
+          PORT: 3001
+        run: pnpm guard:replays --needs postgres
+
   docker-build:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -221,7 +232,7 @@ jobs:
     steps:
       - name: Trigger Coolify deployment
         run: |
-          curl --request GET "${{ secrets.COOLIFY_WEBHOOK_URL }}" \
+          curl --request POST "${{ secrets.COOLIFY_WEBHOOK_URL }}" \
             --header "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
             --header "CF-Access-Client-Id: ${{ secrets.CF_ACCESS_CLIENT_ID }}" \
             --header "CF-Access-Client-Secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}" \

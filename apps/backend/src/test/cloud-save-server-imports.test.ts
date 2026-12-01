@@ -70,7 +70,7 @@ vi.mock('../services/cloud-save/import-catalog', async () => {
 
 import { canonicalSha256 } from '../services/cloud-save/jobs'
 import { NET_IMPORT_GLOBAL_CONCURRENCY, runningNetImports } from '../services/cloud-save/net-import-route'
-import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
+import { CLOUD_SAVE_EXPECTED_USER_HEADER, NET_IMPORT_SSE_EVENTS } from '@gekichumai/api-contract'
 import { cloudSaveRateLimits } from '../services/rate-limit'
 import { CloudSaveBusy } from '../services/cloud-save/errors'
 import { SAVE_LOCK_TIMEOUT_MS } from '../services/cloud-save/saves'
@@ -88,11 +88,13 @@ import {
   CHARTS,
   createFakeNet,
   divingFishChart,
+  fixtureDxScore,
   lxnsEnvelope,
   lxnsScore,
   netRecord,
   postNetImport,
 } from './server-import-fixtures'
+import { syntheticHomePage } from './net-profile-fixtures'
 import { cleanDatabase, getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 
 const SEGA_ID = 'synthetic-sega-id'
@@ -241,6 +243,67 @@ describe('maimai NET server import', () => {
     expect(pulled.body.records.map((r: any) => r.provenance.verification)).toEqual(['verified', 'verified', 'verified'])
   })
 
+  it('answers the player profile with the job (dxrating-ios#245), and stores none of it', async () => {
+    const iconName = '5e7e5e7e5e7e5e7e'
+    const assetId = 'dpa_jobprofile000001'
+    await pool.query(
+      `INSERT INTO net_asset_vocabulary (id, kind, source_key, source_url, cdn_path, resolved_by, resolved_at)
+       VALUES ($1, 'icon', $2, $3, $4, 'manual', now())`,
+      [
+        assetId,
+        iconName,
+        `https://maimaidx.jp/maimai-mobile/img/Icon/${iconName}.png`,
+        `assetbundle/net-icon/${assetId}.png`,
+      ],
+    )
+    try {
+      const user = await newUser()
+      const net = createFakeNet({
+        id: SEGA_ID,
+        password: PASSWORD,
+        records: NET_RECORDS,
+        profile: { home: (origin) => syntheticHomePage(origin, iconName) },
+      })
+      upstream.net = net.fetch
+      const body = netBody()
+      const response = await postNetImport(user.cookie, user.saveId, body)
+      const done = response.events.at(-1)!
+      expect(done.event).toBe('done')
+      expect(done.data.job).toMatchObject({ status: 'succeeded', counts: { inserted: 3 } })
+      expect(done.data.playerProfile).toEqual({
+        name: 'ＳＹＮＴＨ☆',
+        title: { text: 'シンセティック', rarity: 'gold' },
+        iconUrl: `https://shama.dxrating.net/assetbundle/net-icon/${assetId}.png`,
+      })
+      expect(NET_IMPORT_SSE_EVENTS.done.parse(done.data)).toEqual(done.data)
+      // the NET file name never leaves the server, and nothing about the player is stored with the job
+      expect(JSON.stringify(response.events)).not.toContain(iconName)
+      const job = await jobRow(done.data.job.id)
+      expect(JSON.stringify(job)).not.toContain('ＳＹＮＴＨ')
+      const fetched = await api(user.cookie, 'GET', `/imports/${done.data.job.id}`)
+      expect(fetched.status).toBe(200)
+      expect(JSON.stringify(fetched.body)).not.toContain('playerProfile')
+      // a replay answers the job as stored: no profile
+      const replay = await postNetImport(user.cookie, user.saveId, body)
+      expect(replay.events.at(-1)!.data.playerProfile).toBeUndefined()
+      expect((await pool.query(`SELECT seen_count FROM net_asset_vocabulary WHERE id = $1`, [assetId])).rows).toEqual([
+        { seen_count: 2 },
+      ])
+    } finally {
+      await pool.query(`DELETE FROM net_asset_vocabulary`)
+    }
+  })
+
+  it('answers no profile, and still succeeds, when maimai NET shows none', async () => {
+    const user = await newUser()
+    upstream.net = createFakeNet({ id: SEGA_ID, password: PASSWORD, records: NET_RECORDS }).fetch
+    const response = await postNetImport(user.cookie, user.saveId, netBody({ region: 'intl' }))
+    const done = response.events.at(-1)!
+    expect(done.event).toBe('done')
+    expect(done.data.job.status).toBe('succeeded')
+    expect('playerProfile' in done.data).toBe(false)
+  })
+
   it('falls back to a hash of the SEGA ID when the friend code page cannot be read', async () => {
     const user = await newUser()
     upstream.net = createFakeNet({ id: SEGA_ID, password: PASSWORD, friendCode: null, records: NET_RECORDS }).fetch
@@ -355,6 +418,40 @@ describe('maimai NET server import', () => {
     const replay = await postNetImport(user.cookie, user.saveId, body)
     expect(replay.events).toEqual([{ event: 'done', data: first.events.at(-1)!.data }])
     expect(net.calls.length).toBe(calls)
+  })
+
+  it('rejects impossible scores (meta#82) against the chart maximum maimai NET shows, and imports the rest', async () => {
+    const user = await newUser()
+    const net = createFakeNet({
+      id: SEGA_ID,
+      password: PASSWORD,
+      friendCode: FRIEND_CODE,
+      records: [
+        // the catalog says 372 notes (1116), NET says 1,500: NET's own maximum decides, so 1,300 is possible
+        { ...netRecord(CHARTS.kiminoDxMaster, '100.6000%', ['ap']), dxScore: '1,300 / 1,500' },
+        // above the maximum
+        { ...netRecord(CHARTS.kiminoDxExpert, '99.0000%'), dxScore: '1,600 / 1,500' },
+        // AP+ below 101%
+        netRecord(CHARTS.kiminoStdMaster, '100.9000%', ['applus']),
+      ],
+    })
+    upstream.net = net.fetch
+
+    const response = await postNetImport(user.cookie, user.saveId, netBody())
+    const done = response.events.at(-1)!
+    expect(done.event).toBe('done')
+    expect(done.data.job).toMatchObject({
+      status: 'succeeded',
+      counts: { fetched: 3, inserted: 1, rejected: 2 },
+      rejections: [
+        { sheetId: CHARTS.kiminoDxExpert.sheetId, rules: ['R3'] },
+        { sheetId: CHARTS.kiminoStdMaster.sheetId, rules: ['R5'] },
+      ],
+      rejectionsTotal: 2,
+    })
+    expect((await records(user.saveId)).map((r) => [r.sheet_id, r.dx_score])).toEqual([
+      [CHARTS.kiminoDxMaster.sheetId, 1300],
+    ])
   })
 
   it('short-circuits an automatic import of an unchanged payload', async () => {
@@ -661,6 +758,45 @@ describe('LXNS server import', () => {
     )
   })
 
+  it('rejects impossible LXNS scores (meta#82) row by row, without the DX rules (a CN provider)', async () => {
+    const user = await newUser()
+    await seedToken(user.userId, new Date(Date.now() + 3_600_000))
+    const impossible = [
+      lxnsScore(CHARTS.kiminoDxMaster, 100.5),
+      // an AP below 100.5%
+      lxnsScore(CHARTS.kiminoDxExpert, 100.2, { fc: 'ap' }),
+      // AP+ below 101%
+      lxnsScore(CHARTS.kiminoStdMaster, 100.9, { fc: 'app' }),
+      // the maximum DX score in dxdata (3 × 203 notes) without AP+: R4 for another provider, but CN note counts often
+      // differ from dxdata's, so LXNS skips R3, R4 and R7 and the record is imported
+      lxnsScore(CHARTS.ourFightingStdBasic, 100.8, { fc: 'fcp', dx_score: 609 }),
+      // a lamp LXNS does not have: this row alone is rejected (R2), not the whole response
+      lxnsScore(CHARTS.kiminoDxMaster, 99, { fs: 'fdx' }),
+    ]
+    upstream.http = async (url) => {
+      if (url.pathname === '/api/v0/user/maimai/player') return lxnsEnvelope({ name: 'SYNTH', friend_code: 123456789 })
+      if (url.pathname === '/api/v0/user/maimai/player/scores') return lxnsEnvelope(impossible)
+      return undefined
+    }
+    const response = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/lxns`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+    })
+    expect(response.body.job).toMatchObject({
+      status: 'succeeded',
+      counts: { fetched: 5, inserted: 2, rejected: 3 },
+      rejections: [
+        { sheetId: CHARTS.kiminoDxExpert.sheetId, rules: ['R6'] },
+        { sheetId: CHARTS.kiminoStdMaster.sheetId, rules: ['R5'] },
+        { sheetId: CHARTS.kiminoDxMaster.sheetId, rules: ['R2'] },
+      ],
+      rejectionsTotal: 3,
+    })
+    expect((await records(user.saveId)).map((r) => r.sheet_id).sort()).toEqual(
+      [CHARTS.kiminoDxMaster.sheetId, CHARTS.ourFightingStdBasic.sheetId].sort(),
+    )
+  })
+
   it('takes the player and the scores from one connection when the user reconnects meanwhile', async () => {
     const user = await newUser()
     await seedToken(user.userId, new Date(Date.now() + 3_600_000))
@@ -886,7 +1022,9 @@ describe('Diving-Fish server import', () => {
     charts = { dx: [{ ...divingFishChart(CHARTS.kiminoDxMaster, 100.6), fc: 'ap' }], sd: [] }
     const exact = await run()
     expect(exact.body.job).toMatchObject({ status: 'succeeded', counts: { inserted: 1 } })
-    expect((await records(user.saveId)).map((r) => [r.achievement, r.dx_score])).toEqual([[1006000, 1500]])
+    expect((await records(user.saveId)).map((r) => [r.achievement, r.dx_score])).toEqual([
+      [1006000, fixtureDxScore(CHARTS.kiminoDxMaster)],
+    ])
   })
 
   it('queries by QQ and fails the job for an unknown player', async () => {

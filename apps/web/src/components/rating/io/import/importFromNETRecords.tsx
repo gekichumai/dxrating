@@ -21,12 +21,21 @@ import { getLocale } from '@/paraglide/runtime'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
 import { netImportProgress } from './netImportProgressStore'
+import { netCredentials, netImportLastSuccess } from './netImportStorage'
 import {
   FETCH_STATE_PROGRESS,
   type FetchNetRecordProgressState,
   isFetchNetRecordProgressState,
 } from './netImportStages'
-import { importFallbackEntries, importPath, runServerImportToEnd, summarizeImportJob } from './cloudImport'
+import {
+  importFallbackEntries,
+  importPath,
+  impossibleScoreCount,
+  impossibleScoresNotice,
+  jobImpossibleScoreCount,
+  runServerImportToEnd,
+  summarizeImportJob,
+} from './cloudImport'
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 
 const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
@@ -99,13 +108,12 @@ const fetchNetRecords = async (
         // if the server responds with an error, DO NOT retry
         throw new Error(await response.text())
       },
-    })
+    }).catch(reject)
   })
 }
 
 const haptics = new WebHaptics()
 
-export const NET_IMPORT_LAST_SUCCESS_KEY = 'net-import-last-success'
 export const NET_IMPORT_COOLDOWN_MS = 15 * 60 * 1000 // 15 minutes
 
 let importInFlight = false
@@ -140,17 +148,7 @@ export const importFromNETRecords = async (
 
   netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
   try {
-    const storedAuthParams = (() => {
-      const stored = localStorage.getItem('import-net-records')
-      if (!stored) return null
-      const parsed = JSON.parse(stored) as {
-        region: 'jp' | 'intl'
-        username: string
-        password: string
-      }
-      return parsed
-    })()
-    const params = authParams ?? storedAuthParams
+    const params = authParams ?? netCredentials.get()
     if (!params) {
       captureAnalyticsEvent('rating_import_failed', {
         source: 'maimai_net',
@@ -201,9 +199,10 @@ export const importFromNETRecords = async (
               summary: summarizeImportJob(job, getLocale()),
             })}
           </span>
+          <ImpossibleScoresLine count={jobImpossibleScoreCount(job)} />
         </div>,
       )
-      localStorage.setItem(NET_IMPORT_LAST_SUCCESS_KEY, Date.now().toString())
+      netImportLastSuccess.set(Date.now())
       captureAnalyticsEvent('rating_import_succeeded', {
         source: 'maimai_net',
         duration_ms: performance.now() - importStart,
@@ -269,6 +268,7 @@ export const importFromNETRecords = async (
             region: String(region).toUpperCase(),
           })}
         </span>
+        <ImpossibleScoresLine count={impossibleScoreCount(importResult.warnings)} />
         {lastRecord && (
           <>
             <span className="text-sm text-secondary">{m.ratingCalculator_io_import_netRecords_latestPlay()}</span>
@@ -290,7 +290,7 @@ export const importFromNETRecords = async (
       </div>,
     )
 
-    localStorage.setItem(NET_IMPORT_LAST_SUCCESS_KEY, Date.now().toString())
+    netImportLastSuccess.set(Date.now())
 
     const duration = performance.now() - importStart
     captureAnalyticsEvent('rating_import_succeeded', {
@@ -348,4 +348,10 @@ export const importFromNETRecords = async (
   } finally {
     importInFlight = false
   }
+}
+
+/** The impossible scores an import left out (meta#82), under its success line; nothing when there were none */
+function ImpossibleScoresLine({ count }: { count: number }) {
+  const notice = impossibleScoresNotice(count, getLocale())
+  return notice ? <span className="text-sm text-secondary">{notice}</span> : null
 }

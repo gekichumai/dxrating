@@ -1,0 +1,113 @@
+<!doctype html>
+<!--
+  maimai DX NET (日本, maimaidx.jp), /maimai-mobile/record/: the recent plays page, first two plays (a STD Re:MASTER
+  and a DX MASTER). Copied from a real page published in github.com/landcelita/maimai (src/scraping/record.html),
+  saved by a browser, so images point at ./record_files/. Each play is a `div.p_10` directly under the main wrapper,
+  and its detail button is a form whose hidden `idx` names the play (this older page numbers them; today's pages use
+  "<n>,<unix time>"). Trimmed: the header, the menus, the other 48 plays and the footer. Nothing identifies a player.
+-->
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>maimai DX NET－Record－</title>
+  </head>
+  <body>
+    <div class="wrapper main_wrapper t_c">
+      <img src="./record_files/title_playlog.png" class="title m_10" />
+      <div class="p_10 t_l f_0 v_b">
+        <div class="playlog_top_container p_r">
+          <img src="./record_files/diff_remaster.png" class="playlog_diff v_b" />
+          <div class="sub_title t_c f_r f_11">
+            <span class="red f_b v_b">TRACK 03</span>　<span class="v_b">2022/12/27 23:15</span>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+        <div class="playlog_remaster_container">
+          <div class="basic_block m_5 p_5 p_l_10 f_13 break">
+            <img src="./record_files/clear.png" class="w_80 f_r" />In Chaos
+          </div>
+          <div class="p_r f_0">
+            <img loading="lazy" src="./record_files/a044abc0c8fca1cf.png" class="music_img m_5 m_r_0 f_l" />
+            <img src="./record_files/music_standard.png" class="playlog_music_kind_icon" />
+            <div class="playlog_result_block m_t_5 f_l">
+              <div class="playlog_achievement_label_block">
+                <img src="./record_files/achievement.png" />
+              </div>
+              <div class="playlog_achievement_txt t_r">100<span class="f_20">.5345%</span></div>
+              <img src="./record_files/sssplus.png" class="playlog_scorerank" />
+              <img src="./record_files/line_02.png" class="playlog_scoreline f_r" />
+              <div class="playlog_result_innerblock basic_block p_5 f_13">
+                <div class="playlog_score_block playlog_score_block_star f_0">
+                  <img src="./record_files/deluxscore.png" class="w_80" />
+                  <div class="white p_r_5 f_15 f_r">2,361 / 2,640</div>
+                  <img src="./record_files/dxstar_1.png" class="playlog_deluxscore_star" />
+                </div>
+                <img src="./record_files/fc_dummy.png" class="h_35 m_5 f_l" />
+                <img src="./record_files/fs_dummy.png" class="h_35 m_5 f_l" />
+                <div class="clearfix"></div>
+              </div>
+              <form
+                action="https://maimaidx.jp/maimai-mobile/record/playlogDetail/"
+                method="get"
+                accept-charset="utf-8"
+                class="m_t_5 t_r"
+              >
+                <input type="hidden" name="idx" value="11" />
+                <button type="submit" class="f_0"><img src="./record_files/btn_detail.png" class="w_84" /></button>
+              </form>
+              <div class="clearfix"></div>
+            </div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+      </div>
+      <div class="p_10 t_l f_0 v_b">
+        <div class="playlog_top_container p_r">
+          <img src="./record_files/diff_master.png" class="playlog_diff v_b" />
+          <div class="sub_title t_c f_r f_11">
+            <span class="red f_b v_b">TRACK 02</span>　<span class="v_b">2022/12/27 23:13</span>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+        <div class="playlog_master_container">
+          <div class="basic_block m_5 p_5 p_l_10 f_13 break">
+            <img src="./record_files/clear.png" class="w_80 f_r" />Estahv
+          </div>
+          <div class="p_r f_0">
+            <img loading="lazy" src="./record_files/55c8c8495989ff55.png" class="music_img m_5 m_r_0 f_l" />
+            <img src="./record_files/music_dx.png" class="playlog_music_kind_icon" />
+            <div class="playlog_result_block m_t_5 f_l">
+              <div class="playlog_achievement_label_block">
+                <img src="./record_files/achievement.png" />
+              </div>
+              <div class="playlog_achievement_txt t_r">100<span class="f_20">.6001%</span></div>
+              <img src="./record_files/sssplus.png" class="playlog_scorerank" />
+              <img src="./record_files/line_02.png" class="playlog_scoreline f_r" />
+              <div class="playlog_result_innerblock basic_block p_5 f_13">
+                <div class="playlog_score_block playlog_score_block_star f_0">
+                  <img src="./record_files/deluxscore.png" class="w_80" />
+                  <div class="white p_r_5 f_15 f_r">1,766 / 1,896</div>
+                  <img src="./record_files/dxstar_3.png" class="playlog_deluxscore_star" />
+                </div>
+                <img src="./record_files/fc_dummy.png" class="h_35 m_5 f_l" />
+                <img src="./record_files/fs_dummy.png" class="h_35 m_5 f_l" />
+                <div class="clearfix"></div>
+              </div>
+              <form
+                action="https://maimaidx.jp/maimai-mobile/record/playlogDetail/"
+                method="get"
+                accept-charset="utf-8"
+                class="m_t_5 t_r"
+              >
+                <input type="hidden" name="idx" value="10" />
+                <button type="submit" class="f_0"><img src="./record_files/btn_detail.png" class="w_84" /></button>
+              </form>
+              <div class="clearfix"></div>
+            </div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

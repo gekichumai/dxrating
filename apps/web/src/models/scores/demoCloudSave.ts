@@ -169,13 +169,21 @@ const job = (overrides: Partial<ImportJobDTO>): ImportJobDTO => ({
   rawPayloadSha256: DEMO_HASH,
   counts: counts({}),
   errorCode: null,
+  rejections: [],
   ...overrides,
 })
 
 const DEMO_JOBS: ImportJobDTO[] = [
   job({
     trigger: 'auto',
-    counts: counts({ fetched: 1287, inserted: 3, improved: 5, unchanged: 1278, keptUserEdit: 1 }),
+    counts: counts({ fetched: 1289, inserted: 3, improved: 5, unchanged: 1278, keptUserEdit: 1, rejected: 2 }),
+    // Two impossible scores maimai NET sent (meta#82): rejected with their rules, never stored. A file import has
+    // none here: its impossible rows are dropped in the browser before the upload
+    rejections: [
+      { sheetId: 'dsht_e5nsvt8k2a', rules: ['R5'] },
+      { sheetId: 'dsht_36ncrs5g4j', rules: ['R3'] },
+    ],
+    rejectionsTotal: 2,
   }),
   job({
     id: 'dimp_demo_lxns',

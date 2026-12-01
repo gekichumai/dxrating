@@ -15,6 +15,7 @@ DXRating is a maimai DX rating calculator and chart database. It provides canoni
 ## Canonical Resources
 
 - Site: https://dxrating.net/
+- iOS app (App Store): https://apps.apple.com/app/id6797069834
 - Developer and agent entry point: https://dxrating.net/developers
 - Recent chart discovery: https://dxrating.net/charts/recent
 - Trending chart discovery: https://dxrating.net/charts/trending
@@ -37,6 +38,7 @@ DXRating is a maimai DX rating calculator and chart database. It provides canoni
 - Chart types: dx, std, utage, utage2p
 - Difficulties: basic, advanced, expert, master, remaster
 - Chart Open Graph image: https://miruku.dxrating.net/api/v1/songs/{songId}/{type}/{difficulty}/og-image
+- Song Open Graph image: https://miruku.dxrating.net/api/v1/songs/{songId}/og-image
 
 ## Languages
 

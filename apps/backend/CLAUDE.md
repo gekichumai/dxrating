@@ -2,7 +2,7 @@
 
 ## Stack
 
-- **Runtime**: Node.js 26.12.1
+- **Runtime**: Node.js
 - **Application**: Effect 4 services, layers, typed failures, and scoped resources
 - **HTTP adapter**: Hono
 - **API Layer**: oRPC 2 with the official Effect handler integration
@@ -12,7 +12,7 @@
 - **Error Tracking**: Sentry
 - **Build**: Effect diagnostics + TypeScript checking + esbuild production bundle
 - **Dev**: `tsx watch`
-- **Test**: Vitest 5 and @effect/vitest
+- **Test**: Vitest and @effect/vitest
 - **Lint**: oxlint + official @effect/tsgo diagnostics (errors)
 
 ## Commands
@@ -37,66 +37,40 @@ on either side exercise the same contract. The private producer calls this
 public workflow with its repository-scoped `GITHUB_TOKEN`; the workflow needs
 no cross-repository credential in DXRating.
 
-## Project Structure
-
-```
-src/
-├── index.ts          # NodeRuntime entry point, scoped listener and shutdown
-├── runtime.ts        # Application layer composition and HTTP runtime
-├── request-runner.ts # Tracks, interrupts, and joins requests before disposal
-├── app.ts            # Hono app: routes, CORS, error handling
-├── config.ts         # Env loading (dotenv → .env.local → vault) + Zod schema
-├── contract.ts       # oRPC API contracts (type-safe route definitions)
-├── router.ts         # oRPC route handler implementations
-├── auth.ts           # Better Auth configuration
-├── db/
-│   ├── index.ts      # Drizzle client
-│   ├── schema.ts     # App tables (tags, comments, profiles, song_aliases)
-│   └── auth-schema.ts # Better Auth tables (user, session, account, etc.)
-├── lib/
-│   └── functions/    # MaimaiNET clients (JP/Intl), Sentry setup
-├── services/
-│   └── functions/    # Oneshot renderer, fetch-net-records
-├── routes/           # (Currently empty, routes are in app.ts/router.ts)
-└── test/
-```
-
 ## API Routes
 
-### oRPC (`/api/v1/*`)
+The oRPC contracts are in `packages/api-contract/src/` and `src/contract.ts`. They are served under `/api/v1` and
+documented at `/docs` and `/spec.json`, which leaves out routes tagged `internal`. Direct Hono routes (health, the
+dxdata catalog, Better Auth, NET record fetching, oneshot rendering, the streamed export and the NET import) are
+registered in `src/app.ts`. `POST /api/auth/account/set-password` (`src/lib/set-password.ts`) lets an account without a password
+(passkey or social sign-up) set its first one: it needs a fresh session (403 `SESSION_NOT_FRESH`) and answers 400
+`PASSWORD_ALREADY_SET` once a password exists. `GET /api/auth/email-verification-protocol/nonce` and
+`POST /api/auth/email-verification-protocol/verify` serve Chrome's Email Verification Protocol: a sign-up form's nonce,
+and verifying a signed-in account's address with the browser's token (see "Email Verification Protocol" below).
 
-- `GET /announcements` — Current and upcoming global announcements (every language and target; clients filter)
-- `GET /tags` — List tags, groups, and song associations
-- `POST /tags/attach` — Attach tag to song sheet (auth required)
-- `GET /tags/sheet` — List one sheet's tag associations with vote breakdowns, including buried ones
-- `POST /tags/vote` — Cast or change a vote on a tag-sheet association (auth required)
-- `GET /tags/user-votes` — Get the caller's own votes for a set of associations (auth required)
-- `POST /tags/detach` — Remove an association within an hour of creating it (auth required)
-- `POST /comments` — Create comment (auth required)
-- `GET /comments` — List comments for song sheet
-- `GET /aliases` — List song aliases
-- `POST /aliases` — Create song alias (auth required)
-- `POST /monitoring/tunnel` — Sentry error tunnel
-- `POST /maimai/fetch-records` — Fetch MaimaiNET records
-- `GET /me/features`, `POST /me/features/cloud-save/opt-in` — Session-only cloud save flags (tagged `internal`, kept out of `/spec.json`)
-- `GET /me/sessions`, `POST /me/sessions/{id}/revoke` — The signed-in user's devices without their tokens, and signing one out by id (tagged `internal`). Better Auth's `list-sessions` returns tokens and so needs a fresh session (`session.freshAge`, one day); this list works for any signed-in session. Revoking still needs a fresh session (403 `FORBIDDEN`, `data.reason: 'SESSION_NOT_FRESH'`)
-- Cloud save (`cloudSave.*`, tagged `internal`, behind `cloud_save`): `GET|POST /saves`, `PATCH|DELETE /saves/{id}`,
-  `GET /saves/{id}/changes`, `POST /saves/{id}/mutations`, `GET /saves/{id}/records/{sheetId}/events`,
-  `POST /saves/{id}/replace`, `GET|POST /saves/{id}/snapshots`, `GET /saves/{id}/imports`, `GET /imports/{jobId}`,
-  `GET /me/export` (streamed by a direct Hono route), `POST /saves/{id}/client-imports` (chunked client uploads,
-  `client_reported`), and the server imports `POST /saves/{id}/imports/lxns|diving-fish` (oRPC) and
-  `POST /saves/{id}/imports/maimai-net` (SSE, a direct Hono route), which also need `server_imports`.
+`POST /api/v1/io/import/maimai-net` (the app's on-device NET import) also reads each new play's playlog detail page
+when the body has `playlogDetails: { after? }` (gekichumai/meta#90): plays after `after`, at most 50, one page at a
+time inside a 40 s budget, stopping at the first page that fails or times out, and after 3 pages in a row it cannot
+read (one unreadable page only leaves its play without a table). A play without notes (a KALEIDXSCOPE stage: the table
+is there, every row blank) reads as `no-notes`: no table, and it never counts toward that stop
+(`src/services/functions/fetch-net-records/playlog-details.ts`, parser `src/lib/functions/parsePlaylogDetail.ts`).
+Each such record gets an optional `playlogDetail` (judgement table, FAST/LATE, MAX COMBO, MAX SYNC); nothing is stored.
+Without the field the route behaves as before. The parsers are tested on pages with the real markup
+(`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's header row is five image cells,
+the rows are labelled by images, FAST and LATE are images followed by numbers); each page's header comment names the
+open-source project it comes from and what was changed. Recorded error pages stay directly in
+`src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
+`net_fetch.playlog_detail_pages` metrics (pages attached, unreadable, no notes, not attached; why the fetching
+stopped). A rise in `unreadable` means the parser no longer reads NET's page.
 
-### Direct Routes
-
-- `GET /health` — Health check
-- `GET|HEAD /api/v1/dxdata` — Complete published catalog or metadata-only headers
-- `POST|GET /api/auth/**` — Better Auth endpoints
-- `POST /functions/fetch-net-records/v0` — Fetch NET records (JSON)
-- `POST /functions/fetch-net-records/v1/:region` — Fetch NET records (SSE)
-- `POST /functions/render-oneshot/v0` — Render player card image
-- `GET /docs` — Scalar API docs UI
-- `GET /spec.json` — OpenAPI spec
+The route's maimai NET failures are typed (#706, gekichumai/dxrating-ios#242,
+`src/services/functions/fetch-net-records/orpc-errors.ts`, declared with `.errors` on the contract): maintenance is 503
+`data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the Japanese server's
+daily 4:00–7:00 JST window), a refused login 400 `INVALID_CREDENTIALS`, no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
+anything else from maimai NET 502 (`TOKEN_ERROR`, `UNKNOWN_ERROR` with `netErrorCode`, `INTERNAL_ERROR`,
+`NET_UNREACHABLE`). `message` is a fixed sentence in the
+request's Accept-Language (`detectRequestLocale`), because iOS 0.4.0 and 0.5.0 show it as it is; it never holds
+upstream text. Other failures stay a plain 500.
 
 ## Environment Variables
 
@@ -120,8 +94,10 @@ Optional:
 - `MCP_ANALYTICS_SECRET` — HMAC secret of the daily-rotating MCP analytics distinct_id (random per process if unset)
 - `MCP_POSTHOG_KEY`, `MCP_POSTHOG_HOST`, `MCP_ANALYTICS_SAMPLE_RATE`, `MCP_ANALYTICS_DAILY_CAP` — MCP PostHog events (see `src/services/mcp/analytics.ts`)
 - `CLOUD_SAVE_MODE` — `off` (default) | `allowlist` | `optin` | `on`; see "Feature flags" below
-- `CLOUD_SAVE_ALLOWLIST_EMAILS` — Comma-separated emails that get cloud save while the mode is not `off` (verified emails only; email/password sign-ups are unverified, so grant those with `flag:set`)
+- `CLOUD_SAVE_ALLOWLIST_EMAILS` — Comma-separated emails that get cloud save while the mode is not `off` (verified emails only, `user.email_verified`: an OAuth provider's word, the browser's proof at sign-up (Email Verification Protocol), or a mailed link once mail is on; an email/password or passkey account with neither needs `flag:set`). See "Email verification" below
 - `SERVER_IMPORTS` — `off` (default) | `on`; server-side imports into cloud saves
+- `RESEND_API_KEY` — Resend API key for account email (verification links, password reset). Unset turns mail off: nothing is sent, `/send-verification-email` and `/request-password-reset` answer `VERIFICATION_EMAIL_NOT_ENABLED` / `RESET_PASSWORD_DISABLED`, and a warning is logged at startup. The web offers "Forgot password?" and the verification resend only when its build has `VITE_AUTH_MAIL_ENABLED=true` (the `AUTH_MAIL_ENABLED` repository variable, `apps/web/src/setup/auth-mail.ts`): set it when you set this key. See "Account email" below
+- `EMAIL_FROM` — Sender of account email (default `DXRating <no-reply@dxrating.net>`); its domain must be verified at Resend
 - `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CACHE_PURGE_TOKEN` — purge the edge's public Cache-Tags at startup and invalidate `dxdata` on each new publication (see `src/services/edge-cache.ts`). The token needs only Zone → Cache Purge → Purge on dxrating.net
 
 ## Feature flags (cloud save, gekichumai/meta#17)
@@ -132,7 +108,7 @@ and caches each user's state in memory for 60 seconds. Precedence for
 
 1. `CLOUD_SAVE_MODE=off` is the kill switch and overrides everything.
 2. A `feature_flag_overrides` row decides for its user (`enabled=false` turns one user off).
-3. A verified email in `CLOUD_SAVE_ALLOWLIST_EMAILS` turns it on.
+3. A verified email (`user.email_verified`, however it was verified) in `CLOUD_SAVE_ALLOWLIST_EMAILS` turns it on.
 4. Otherwise `on` enables everyone; `allowlist` and `optin` enable nobody.
 
 `server_imports` additionally needs `SERVER_IMPORTS=on` and cloud save; an
@@ -151,6 +127,14 @@ servers see it within 60 seconds):
 pnpm --filter @gekichumai/backend flag:set cloud_save owner@example.com on
 node dist/flag-set.js cloud_save owner@example.com off   # in the production image
 ```
+
+It prints whether the address is verified and, when it is, how and since when
+(`email verified by oauth at 2026-01-14T15:01:21Z`; `by email_link` for a
+mailed link, `by email_verification_protocol` for Chrome's proof at sign-up). `NOT verified` means nobody has proved the address belongs to the
+account holder: check it is the right person before granting, or have them use
+"Resend verification email" on their account page, after which the allowlist
+matches them without `flag:set`. `verified by unknown` is an address verified
+before the method was recorded (see below).
 
 ### Cloud save services (`src/services/cloud-save/`)
 
@@ -177,6 +161,14 @@ node dist/flag-set.js cloud_save owner@example.com off   # in the production ima
   `skippedUnknownSheet`. NET: 6/h and 30/day per user, 30/h per address, one per user and four in total at a time.
   Jobs running for 15 minutes are failed as `abandoned` at startup, by the daily cleanup, and when they block a new
   job. `client-imports.ts`: 5000 records per chunk, each chunk its own transaction, resumable by idempotency key.
+- Impossible scores (meta#82, `validation.ts`): every import path rejects a record that breaks a hard rule of
+  `@gekichumai/maimai-domain`'s `validateScore` and lists it with its rules in the job's `rejections` (kept in the
+  `counts` column, at most 100, with `rejectionsTotal` counting them all); it is never clamped. Server imports check in the shared normalizers; client uploads
+  (`client-imports`, `replace`) are checked again here against the import catalog. Online, a bad record is rejected
+  alone; account taint is for offline analysis only. The DX rules R3/R4/R7 run only for providers whose charts have
+  dxdata's note counts (`DXDATA_NOTE_COUNT_PROVIDERS`: maimai NET, AquaDX, MuNET, Aqua SQLite). CN providers (LXNS,
+  Diving-Fish) and uploaded records of unknown origin (no claim on a `legacy-local` or `dxrating-json` upload) skip
+  them.
 - Account binding (§10): every write (saves, mutations, replace, client and server imports, the NET import, the beta
   opt-in) must name its account in `X-DXRating-Expected-User` (`CLOUD_SAVE_EXPECTED_USER_HEADER`), or it is answered
   400; a session that is another account is answered 409 `{ reason: 'ACCOUNT_MISMATCH' }` before anything is written.
@@ -184,15 +176,17 @@ node dist/flag-set.js cloud_save owner@example.com off   # in the production ima
   a disabled feature stays a 404; the opt-in checks it after the opt-in phase. The web sends it through
   `privateApiClientFor(userId)`.
 - Credential hygiene (`src/lib/credential-hygiene.ts`, §7.2): SEGA IDs and passwords are never stored or logged. The
-  NET and LXNS routes get a scrubbing evlog logger; Sentry never attaches their bodies and scrubs every event,
-  breadcrumb and log (keys and the values of running NET requests); PostHog events are scrubbed the same way.
+  credential routes (`CREDENTIAL_ROUTES`: every contract procedure that takes a credential field or is marked
+  `credentials(...)`, plus the direct routes listed there) get a scrubbing evlog logger; Sentry never attaches their
+  bodies and scrubs every event, breadcrumb and log (keys and the values of running NET requests); PostHog events are
+  scrubbed the same way.
   `src/test/credential-hygiene.test.ts` drives failing imports through every NET route and greps every channel.
 - `changes`: `since=0` is a full pull; its later pages pass `mode=full` (never reset by the tombstone horizon); the
   last page's `nextSince` is the save's revision.
 
 ### Backup gate and rollback
 
-The cloud save migrations (`*_feature_flags`, `*_cloud_save`) and `*_tag_song_votes` only add tables
+The cloud save migrations (`*_feature_flags`, `*_cloud_save`) only add tables
 and indexes, and each folder carries a hand-written `down.sql` that the
 Drizzle migrator never reads. CI runs up -> every `down.sql` newest first ->
 up (`pnpm test:migration-roundtrip`).
@@ -206,13 +200,257 @@ up (`pnpm test:migration-roundtrip`).
   has produced a verified backup; run them newest first. Each one also removes
   its migration ledger row so a later deploy applies the migration again.
 
+## Email verification (gekichumai/meta#80)
+
+`user.email_verified` (Better Auth's boolean) is what everything checks. Next
+to it, `user.email_verified_at` (timestamptz) and
+`user.email_verification_method` record when and how the current address was
+first verified; both are null while it is unverified, and a CHECK keeps them
+set together. Methods (`EMAIL_VERIFICATION_METHODS` in `src/db/auth-schema.ts`):
+
+- `oauth` — Google, GitHub or Apple said the address is verified, at sign-up or
+  on a later sign-in to a linked account
+- `email_link` — a mailed verification link or code
+- `email_verification_protocol` — the browser proved control of the address
+  (Chrome's Email Verification Protocol)
+- `admin` — an operator marked it verified
+- `unknown` — verified before the columns existed with no OAuth account linked
+  (Supabase-era confirmations, or OAuth sign-ups that unlinked their provider),
+  or written by a Better Auth route that names no method
+
+`src/lib/email-verification-record.ts` keeps them in step through Better
+Auth's `databaseHooks.user` (exposed as `user.additionalFields` with
+`input: false`, so clients can't set them): a verified new user is recorded
+on creation; writing `emailVerified: false` clears both columns; writing
+`email` (a new address) clears them too, or records it at once when the same
+write keeps `emailVerified: true` (Better Auth's change-email confirmation);
+and any other write of `emailVerified: true` is recorded right after it by
+`recordEmailVerification`, which only fills an empty record on a row that is
+still verified, so the first verification is kept and a later unverify is not
+undone. Code that proves an address itself calls
+`markEmailVerified(database, userId, provenEmail, method)`: it verifies only
+when the user's current address is the proven one, and returns `verified`,
+`already_verified` or `email_mismatch` (treat the last as not verified). The
+`*_backfill_email_verified_at` migration gave already-verified users their
+`created_at` and `oauth` (an OAuth account is linked) or `unknown`.
+
+### Account email
+
+`src/services/mailer.ts` (`Mailer`) sends mail through Resend's HTTP API with
+the shared `HttpClient` (10 s timeout; a failure is logged and reported to
+Sentry with its kind and Resend's error name, never the address or the link).
+Its transport is `resend` with `RESEND_API_KEY`, and `disabled` without it.
+Tests swap `MailerLive` for an in-memory outbox with `vi.mock`
+(`src/test/memory-mailer.ts`). `deliver` sends in the background, so a request never waits
+on Resend nor shows by its timing that a message went out.
+
+`src/lib/auth-mail.ts` connects it to Better Auth, only while the mailer is
+enabled (otherwise Better Auth behaves as before mail existed):
+
+- Verification: a link (24 hours) is mailed after email sign-up and passkey
+  sign-up, from a `hooks.after` on those routes rather than Better Auth's
+  `sendOnSignUp`. It reads the account after the whole request ran and mails
+  only an address that is still unverified, so a sign-up that proved its
+  address another way (the Email Verification Protocol) gets no mail. A
+  signed-in, unverified account asks for another with `/send-verification-email`.
+  `/verify-email` sets `email_verified`; the `update.after` hook above records
+  `email_link` (an older link used later changes nothing). A link works only in
+  a browser signed in to the account it was made for (`hooks.before`,
+  `requireSessionForEmailLink`); otherwise it redirects with
+  `?error=SESSION_REQUIRED` and stays usable. It never signs anyone in. Anyone
+  can sign up with an address they don't own, so a click from the inbox alone
+  must not make that account look like the inbox owner's (cloud save trusts
+  verified addresses, and Better Auth then links the address's OAuth sign-ins
+  to it).
+- Password reset: `/request-password-reset` mails a link (1 hour) and
+  `/reset-password` sets the password, signing every session out
+  (`revokeSessionsOnPasswordReset`). A passkey or social account without a
+  password gets its first one this way. haveIBeenPwned checks the new password.
+  On an account whose address was unverified, the reset hands the account to
+  the inbox holder (`onPasswordReset`, `claimUnverifiedAccount`): its passkeys
+  and social sign-ins are removed, and the address counts as verified by
+  `email_link`. A verified account keeps everything.
+- Every mailed link goes through Better Auth's endpoint, which checks the token
+  and redirects to the web's `/account/verify-email` (`?error=` on failure) or
+  `/account/reset-password?token=` in the visitor's language
+  (`detectAuthLocale`, with the URL prefix). Any `callbackURL`/`redirectTo` a
+  client sends is replaced. `FRONTEND_URL`'s origin is a trusted origin for this.
+  A reset token works until it is used, so it never reaches telemetry: the
+  backend scrubs the `/reset-password/<token>` path segment
+  (`credential-hygiene.ts`) and the web scrubs `?token=` (`sentryScrub.ts`).
+- Templates (`src/lib/auth-mail-templates.ts`): plain text and simple HTML in
+  every supported language, no remote images.
+- Limits: Better Auth's defaults hold `/send-verification-email` and
+  `/request-password-reset` to 3 a minute per IP in production; `/reset-password`
+  and `/verify-email` get 10 a minute; and one address gets at most 3 messages
+  of a kind in 15 minutes (in memory, per instance).
+
+### Email Verification Protocol
+
+Chrome's Email Verification Protocol (EVP) lets a sign-up prove the address
+without mail: the visitor's mail provider (the issuer; Gmail today) signs a
+token for the address, and Chrome binds it to our origin and the form's nonce.
+`src/lib/email-verification-protocol/` follows the WICG report of 26 June 2026
+and draft-hardt-email-verification-02 (the header of `verifier.ts` lists
+where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
+
+- `nonce.ts`: `GET /email-verification-protocol/nonce` answers a signed,
+  30-minute nonce (HMAC of `BETTER_AUTH_SECRET`), with no database write. A
+  nonce is used up (a `verification` row keyed by its hash, whose primary key
+  makes a second use fail) only once a token with it holds.
+- `verifier.ts` (`EmailVerificationProtocol` service in
+  `src/services/email-verification-protocol.ts`): splits `<EVT>~<KB-JWT>`; checks
+  the address (case aside), `email_verified`, the KB-JWT's `aud` (the request's
+  `Origin`, which must be one of `emailVerificationAudiences` in `auth.ts`),
+  `nonce`, `sd_hash`, both `iat`s (30 minutes, 60 s skew) and any `exp`, and the
+  KB-JWT signature against `cnf.jwk`; then looks up DNS TXT
+  `_email-verification.<domain>` (exactly one `iss=<host>`), requires the EVT's
+  `iss` to be `https://<host>`, fetches `<iss>/.well-known/email-verification`
+  (its `issuer` must match) and its `jwks_uri`, and verifies the EVT. Fetches
+  are HTTPS on the default port to public addresses only, never redirected, 5 s
+  and 64 KB at most; metadata and keys are cached 10 minutes (an unknown `kid`
+  refetches them, at most once a minute). It fails only with a typed
+  `EvpRejected` reason, logged without the token or the address (a database
+  failure is logged by `databaseErrorTags` only, never with the query error,
+  whose message carries the parameters).
+- The checks before the network only turn away replayed, stale, misdirected
+  and broken tokens. They don't stop a forgery: `cnf.jwk` comes from the
+  unverified EVT, so anyone can mint a token that passes them, naming a domain
+  and issuer host of their own, and make us look those up. What bounds that:
+  the rate limits; DNS through c-ares (`dns.promises.Resolver`, 1.5 s × 2
+  tries, cancelled on abort), never `dns.lookup`, whose getaddrinfo would hold
+  the libuv threads bcrypt needs; the fetch connecting only to the addresses
+  that were checked (an undici `Agent` with a pinned `lookup`, so no DNS
+  rebinding); and a failed TXT lookup or issuer load not being retried for that
+  domain or issuer for a minute (`FAILED_LOOKUP_TTL_MS`, in memory).
+- `plugin.ts`: after a successful `/sign-up/email` whose body carries
+  `emailVerificationToken` and `emailVerificationNonce`, a token that holds
+  marks the address verified by `email_verification_protocol`
+  (`markEmailVerified`). The plugin comes before auth-mail's in `auth.ts`, so the
+  verification mail then isn't sent. Anything else, a missing, bad or
+  unverifiable token included, leaves the sign-up as it was: unverified, and
+  mailed a link. The passkey client fixes its own request body, so a passkey
+  sign-up sends its token afterwards to `POST /email-verification-protocol/verify`
+  (signed in; answers `{ verified }`); its mail has gone out by then and the link
+  just finds the address verified.
+- Cloud save's allowlist trusts an address verified this way like any other.
+- Tests verify against a fixture issuer (`src/test/evp-fixture-issuer.ts`, keys
+  made with jose, DNS and HTTPS in memory), swapped in with `vi.mock` like the
+  mailer; the live service always uses real DNS and HTTPS.
+- The web side (the hidden `autocomplete="email-verification-token"` field and
+  its nonce in `LoginForm`, and the origin trial token) is described in
+  `apps/web/src/components/auth/LoginForm.tsx` and
+  `apps/web/src/setup/origin-trials.ts`. The trial runs through Chrome 160 and
+  its token must be renewed; the protocol may still change incompatibly.
+
+## NET player profile and asset vocabulary (gekichumai/meta#88)
+
+The legacy NET import (`POST /api/v1/io/import/maimai-net`, `maimai.fetchRecords`) also answers an optional
+`playerProfile` (name, title and its rarity, `iconUrl`, `nameplateUrl`) for JP and intl. It is read after the records
+from the home page (`fetchPlayerProfileEffect` in `src/lib/functions/client.ts`, parsers in
+`src/lib/functions/parsePlayerProfile.ts`); a JP login already ends on the home page, so JP reuses it. It is bounded
+and best effort (`src/services/net-assets/player-profile.ts`: 5 s for the page, then 5 s for the pictures, so a slow
+match drops only the pictures): a failure leaves fields out and never fails the import. The nameplate collection page
+is not read yet: its parser (`parseCurrentNameplate`) was written against a synthetic page and must be confirmed on a
+real account first, so `nameplateUrl` is never sent today.
+
+- maimai NET serves icons and nameplates under hashed file names (`/maimai-mobile/img/Icon/<name>.png`). Those names
+  are the only key: `net_asset_vocabulary` gives each one our own id (`dpa_…`) and the object it shows in the
+  `dxrating-assets` bucket (`cdn_path`, NULL until known). Answers carry only the CDN URL
+  (`https://shama.dxrating.net/<cdn_path>`), never the NET name.
+- An import records each name it sees and, the first time, matches the NET image with
+  `src/services/net-assets/asset-index.data.ts`: coarse fingerprints of the hosted icons and nameplates, then a
+  full-size comparison with each shortlisted asset read from the CDN (`src/services/net-assets/match.ts`, 3.5 s per
+  read: shama.dxrating.net is not cached at the edge). A match that finished and found nothing (no close asset, or
+  none the same picture) is tried again after 6 hours; one that could not finish (the NET image or a shortlisted
+  asset could not be read or timed out) after 2 minutes; one the import gave up on (its 5 s ran out) at once. Such a row points at the hosted game asset (the game-numbered `ui_icon_<NNNNNN>.png` object)
+  until the operator promotes it. Regenerate the index from a local game export with
+  `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after uploading a new export.
+- The backend holds no bucket credentials. An operator resolves the rest locally with rclone:
+  `DATABASE_URL=… pnpm net-assets:backfill [--dry-run] [--no-upload] [--export <dir>]`
+  (`scripts/net-assets/backfill.ts`). It matches each unresolved name again and publishes the matched asset (else the
+  NET image) as `assetbundle/net-<kind>/<id>.png`, then promotes rows an import resolved to a game asset the same way,
+  so answered URLs end up under our own id with no game number. Uploads use `rclone copyto --ignore-existing` to
+  `<remote>:dxrating-assets` only, and a row moves only once the CDN serves the same bytes. `--no-upload` writes
+  nothing to the bucket.
+- The shipped index covers the export it was built from (`source` in `asset-index.data.ts`, `SDEZ 1.70.00` today).
+  An icon or nameplate added to the game after it has no close asset, so imports cannot resolve it and answer no
+  `iconUrl` until the operator runs the backfill, which publishes the NET image itself under our id when nothing
+  matches. When to run it: Sentry shows `net_profile.asset` counts with `outcome` `no-candidate` or `no-match`, and
+  the warning log "maimai NET picture not in the asset index: run net-assets:backfill" (with `kind` and the index's
+  export). The rows waiting are `SELECT kind, seen_count, last_seen_at, match_attempted_at FROM net_asset_vocabulary
+  WHERE cdn_path IS NULL ORDER BY seen_count DESC`. Then, from a machine with rclone set up for the bucket:
+  `DATABASE_URL=… pnpm --filter @gekichumai/backend net-assets:backfill --dry-run` (prints what it would match and
+  publish), the same without `--dry-run`, and, after a newer game export is uploaded, `pnpm net-assets:index` and a
+  deploy so imports match those pictures themselves.
+- Observability (gekichumai/dxrating-ios#245): every import adds a breadcrumb and counts `net_profile.page` (`read`,
+  `empty`, `timeout`, `error`) and, per picture the page showed, `net_profile.asset` with `kind` and `outcome`
+  (`cached`, `matched`, `no-candidate`, `no-match`, `claimed-elsewhere`, `timeout`, `error`;
+  `src/services/functions/fetch-net-records/telemetry.ts`). A database error while resolving is reported to Sentry at
+  warning level and the import goes on. None of it carries a name, a title or a NET file name.
+- The server-side NET import job (`POST /api/v1/saves/{id}/imports/maimai-net`, `fetchNetImport` in
+  `src/services/cloud-save/upstream-imports.ts`) reads the profile the same way after the records (same bounds, never
+  failing the job) and answers it as `playerProfile` in its SSE `done` event (`NetImportDoneEventSchema`). It is not
+  stored: a replayed idempotency key and `GET /imports/{id}` answer the job without it, and it is not part of the
+  payload hash.
+
+## App update policy (gekichumai/dxrating-ios#244)
+
+`GET /api/v1/app-update/{platform}` (`ios` today) tells DXRating's own apps about updates: `latestVersion` (an older
+app may offer the update with a gentle banner), `minimumVersion` (an older app must update before it can be used),
+the `storeUrl`, and for the latest version a one-line `summary` and a detailed `changelogMarkdown`, each a map by
+language tag with the shared `locales` table (the viewer's tag, its fallbacks, then `en`), as announcements do. The
+app compares its own version, so the answer is the same for every caller: it is in the `publicList` CORS group and
+cached at the edge for a minute under the Cache-Tag `app-update`. Contract: `packages/api-contract/src/app-update.ts`;
+read: `src/services/app-update.ts`; table: `app_update_policies` (one row per platform).
+
+- No row: nothing announced, nothing forced. That is the production default; leave it until a release needs it.
+- Every read checks the row again (versions are `major.minor.patch`, a minimum needs a latest and is never above it,
+  the store URL is https, text is text). A row that breaks a rule is served as the safe default and reported to
+  Sentry, never as a 500 or a forced update.
+- A forced update locks every older app out until it is updated, and App Review expects apps to keep working: use it
+  only for an emergency (a crash in a core flow, an urgent content fix), and switch it off as soon as the fix is out.
+  The app also ignores it unless a newer version is announced, and forgets a forced answer after an hour.
+- Only the operator CLI (`src/app-update-set.ts`, logic in `src/lib/app-update-cli.ts`) writes the table. It
+  validates the whole policy, prints what apps will read, then purges the edge copy (with `CLOUDFLARE_ZONE_ID` and
+  `CLOUDFLARE_CACHE_PURGE_TOKEN`; without them the edge refreshes within a few minutes). `--dry-run` writes nothing;
+  `--by <name>` records who ran it.
+
+Runbook. In production, open a terminal in the backend container (Coolify) and run `node dist/app-update-set.js`;
+locally, `pnpm --filter @gekichumai/backend app-update`. Announce a version only once it is live in the App Store.
+
+```bash
+# 1. Announce an optional update (the app shows a gentle banner, at most once per version)
+node dist/app-update-set.js ios announce 0.6.0 --summary "en=Faster imports" --summary "ja=インポートが速くなりました"
+
+# 2. Force an update below version X (emergency only)
+node dist/app-update-set.js ios announce 0.6.1 --force-below 0.6.1   # X is not announced yet: announce and force
+node dist/app-update-set.js ios force 0.6.1                         # X is already announced
+
+# 3. Switch it off
+node dist/app-update-set.js ios unforce   # stop forcing, keep the optional update
+node dist/app-update-set.js ios off       # nothing announced, nothing forced
+
+# Check what apps read
+node dist/app-update-set.js ios show
+curl -s https://miruku.dxrating.net/api/v1/app-update/ios
+```
+
+Forcing stays on until `unforce` or `off`: a later `announce` keeps the stored minimum (after `force 0.6.1`, a routine
+`announce 0.7.0` still forces every app below 0.6.1). Every write that leaves a minimum in place prints `STILL FORCING`
+(or `FORCED UPDATE` when it sets a new one); run `unforce` once the fixed version has been out for a while.
+
+The iOS app checks at launch and when it returns to the foreground, at most every 3 hours after a successful check
+(a failed one is retried after 5 minutes); while it shows the forced screen it checks on every return. So a change reaches each app at its next launch, or its next return after that
+interval, and switching forcing off frees a forced app the next time it is opened.
+
 ## Deployment
 
 Deployed on Coolify with Docker Compose (`docker-compose.prod.yml`):
 
 - Multi-stage Dockerfile (builder → runner)
 - Traefik reverse proxy via external `coolify` network
-- PostgreSQL 16 with persistent volume
+- PostgreSQL with a persistent volume
 
 ### Coolify Integration
 
@@ -224,12 +462,11 @@ When working on Coolify deployment or integration, use context7 to query the Coo
 
 ## Conventions
 
-- API contracts defined in `contract.ts` using oRPC + Zod, implementations in `router.ts`
 - Auth context passed through oRPC handler context (`context.user`)
+- Better Auth error responses are translated on the way out (`src/lib/auth-error-localization.ts`, called from `Authentication.handle`, with messages in `src/lib/auth-error-translations.ts` for every supported language but English), not by the `@better-auth/i18n` plugin, whose after-hook misses before-hook, captcha and rate-limit errors. The language is the one `src/lib/auth-locale.ts` detects: Accept-Language, which the web's auth client sets to the page's URL language, then the `dxrating.locale` cookie. Don't add a custom request header for this: the web and the backend deploy separately, and a header the live backend's CORS doesn't allow fails every auth request
 - Authorization proofs (gdp-ts): functions that read or change one user's private data demand a proof about their exact arguments. See `src/proofs/README.md`.
 - Database schema changes go through Drizzle migrations (`drizzle-kit`)
 - ES modules with extensionless relative TypeScript imports. TypeScript uses `bundler` module resolution; esbuild resolves local modules into the production bundle. Keep extensions on actual output and asset paths.
-- CORS allows `localhost` for dev, `https://dxrating.net` for production, and `*.dxrating.pages.dev` for preview deployments
 
 
 ## Effect conventions
@@ -287,4 +524,4 @@ release without changing the application's Effect 4 runtime. Remove the patch wh
 The API continues emitting the v1 error `status` field for deployed clients.
 Keep the compatibility tests when updating oRPC. Migration folders use the
 current Drizzle Kit format; generate or upgrade them through Drizzle Kit and
-verify existing ledgers before release. Never rewrite previously applied SQL.
+verify existing ledgers before release.

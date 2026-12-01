@@ -7,9 +7,11 @@ import {
   normalizeLxnsScores,
   normalizeMaimaiNetRecords,
   normalizeMuNetRows,
+  difficultyFromLevelIndex,
   ratingEntryAchievementInt,
   withAchievementInt,
 } from '../import-normalizers'
+import { mintRatingEntry } from '../rating-entries'
 import { buildSongCatalog, type SongCatalogSource } from '../song-catalog'
 
 const SONG_A_MASTER = 'dsht_23456789ab'
@@ -36,7 +38,7 @@ const data: SongCatalogSource = {
           difficulty: DifficultyEnum.Master,
           level: '13',
           internalLevelValue: 13,
-          noteCounts: { tap: 1, hold: 1, slide: 1, touch: 1, break: 1, total: 5 },
+          noteCounts: { tap: 600, hold: 100, slide: 100, touch: 100, break: 100, total: 1000 },
           serverIds: [ServerEnum.JP, ServerEnum.INTL, ServerEnum.USA, ServerEnum.CN],
           isSpecial: false,
           version: VersionEnum.CiRCLEPLUS,
@@ -60,7 +62,7 @@ describe('Rating Import normalizers', () => {
         fc: 'ap',
         fs: 'fsdp',
         type: 'dx',
-        dxScore: 1000,
+        dxScore: 2500,
       },
       {
         id: 2,
@@ -86,11 +88,11 @@ describe('Rating Import normalizers', () => {
     const result = normalizeMaimaiNetRecords(catalog, [
       {
         sheet: { songId: 'Song A', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 990000, dxScore: { achieved: 1, total: 2 }, flags: [] },
+        achievement: { rate: 990000, dxScore: { achieved: 2400, total: 3000 }, flags: [] },
       },
       {
         sheet: { songId: 'Song A', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 1005000, dxScore: { achieved: 1, total: 2 }, flags: ['allPerfect'] },
+        achievement: { rate: 1005000, dxScore: { achieved: 2400, total: 3000 }, flags: ['allPerfect'] },
       },
     ])
 
@@ -103,7 +105,7 @@ describe('Rating Import normalizers', () => {
     const result = normalizeMaimaiNetRecords(catalog, [
       {
         sheet: { songId: 'Song A', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 1008427, dxScore: { achieved: 1, total: 2 }, flags: ['allPerfect'] },
+        achievement: { rate: 1008427, dxScore: { achieved: 2400, total: 3000 }, flags: ['allPerfect'] },
       },
     ])
 
@@ -130,7 +132,7 @@ describe('Rating Import normalizers', () => {
     const result = normalizeMaimaiNetRecords(titleCatalog, [
       {
         sheet: { songId: 'Visible Song A', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 1005000, dxScore: { achieved: 1, total: 2 }, flags: [] },
+        achievement: { rate: 1005000, dxScore: { achieved: 2400, total: 3000 }, flags: [] },
       },
     ])
 
@@ -162,7 +164,7 @@ describe('Rating Import normalizers', () => {
     const result = normalizeMaimaiNetRecords(ambiguousCatalog, [
       {
         sheet: { songId: 'Shared Visible Title', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 1005000, dxScore: { achieved: 1, total: 2 }, flags: [] },
+        achievement: { rate: 1005000, dxScore: { achieved: 2400, total: 3000 }, flags: [] },
       },
     ])
 
@@ -271,7 +273,7 @@ describe('Rating Import normalizers', () => {
     const maimaiNet = normalizeMaimaiNetRecords(catalog, [
       {
         sheet: { songId: 'Song A', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 1011000, dxScore: { achieved: 1, total: 2 }, flags: [] },
+        achievement: { rate: 1011000, dxScore: { achieved: 2400, total: 3000 }, flags: [] },
       },
     ])
     const divingFish = normalizeDivingFishRows(catalog, [
@@ -293,8 +295,10 @@ describe('Rating Import normalizers', () => {
     for (const result of [lxns, maimaiNet, divingFish, aquaDx]) {
       expect(result.entries).toHaveLength(0)
       expect(result.warnings).toHaveLength(1)
-      expect(result.warnings[0]!.code).toBe('invalid-achievement')
     }
+    // 101.1% is a number, but not a possible one: rejected as R1 (meta#82)
+    expect(maimaiNet.warnings[0]).toMatchObject({ code: 'impossible-score', rules: ['R1'] })
+    for (const result of [lxns, divingFish, aquaDx]) expect(result.warnings[0]!.code).toBe('invalid-achievement')
   })
 
   it('keeps Diving Fish Best 50 Bucket hints', () => {
@@ -460,11 +464,11 @@ describe('Rating Import normalizers', () => {
           id: 1,
           music_id: 10001,
           level: DifficultyEnum.Master,
-          achievement: 1005000,
+          achievement: 1010000,
           user_id: 10,
           type: TypeEnum.DX,
           combo_status: 4,
-          sync_status: 5,
+          sync_status: 4,
         },
       ],
     })
@@ -488,7 +492,7 @@ describe('Rating Import normalizers', () => {
     const net = normalizeMaimaiNetRecords(catalog, [
       {
         sheet: { songId: 'Song A', type: 'dx', difficulty: 'master' },
-        achievement: { rate: 1008427, dxScore: { achieved: 1, total: 2 }, flags: [] },
+        achievement: { rate: 1008427, dxScore: { achieved: 2400, total: 3000 }, flags: [] },
       },
     ])
     expect(withAchievementInt(net).entries[0]!.achievementInt).toBe(1008427)
@@ -498,12 +502,12 @@ describe('Rating Import normalizers', () => {
   it('turns entries without a valid integer achievement into warnings', () => {
     const result = withAchievementInt({
       entries: [
-        {
+        mintRatingEntry({
           sheetId: SONG_A_MASTER,
           identity: { songId: 'dsng_23456789ab', type: TypeEnum.DX, difficulty: DifficultyEnum.Master },
           achievementRate: 101.5,
           source: { provider: 'lxns' },
-        },
+        }),
       ],
       warnings: [],
     })
@@ -565,5 +569,198 @@ describe('Rating Import normalizers', () => {
     expect(net.entries[0]!.dxScore).toBe(987)
     expect(withoutDxScore.entries[0]).not.toHaveProperty('dxScore')
     expect(invalidDxScore.entries[0]).not.toHaveProperty('dxScore')
+  })
+})
+// Level indexes and lamp statuses, see gekichumai/meta#54 and gekichumai/meta#55
+const LEVEL_INDEXES: [number, DifficultyEnum][] = [
+  [0, DifficultyEnum.Basic],
+  [1, DifficultyEnum.Advanced],
+  [2, DifficultyEnum.Expert],
+  [3, DifficultyEnum.Master],
+  [4, DifficultyEnum.ReMaster],
+]
+const COMBO_STATUSES: [number, string | null][] = [
+  [0, null],
+  [1, 'fc'],
+  [2, 'fcp'],
+  [3, 'ap'],
+  [4, 'app'],
+]
+// SYNC PLAY is 5, not 1
+const SYNC_STATUSES: [number, string | null][] = [
+  [0, null],
+  [1, 'fs'],
+  [2, 'fsp'],
+  [3, 'fsd'],
+  [4, 'fsdp'],
+  [5, 'sync'],
+]
+
+const allDifficultiesCatalog = buildSongCatalog(
+  {
+    ...data,
+    songs: [
+      {
+        ...data.songs[0]!,
+        sheets: LEVEL_INDEXES.map(([level, difficulty]) => ({
+          ...data.songs[0]!.sheets[0]!,
+          id: `dsht_level${level}xxxx`,
+          difficulty,
+        })),
+      },
+    ],
+  },
+  VersionEnum.CiRCLEPLUS,
+)
+const musicIdMap = { '10001': { name: 'Song A' } }
+
+describe('Aqua level and lamp mappings (gekichumai/meta#54, gekichumai/meta#55)', () => {
+  it.each(LEVEL_INDEXES)('maps level index %i to %s', (level, difficulty) => {
+    expect(difficultyFromLevelIndex(level)).toBe(difficulty)
+  })
+
+  it.each([-1, 5, 6, 1.5, Number.NaN])('maps no difficulty to level %s (5 and up is UTAGE)', (level) => {
+    expect(difficultyFromLevelIndex(level)).toBeUndefined()
+  })
+
+  it.each(LEVEL_INDEXES)('imports AquaDX level %i onto the %s chart', (level, difficulty) => {
+    const result = normalizeAquaDxRows(
+      allDifficultiesCatalog,
+      [{ musicId: 10001, level, achievement: 1005000 }],
+      musicIdMap,
+    )
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries).toHaveLength(1)
+    expect(result.entries[0]!.identity.difficulty).toBe(difficulty)
+    expect(result.entries[0]!.sheetId).toBe(`dsht_level${level}xxxx`)
+  })
+
+  it('imports every AquaDX difficulty of one song as its own entry', () => {
+    const result = normalizeAquaDxRows(
+      allDifficultiesCatalog,
+      LEVEL_INDEXES.map(([level]) => ({ musicId: 10001, level, achievement: 1000000 + level })),
+      musicIdMap,
+    )
+
+    expect(result.entries.map((entry) => entry.identity.difficulty).sort()).toEqual(
+      LEVEL_INDEXES.map(([, difficulty]) => difficulty).sort(),
+    )
+  })
+
+  it('warns on an AquaDX UTAGE level instead of mapping it to a chart', () => {
+    const result = normalizeAquaDxRows(
+      allDifficultiesCatalog,
+      [{ musicId: 10001, level: 5, achievement: 1005000 }],
+      musicIdMap,
+    )
+
+    expect(result.entries).toEqual([])
+    expect(result.warnings.map((warning) => warning.code)).toEqual(['invalid-difficulty'])
+  })
+
+  it.each(LEVEL_INDEXES)('imports MuNET level %i onto the %s chart', (level, difficulty) => {
+    const result = normalizeMuNetRows(
+      allDifficultiesCatalog,
+      [{ musicId: 10001, level, achievement: 1005000 }],
+      musicIdMap,
+    )
+
+    expect(result.entries[0]?.identity.difficulty).toBe(difficulty)
+  })
+
+  it.each(COMBO_STATUSES)('maps AquaDX comboStatus %i to %s', (comboStatus, flag) => {
+    const result = normalizeAquaDxRows(
+      allDifficultiesCatalog,
+      // 101%: AP+ below it is impossible (R5)
+      [{ musicId: 10001, level: 3, achievement: 1010000, comboStatus }],
+      musicIdMap,
+    )
+
+    expect(result.entries[0]!.comboFlag).toBe(flag)
+  })
+
+  it.each(SYNC_STATUSES)('maps AquaDX syncStatus %i to %s', (syncStatus, flag) => {
+    const result = normalizeAquaDxRows(
+      allDifficultiesCatalog,
+      [{ musicId: 10001, level: 3, achievement: 1005000, syncStatus }],
+      musicIdMap,
+    )
+
+    expect(result.entries[0]!.syncFlag).toBe(flag)
+  })
+
+  it('leaves AquaDX lamps empty when the export has no combo or sync status', () => {
+    const result = normalizeAquaDxRows(
+      allDifficultiesCatalog,
+      [{ musicId: 10001, level: 3, achievement: 1005000 }],
+      musicIdMap,
+    )
+
+    expect(result.entries[0]!.comboFlag).toBeNull()
+    expect(result.entries[0]!.syncFlag).toBeNull()
+  })
+
+  const aquaSqliteRow = (overrides: { combo_status?: number; sync_status?: number }) =>
+    normalizeAquaSqliteRows(allDifficultiesCatalog, {
+      selectedUserId: 10,
+      gameplays: [
+        {
+          id: 1,
+          music_id: 10001,
+          level: DifficultyEnum.Master,
+          // 101%: AP+ below it is impossible (R5)
+          achievement: 1010000,
+          user_id: 10,
+          type: TypeEnum.DX,
+          ...overrides,
+        },
+      ],
+    }).entries[0]!
+
+  it.each(COMBO_STATUSES)('maps Aqua SQLite combo_status %i to %s', (combo_status, flag) => {
+    expect(aquaSqliteRow({ combo_status }).comboFlag).toBe(flag)
+  })
+
+  it.each(SYNC_STATUSES)('maps Aqua SQLite sync_status %i to %s', (sync_status, flag) => {
+    expect(aquaSqliteRow({ sync_status }).syncFlag).toBe(flag)
+  })
+
+  it.each([-1, 6, 7])('rejects an unknown status %i (R2) rather than reading it as no lamp', (status) => {
+    const result = normalizeAquaSqliteRows(allDifficultiesCatalog, {
+      selectedUserId: 10,
+      gameplays: [
+        {
+          id: 1,
+          music_id: 10001,
+          level: DifficultyEnum.Master,
+          achievement: 1010000,
+          user_id: 10,
+          type: TypeEnum.DX,
+          combo_status: status,
+          sync_status: status,
+        },
+      ],
+    })
+    expect(result.entries).toEqual([])
+    expect(result.warnings).toMatchObject([{ code: 'impossible-score', rules: ['R2'] }])
+  })
+
+  it('keeps a SYNC PLAY record below FDX+ when merging duplicates', () => {
+    const result = normalizeAquaSqliteRows(allDifficultiesCatalog, {
+      selectedUserId: 10,
+      gameplays: [5, 4].map((sync_status, index) => ({
+        id: index,
+        music_id: 10001,
+        level: DifficultyEnum.Master,
+        achievement: 1005000,
+        user_id: 10,
+        type: TypeEnum.DX,
+        sync_status,
+      })),
+    })
+
+    expect(result.entries).toHaveLength(1)
+    expect(result.entries[0]!.syncFlag).toBe('fsdp')
   })
 })

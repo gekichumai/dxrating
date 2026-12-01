@@ -24,11 +24,20 @@ import { useScoreRepository } from '@/models/scores/useScoreRepository'
 import { reviewAndApplyImport } from '@/models/scores/importReview'
 import { importResultToPlayEntries } from './importResultToPlayEntries'
 import { createRatingImportTracker } from '@/lib/analytics'
-import { importFallbackEntries, importPath, runServerImportToEnd, summarizeImportJob } from './cloudImport'
+import {
+  importFallbackEntries,
+  importPath,
+  impossibleScoreCount,
+  impossibleScoresNotice,
+  jobImpossibleScoreCount,
+  runServerImportToEnd,
+  summarizeImportJob,
+} from './cloudImport'
 import { importFailureMessage } from '@/components/cloud-save/importFailureMessage'
 import { ServerImportFailedError } from '@/models/scores/cloudImports'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 const haptics = new WebHaptics()
 
@@ -53,7 +62,7 @@ const LxnsImportDialogContent: FC<{
   }, [])
 
   useEffect(() => {
-    checkStatus()
+    checkStatus().catch(reportRejection)
   }, [checkStatus])
 
   const handleConnect = async () => {
@@ -84,6 +93,9 @@ const LxnsImportDialogContent: FC<{
             { locale },
           ),
         )
+        // Impossible scores the server rejected (meta#82)
+        const rejected = impossibleScoresNotice(jobImpossibleScoreCount(job), locale)
+        if (rejected) toast(rejected)
         onClose()
         return
       }
@@ -116,6 +128,9 @@ const LxnsImportDialogContent: FC<{
       analytics.succeeded(entries.length, importResult.warnings.length)
       haptics.trigger('success')
       toast.success(m.ratingCalculator_io_import_lxns_success({ count: entries.length }, { locale }))
+      // Impossible scores (meta#82) never reach the save: said apart
+      const impossible = impossibleScoresNotice(impossibleScoreCount(importResult.warnings), locale)
+      if (impossible) toast(impossible)
 
       Sentry.metrics.distribution('lxns_import.duration', performance.now() - importStart, {
         unit: 'millisecond',
@@ -205,7 +220,7 @@ const LxnsImportDialogContent: FC<{
 
       <DialogActions>
         {state === 'connected' && (
-          <Button onClick={handleDisconnect} color="inherit" size="small">
+          <Button onClick={asyncHandler(handleDisconnect)} color="inherit" size="small">
             {m.ratingCalculator_io_import_lxns_disconnect({}, { locale })}
           </Button>
         )}
@@ -215,13 +230,13 @@ const LxnsImportDialogContent: FC<{
         <Button onClick={onClose}>{m.ratingCalculator_io_import_lxns_close({}, { locale })}</Button>
 
         {state === 'not-connected' && (
-          <Button onClick={handleConnect} variant="contained">
+          <Button onClick={asyncHandler(handleConnect)} variant="contained">
             {m.ratingCalculator_io_import_lxns_connect({}, { locale })}
           </Button>
         )}
 
         {state === 'connected' && (
-          <Button onClick={handleImport} variant="contained">
+          <Button onClick={asyncHandler(handleImport)} variant="contained">
             {m.ratingCalculator_io_import_lxns_import({}, { locale })}
           </Button>
         )}
@@ -234,7 +249,7 @@ export const ImportFromLxnsButtonListItem: FC<{
   onClose: () => void
 }> = ({ onClose }) => {
   const locale = useLocale()
-  const { isAuthenticated, openLoginDialog, LoginDialog } = useAuth()
+  const { isAuthenticated, openLoginDialog, loginDialog } = useAuth()
   const [open, setOpen] = useState(false)
 
   const handleClose = () => {
@@ -273,7 +288,7 @@ export const ImportFromLxnsButtonListItem: FC<{
           and would unmount the form mid-sign-in */}
       {!isAuthenticated && (
         <span className="contents" onKeyDown={(event) => event.stopPropagation()}>
-          <LoginDialog />
+          {loginDialog}
         </span>
       )}
       {open && (

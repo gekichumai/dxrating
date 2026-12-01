@@ -1,4 +1,4 @@
-import { type DifficultyEnum, type ServerEnum, TypeEnum } from '@gekichumai/dxdata'
+import { coverUrl, type DifficultyEnum, type ServerEnum, TypeEnum } from '@gekichumai/dxdata'
 import { IconButton, ListItemButton, ListItemText, type ListItemTextProps } from '@mui/material'
 import clsx from 'clsx'
 import {
@@ -32,6 +32,7 @@ import { getSheetTypeAltText, SHEET_TYPE_IMAGES, SHEET_TYPE_UTAGE_2P_END_ADORNME
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { isPlainNavigationClick, LinkBehavior } from '@/components/global/InternalLink'
+import { reportRejection } from '@/lib/rejections'
 
 export interface SheetListItemAnalyticsProps {
   source: SheetViewSource
@@ -110,7 +111,7 @@ export const SheetListItem: FC<{
             if (!isPlainNavigationClick(e)) return
             e.preventDefault()
             setOpen(true)
-            haptic.trigger('medium')
+            haptic.trigger('medium')?.catch(reportRejection)
             captureSheetContentViewed(sheet, analytics)
           }}
           // Horizontal padding comes from CSS classes (!px-4 unless the list passes its own inset). Gutters must not depend
@@ -154,7 +155,8 @@ export interface SheetListItemContentViewProps extends HTMLAttributes<HTMLDivEle
   isTypeUtage?: boolean
   size?: 'small' | 'medium'
   enableSheetImage?: boolean
-  imageName?: string
+  /** Public song ID (`dsng_…`) whose cover the row shows */
+  songId?: string
   imageAlt?: string
   ListItemTextProps?: ListItemTextProps
 }
@@ -168,7 +170,7 @@ export const SheetListItemContentView: FC<SheetListItemContentViewProps> = memo(
     size = 'medium',
     className,
     enableSheetImage = true,
-    imageName,
+    songId,
     imageAlt,
     ListItemTextProps,
     ...rest
@@ -186,9 +188,9 @@ export const SheetListItemContentView: FC<SheetListItemContentViewProps> = memo(
         )}
         {...rest}
       >
-        {enableSheetImage && imageName && imageAlt && (
+        {enableSheetImage && songId && imageAlt && (
           <SheetImage
-            name={imageName}
+            songId={songId}
             size={size}
             alt={imageAlt}
             className={clsx(isTable && 'lg:col-start-1 lg:row-start-1 lg:!h-10 lg:!w-10 lg:!min-h-10 lg:!min-w-10')}
@@ -238,7 +240,7 @@ export const SheetListItemContent: FC<SheetListItemContentProps> = memo(
         size={size}
         className={className}
         enableSheetImage={enableSheetImage}
-        imageName={sheet.imageName}
+        songId={sheet.songId}
         imageAlt={m.sheet_coverArtAlt({ title: sheet.title }, { locale })}
         ListItemTextProps={ListItemTextProps}
         {...rest}
@@ -261,7 +263,7 @@ export const SheetListItemContent: FC<SheetListItemContentProps> = memo(
           <SheetTitle
             {...SheetTitleProps}
             sheet={sheet}
-            className={clsx('font-semibold', size === 'small' ? 'text-sm' : 'text-lg', SheetTitleProps?.className)}
+            className={clsx(size === 'small' ? 'item-title !text-sm' : 'item-title', SheetTitleProps?.className)}
           />
         )}
       </SheetListItemContentView>
@@ -462,7 +464,7 @@ export const SheetListItemSummary: FC<SheetListItemSummaryProps> = memo(
           {...titleProps}
           className={clsx(
             SHEET_HEADING_CLASS,
-            'font-semibold text-lg',
+            'item-title',
             // In a table row the heading dissolves, so its title and its badges become separate cells
             isTable && 'lg:contents',
             titleProps?.className,
@@ -519,21 +521,19 @@ export const SheetListItemSummary: FC<SheetListItemSummaryProps> = memo(
 )
 SheetListItemSummary.displayName = 'SheetListItemSummary'
 
-/** A song's cover art by its image name */
-export const sheetCoverSrc = (imageName: string) => `https://shama.dxrating.net/images/cover/v2/${imageName}.jpg`
-
 export const SheetImage: FC<
   Omit<ImgHTMLAttributes<HTMLImageElement>, 'alt'> & {
-    name: string
+    /** Public song ID (`dsng_…`) */
+    songId: string
     size?: 'small' | 'medium' | 'large'
     alt: string
   }
 > = memo(
-  ({ name, size = 'medium', alt, className, ...props }) => {
+  ({ songId, size = 'medium', alt, className, ...props }) => {
     return (
       <FadedImage
-        key={name}
-        src={sheetCoverSrc(name)}
+        key={songId}
+        src={coverUrl(songId)}
         className={clsx(
           'overflow-hidden outline outline-1 -outline-offset-1 outline-black/10',
           match(size)
@@ -551,7 +551,10 @@ export const SheetImage: FC<
     )
   },
   (prev, next) =>
-    prev.name === next.name && prev.size === next.size && prev.alt === next.alt && prev.className === next.className,
+    prev.songId === next.songId &&
+    prev.size === next.size &&
+    prev.alt === next.alt &&
+    prev.className === next.className,
 )
 
 export interface SheetTitleProps {
@@ -596,7 +599,7 @@ export const SheetTitle: FC<SheetTitleProps> = ({
             aria-label={m.sheet_copyTitle_tooltip({}, { locale })}
             title={m.sheet_copyTitle_tooltip({}, { locale })}
             onClick={() => {
-              navigator.clipboard.writeText(title)
+              navigator.clipboard.writeText(title).catch(reportRejection)
               toast.success(m.sheet_copyTitle_toastSuccess({}, { locale }), {
                 id: `copy-sheet-title-${title}`,
               })

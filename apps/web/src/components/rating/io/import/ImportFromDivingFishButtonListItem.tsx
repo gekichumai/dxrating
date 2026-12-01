@@ -18,7 +18,6 @@ import {
 } from '@mui/material'
 import { type FC, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useLocalStorage } from 'react-use'
 import CarbonFish from '~icons/carbon/fish'
 import { formatErrorMessage } from '../../../../utils/formatErrorMessage'
 import { WebHaptics } from 'web-haptics'
@@ -33,20 +32,27 @@ import {
   importFallbackEntries,
   importPath,
   runServerImportToEnd,
+  impossibleScoreCount,
+  impossibleScoresNotice,
+  jobImpossibleScoreCount,
   maskedRowsNotice,
   summarizeImportJob,
 } from './cloudImport'
 import { importFailureMessage } from '@/components/cloud-save/importFailureMessage'
 import { ServerImportFailedError } from '@/models/scores/cloudImports'
+import { persisted, usePersisted } from '@/utils/persisted'
+import { z } from 'zod'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { asyncHandler } from '@/lib/rejections'
 
 const haptics = new WebHaptics()
 
-interface DivingFishProfile {
-  username?: string
-  qq?: string
-}
+const divingFishProfileSchema = z.object({ username: z.string().optional(), qq: z.string().optional() })
+
+type DivingFishProfile = z.infer<typeof divingFishProfileSchema>
+
+const storedDivingFishProfile = persisted('diving-fish-profile', divingFishProfileSchema, null)
 
 type DivingFishRequestBody = {
   b50: 1
@@ -57,6 +63,8 @@ type DivingFishRequestBody = {
 type DivingFishImportMessages = {
   loading: string
   success: (count: number) => string
+  /** The impossible scores (meta#82) a local import left out, or `null` for none */
+  impossible: (count: number) => string | null
   /** A cloud save: what the server's job changed */
   serverSuccess: (job: ImportJobDTO) => string
   /** A cloud save: the failed job's code in words */
@@ -176,6 +184,8 @@ const fetchDivingFish = async (
     toast.success(messages.success(entries.length), {
       id: toastId,
     })
+    const impossible = messages.impossible(impossibleScoreCount(importResult.warnings))
+    if (impossible) toast(impossible)
   } catch (error) {
     analytics.failed(
       error instanceof Error && error.message === 'No Diving Fish Profile' ? 'missing_profile' : 'provider_error',
@@ -199,7 +209,7 @@ export const ImportDivingFishDialogContent: FC<{
   const repository = useScoreRepository()
   const [busy, setBusy] = useState(false)
   const locale = useLocale()
-  const [divingFishConfig, setDivingFishConfig] = useLocalStorage<DivingFishProfile | null>('diving-fish-profile', null)
+  const [divingFishConfig, setDivingFishConfig] = usePersisted(storedDivingFishProfile)
 
   const invalidReason = useMemo(() => {
     if (!divingFishConfig) return 'missing' as const
@@ -280,7 +290,7 @@ export const ImportDivingFishDialogContent: FC<{
       <DialogActions>
         <Button onClick={onClose}>{m.ratingCalculator_io_import_divingFish_close({}, { locale })}</Button>
         <Button
-          onClick={async () => {
+          onClick={asyncHandler(async () => {
             setBusy(true)
             try {
               if (invalidReason) {
@@ -290,6 +300,7 @@ export const ImportDivingFishDialogContent: FC<{
               await fetchDivingFish(await loadCatalog(), divingFishConfig!, repository, {
                 loading: m.ratingCalculator_io_import_divingFish_loading({}, { locale }),
                 success: (count) => m.ratingCalculator_io_import_divingFish_success({ count }, { locale }),
+                impossible: (count) => impossibleScoresNotice(count, locale),
                 serverSuccess: (job) =>
                   [
                     m.ratingCalculator_cloudSave_import_success(
@@ -301,6 +312,8 @@ export const ImportDivingFishDialogContent: FC<{
                     ),
                     // Rows the player hid on Diving-Fish: said apart, as nothing here can import them
                     maskedRowsNotice(job, locale),
+                    // Impossible scores the server rejected (meta#82)
+                    impossibleScoresNotice(jobImpossibleScoreCount(job), locale),
                   ]
                     .filter(Boolean)
                     .join(' '),
@@ -312,7 +325,7 @@ export const ImportDivingFishDialogContent: FC<{
             } finally {
               setBusy(false)
             }
-          }}
+          })}
           disabled={busy}
           variant="contained"
         >

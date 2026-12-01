@@ -11,6 +11,8 @@ import { runCloudSaveCleanup } from '../services/cloud-save/cleanup'
 import { canonicalSha256 } from '../services/cloud-save/jobs'
 import { EXPORT_CONCURRENCY, exportChunks, tryAcquireExportSlot } from '../services/cloud-save/export'
 import { appRuntime } from '../runtime'
+import { appRouter, type ApiContext } from '../router'
+import { call } from '@orpc/server'
 import { Effect } from 'effect'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import { CLOUD_SAVE_LARGE_BODY_LIMIT_BYTES, CLOUD_SAVE_MAX_RECORDS_PER_SAVE } from '../services/cloud-save/limits'
@@ -1036,7 +1038,7 @@ describe('cloud save API (design §5)', () => {
         source: 'dxrating-json',
         records: [
           { sheetId: sheetId(1), achievement: 990000, comboFlag: null, syncFlag: null, claimedSource: 'lxns' },
-          { sheetId: sheetId(4), achievement: 1000000, comboFlag: 'ap', syncFlag: null },
+          { sheetId: sheetId(4), achievement: 1006000, comboFlag: 'ap', syncFlag: null },
           { sheetId: sheetId(3), achievement: 2000000, comboFlag: null, syncFlag: null },
         ],
       }
@@ -1055,6 +1057,9 @@ describe('cloud save API (design §5)', () => {
         trigger: 'user',
         status: 'succeeded',
         counts: { fetched: 3, inserted: 1, improved: 1, rejected: 1 },
+        // 200% on a rating chart is impossible: listed with its rule (meta#82)
+        rejections: [{ sheetId: sheetId(3), rules: ['R1'] }],
+        rejectionsTotal: 1,
       })
       // sheet 1 overwritten (even though worse), 4 inserted, 2 deleted, 3 rejected and left alone
       expect(replaced.body.revision).toBe(6)
@@ -1075,6 +1080,33 @@ describe('cloud save API (design §5)', () => {
       const replay = await api(user.cookie, 'POST', `/saves/${save.id}/replace`, body)
       expect(replay.status).toBe(200)
       expect(replay.body).toEqual(replaced.body)
+    })
+
+    it('lists the first 100 impossible records and counts them all (meta#82)', async () => {
+      const user = await session(pool, 'replace-many-impossible@example.com')
+      const save = await newSave(user.cookie)
+      const replaced = await api(user.cookie, 'POST', `/saves/${save.id}/replace`, {
+        ifRevision: 0,
+        idempotencyKey: 'replace-many-impossible-1',
+        source: 'dxrating-json',
+        records: [
+          // above 101% on a rating chart: R1
+          ...Array.from({ length: 150 }, (_, index) => ({
+            sheetId: sheetId(100 + index),
+            achievement: 1020000,
+            comboFlag: null,
+            syncFlag: null,
+          })),
+          { sheetId: sheetId(1), achievement: 1000000, comboFlag: null, syncFlag: null },
+        ],
+      })
+      expect(replaced.status).toBe(200)
+      expect(replaced.body.job).toMatchObject({
+        counts: { fetched: 151, inserted: 1, rejected: 150 },
+        rejectionsTotal: 150,
+      })
+      expect(replaced.body.job.rejections).toHaveLength(100)
+      expect(replaced.body.job.rejections[99]).toEqual({ sheetId: sheetId(199), rules: ['R1'] })
     })
 
     it('counts a deeply nested record as rejected, never a stack overflow (raw body through the route)', async () => {
@@ -1209,6 +1241,19 @@ describe('cloud save API (design §5)', () => {
       expect(slashed.headers.get('content-type')).toBe(response.headers.get('content-type'))
       expect(slashed.headers.get('content-disposition')).toMatch(/^attachment; filename="dxrating-cloud-export-/)
       expect((await slashed.json()).saves).toHaveLength(1)
+    })
+
+    it('builds the same document in memory for in-process callers', async () => {
+      const user = await session(pool, 'export-in-process@example.com')
+      const save = await newSave(user.cookie)
+      await mutate(user.cookie, save.id, [setMutation(sheetId(1), 1000000), setMutation(sheetId(2), 990000)])
+      const effectContext = await appRuntime.runPromise(appRuntime.contextEffect)
+      const { body } = await call(appRouter.cloudSave.export, undefined, {
+        context: { 'effect/context': effectContext, user: { id: user.userId } as NonNullable<ApiContext['user']> },
+      })
+      const streamed = await (await authenticatedFetch(`${getBaseUrl()}/api/v1/me/export`, user.cookie)).json()
+      expect(streamed.saves[0].records).toHaveLength(2)
+      expect({ ...JSON.parse(await body.text()), exportedAt: null }).toEqual({ ...streamed, exportedAt: null })
     })
 
     it('is one consistent snapshot: a write landing while the file downloads is not half in it', async () => {

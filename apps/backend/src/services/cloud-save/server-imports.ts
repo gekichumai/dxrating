@@ -1,4 +1,4 @@
-import type { ImportCountsDTO, ImportJobDTO } from '@gekichumai/api-contract'
+import type { ImportCountsDTO, ImportJobDTO, ImportRejectionDTO } from '@gekichumai/api-contract'
 import {
   withAchievementInt,
   type ImportWarning,
@@ -7,11 +7,12 @@ import {
   type SongCatalog,
   type SourceAccountKind,
 } from '@gekichumai/maimai-domain'
-import * as Sentry from '@sentry/node'
 import { Cause, Clock, Data, Duration, Effect, Exit } from 'effect'
 import { log } from 'evlog'
 import type { Database } from '../../db/index'
+import { reportFailure, Sentry } from '../../lib/functions/sentry'
 import { CloudSaveBadRequest, CloudSaveBusy, CloudSaveNotFound } from './errors'
+import type { PlayerProfileOutput } from '../net-assets/player-profile'
 import { importCatalog } from './import-catalog'
 import {
   canonicalSha256,
@@ -25,6 +26,7 @@ import {
 } from './jobs'
 import { completeImportJob, type MergeRecord } from './merge'
 import { findSave, saveTransaction } from './saves'
+import { rejectionsByRule, rejectionsOfWarnings } from './validation'
 
 type DatabaseService = typeof Database.Service
 
@@ -67,6 +69,11 @@ export interface UpstreamFetch {
   normalize: (catalog: SongCatalog) => RatingImportResult
   sourceAccountId: string | null
   sourceAccountKind: SourceAccountKind | null
+  /**
+   * The player as the upstream shows them (maimai NET only, meta#88), answered with the job and never stored
+   * (gekichumai/dxrating-ios#245)
+   */
+  playerProfile?: PlayerProfileOutput
 }
 
 export interface ServerImportStart {
@@ -122,24 +129,29 @@ export const beginServerImport = (
 
 /**
  * The import counts of normalizer warnings: unknown charts (and UTAGE, which no save stores), rows the provider
- * masked for the player's privacy, and invalid values
+ * masked for the player's privacy, and invalid values or impossible scores (meta#82), both `rejected`
  */
 export function warningCounts(warnings: readonly ImportWarning[]) {
   let skippedUnknownSheet = 0
   let skippedMasked = 0
   let rejected = 0
   for (const warning of warnings) {
-    if (warning.code === 'invalid-achievement') rejected += 1
+    if (warning.code === 'invalid-achievement' || warning.code === 'impossible-score') rejected += 1
     else if (warning.code === 'masked-score') skippedMasked += 1
     else skippedUnknownSheet += 1
   }
   return { skippedUnknownSheet, skippedMasked, rejected }
 }
 
-/** The merge records of a normalized import */
-export function toMergeRecords(result: RatingImportResult): { records: MergeRecord[]; warnings: ImportWarning[] } {
+/** The merge records of a normalized import; `rejections` lists its impossible rows (meta#82), never merged */
+export function toMergeRecords(result: RatingImportResult): {
+  records: MergeRecord[]
+  warnings: ImportWarning[]
+  rejections: ImportRejectionDTO[]
+} {
   const withInts = withAchievementInt(result)
   return {
+    rejections: rejectionsOfWarnings(withInts.warnings),
     records: withInts.entries.map((entry) => ({
       sheetId: entry.sheetId,
       achievement: entry.achievementInt,
@@ -158,6 +170,8 @@ export interface ServerImportOutcome {
   revision: number
   /** Set when the job failed */
   errorCode: ServerImportErrorCode | null
+  /** What the fetch read of the player, when the job succeeded and it read something; never stored */
+  playerProfile?: PlayerProfileOutput
 }
 
 const failureCodeOf = (error: unknown): ServerImportErrorCode => {
@@ -212,7 +226,7 @@ export const runServerImport = <R>(
     const catalog = yield* importCatalog.pipe(
       Effect.mapError((cause) => new ServerImportFailure({ code: 'catalog_unavailable', cause })),
     )
-    const { records, warnings } = toMergeRecords(fetched.normalize(catalog))
+    const { records, warnings, rejections } = toMergeRecords(fetched.normalize(catalog))
     const skipped = warningCounts(warnings)
     if (skipped.skippedUnknownSheet > 0) {
       yield* Effect.sync(() =>
@@ -220,6 +234,14 @@ export const runServerImport = <R>(
           attributes: { source: job.source },
         }),
       )
+    }
+    if (rejections.length > 0) {
+      // Per rule, so a rule that starts firing on real data (a dxdata note count gone wrong) shows up (meta#82)
+      yield* Effect.sync(() => {
+        for (const [rule, count] of Object.entries(rejectionsByRule(rejections))) {
+          Sentry.metrics.count('import.rejected_impossible', count, { attributes: { source: job.source, rule } })
+        }
+      })
     }
     const recorded = yield* recordJobFetch(database, job.id, {
       fetchedAt,
@@ -235,13 +257,15 @@ export const runServerImport = <R>(
       skippedMasked: skipped.skippedMasked,
       rejected: skipped.rejected,
     }
-    return yield* completeImportJob(database, {
+    const completed = yield* completeImportJob(database, {
       userId: started.userId,
       saveId: job.save_id,
       jobId: job.id,
       records,
       extraCounts,
+      rejections,
     })
+    return fetched.playerProfile ? { ...completed, playerProfile: fetched.playerProfile } : completed
   })
 
   const fail = (code: ServerImportErrorCode) =>
@@ -268,7 +292,7 @@ export const runServerImport = <R>(
       const error = Cause.squash(exit.cause)
       const code = failureCodeOf(error)
       if (code === 'merge_failed' || code === 'internal_error') {
-        yield* Effect.sync(() => Sentry.captureException(error, { tags: { 'import.source': job.source } }))
+        yield* Effect.sync(() => reportFailure(error, { tags: { 'import.source': job.source } }))
       }
       outcome = yield* fail(code)
     }

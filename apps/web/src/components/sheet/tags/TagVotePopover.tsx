@@ -14,6 +14,7 @@ import { useLocalizedMessageTranslation } from '../../../utils/useLocalizedMessa
 import { Markdown } from '../../global/Markdown'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { asyncHandler } from '@/lib/rejections'
 import type { SheetTagEntry } from './useSheetTagsDetailed'
 
 /** Matches the backend's `TAG_SONG_DETACH_WINDOW_MS`. */
@@ -64,7 +65,7 @@ export const TagVotePopover: FC<{
 }> = ({ entry, anchorEl, userVote, currentUserId, onClose, onChanged }) => {
   const locale = useLocale()
   const localizeMessage = useLocalizedMessageTranslation()
-  const { session, openLoginDialog, LoginDialog } = useAuth()
+  const { session, openLoginDialog, loginDialog } = useAuth()
   const [pending, setPending] = useState(false)
 
   // Only ever mounted in response to a click, so reading the wall clock here
@@ -114,7 +115,7 @@ export const TagVotePopover: FC<{
 
   return (
     <>
-      <LoginDialog />
+      {loginDialog}
       <Popover
         open={Boolean(anchorEl)}
         anchorEl={anchorEl}
@@ -149,7 +150,7 @@ export const TagVotePopover: FC<{
               disabled={pending}
               label={m.sheet_tags_vote_upvote({}, { locale })}
               count={entry.upvotes}
-              onClick={() => vote(1)}
+              onClick={asyncHandler(() => vote(1))}
             />
             <VoteButton
               variant="down"
@@ -157,12 +158,12 @@ export const TagVotePopover: FC<{
               disabled={pending}
               label={m.sheet_tags_vote_downvote({}, { locale })}
               count={entry.downvotes}
-              onClick={() => vote(-1)}
+              onClick={asyncHandler(() => vote(-1))}
             />
             {canDetach && (
               <ButtonBase
                 className="ms-auto h-8 inline-flex items-center gap-1 rounded-[var(--radius-md)] px-2 text-sm text-[var(--danger)] transition-colors hover:bg-red-50"
-                onClick={detach}
+                onClick={asyncHandler(detach)}
                 disabled={pending}
               >
                 <IconMdiTrashCanOutline aria-hidden="true" className="h-4 w-4" />

@@ -15,6 +15,8 @@ export const CHARTS = {
     type: 'dx',
     difficulty: 'master',
     sheetId: 'dsht_e5nsvt8k2a',
+    /** `noteCounts.total` in the catalog snapshot: the maximum DX score is 3 × this */
+    notes: 372,
     internalId: 10181,
   },
   kiminoDxExpert: {
@@ -22,6 +24,8 @@ export const CHARTS = {
     type: 'dx',
     difficulty: 'expert',
     sheetId: 'dsht_rc6qf899yy',
+    /** `noteCounts.total` in the catalog snapshot: the maximum DX score is 3 × this */
+    notes: 258,
     internalId: 10181,
   },
   kiminoStdMaster: {
@@ -29,6 +33,8 @@ export const CHARTS = {
     type: 'std',
     difficulty: 'master',
     sheetId: 'dsht_36ncrs5g4j',
+    /** `noteCounts.total` in the catalog snapshot: the maximum DX score is 3 × this */
+    notes: 275,
     internalId: 181,
   },
   ourFightingStdBasic: {
@@ -36,11 +42,19 @@ export const CHARTS = {
     type: 'std',
     difficulty: 'basic',
     sheetId: 'dsht_jj8s52dvfn',
+    /** `noteCounts.total` in the catalog snapshot: the maximum DX score is 3 × this */
+    notes: 203,
     internalId: 293,
   },
 } as const
 
 export type Chart = (typeof CHARTS)[keyof typeof CHARTS]
+
+/**
+ * The DX score the LXNS and Diving-Fish fixtures report: 2.5 per note, a possible score for any lamp (an AP needs 2
+ * per note, and the maximum, 3 per note, would need AP+ at 101%; meta#82)
+ */
+export const fixtureDxScore = (chart: Chart) => Math.floor(chart.notes * 2.5)
 
 export interface NetRecord {
   /** Title as maimai NET shows it; a title the catalog does not know is skipped */
@@ -69,7 +83,7 @@ export function musicPageHtml(records: NetRecord[]): string {
   <img class="music_kind_icon" src="https://maimaidx.jp/maimai-mobile/img/music_${record.type === 'dx' ? 'dx' : 'standard'}.png" />
   <div class="music_name_block">${escapeHtml(record.title)}</div>
   <div class="music_score_block w_112">${record.rate}</div>
-  <div class="music_score_block w_190">${record.dxScore ?? '1,234 / 2,000'}</div>
+  <div class="music_score_block w_190">${record.dxScore ?? '1,234 / 1,500'}</div>
   <form>${(record.flags ?? []).map((flag) => `<img class="f_r" src="https://maimaidx.jp/maimai-mobile/img/music_icon_${flag}.png" />`).join('')}</form>
 </div>`,
   )
@@ -95,6 +109,15 @@ export interface FakeNetOptions {
   failDifficulty?: number
   /** Resolves before the first music page is answered (to hold a job running) */
   gate?: Promise<void>
+  /**
+   * The player profile page and images (meta#88). Without it the home pages are empty and the images answer 404, as
+   * for an import that does not read the profile.
+   */
+  profile?: {
+    home?: (origin: string) => string
+    /** Image bytes by URL; any other image answers 404 */
+    images?: ReadonlyMap<string, Uint8Array>
+  }
 }
 
 const html = (body: string, status = 200) =>
@@ -130,8 +153,15 @@ export function createFakeNet(options: FakeNetOptions) {
         ? redirect(URLS.JP.LOGIN_AIMELIST)
         : redirect(URLS.CHECKLIST.ERROR[1]!)
     }
-    if (([URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT, URLS.JP.HOMEPAGE] as string[]).includes(href))
-      return html('')
+    if (([URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT] as string[]).includes(href)) return html('')
+    // both: the player profile (meta#88)
+    if (href === URLS.JP.HOMEPAGE || href === URLS.INTL.HOMEPAGE) return html(options.profile?.home?.(url.origin) ?? '')
+    if (url.pathname.startsWith('/maimai-mobile/img/')) {
+      const image = options.profile?.images?.get(href)
+      return image
+        ? new Response(new Uint8Array(image), { status: 200, headers: { 'Content-Type': 'image/png' } })
+        : new Response('not found', { status: 404, headers: { 'Content-Type': 'text/html' } })
+    }
     // intl
     if (href === URLS.INTL.LOGIN_PAGE) return html('')
     if (href === URLS.INTL.LOGIN_ENDPOINT) {
@@ -223,7 +253,7 @@ export function lxnsScore(chart: Chart, achievements: number, extra: Record<stri
     fc: null,
     fs: null,
     type: chart.type === 'dx' ? 'dx' : 'standard',
-    dx_score: 1500,
+    dx_score: fixtureDxScore(chart),
     ...extra,
   }
 }
@@ -232,7 +262,7 @@ export function divingFishChart(chart: Chart, achievements: number) {
   return {
     achievements,
     ds: 12.5,
-    dxScore: 1500,
+    dxScore: fixtureDxScore(chart),
     fc: '',
     fs: '',
     level: '12',

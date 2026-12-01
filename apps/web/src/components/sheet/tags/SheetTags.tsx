@@ -4,6 +4,7 @@ import { type CSSProperties, type FC, useMemo, useState } from 'react'
 import IconMdiTag from '~icons/mdi/tag'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { reportRejection } from '@/lib/rejections'
 import { useAuth } from '../../../hooks/useAuth'
 import type { FlattenedSheet } from '../../../songs'
 import { deriveColor } from '../../../utils/color'
@@ -18,12 +19,12 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   const locale = useLocale()
   const localizeMessage = useLocalizedMessageTranslation()
   const { user } = useAuth()
-  const { data, isLoading, mutate } = useSheetTagsDetailed(sheet)
+  const { data, isLoading, refresh } = useSheetTagsDetailed(sheet)
   const [selected, setSelected] = useState<{ id: number; anchorEl: HTMLElement } | null>(null)
   const [hiddenExpanded, setHiddenExpanded] = useState(false)
 
   const tagSongIds = useMemo(() => data.map((entry) => entry.id), [data])
-  const { data: userVotes, mutate: mutateUserVotes } = useUserTagVotes(tagSongIds)
+  const { data: userVotes, refetch: refetchUserVotes } = useUserTagVotes(tagSongIds)
 
   const visible = data.filter((entry) => !entry.hidden)
   const hidden = data.filter((entry) => entry.hidden)
@@ -36,8 +37,8 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   }, [sheet])
 
   const onChanged = () => {
-    void mutate()
-    void mutateUserVotes()
+    refresh().catch(reportRejection)
+    refetchUserVotes().catch(reportRejection)
   }
 
   const renderChip = (entry: SheetTagEntry) => (

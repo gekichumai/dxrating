@@ -1,6 +1,8 @@
 import { DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import { match } from 'ts-pattern'
 import { toAchievementInt } from './achievement.ts'
+import { mintRatingEntry } from './rating-entries.ts'
+import { forProvider, scoreValidationChartOf, validateScore, type ScoreValidationRule } from './score-validation.ts'
 import type { SongCatalog } from './song-catalog'
 import type {
   Best50Bucket,
@@ -10,7 +12,9 @@ import type {
   LegacySongIdMap,
   ProviderMusicIdMap,
   RatingEntry,
+  RatingEntryFields,
   SyncFlag,
+  VersionedSheet,
 } from './types'
 
 export interface RatingImportResult {
@@ -64,9 +68,14 @@ export function withAchievementInt(result: RatingImportResult): RatingImportResu
   return { entries, warnings }
 }
 
-type ImportRowResult = { entry: RatingEntry } | { warning: ImportWarning } | { skipped: true }
+type ImportRowResult = { entry: RatingEntryFields } | { warning: ImportWarning } | { skipped: true }
 
-const LEVEL_INDEX_TO_DIFFICULTY: Record<number, DifficultyEnum> = {
+/**
+ * Level index: 0 BASIC, 1 ADVANCED, 2 EXPERT, 3 MASTER, 4 Re:MASTER. LXNS, Diving-Fish, MuNET, AquaDX
+ * (`userMusicDetailList[].level`) and the Aqua SQLite `level` column all use it. UTAGE (5 and up) has no
+ * rating-eligible difficulty. See gekichumai/meta#55.
+ */
+const LEVEL_INDEX_TO_DIFFICULTY: Partial<Record<number, DifficultyEnum>> = {
   0: DifficultyEnum.Basic,
   1: DifficultyEnum.Advanced,
   2: DifficultyEnum.Expert,
@@ -74,11 +83,9 @@ const LEVEL_INDEX_TO_DIFFICULTY: Record<number, DifficultyEnum> = {
   4: DifficultyEnum.ReMaster,
 }
 
-const AQUA_DX_LEVEL_TO_DIFFICULTY: Record<number, DifficultyEnum> = {
-  1: DifficultyEnum.Basic,
-  2: DifficultyEnum.Expert,
-  3: DifficultyEnum.Master,
-  4: DifficultyEnum.ReMaster,
+/** The difficulty of a level index (0 = BASIC … 4 = Re:MASTER), or `undefined` for anything else */
+export function difficultyFromLevelIndex(level: number): DifficultyEnum | undefined {
+  return LEVEL_INDEX_TO_DIFFICULTY[level]
 }
 
 const COMBO_FLAG_RANK: Record<NonNullable<ComboFlag>, number> = {
@@ -96,6 +103,7 @@ const SYNC_FLAG_RANK: Record<NonNullable<SyncFlag>, number> = {
   fsdp: 5,
 }
 
+/** Aqua `combo_status` / AquaDX `comboStatus`: 0 none, 1 FC, 2 FC+, 3 AP, 4 AP+. See gekichumai/meta#54. */
 const AQUA_COMBO_STATUS_TO_FLAG: Record<number, ComboFlag> = {
   0: null,
   1: 'fc',
@@ -104,13 +112,17 @@ const AQUA_COMBO_STATUS_TO_FLAG: Record<number, ComboFlag> = {
   4: 'app',
 }
 
+/**
+ * Aqua `sync_status` / AquaDX `syncStatus`: 0 none, 1 FS, 2 FS+, 3 FDX, 4 FDX+, 5 SYNC PLAY. SYNC PLAY is the last
+ * value, not the first. See gekichumai/meta#54.
+ */
 const AQUA_SYNC_STATUS_TO_FLAG: Record<number, SyncFlag> = {
   0: null,
-  1: 'sync',
-  2: 'fs',
-  3: 'fsp',
-  4: 'fsd',
-  5: 'fsdp',
+  1: 'fs',
+  2: 'fsp',
+  3: 'fsd',
+  4: 'fsdp',
+  5: 'sync',
 }
 
 export interface LxnsScoreRow {
@@ -132,7 +144,7 @@ export function normalizeLxnsScores(catalog: SongCatalog, rows: LxnsScoreRow[]):
         return missing('lxns', row, 'sheet-not-found', `UTAGE score is not rating eligible: ${row.songName}`)
       }
 
-      const difficulty = LEVEL_INDEX_TO_DIFFICULTY[row.levelIndex]
+      const difficulty = difficultyFromLevelIndex(row.levelIndex)
       if (!difficulty) return missing('lxns', row, 'invalid-difficulty', `Unknown LXNS level index: ${row.levelIndex}`)
 
       const type = normalizeStandardDxType(row.type)
@@ -146,17 +158,18 @@ export function normalizeLxnsScores(catalog: SongCatalog, rows: LxnsScoreRow[]):
         return missing('lxns', row, 'sheet-not-found', `No sheet found for ${row.songName} (${type}/${difficulty})`)
       }
 
-      return {
+      return checked('lxns', row, catalog, sheet, {
         entry: {
           sheetId: sheet.id,
           identity: sheet.identity,
           achievementRate: achievement.rate,
-          comboFlag: normalizeCombo(row.fc),
-          syncFlag: normalizeSync(row.fs),
+          comboFlag: normalizeCombo(row.fc) ?? null,
+          syncFlag: normalizeSync(row.fs) ?? null,
           ...dxScoreField(row.dxScore),
           source: { provider: 'lxns', providerId: row.id, providerSongName: row.songName },
         },
-      }
+        raw: { comboFlag: row.fc, syncFlag: row.fs },
+      })
     }),
   )
 }
@@ -191,7 +204,7 @@ export function normalizeMaimaiNetRecords(catalog: SongCatalog, rows: MaimaiNetR
         )
       }
 
-      return {
+      return checked('maimai-net', row, catalog, sheet, {
         entry: {
           sheetId: sheet.id,
           identity: sheet.identity,
@@ -201,7 +214,9 @@ export function normalizeMaimaiNetRecords(catalog: SongCatalog, rows: MaimaiNetR
           ...dxScoreField(row.achievement.dxScore?.achieved),
           source: { provider: 'maimai-net', providerSongName: row.sheet.songId },
         },
-      }
+        // maimai NET shows `achieved / total`: the total is the chart's maximum as the player's region has it
+        raw: { sourceMaxDxScore: row.achievement.dxScore?.total },
+      })
     }),
   )
 }
@@ -221,7 +236,7 @@ export interface DivingFishRow {
 export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRow[]): RatingImportResult {
   return finalizeImport(
     rows.map((row) => {
-      const difficulty = LEVEL_INDEX_TO_DIFFICULTY[row.level_index]
+      const difficulty = difficultyFromLevelIndex(row.level_index)
       const type = normalizeDivingFishType(row.type)
       if (!difficulty) {
         return missing('diving-fish', row, 'invalid-difficulty', `Unknown Diving Fish level index: ${row.level_index}`)
@@ -238,13 +253,13 @@ export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRo
         return missing('diving-fish', row, 'sheet-not-found', `No sheet found for ${row.title} (${type}/${difficulty})`)
       }
 
-      return {
+      return checked('diving-fish', row, catalog, sheet, {
         entry: {
           sheetId: sheet.id,
           identity: sheet.identity,
           achievementRate: achievement.rate,
-          comboFlag: normalizeCombo(row.fc),
-          syncFlag: normalizeSync(row.fs),
+          comboFlag: normalizeCombo(row.fc) ?? null,
+          syncFlag: normalizeSync(row.fs) ?? null,
           ...dxScoreField(row.dxScore),
           source: {
             provider: 'diving-fish',
@@ -253,15 +268,23 @@ export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRo
             best50Bucket: row.bucket,
           },
         },
-      }
+        raw: { comboFlag: row.fc, syncFlag: row.fs },
+      })
     }),
   )
 }
 
 export interface AquaDxRow {
   musicId: string | number
+  /** Level index (0 = BASIC … 4 = Re:MASTER) */
   level: number
   achievement: number
+  /** 0 none … 4 AP+ */
+  comboStatus?: number | string | null
+  /** 0 none, 1 FS … 4 FDX+, 5 SYNC PLAY */
+  syncStatus?: number | string | null
+  /** Plays of the chart, when the export has it: a score with 0 plays is impossible (R8) */
+  playCount?: number | null
 }
 
 export function normalizeAquaDxRows(
@@ -272,7 +295,7 @@ export function normalizeAquaDxRows(
 ): RatingImportResult {
   return finalizeImport(
     rows.map((row) => {
-      const difficulty = AQUA_DX_LEVEL_TO_DIFFICULTY[row.level]
+      const difficulty = difficultyFromLevelIndex(row.level)
       if (!difficulty) return missing('aqua-dx', row, 'invalid-difficulty', `Unknown AquaDX level: ${row.level}`)
 
       if (shouldSkipProviderMusicId(row.musicId, map)) return skipped()
@@ -289,14 +312,21 @@ export function normalizeAquaDxRows(
       })
       if (!sheet) return missing('aqua-dx', row, 'sheet-not-found', `No sheet found for AquaDX music id ${row.musicId}`)
 
-      return {
+      return checked('aqua-dx', row, catalog, sheet, {
         entry: {
           sheetId: sheet.id,
           identity: sheet.identity,
           achievementRate: achievement.rate,
+          comboFlag: normalizeAquaComboStatus(row.comboStatus ?? null) ?? null,
+          syncFlag: normalizeAquaSyncStatus(row.syncStatus ?? null) ?? null,
           source: { provider: 'aqua-dx', providerId: row.musicId },
         },
-      }
+        raw: {
+          comboFlag: row.comboStatus,
+          syncFlag: row.syncStatus,
+          playCount: typeof row.playCount === 'number' ? row.playCount : null,
+        },
+      })
     }),
   )
 }
@@ -315,7 +345,7 @@ export function normalizeMuNetRows(
 ): RatingImportResult {
   return finalizeImport(
     rows.map((row) => {
-      const difficulty = LEVEL_INDEX_TO_DIFFICULTY[row.level]
+      const difficulty = difficultyFromLevelIndex(row.level)
       if (!difficulty) return missing('mu-net', row, 'invalid-difficulty', `Unknown MuNET level: ${row.level}`)
 
       if (shouldSkipProviderMusicId(row.musicId, map)) return skipped()
@@ -332,14 +362,14 @@ export function normalizeMuNetRows(
       })
       if (!sheet) return missing('mu-net', row, 'sheet-not-found', `No sheet found for MuNET music id ${row.musicId}`)
 
-      return {
+      return checked('mu-net', row, catalog, sheet, {
         entry: {
           sheetId: sheet.id,
           identity: sheet.identity,
           achievementRate: achievement.rate,
           source: { provider: 'mu-net', providerId: row.musicId },
         },
-      }
+      })
     }),
   )
 }
@@ -381,23 +411,24 @@ export function normalizeAquaSqliteRows(
           )
         }
 
-        return {
+        return checked('aqua-sqlite', row, catalog, sheet, {
           entry: {
             sheetId: sheet.id,
             identity: sheet.identity,
             achievementRate: achievement.rate,
-            comboFlag: normalizeAquaComboStatus(row.combo_status ?? null),
-            syncFlag: normalizeAquaSyncStatus(row.sync_status ?? null),
+            comboFlag: normalizeAquaComboStatus(row.combo_status ?? null) ?? null,
+            syncFlag: normalizeAquaSyncStatus(row.sync_status ?? null) ?? null,
             source: { provider: 'aqua-sqlite', providerId: row.music_id },
           },
-        }
+          raw: { comboFlag: row.combo_status, syncFlag: row.sync_status },
+        })
       }),
   )
 }
 
 function finalizeImport(results: ImportRowResult[]): RatingImportResult {
   const warnings = results.flatMap((result) => ('warning' in result ? [result.warning] : []))
-  const bySheetId = new Map<string, RatingEntry>()
+  const bySheetId = new Map<string, RatingEntryFields>()
 
   for (const result of results) {
     if (!('entry' in result)) continue
@@ -410,7 +441,7 @@ function finalizeImport(results: ImportRowResult[]): RatingImportResult {
     }
   }
 
-  return { entries: [...bySheetId.values()], warnings }
+  return { entries: [...bySheetId.values()].map(mintRatingEntry), warnings }
 }
 
 function missing(
@@ -438,10 +469,80 @@ function validateAchievement(
 ): { rate: number } | { warning: ImportWarning } {
   const rate = normalizeAchievement(value, scale)
   if (rate === null) {
+    // Above 101% is a number, just not a possible one on a rating chart (UTAGE never gets this far): R1
+    if (Number.isFinite(value) && value / scale > 101) {
+      return impossible(provider, row, null, ['R1'], `${String(value / scale)}% is above 101%`)
+    }
     return missing(provider, row, 'invalid-achievement', `Invalid ${provider} achievement: ${String(value)}`)
   }
 
   return { rate }
+}
+
+function impossible(
+  provider: ImportProvider,
+  row: unknown,
+  sheetId: string | null,
+  rules: ScoreValidationRule[],
+  detail: string,
+): { warning: ImportWarning } {
+  return {
+    warning: {
+      provider,
+      code: 'impossible-score',
+      message: `Impossible ${provider} score (${rules.join(', ')}): ${detail}`,
+      row,
+      ...(sheetId ? { sheetId } : {}),
+      rules,
+    },
+  }
+}
+
+interface CheckedEntry {
+  entry: RatingEntryFields
+  /**
+   * What the source sent where the entry keeps less: a combo or sync value the normalizer did not recognize (the
+   * entry has `null`), the play count, the chart's maximum DX score as the source shows it
+   */
+  raw?: { comboFlag?: unknown; syncFlag?: unknown; playCount?: number | null; sourceMaxDxScore?: number | null }
+}
+
+/**
+ * Runs the import validator (gekichumai/meta#82) on a resolved entry: an impossible one becomes an
+ * `impossible-score` warning carrying the broken rules, never a clamped entry.
+ */
+function checked(
+  provider: ImportProvider,
+  row: unknown,
+  catalog: SongCatalog,
+  sheet: VersionedSheet,
+  { entry, raw = {} }: CheckedEntry,
+): ImportRowResult {
+  const achievement = toAchievementInt(entry.achievementRate)
+  // `withAchievementInt` reports an achievement with no integer form
+  if (achievement === null) return { entry }
+  const rules = validateScore(
+    {
+      achievement,
+      comboFlag: entry.comboFlag == null ? unknownOrNone(raw.comboFlag) : entry.comboFlag,
+      syncFlag: entry.syncFlag == null ? unknownOrNone(raw.syncFlag) : entry.syncFlag,
+      dxScore: entry.dxScore,
+      playCount: raw.playCount,
+    },
+    // CN providers skip the DX rules: their charts' note counts often differ from dxdata's
+    forProvider(scoreValidationChartOf(catalog, sheet, raw.sourceMaxDxScore), provider),
+  )
+  if (rules.length === 0) return { entry }
+  return impossible(provider, row, sheet.id, rules, `${sheet.id} at ${String(entry.achievementRate)}%`)
+}
+
+/**
+ * A source value the entry turned into `null`: `null` when it means "none" (absent, an empty string, Aqua's status
+ * 0), otherwise the value itself, which the validator reports as unknown (R2)
+ */
+function unknownOrNone(value: unknown): unknown {
+  if (value === undefined || value === null || value === '' || value === 0 || value === '0') return null
+  return value
 }
 
 function normalizeAchievement(value: number, scale: number): number | null {
@@ -452,7 +553,7 @@ function normalizeAchievement(value: number, scale: number): number | null {
   return rate
 }
 
-function mergeDuplicateEntry(existing: RatingEntry, candidate: RatingEntry): RatingEntry {
+function mergeDuplicateEntry(existing: RatingEntryFields, candidate: RatingEntryFields): RatingEntryFields {
   const preferred = compareEntry(candidate, existing) > 0 ? candidate : existing
   const other = preferred === candidate ? existing : candidate
 
@@ -462,7 +563,7 @@ function mergeDuplicateEntry(existing: RatingEntry, candidate: RatingEntry): Rat
   }
 }
 
-function compareEntry(a: RatingEntry, b: RatingEntry): number {
+function compareEntry(a: RatingEntryFields, b: RatingEntryFields): number {
   if (a.achievementRate !== b.achievementRate) return a.achievementRate - b.achievementRate
 
   const comboDifference = comboRank(a.comboFlag) - comboRank(b.comboFlag)
@@ -496,24 +597,38 @@ function dxScoreField(value: unknown): { dxScore?: number } {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? { dxScore: value } : {}
 }
 
-function normalizeCombo(value: string | null): ComboFlag {
+/** The combo flag of a provider value: `null` for none (`null`, `''`), `undefined` for a value it does not know */
+function normalizeCombo(value: string | null): ComboFlag | undefined {
+  if (value === null || value === '') return null
   if (value === 'fc' || value === 'fcp' || value === 'ap' || value === 'app') return value
-  return null
+  return undefined
 }
 
-function normalizeSync(value: string | null): SyncFlag {
+/** The sync flag of a provider value: `null` for none (`null`, `''`), `undefined` for a value it does not know */
+function normalizeSync(value: string | null): SyncFlag | undefined {
+  if (value === null || value === '') return null
   if (value === 'fs' || value === 'fsp' || value === 'fsd' || value === 'fsdp' || value === 'sync') return value
-  return null
+  return undefined
 }
 
-function normalizeAquaComboStatus(value: number | string | null): ComboFlag {
-  if (typeof value === 'number') return AQUA_COMBO_STATUS_TO_FLAG[value] ?? null
-  return normalizeCombo(value)
+/** A status number, also accepted as a decimal string (`"3"`) */
+function statusNumber(value: number | string): number | null {
+  if (typeof value === 'number') return value
+  return /^\d+$/.test(value.trim()) ? Number(value.trim()) : null
 }
 
-function normalizeAquaSyncStatus(value: number | string | null): SyncFlag {
-  if (typeof value === 'number') return AQUA_SYNC_STATUS_TO_FLAG[value] ?? null
-  return normalizeSync(value)
+function normalizeAquaComboStatus(value: number | string | null): ComboFlag | undefined {
+  if (value === null) return null
+  const status = statusNumber(value)
+  if (status !== null) return status in AQUA_COMBO_STATUS_TO_FLAG ? AQUA_COMBO_STATUS_TO_FLAG[status]! : undefined
+  return normalizeCombo(value as string)
+}
+
+function normalizeAquaSyncStatus(value: number | string | null): SyncFlag | undefined {
+  if (value === null) return null
+  const status = statusNumber(value)
+  if (status !== null) return status in AQUA_SYNC_STATUS_TO_FLAG ? AQUA_SYNC_STATUS_TO_FLAG[status]! : undefined
+  return normalizeSync(value as string)
 }
 
 function normalizeStandardDxType(value: string): typeof TypeEnum.STD | typeof TypeEnum.DX | null {

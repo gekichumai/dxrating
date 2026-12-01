@@ -1,6 +1,7 @@
 import { SERVER_BADGE_ORDER } from '@/models/constants'
 import { CommentActions } from '../comments/CommentActions'
 import { filterComments, useCommentVisibility } from '../comments/commentVisibility'
+import { useSheetComments } from '../comments/useSheetComments'
 import { MULTIVER_AVAILABLE_VERSIONS, TypeEnum, VERSION_ID_MAP, VERSION_SLUG_MAP } from '@gekichumai/dxdata'
 import { Button, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, TextField } from '@mui/material'
 import clsx from 'clsx'
@@ -16,7 +17,6 @@ import {
   useState,
 } from 'react'
 import { useAsyncFn } from 'react-use'
-import useSWR from 'swr'
 import { match } from 'ts-pattern'
 import MdiCheck from '~icons/mdi/check'
 import MdiClose from '~icons/mdi/close'
@@ -27,7 +27,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useAppContextDXDataVersion } from '../../models/context/useAppContext'
 import type { FlattenedSheet } from '../../songs'
 import { formatSheetReleaseDateParts } from '../../utils/dateFormatting'
-import { useRenderedAt } from '../../utils/renderEnvironment'
+import { useMinuteNow } from '../../utils/useTime'
 import { MaterialSurface } from '../global/MaterialSurface'
 import { AchievementRatingTable } from '../sheet/AchievementRatingTable'
 import { SheetTags } from '../sheet/tags/SheetTags'
@@ -36,6 +36,7 @@ import { SHEET_TYPE_IMAGES, getSheetTypeAltText } from '../sheet/sheetTypeAssets
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 // Hairline dividers only: rows carry no fill, so the glass panel behind them stays the one surface
 const tableSx = {
@@ -97,6 +98,7 @@ const InternalLevelHistory: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
     () =>
       MULTIVER_AVAILABLE_VERSIONS.map((version) => ({
         version,
+        // oxlint-disable-next-line no-restricted-properties -- the raw per-version table, shown as is
         internalLevelValue: sheet.multiverInternalLevelValue?.[version],
         available: VERSION_ID_MAP.get(version)! >= VERSION_ID_MAP.get(sheet.version)!,
       })).reduce(
@@ -191,26 +193,10 @@ const InternalLevelHistory: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
 
 const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   const locale = useLocale()
-  const { session, user, ensureAuthenticated, openLoginDialog, LoginDialog } = useAuth()
+  const { session, user, ensureAuthenticated, openLoginDialog, loginDialog } = useAuth()
   const visibility = useCommentVisibility(user?.id)
   const [content, setContent] = useState<string>('')
-  const {
-    data: comments,
-    isLoading: isLoadingComments,
-    mutate,
-  } = useSWR(['comments.list', user?.id ?? null, sheet.songId, sheet.type, sheet.difficulty], async () => {
-    const data = await client.comments.list({
-      songId: sheet.songId,
-      sheetId: sheet.id,
-      sheetType: sheet.type,
-      sheetDifficulty: sheet.difficulty,
-    })
-    return data.map((c) => ({
-      ...c,
-      // ISO, so it is a valid <time dateTime> and parses the same everywhere
-      created_at: new Date(c.created_at).toISOString(),
-    }))
-  })
+  const { data: comments, isLoading: isLoadingComments, refetch } = useSheetComments(sheet)
   // Comments load on the client only, so formatting them in the app locale cannot cause a hydration mismatch
   const dateFormat = useMemo(
     () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
@@ -230,15 +216,15 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
     }
     await client.comments.create(payload)
 
-    mutate()
+    refetch().catch(reportRejection)
     setContent('')
-  }, [sheet, content, ensureAuthenticated])
+  }, [sheet, content, ensureAuthenticated, refetch])
 
   const visibleComments = filterComments(comments ?? [], visibility)
 
   return (
     <div className="flex flex-col gap-3">
-      <LoginDialog />
+      {loginDialog}
 
       <div className="flex gap-2 relative">
         <TextField
@@ -253,7 +239,7 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
           data-attr="comment-input"
           disabled={!session}
         />
-        <Button variant="contained" onClick={handleSubmit} disabled={!content || submitting}>
+        <Button variant="contained" onClick={asyncHandler(handleSubmit)} disabled={!content || submitting}>
           {submitting ? <CircularProgress size={24} /> : m.global_submit({}, { locale })}
         </Button>
 
@@ -322,15 +308,17 @@ const UtageKindBadge: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   )
 }
 
+// Its own component, so the clock that keeps "N days ago" current re-renders only this line
+const SheetReleaseDate: FC<{ releaseDate: string }> = ({ releaseDate }) => {
+  const locale = useLocale()
+  const now = useMinuteNow()
+  const parts = useMemo(() => formatSheetReleaseDateParts(releaseDate, locale, now), [releaseDate, locale, now])
+
+  return <p className="m-0 text-sm text-fg-2">{m.sheet_releaseDate(parts, { locale })}</p>
+}
+
 /** The chart at a glance: difficulty and internal level, release date and tags (sits under the chart tabs) */
 export const SongSheetSummary: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const locale = useLocale()
-  const renderedAt = useRenderedAt()
-  const releaseDateParts = useMemo(
-    () => (sheet.releaseDate ? formatSheetReleaseDateParts(sheet.releaseDate, locale, renderedAt) : null),
-    [sheet.releaseDate, locale, renderedAt],
-  )
-
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 flex-wrap">
@@ -356,7 +344,7 @@ export const SongSheetSummary: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
         </p>
       )}
 
-      {releaseDateParts && <p className="m-0 text-sm text-fg-2">{m.sheet_releaseDate(releaseDateParts, { locale })}</p>}
+      {sheet.releaseDate ? <SheetReleaseDate releaseDate={sheet.releaseDate} /> : null}
 
       <div className="flex flex-wrap gap-1">
         <SheetTags sheet={sheet} />

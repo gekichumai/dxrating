@@ -3,8 +3,11 @@ export const URLS = {
     LOGIN_PAGE:
       'https://lng-tgk-aime-gw.am-all.net/common_auth/login?site_id=maimaidxex&redirect_url=https://maimaidx-eng.com/maimai-mobile/&back_url=https://maimai.sega.com/',
     LOGIN_ENDPOINT: 'https://lng-tgk-aime-gw.am-all.net/common_auth/login/sid',
+    HOMEPAGE: 'https://maimaidx-eng.com/maimai-mobile/home/',
     RECORD_RECENT_PAGE: 'https://maimaidx-eng.com/maimai-mobile/record',
     RECORD_MUSICS_PAGE: 'https://maimaidx-eng.com/maimai-mobile/record/musicGenre/search/',
+    // One recent play's judgement table, by the `idx` of its record on the recent page (meta#90)
+    RECORD_PLAYLOG_DETAIL_PAGE: 'https://maimaidx-eng.com/maimai-mobile/record/playlogDetail/',
     // The friend code page (design §6.2); to be confirmed on a real intl account (§16.4)
     FRIEND_CODE_PAGE: 'https://maimaidx-eng.com/maimai-mobile/friend/userFriendCode/',
   },
@@ -16,6 +19,8 @@ export const URLS = {
     HOMEPAGE: 'https://maimaidx.jp/maimai-mobile/home/',
     RECORD_RECENT_PAGE: 'https://maimaidx.jp/maimai-mobile/record',
     RECORD_MUSICS_PAGE: 'https://maimaidx.jp/maimai-mobile/record/musicGenre/search/',
+    // One recent play's judgement table, by the `idx` of its record on the recent page (meta#90)
+    RECORD_PLAYLOG_DETAIL_PAGE: 'https://maimaidx.jp/maimai-mobile/record/playlogDetail/',
     // The friend code page (design §6.2); to be confirmed on a real JP account (§16.4)
     FRIEND_CODE_PAGE: 'https://maimaidx.jp/maimai-mobile/friend/userFriendCode/',
   },

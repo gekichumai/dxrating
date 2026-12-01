@@ -22,6 +22,7 @@ import {
   writeDismissed,
   type DismissedAnnouncements,
 } from './announcements'
+import { browserStorage } from '@/utils/persisted'
 
 const SEVERITY_STYLE: Record<
   PublicAnnouncement['severity'],
@@ -56,8 +57,8 @@ function useMinuteClock(enabled: boolean) {
 
 /**
  * Global announcements (gekichumai/meta#49). They render only after hydration: the HTML of a page is the same for
- * every visitor and cached at the edge for up to 30 minutes (setup/html-cache.ts), which must not pin an announcement
- * past its end. Each one is a floating card in the bottom notice stack, so nothing in the page moves when it appears.
+ * every visitor and cached at the edge for days (setup/html-cache.ts), which must not pin an announcement past its
+ * end. Each one is a floating card in the bottom notice stack, so nothing in the page moves when it appears.
  * The iOS app shows its own, so they stay out of its web views.
  */
 export function AnnouncementBanners() {
@@ -67,7 +68,7 @@ export function AnnouncementBanners() {
   const [dismissed, setDismissed] = useState<DismissedAnnouncements>({})
   useEffect(() => {
     setMounted(true)
-    setDismissed(readDismissed(safeLocalStorage()))
+    setDismissed(readDismissed(browserStorage('local')))
   }, [])
   const inNativeShell = mounted && detectAnalyticsPlatform(window.location.href) === 'ios'
   const enabled = mounted && hydrated && !inNativeShell
@@ -91,7 +92,7 @@ export function AnnouncementBanners() {
   const dismiss = (announcement: PublicAnnouncement) =>
     setDismissed((current) =>
       writeDismissed(
-        safeLocalStorage(),
+        browserStorage('local'),
         { ...current, [announcement.id]: announcement.revision },
         data?.announcements ?? [],
       ),
@@ -221,12 +222,4 @@ function AnnouncementCard({
       </div>
     </section>
   )
-}
-
-function safeLocalStorage(): Storage | undefined {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
 }

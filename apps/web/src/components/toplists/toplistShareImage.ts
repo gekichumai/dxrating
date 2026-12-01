@@ -1,10 +1,6 @@
-import {
-  coverImageUrl,
-  drawRoundedImage,
-  loadCanvasImage,
-  roundedRectPath,
-  type ShareImageSpec,
-} from '@/utils/shareImage/shareImage'
+import { coverUrl } from '@gekichumai/dxdata'
+import { drawRoundedImage, loadCanvasImage, roundedRectPath, type ShareImageSpec } from '@/utils/shareImage/shareImage'
+import { drawShareFooter, loadShareLogo, SHARE_FOOTER_HEIGHT, type ShareLink } from '@/utils/shareImage/shareFooter'
 import type { ToplistRow } from './toplistData'
 
 /** The share image shows at most a top 50, like the B50 */
@@ -28,8 +24,8 @@ const DIFFICULTY_LABELS: Record<string, string> = {
 }
 
 /** Second card line: type, difficulty and level identify the chart (a song can have two charts at one level) */
-export function toplistCardDetail(row: Pick<ToplistRow, 'sheet' | 'entry'>): string {
-  const comboLabel = row.entry.comboFlag ? COMBO_LABELS[row.entry.comboFlag] : undefined
+export function toplistCardDetail(row: Pick<ToplistRow, 'sheet' | 'best'>): string {
+  const comboLabel = row.best.comboFlag ? COMBO_LABELS[row.best.comboFlag] : undefined
   const difficulty = DIFFICULTY_LABELS[row.sheet.difficulty] ?? row.sheet.difficulty.toUpperCase()
   return [row.sheet.type.toUpperCase(), difficulty, row.sheet.internalLevelValue.toFixed(1), comboLabel]
     .filter(Boolean)
@@ -38,18 +34,31 @@ export function toplistCardDetail(row: Pick<ToplistRow, 'sheet' | 'entry'>): str
 
 export function drawToplistShareImage(
   rows: readonly ToplistRow[],
-  { title, subtitle }: { title: string; subtitle?: string },
+  {
+    title,
+    subtitle,
+    link,
+    footerCaption,
+  }: {
+    title: string
+    subtitle?: string
+    /** Where a scan of the footer QR goes, and the short URL printed beside it */
+    link: ShareLink
+    footerCaption: string
+  },
 ): ShareImageSpec {
   const shown = rows.slice(0, SHARE_IMAGE_LIMIT)
   const lineCount = Math.max(1, Math.ceil(shown.length / COLUMNS))
   const width = PADDING * 2 + COLUMNS * CELL_WIDTH + (COLUMNS - 1) * GAP
-  const height = PADDING * 2 + HEADER + lineCount * CELL_HEIGHT + (lineCount - 1) * GAP
+  const contentBottom = PADDING + HEADER + lineCount * CELL_HEIGHT + (lineCount - 1) * GAP
+  const height = contentBottom + SHARE_FOOTER_HEIGHT + PADDING
 
   return {
     width,
     height,
     draw: async (context) => {
-      const covers = await Promise.all(shown.map((row) => loadCanvasImage(coverImageUrl(row.sheet.imageName))))
+      const logoPromise = loadShareLogo()
+      const covers = await Promise.all(shown.map((row) => loadCanvasImage(coverUrl(row.sheet.songId))))
 
       const background = context.createLinearGradient(0, 0, width, height)
       background.addColorStop(0, '#1e1b4b')
@@ -63,7 +72,7 @@ export function drawToplistShareImage(
       context.fillText(title, PADDING, PADDING)
       context.font = '14px Torus, system-ui, sans-serif'
       context.fillStyle = 'rgba(255, 255, 255, 0.7)'
-      context.fillText([subtitle, `${rows.length}`, 'dxrating.net'].filter(Boolean).join(' · '), PADDING, PADDING + 38)
+      context.fillText([subtitle, `${rows.length}`].filter(Boolean).join(' · '), PADDING, PADDING + 38)
 
       shown.forEach((row, index) => {
         const x = PADDING + (index % COLUMNS) * (CELL_WIDTH + GAP)
@@ -88,8 +97,14 @@ export function drawToplistShareImage(
         context.fillText(toplistCardDetail(row), textX, y + 30)
         context.fillStyle = '#ffffff'
         context.font = 'bold 13px Torus, system-ui, sans-serif'
-        context.fillText(`${row.entry.achievementRate.toFixed(4)}%`, textX, y + 48)
+        context.fillText(`${row.best.achievementRate.toFixed(4)}%`, textX, y + 48)
       })
+
+      drawShareFooter(
+        context,
+        { top: contentBottom, width, inset: PADDING },
+        { link, caption: footerCaption, logo: await logoPromise, font: 'Torus, system-ui, sans-serif' },
+      )
     },
   }
 }

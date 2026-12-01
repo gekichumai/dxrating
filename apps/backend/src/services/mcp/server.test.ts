@@ -130,7 +130,7 @@ describe('MCP server', () => {
         songId: UMIYURI,
         title: 'ウミユリ海底譚',
         aliases: ['海底谭'],
-        coverUrl: 'https://shama.dxrating.net/images/cover/v2/e05e2a6f.jpg',
+        coverUrl: `https://shama.dxrating.net/images/cover/v3/${UMIYURI}.jpg`,
       })
       expect(content.sheets).toHaveLength(2)
       expect(content.sheets[0]).toMatchObject({
@@ -159,7 +159,10 @@ describe('MCP server', () => {
     it('applies the level of a server', async () => {
       const all = structured(await call('get_sheet', { song: HIBANA, difficulty: 'master' }))
       expect(all.sheets[0]).toMatchObject({ sheetId: HIBANA_MASTER, level: '12+', internalLevel: 12.9 })
-      expect(all.sheets[0].serverOverrides).toEqual({ intl: { level: '13', levelValue: 13.0 } })
+      expect(all.sheets[0].serverOverrides).toEqual({
+        intl: { level: '13', levelValue: 13.0 },
+        cn: { levelValue: 12.7 },
+      })
 
       const intl = structured(await call('get_sheet', { song: HIBANA, difficulty: 'master', server: 'INTL' }))
       expect(intl.server).toBe('intl')

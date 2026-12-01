@@ -2,11 +2,10 @@ import {
   CLOUD_SAVE_EXPECTED_USER_HEADER,
   NetImportInputSchema,
   NetImportParamsSchema,
-  type ImportResultDTO,
+  type NetImportDoneEvent,
   type NetImportInput,
 } from '@gekichumai/api-contract'
 import { ORPCError } from '@orpc/server'
-import * as Sentry from '@sentry/node'
 import { Effect, Result } from 'effect'
 import type { Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
@@ -14,6 +13,7 @@ import { Authentication } from '../../auth'
 import { Database } from '../../db/index'
 import { holdCredentials } from '../../lib/credential-hygiene'
 import type { StateUpdateCallback } from '../../lib/functions/client'
+import { Sentry } from '../../lib/functions/sentry'
 import { orpcErrorResponse } from '../../lib/orpc-error-response'
 import { expectedUserFailure } from '../../orpc-middleware'
 import { runApp } from '../../runtime'
@@ -292,4 +292,9 @@ export const netImportHandler = (c: Context) => {
 
 const credentialsOf = (input: NetImportInput) => ({ id: input.id, password: input.password })
 
-const resultOf = (outcome: ServerImportOutcome): ImportResultDTO => ({ job: outcome.job, revision: outcome.revision })
+/** The `done` event: the job, and the player profile when this request's fetch read one (never on a replay) */
+const resultOf = (outcome: ServerImportOutcome): NetImportDoneEvent => ({
+  job: outcome.job,
+  revision: outcome.revision,
+  ...(outcome.playerProfile ? { playerProfile: outcome.playerProfile } : {}),
+})

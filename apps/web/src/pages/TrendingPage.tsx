@@ -9,6 +9,7 @@ import { orpc, type RouterOutputs } from '@/lib/orpc'
 import { formatSheetReleaseDateParts, sheetReleaseDateTimestamp } from '@/utils/dateFormatting'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { reportRejection } from '@/lib/rejections'
 
 type TrendingData = RouterOutputs['analytics']['trending']
 
@@ -83,8 +84,8 @@ export const TrendingPage: FC<TrendingPageProps> = ({ initialTrendingData }) => 
       itemScope
       itemType="https://schema.org/CollectionPage"
     >
-      <div className="w-full flex flex-col gap-4">
-        <header className="w-full flex flex-col gap-2">
+      <div className="page-stack">
+        <header className="w-full page-header">
           <h1 className="page-title m-0" itemProp="name">
             {m.sheet_chartDiscovery_trending_title({}, { locale })}
           </h1>
@@ -114,7 +115,7 @@ export const TrendingPage: FC<TrendingPageProps> = ({ initialTrendingData }) => 
                 size="small"
                 disabled={trendingQuery.isRefetching}
                 onClick={() => {
-                  void trendingQuery.refetch()
+                  trendingQuery.refetch().catch(reportRejection)
                 }}
               >
                 {trendingQuery.isRefetching ? (

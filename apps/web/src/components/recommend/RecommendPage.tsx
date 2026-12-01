@@ -1,9 +1,9 @@
+import { coverUrl } from '@gekichumai/dxdata'
 import {
   calculateBest50,
   recommendRatingRaises,
   type RatingEntry,
   type RatingRecommendation,
-  type RecommendRecord,
   type SongCatalog,
 } from '@gekichumai/maimai-domain'
 import type { DifficultyEnum, VersionEnum } from '@gekichumai/dxdata'
@@ -33,10 +33,6 @@ import { m } from '@/paraglide/messages'
 
 const PER_BUCKET = 20
 
-/**
- * B50 from every stored entry (rating-aware deduplication and import bucket hints are left to the domain, as in
- * the calculator); per-chart records only drive the recommendation lookup.
- */
 export function computeRecommendations({
   catalog,
   ratingEntries,
@@ -50,17 +46,11 @@ export function computeRecommendations({
   version: VersionEnum
   region: Region
 }) {
-  const recordMap = new Map<string, RecommendRecord>(
-    records.map(({ entry, source }) => [
-      entry.sheetId,
-      { achievementRate: entry.achievementRate, comboFlag: entry.comboFlag, source },
-    ]),
-  )
   const best50 = calculateBest50({ catalog, version, region, entries: ratingEntries })
   const suggestions = recommendRatingRaises({
     sheets: catalog.sheets,
     best50,
-    records: recordMap,
+    records: new Map(records.map(({ sheetId, best }) => [sheetId, best])),
     version,
     region,
     limit: Number.POSITIVE_INFINITY,
@@ -127,7 +117,7 @@ export const RecommendPage: FC = () => {
             <Stat label={m.recommend_stats_b35Floor({}, { locale })} value={result.b35Floor} />
           </MaterialSurface>
           {/* B15 and B35 side by side on desktop, so both lists start above the fold */}
-          <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+          <div className="flex flex-col gap-[var(--rhythm-3)] lg:grid lg:grid-cols-2 lg:gap-x-[var(--rhythm-1)] lg:items-start">
             <RecommendSection title={m.recommend_new({}, { locale })} items={result.b15} />
             <RecommendSection title={m.recommend_old({}, { locale })} items={result.b35} />
           </div>
@@ -152,8 +142,8 @@ const RecommendSection: FC<{
 }> = ({ title, items }) => {
   const locale = useLocale()
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="section-title m-0 text-lg">{title}</h2>
+    <section className="section-stack">
+      <h2 className="section-title m-0">{title}</h2>
       <MaterialSurface>
         {items.length === 0 ? (
           <p className="m-0 p-4 text-sm text-fg-2">{m.recommend_none({}, { locale })}</p>
@@ -168,7 +158,7 @@ const RecommendSection: FC<{
                     className="flex items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4"
                   >
                     <img
-                      src={`https://shama.dxrating.net/images/cover/v2/${item.sheet.imageName}.jpg`}
+                      src={coverUrl(item.sheet.songId)}
                       alt=""
                       loading="lazy"
                       width={44}

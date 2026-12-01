@@ -74,3 +74,107 @@ export function recordNetFailure(region: string, route: NetRoute, error: unknown
     upstream_message: net?.upstreamMessage ?? 'none',
   })
 }
+// The player profile and the playlog details of an import (gekichumai/dxrating-ios#245). Both are best effort and
+// never fail an import, so without these nobody could tell from production why an icon or a breakdown was missing.
+//
+// - net_profile.asset (counter) per picture the page showed, with `kind` (icon / plate) and `outcome` (cached,
+//   matched, no-candidate, no-match, claimed-elsewhere, timeout, error). no-candidate and no-match are sightings the
+//   shipped index cannot resolve: the operator's `pnpm net-assets:backfill` does (apps/backend/CLAUDE.md), and a
+//   warning log says so with the index's export.
+// - net_profile.page (counter) per import with `page` (read, empty, timeout, error).
+// - net_fetch.playlog_details (counter) per import that asked for details, with `stopped_by`, and
+//   net_fetch.playlog_detail_pages (counter) of pages by `result` (attached, unreadable, no_notes, not_attached).
+//   `unreadable` is a page the parser could not read (a layout change shows here); `no_notes` is a page read whose
+//   play has no notes (a KALEIDXSCOPE stage), kept apart so ordinary play does not look like a parser break.
+// - One breadcrumb each, with the same numbers, so a traced import says what happened.
+//
+// None of it holds a name, a title, a NET file name or anything the person typed.
+
+/** What {@link recordPlayerProfile} needs of a profile report (see `PlayerProfileReport` in net-assets) */
+export interface PlayerProfileTelemetry {
+  readonly page: string
+  readonly name: boolean
+  readonly title: boolean
+  readonly icon: string
+  readonly plate: string
+  readonly index: string
+}
+
+const UNRESOLVED_OUTCOMES = new Set(['no-candidate', 'no-match'])
+
+export function recordPlayerProfile(region: string, route: NetRoute | 'server_import', report: PlayerProfileTelemetry) {
+  const attributes = { region, route }
+  Sentry.addBreadcrumb({
+    category: 'net-profile',
+    message: 'Read the maimai NET player profile',
+    level: 'info',
+    data: {
+      region,
+      page: report.page,
+      name: report.name,
+      title: report.title,
+      icon: report.icon,
+      plate: report.plate,
+      index: report.index,
+    },
+  })
+  Sentry.metrics.count('net_profile.page', 1, { attributes: { ...attributes, page: report.page } })
+  for (const [kind, outcome] of [
+    ['icon', report.icon],
+    ['plate', report.plate],
+  ] as const) {
+    if (outcome === 'not-seen') continue
+    Sentry.metrics.count('net_profile.asset', 1, { attributes: { ...attributes, kind, outcome } })
+    if (UNRESOLVED_OUTCOMES.has(outcome)) {
+      Sentry.logger.warn('maimai NET picture not in the asset index: run net-assets:backfill', {
+        region,
+        kind,
+        outcome,
+        index: report.index,
+      })
+    }
+  }
+}
+
+/** What {@link recordPlaylogDetails} needs of an attach outcome (see `PlaylogDetailsOutcome`) */
+export interface PlaylogDetailsTelemetry {
+  readonly wanted: number
+  readonly requested: number
+  readonly attached: number
+  readonly unreadable: number
+  readonly noNotes?: number
+  readonly stoppedBy?: string
+}
+
+export function recordPlaylogDetails(region: string, route: NetRoute, outcome: PlaylogDetailsTelemetry) {
+  const stoppedBy = outcome.stoppedBy ?? 'none'
+  const noNotes = outcome.noNotes ?? 0
+  // wanted but never attached: the page that failed and the ones after a stop
+  const notAttached = outcome.wanted - outcome.attached - outcome.unreadable - noNotes
+  Sentry.addBreadcrumb({
+    category: 'fetch',
+    message: 'Fetched playlog details',
+    level: 'info',
+    data: {
+      region,
+      wanted: outcome.wanted,
+      requested: outcome.requested,
+      attached: outcome.attached,
+      unreadable: outcome.unreadable,
+      noNotes,
+      notAttached,
+      stoppedBy,
+    },
+  })
+  const attributes = { region, route }
+  Sentry.metrics.count('net_fetch.playlog_details', 1, { attributes: { ...attributes, stopped_by: stoppedBy } })
+  for (const [result, count] of [
+    ['attached', outcome.attached],
+    ['unreadable', outcome.unreadable],
+    ['no_notes', noNotes],
+    ['not_attached', notAttached],
+  ] as const) {
+    if (count > 0)
+      Sentry.metrics.count('net_fetch.playlog_detail_pages', count, { attributes: { ...attributes, result } })
+  }
+}
