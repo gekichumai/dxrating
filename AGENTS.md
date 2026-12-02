@@ -166,7 +166,7 @@ All user-visible strings are Paraglide JS messages. Add each message to every fi
 
 These apply to every agent and contributor. The tracking issues and the full context live in gekichumai/meta: conventions are in meta#16, and each workstream has its own issue linked from meta#10. Read the relevant issue before you start, link your PRs to it, and keep its checklist current.
 
-Agents that run pstack get these rules inside its Opening a PR and Shipping playbooks through `.agents/playbooks/`. After a pstack upgrade, run the playbook checker that ships in pstack's poteto-mode skill from the repo root; it fails when a playbook quotes step text the new version dropped.
+Agents that run pstack get these rules, and the repo's verification tools, inside its playbooks through `.agents/playbooks/`: one file per bundled playbook it changes. After a pstack upgrade, run the playbook checker that ships in pstack's poteto-mode skill from the repo root; it fails when a playbook quotes step text the new version dropped.
 
 ### Merging
 - **Default: merge, deploy, watch, then roll back or hotfix if something breaks.** Don't ask for approval on each item. This covers fixes, small changes, SEO, and docs and convention updates.
