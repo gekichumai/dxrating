@@ -1,6 +1,6 @@
 import { Clock, Data, Duration, Effect, Schedule } from 'effect'
 import { Database } from '../db/index'
-import { reportFailure } from '../lib/functions/sentry'
+import { reportBackgroundFailure } from '../lib/functions/sentry'
 
 /**
  * dxdata-assembly-line publishes the catalog every hour, and every successful run moves `published_at` even when
@@ -115,7 +115,7 @@ export const watchCatalogFreshness = <E, R>(options: {
  */
 export const reportCatalogStale = (error: CatalogStaleError) =>
   Effect.sync(() => {
-    reportFailure(error, {
+    reportBackgroundFailure(error, {
       level: 'error',
       fingerprint: ['catalog-stale', error.channel],
       tags: { component: 'catalog-freshness', 'catalog.channel': error.channel },
@@ -129,6 +129,6 @@ export const catalogFreshnessLoop = watchCatalogFreshness({
   reportStale: reportCatalogStale,
   reportReadError: (error) =>
     Effect.sync(() => {
-      reportFailure(error, { tags: { component: 'catalog-freshness' } })
+      reportBackgroundFailure(error, { tags: { component: 'catalog-freshness' } })
     }),
 })
