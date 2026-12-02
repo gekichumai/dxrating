@@ -25,7 +25,7 @@ Preconditions: `verify.sh up --backend` printed a backend URL; `doctor` is OK an
 
 ## Gotchas
 
-- Do not use `pnpm --filter @gekichumai/backend db:up`: its compose file mounts `/var/lib/postgresql/data`, which `postgres:18` rejects, and it binds port 5432. `verify.sh` uses a tmpfs and a random port.
+- Do not use `pnpm --filter @gekichumai/backend db:up`: it binds the fixed port 5432 and keeps its data in a volume shared by every checkout. `verify.sh` uses a tmpfs and a random port.
 - Migrations are not run at startup; `verify.sh` runs `src/migrate.ts`.
 - `GET /api/v2/dxdata/community` answers 503 on the empty database, and the web shows "Song data may be out of date". Publishing a catalog is a write path outside this map.
 - Sign-up requires Turnstile and email; do not create accounts in production to get around this. Signed-in flows are unreachable here.

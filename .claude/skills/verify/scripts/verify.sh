@@ -49,8 +49,7 @@ cmd_up() {
     command -v docker >/dev/null || { echo "docker is required for --backend" >&2; cmd_down; exit 1; }
     local pg_port be_port container="dxrv-pg-$VERIFY_RUN_ID-$$"
     pg_port=$(free_port); be_port=$(free_port)
-    # postgres:18 keeps its data in a versioned subdirectory of /var/lib/postgresql, so mounting /var/lib/postgresql/data
-    # (as apps/backend/docker-compose.yml does) is rejected. A tmpfs on /var/lib/postgresql works and leaves nothing behind.
+    # A tmpfs on /var/lib/postgresql (postgres:18's data root) leaves nothing behind.
     docker run -d --name "$container" -p "127.0.0.1:$pg_port:5432" -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
       -e POSTGRES_DB=dxrating --tmpfs /var/lib/postgresql postgres:18-alpine >/dev/null
     echo "PG_CONTAINER=$container" >> "$STATE"
