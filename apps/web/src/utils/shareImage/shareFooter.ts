@@ -18,7 +18,9 @@ const BAND_RADIUS = 12
 const INNER = 12
 const LOGO = 56
 /** Largest QR tile (CSS px); the module size is a whole number of CSS px so modules land on device pixels */
-const QR_MAX = BAND_HEIGHT - INNER * 2
+export const QR_MAX = BAND_HEIGHT - INNER * 2
+/** Smallest module (CSS px) */
+const QR_MIN_MODULE = 2
 /** The quiet zone the QR spec asks for, in modules */
 export const QR_QUIET_ZONE = 4
 
@@ -29,26 +31,44 @@ export interface ShareLink {
   display: string
 }
 
+/** Which share image a scan came from; the QR's `utm_source` */
+export type ShareImageSource = 'plate' | 'completion' | 'toplist'
+
 /**
  * Builds the link of a share image from a router path (no language prefix) and optional view state. The QR carries
  * the state (e.g. `?target=ap`) so a scan reopens the same view; the printed text stays the short, typable path.
+ *
+ * The QR is also tagged `utm_source=<source>&utm_medium=share_image`, so a scan is attributed to the image: posthog-js
+ * records `utm_*` from the landing URL as event properties before `before_send` strips the query
+ * (`sanitizeAnalyticsUrl`). The B50 image (packages/oneshot-renderer) uses `utm_source=b50` with the same medium.
  *
  * Both are the unprefixed URL, whatever language the image was exported in: an image travels, and the server sends
  * each visitor from an unprefixed URL to the language they read (cookie or Accept-Language, setup/locale-redirect.ts),
  * keeping the query. A Japanese export scanned on a Korean phone opens the Korean page.
  */
-export function shareLink(path: string, search: Record<string, string | undefined> = {}): ShareLink {
-  const url = new URL(buildLocalizedUrl({ pathname: path, search }))
+export function shareLink(
+  source: ShareImageSource,
+  path: string,
+  search: Record<string, string | undefined> = {},
+): ShareLink {
+  const url = new URL(
+    buildLocalizedUrl({ pathname: path, search: { ...search, utm_source: source, utm_medium: 'share_image' } }),
+  )
   return { url: url.toString(), display: `${url.host}${url.pathname}` }
 }
 
-/** QR modules of a URL, dark = true, with the quiet zone included; medium error correction */
+/**
+ * QR modules of a URL, dark = true, with the quiet zone included. Medium error correction, or low when a medium code
+ * would not fit the tile at the smallest module size (a long view-state query plus the utm tags)
+ */
 export function shareQrModules(url: string): boolean[][] {
-  return encode(url, { ecc: 'M', border: QR_QUIET_ZONE }).data
+  const medium = encode(url, { ecc: 'M', border: QR_QUIET_ZONE })
+  if (medium.size * QR_MIN_MODULE <= QR_MAX) return medium.data
+  return encode(url, { ecc: 'L', border: QR_QUIET_ZONE }).data
 }
 
 /** The whole-pixel module size (CSS px) a QR of this many modules gets in the footer */
-export const shareQrModuleSize = (moduleCount: number) => Math.max(2, Math.floor(QR_MAX / moduleCount))
+export const shareQrModuleSize = (moduleCount: number) => Math.max(QR_MIN_MODULE, Math.floor(QR_MAX / moduleCount))
 
 export const loadShareLogo = () => loadCanvasImage(SHARE_LOGO_URL)
 
