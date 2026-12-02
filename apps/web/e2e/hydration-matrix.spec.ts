@@ -35,6 +35,7 @@ const PAGES: Record<string, string> = {
   'tools/rating.tsx': '/tools/rating',
   'tools/tolerance.tsx': '/tools/tolerance',
   'random.tsx': '/random',
+  'daily.tsx': '/daily',
   'me/progress.tsx': '/me/progress',
   'me/records.tsx': '/me/records',
   'me/recommend.tsx': '/me/recommend',
