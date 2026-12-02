@@ -2,7 +2,14 @@ import { DifficultyEnum, type ServerEnum, TypeEnum, VersionEnum } from '@gekichu
 import type { RatingRecommendation, SongCatalog, VersionedSheet } from '@gekichumai/maimai-domain'
 import { describe, expect, it } from 'vitest'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
-import { buildSessionRecap, latestSession, pickNextTarget, RECENT_PLAY_LIMIT, SESSION_GAP_MS } from '../recapModel'
+import {
+  buildSessionRecap,
+  isNewBest,
+  latestSession,
+  pickNextTarget,
+  RECENT_PLAY_LIMIT,
+  SESSION_GAP_MS,
+} from '../recapModel'
 
 const sheet = (id: string, level: number, version = VersionEnum.BUDDiES): VersionedSheet =>
   ({
@@ -73,6 +80,28 @@ describe('session recap', () => {
   it('suggests one chart to try next', () => {
     const recap = build([play('a', 99)], [play('a', 99.6)])
     expect(recap.nextTarget).not.toBeNull()
+  })
+})
+
+describe('new best', () => {
+  const score = (achievementRate: number, dxScore: number | null = null, comboFlag: 'fc' | null = null) => ({
+    achievementRate,
+    comboFlag,
+    syncFlag: null,
+    dxScore,
+  })
+
+  it('is a new chart or a higher achievement, lamp or DX score', () => {
+    expect(isNewBest(null, score(97))).toBe(true)
+    expect(isNewBest(score(99), score(99.5))).toBe(true)
+    expect(isNewBest(score(99), score(99, null, 'fc'))).toBe(true)
+    expect(isNewBest(score(99, 2000), score(99, 2010))).toBe(true)
+  })
+
+  it('is not a DX score the save lacked, nothing new, or a mix of higher and lower', () => {
+    expect(isNewBest(score(99), score(99, 2000))).toBe(false)
+    expect(isNewBest(score(99, 2000), score(99, 2000))).toBe(false)
+    expect(isNewBest(score(99, 2000), score(99.5, 1990))).toBe(false)
   })
 })
 

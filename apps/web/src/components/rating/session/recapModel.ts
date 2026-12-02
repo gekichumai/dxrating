@@ -2,11 +2,13 @@ import type { VersionEnum } from '@gekichumai/dxdata'
 import {
   calculateBest50,
   calculateRatingAward,
+  comboFlagRank,
   recommendRatingRaises,
   toRatingEntries,
   type RatingRecommendation,
   type Region,
   type SongCatalog,
+  syncFlagRank,
   type VersionedSheet,
 } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
@@ -64,6 +66,22 @@ const ratingOf = (entries: readonly PlayEntry[], catalog: SongCatalog, version: 
 const chartRating = (sheet: VersionedSheet, score: ChartScore | null) =>
   score ? calculateRatingAward(sheet.internalLevelValue, score.achievementRate, score.comboFlag).ratingAwardValue : 0
 
+/**
+ * Whether a chart's score is a new best: a chart not saved before, or a higher achievement, clear lamp, sync lamp or DX
+ * score. A DX score the save did not have is not a best (a save from a source without DX scores would count every
+ * chart), and neither is a score that went down in one field and up in another (`lowered`)
+ */
+export function isNewBest(before: ChartScore | null, after: ChartScore): boolean {
+  if (!before) return true
+  const ups = [
+    Math.sign(after.achievementRate - before.achievementRate),
+    Math.sign(comboFlagRank(after.comboFlag ?? undefined) - comboFlagRank(before.comboFlag ?? undefined)),
+    Math.sign(syncFlagRank(after.syncFlag ?? undefined) - syncFlagRank(before.syncFlag ?? undefined)),
+    before.dxScore === null || after.dxScore === null ? 0 : Math.sign(after.dxScore - before.dxScore),
+  ]
+  return ups.includes(1) && !ups.includes(-1)
+}
+
 /** The plays of the newest session: the newest play and every play before it with no gap over {@link SESSION_GAP_MS} */
 export function latestSession(recent: readonly RecentPlay[] | undefined): SessionRecap['session'] {
   if (!recent?.length) return null
@@ -109,7 +127,7 @@ export function buildSessionRecap({
   let newBestCount = 0
   if (!firstImport) {
     for (const change of diffEntries(previousEntries, nextEntries).changes) {
-      if ((change.kind !== 'added' && change.kind !== 'improved') || !change.after) continue
+      if (!change.after || !isNewBest(change.before, change.after)) continue
       newBestCount += 1
       const sheet = catalog.getById(change.sheetId)
       if (sheet) newBests.push({ sheet, before: change.before, after: change.after })
