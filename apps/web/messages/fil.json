@@ -1798,5 +1798,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ na mas mababa sa 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP na mas mababa sa 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP na may DX score na mas mababa sa 2 bawat note",
-  "ratingCalculator_io_import_impossibleRule_r8": "Score na walang play"
+  "ratingCalculator_io_import_impossibleRule_r8": "Score na walang play",
+  "sessionRecap_title": "Mula sa huling import",
+  "sessionRecap_noChange": "Walang pagbabago",
+  "sessionRecap_lastSession": "Huling session",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} kanta",
+        "countPlural=*": "{count} kanta"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}+ kanta",
+  "sessionRecap_newBests": "Mga bagong best",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "at {count} pa",
+        "countPlural=*": "at {count} pa"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "Susunod na target"
 }

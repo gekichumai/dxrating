@@ -6,6 +6,8 @@ export interface NetImportProgress {
   progress: number
   stage: FetchNetRecordProgressState
   message?: ReactNode
+  /** Open the floating panel on this result (a manual import's recap) */
+  reveal?: boolean
 }
 
 let snapshot: NetImportProgress | null = null
@@ -24,12 +26,13 @@ export const netImportProgress = {
     snapshot = next
     listeners.forEach((listener) => listener())
   },
-  finish(status: 'success' | 'error', message: ReactNode) {
+  finish(status: 'success' | 'error', message: ReactNode, { reveal = false }: { reveal?: boolean } = {}) {
     this.update({
       status,
       progress: status === 'success' ? 1 : (snapshot?.progress ?? 0),
       stage: status === 'success' ? 'concluded' : (snapshot?.stage ?? 'ready'),
       message,
+      reveal,
     })
   },
 }

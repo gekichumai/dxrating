@@ -1806,5 +1806,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+인데 101% 미만",
   "ratingCalculator_io_import_impossibleRule_r6": "AP인데 100.5% 미만",
   "ratingCalculator_io_import_impossibleRule_r7": "AP인데 DX 스코어가 노트 수의 2배 미만",
-  "ratingCalculator_io_import_impossibleRule_r8": "플레이 횟수가 0인데 기록이 있음"
+  "ratingCalculator_io_import_impossibleRule_r8": "플레이 횟수가 0인데 기록이 있음",
+  "sessionRecap_title": "지난 가져오기 이후",
+  "sessionRecap_noChange": "변화 없음",
+  "sessionRecap_lastSession": "최근 플레이",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count}곡",
+        "countPlural=*": "{count}곡"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}곡 이상",
+  "sessionRecap_newBests": "최고 기록 갱신",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "외 {count}개",
+        "countPlural=*": "외 {count}개"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "다음 목표"
 }

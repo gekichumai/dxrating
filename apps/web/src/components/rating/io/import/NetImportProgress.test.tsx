@@ -78,6 +78,21 @@ describe('floating NET import progress', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('opens on a result that asks for it, once, and stays compact otherwise', () => {
+    start()
+    render(<NetImportProgress />, { wrapper: NetImportSettingsProvider })
+    const trigger = screen.getByRole('button', { name: /Show import progress/ })
+    act(() => netImportProgress.finish('success', <span>Recap</span>))
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+    act(() => netImportProgress.finish('success', <span>Recap</span>, { reveal: true }))
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Recap')).toBeTruthy()
+    // Closed by the visitor, it stays closed until another result asks
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('renders no server markup even when a client import snapshot exists', () => {
     start()
     expect(renderToString(<NetImportProgress />)).toBe('')

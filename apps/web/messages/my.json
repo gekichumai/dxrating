@@ -1788,5 +1788,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ ဖြစ်သော်လည်း 101% အောက်",
   "ratingCalculator_io_import_impossibleRule_r6": "AP ဖြစ်သော်လည်း 100.5% အောက်",
   "ratingCalculator_io_import_impossibleRule_r7": "AP ဖြစ်သော်လည်း DX score သည် note တစ်ခုလျှင် 2 အောက်",
-  "ratingCalculator_io_import_impossibleRule_r8": "မကစားဖူးဘဲ ရမှတ်ရှိသည်"
+  "ratingCalculator_io_import_impossibleRule_r8": "မကစားဖူးဘဲ ရမှတ်ရှိသည်",
+  "sessionRecap_title": "ယခင် တင်သွင်းမှု နောက်ပိုင်း",
+  "sessionRecap_noChange": "ပြောင်းလဲမှု မရှိပါ",
+  "sessionRecap_lastSession": "နောက်ဆုံး ကစားချိန်",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} ပုဒ်",
+        "countPlural=*": "{count} ပုဒ်"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count} ပုဒ်ကျော်",
+  "sessionRecap_newBests": "စံချိန်သစ်များ",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "နောက်ထပ် {count} ခု",
+        "countPlural=*": "နောက်ထပ် {count} ခု"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "နောက်ထပ် ပန်းတိုင်"
 }

@@ -1788,5 +1788,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ di bawah 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP di bawah 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP dengan skor DX di bawah 2 bagi setiap not",
-  "ratingCalculator_io_import_impossibleRule_r8": "Skor tanpa sebarang permainan"
+  "ratingCalculator_io_import_impossibleRule_r8": "Skor tanpa sebarang permainan",
+  "sessionRecap_title": "Sejak import terakhir",
+  "sessionRecap_noChange": "Tiada perubahan",
+  "sessionRecap_lastSession": "Sesi terakhir",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} lagu",
+        "countPlural=*": "{count} lagu"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}+ lagu",
+  "sessionRecap_newBests": "Rekod baharu",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "dan {count} lagi",
+        "countPlural=*": "dan {count} lagi"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "Sasaran seterusnya"
 }

@@ -49,6 +49,12 @@ function FloatingImportProgress({ progress }: { progress: Progress }) {
   const reducedMotion = useReducedMotion()
   const { openSettings } = useNetImportSettings()
   const [expanded, setExpanded] = useState(false)
+  // A result that asks for it opens the panel once, when it arrives; the visitor can close it again
+  const [revealed, setRevealed] = useState<Progress | null>(null)
+  if (progress.reveal && revealed !== progress) {
+    setRevealed(progress)
+    setExpanded(true)
+  }
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
   const titleId = useId()

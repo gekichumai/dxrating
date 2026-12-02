@@ -1,0 +1,116 @@
+import { DifficultyEnum, type ServerEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
+import type { RatingRecommendation, SongCatalog, VersionedSheet } from '@gekichumai/maimai-domain'
+import { describe, expect, it } from 'vitest'
+import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
+import { buildSessionRecap, latestSession, pickNextTarget, RECENT_PLAY_LIMIT, SESSION_GAP_MS } from '../recapModel'
+
+const sheet = (id: string, level: number, version = VersionEnum.BUDDiES): VersionedSheet =>
+  ({
+    id,
+    songId: `song-${id}`,
+    title: `Song ${id}`,
+    type: TypeEnum.DX,
+    difficulty: DifficultyEnum.Master,
+    internalLevelValue: level,
+    serverIds: ['jp', 'intl'] as ServerEnum[],
+    version,
+    identity: { songId: `song-${id}`, type: TypeEnum.DX, difficulty: DifficultyEnum.Master },
+    isRatingEligible: true,
+  }) as unknown as VersionedSheet
+
+const SHEETS = [sheet('a', 13.5), sheet('b', 14.0), sheet('c', 14.5), sheet('d', 12.0), sheet('e', 13.0)]
+const catalog = {
+  version: VersionEnum.CiRCLEPLUS,
+  sheets: SHEETS,
+  getById: (id: string) => SHEETS.find((item) => item.id === id) ?? null,
+} as unknown as SongCatalog
+
+const play = (sheetId: string, achievementRate: number): PlayEntry => ({ sheetId, achievementRate })
+
+const build = (previousEntries: PlayEntry[], nextEntries: PlayEntry[], recent?: { play: { timestamp?: string } }[]) =>
+  buildSessionRecap({
+    input: { previousEntries, nextEntries, recent },
+    catalog,
+    version: VersionEnum.CiRCLEPLUS,
+    region: 'jp',
+  })
+
+describe('session recap', () => {
+  it('reads the rating before and after and the charts the import raised or added', () => {
+    const recap = build(
+      [play('a', 99.5), play('b', 100.1), play('d', 97)],
+      [play('a', 100.5), play('b', 100.1), play('d', 97), play('c', 98.2)],
+    )
+    expect(recap.ratingBefore).not.toBeNull()
+    expect(recap.ratingAfter).toBeGreaterThan(recap.ratingBefore!)
+    expect(recap.newBestCount).toBe(2)
+    // The largest chart rating gain first: a new 14.5 at 98.2% beats 13.5 from 99.5% to 100.5%
+    expect(recap.newBests.map((best) => best.sheet.id)).toEqual(['c', 'a'])
+    expect(recap.newBests[1]?.before?.achievementRate).toBe(99.5)
+    expect(recap.newBests[0]?.before).toBeNull()
+  })
+
+  it('has no before rating and no new bests on the first import', () => {
+    const recap = build([], [play('a', 100.5), play('b', 99)])
+    expect(recap.ratingBefore).toBeNull()
+    expect(recap.ratingAfter).toBeGreaterThan(0)
+    expect(recap.newBestCount).toBe(0)
+    expect(recap.newBests).toEqual([])
+  })
+
+  it('reports no change when the import changed nothing', () => {
+    const entries = [play('a', 100), play('b', 99)]
+    const recap = build(entries, [...entries])
+    expect(recap.ratingAfter).toBe(recap.ratingBefore)
+    expect(recap.newBestCount).toBe(0)
+  })
+
+  it('has no session without recent plays (a file import)', () => {
+    expect(build([play('a', 99)], [play('a', 100)]).session).toBeNull()
+    expect(build([play('a', 99)], [play('a', 100)], [{ play: {} }]).session).toBeNull()
+  })
+
+  it('suggests one chart to try next', () => {
+    const recap = build([play('a', 99)], [play('a', 99.6)])
+    expect(recap.nextTarget).not.toBeNull()
+  })
+})
+
+describe('latest session', () => {
+  const at = (iso: string) => ({ play: { timestamp: iso } })
+
+  it('counts the newest plays up to the first gap of more than three hours', () => {
+    const session = latestSession([
+      at('2026-12-02T22:40:00+09:00'),
+      at('2026-12-02T22:30:00+09:00'),
+      at('2026-12-02T20:00:00+09:00'),
+      // The afternoon session is another one: three and a half hours earlier
+      at('2026-12-02T16:30:00+09:00'),
+      at('2026-12-01T21:00:00+09:00'),
+    ])
+    expect(session).toEqual({ playCount: 3, atLeast: false, lastPlayedAt: Date.parse('2026-12-02T22:40:00+09:00') })
+  })
+
+  it('says "at least" when the session fills the recent page', () => {
+    const start = Date.parse('2026-12-02T12:00:00Z')
+    const recent = Array.from({ length: RECENT_PLAY_LIMIT }, (_, index) => ({
+      play: { timestamp: new Date(start - index * (SESSION_GAP_MS / 10)).toISOString() },
+    }))
+    expect(latestSession(recent)).toMatchObject({ playCount: RECENT_PLAY_LIMIT, atLeast: true })
+  })
+})
+
+describe('next target', () => {
+  const item = (id: string, current: number | null, target: number, gain: number) =>
+    ({ sheet: sheet(id, 14), currentAchievement: current, targetAchievement: target, gain }) as RatingRecommendation
+
+  it('prefers a step within reach on a chart already played over a larger gain', () => {
+    const picked = pickNextTarget([item('x', null, 97, 9), item('y', 96, 99, 6), item('z', 99.7, 100, 3)])
+    expect(picked?.sheet.id).toBe('z')
+  })
+
+  it('falls back to the largest gain, and to nothing', () => {
+    expect(pickNextTarget([item('x', null, 97, 9), item('y', 90, 97, 6)])?.sheet.id).toBe('x')
+    expect(pickNextTarget([])).toBeNull()
+  })
+})

@@ -37,6 +37,8 @@ import {
   summarizeImportJob,
 } from './cloudImport'
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
+import { SessionRecap } from '@/components/rating/session/SessionRecap'
+import type { SessionRecapInput } from '@/components/rating/session/recapModel'
 import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
 import { netAutoImportFailures } from './netImportStorage'
 
@@ -234,6 +236,8 @@ export const importFromNETRecords = async (
       console.warn('[importFromNETRecords]', warning.message, warning.row)
     }
 
+    // The save before and after a local import, for the recap; a cloud save's fallback upload has none
+    let recapInput: SessionRecapInput | null = null
     if (path === 'client-fallback') {
       // A cloud save with server imports off (§7.4): the one case where this page uploads what it fetched. The
       // records are client_reported and never shown as verified. It only merges, so it is not previewed
@@ -245,7 +249,7 @@ export const importFromNETRecords = async (
     } else {
       // merge: a higher achievement replaces the saved values of its chart. A manual import is always previewed; an
       // automatic one only when it would lower or remove a saved score
-      const { applied } = await reviewAndApplyImport(
+      const { applied, plan } = await reviewAndApplyImport(
         repository,
         entries,
         { source: 'maimai-net', mode },
@@ -264,6 +268,7 @@ export const importFromNETRecords = async (
         toast(m.ratingCalculator_io_import_review_cancelled(), { id: 'import-review-cancelled' })
         return
       }
+      recapInput = { previousEntries: plan.previousEntries, nextEntries: plan.nextEntries, recent: data.recent }
     }
 
     const lastRecord = data.recent.at(0)
@@ -279,25 +284,35 @@ export const importFromNETRecords = async (
           })}
         </span>
         <ImpossibleScoresLine count={impossibleScoreCount(importResult.warnings)} />
-        {lastRecord && (
-          <>
-            <span className="text-sm text-secondary">{m.ratingCalculator_io_import_netRecords_latestPlay()}</span>
-            <span className="text-xs text-secondary">
-              {lastRecord.sheet.songId} [{lastRecord.sheet.type}]
-            </span>
-            {lastRecordPlayedAt && (
+        {recapInput ? (
+          <SessionRecap
+            id={`maimai-net-${importStart}`}
+            input={recapInput}
+            source="maimai_net"
+            catalog={catalog}
+            trigger={trigger}
+            now={Date.now()}
+          />
+        ) : (
+          lastRecord && (
+            <>
+              <span className="text-sm text-secondary">{m.ratingCalculator_io_import_netRecords_latestPlay()}</span>
               <span className="text-xs text-secondary">
-                {m.ratingCalculator_io_import_netRecords_date({
-                  date: lastRecordPlayedAt,
-                })}
+                {lastRecord.sheet.songId} [{lastRecord.sheet.type}]
               </span>
-            )}
-            {/* <span className="text-xs text-secondary">
-                      Rating:
-                    </span> */}
-          </>
+              {lastRecordPlayedAt && (
+                <span className="text-xs text-secondary">
+                  {m.ratingCalculator_io_import_netRecords_date({
+                    date: lastRecordPlayedAt,
+                  })}
+                </span>
+              )}
+            </>
+          )
         )}
       </div>,
+      // The visitor asked for this import and waits on it: open the panel on its recap
+      { reveal: recapInput !== null && trigger === 'manual' },
     )
 
     netImportLastSuccess.set(Date.now())

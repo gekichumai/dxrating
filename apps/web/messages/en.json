@@ -1806,5 +1806,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ below 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP below 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP with a DX score below 2 per note",
-  "ratingCalculator_io_import_impossibleRule_r8": "A score with no plays"
+  "ratingCalculator_io_import_impossibleRule_r8": "A score with no plays",
+  "sessionRecap_title": "Since your last import",
+  "sessionRecap_noChange": "No change",
+  "sessionRecap_lastSession": "Last session",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} play",
+        "countPlural=*": "{count} plays"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}+ plays",
+  "sessionRecap_newBests": "New bests",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "and 1 more",
+        "countPlural=*": "and {count} more"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "Next target"
 }

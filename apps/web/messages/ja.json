@@ -1806,5 +1806,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ なのに 101% 未満",
   "ratingCalculator_io_import_impossibleRule_r6": "AP なのに 100.5% 未満",
   "ratingCalculator_io_import_impossibleRule_r7": "AP なのに DX スコアがノーツ数の 2 倍未満",
-  "ratingCalculator_io_import_impossibleRule_r8": "プレイ回数 0 なのにスコアがある"
+  "ratingCalculator_io_import_impossibleRule_r8": "プレイ回数 0 なのにスコアがある",
+  "sessionRecap_title": "前回のインポートから",
+  "sessionRecap_noChange": "変化なし",
+  "sessionRecap_lastSession": "直近のプレイ",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count}曲",
+        "countPlural=*": "{count}曲"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}曲以上",
+  "sessionRecap_newBests": "自己ベスト更新",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "ほか{count}件",
+        "countPlural=*": "ほか{count}件"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "次の目標"
 }
