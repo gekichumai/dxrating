@@ -15,10 +15,10 @@ import { useLocalizedMessageTranslation } from '../../../utils/useLocalizedMessa
 import { Markdown } from '../../global/Markdown'
 import { SheetListItemContent } from '../SheetListItem'
 import { rememberAttachedTag } from '../../../catalog/communityOverlay'
-import { useSheetTags } from './useSheetTags'
+import { useSheetTagsDetailed } from './useSheetTagsDetailed'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
-import { asyncHandler } from '@/lib/rejections'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 const groupTags = ({ tags, tagGroups }: RouterOutputs['tags']['list']) =>
   tagGroups.map((group) => ({
@@ -36,9 +36,13 @@ const SheetTagsAddDialog: FC<{
 
   const queryClient = useQueryClient()
   const { data: tagGroups, isLoading: loadingTags } = useQuery(orpc.tags.list.queryOptions({ select: groupTags }))
-  const { data: existingTags, isLoading: loadingExistingTags } = useSheetTags(sheet)
+  const {
+    data: existingTags,
+    isLoading: loadingExistingTags,
+    refresh: refreshExistingTags,
+  } = useSheetTagsDetailed(sheet)
 
-  const existingTagsIDList = existingTags?.map(({ id }) => id) ?? []
+  const existingTagsIDList = existingTags.map((entry) => entry.tag.id)
 
   const addTag = async (tagId: number) => {
     setPending(true)
@@ -61,6 +65,8 @@ const SheetTagsAddDialog: FC<{
         sheet_difficulty: sheet.difficulty,
         tag_id: tagId,
       })
+      // Refetches this sheet's associations and puts them into the shared tag list too
+      refreshExistingTags().catch(reportRejection)
     } catch (error) {
       console.error('Failed to add tag', error)
 

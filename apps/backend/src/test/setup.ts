@@ -155,6 +155,7 @@ export async function cleanDatabase() {
   await pool.query('DELETE FROM arcade.crawl_runs')
   await pool.query('DELETE FROM announcements')
   await pool.query('DELETE FROM app_update_policies')
+  await pool.query('DELETE FROM tag_song_votes')
   await pool.query('DELETE FROM tag_songs')
   await pool.query('DELETE FROM tags')
   await pool.query('DELETE FROM tag_groups')
