@@ -12,7 +12,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
 import { asyncHandler } from '@/lib/rejections'
-import { apiClient, orpc } from '@/lib/orpc'
+import { requestQuery } from '@/lib/query'
 import { m } from '@/paraglide/messages'
 import { type FlattenedSheet, useSheetsSearchEngine, useSongs } from '@/songs'
 import {
@@ -26,6 +26,10 @@ import {
 
 const SHARE_URL = 'https://dxrating.net/daily'
 
+/** The daily puzzle routes are private (an experiment, not part of the public contract); load their client on demand */
+const loadPrivateApi = () => import('@/lib/privateApi').then((module) => module.privateApiClient)
+const todayQuery = requestQuery('dailyPuzzle.today', {}, async () => (await loadPrivateApi()).dailyPuzzle.today())
+
 type Clue = keyof Pick<DailyGuessFeedbackDto, 'genre' | 'version' | 'bpm' | 'level' | 'artist'>
 const CLUES: Clue[] = ['genre', 'version', 'bpm', 'level', 'artist']
 
@@ -38,7 +42,7 @@ const VERDICT_STYLE: Record<'match' | 'near' | 'miss', CSSProperties> = {
 export const DailyPuzzlePage: FC = () => {
   const locale = useLocale()
   const enabled = useFeatureFlag(DAILY_PUZZLE_FLAG)
-  const today = useQuery({ ...orpc.dailyPuzzle.today.queryOptions(), enabled: enabled === true })
+  const today = useQuery({ ...todayQuery, enabled: enabled === true })
 
   return (
     <ScorePageFrame width="3xl">
@@ -81,7 +85,8 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday }> = ({ today }) => {
     setFailed(false)
     const attempt = game.guesses.length + 1
     try {
-      const { feedback, answer } = await apiClient.dailyPuzzle.guess({ number: today.number, songId, attempt })
+      const client = await loadPrivateApi()
+      const { feedback, answer } = await client.dailyPuzzle.guess({ number: today.number, songId, attempt })
       // Read the stored state again: another tab may have played meanwhile
       const next = withGuess(readDailyPuzzleState(), today.number, feedback, answer?.songId ?? null)
       writeDailyPuzzleState(next)
