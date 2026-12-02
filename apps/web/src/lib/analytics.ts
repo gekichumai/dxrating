@@ -305,6 +305,11 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     song_id: string
     has_records: boolean
   }
+  /** A link below a song hub's charts: the rating calculator, a hub page, or a neighbouring song */
+  song_hub_link_clicked: {
+    song_id: string
+    target: 'rating' | 'constants' | 'version' | 'plate' | 'neighbour'
+  }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties
