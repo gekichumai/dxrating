@@ -1,7 +1,12 @@
 import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
 import { useRatingEntries } from '@/components/rating/useRatingEntries'
 import { authClient } from '@/lib/auth-client'
-import { identifyAnalyticsUser, registerAnalyticsContext, resetAnalyticsUser } from '@/lib/analytics'
+import {
+  captureAnalyticsEvent,
+  identifyAnalyticsUser,
+  registerAnalyticsContext,
+  resetAnalyticsUser,
+} from '@/lib/analytics'
 import type { DXVersion, Region } from '@/models/context/AppContext'
 import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { type FC, memo, useEffect, useRef } from 'react'
@@ -12,8 +17,17 @@ import { autoNetImportKey } from '../../models/scores/cloudImports'
 import { useVersionTheme } from '../../utils/useVersionTheme'
 import toast from 'react-hot-toast'
 import IconMdiCached from '~icons/mdi/cached'
-import { NET_IMPORT_COOLDOWN_MS, importFromNETRecords } from '../rating/io/import/importFromNETRecords'
-import { netAutoImport, netImportLastSuccess } from '../rating/io/import/netImportStorage'
+import { useQueryClient } from '@tanstack/react-query'
+import { importFromNETRecords } from '../rating/io/import/importFromNETRecords'
+import { credentialsFingerprint, decideNetAutoImport } from '../rating/io/import/netAutoImportPolicy'
+import { showNetAutoImportPausedNotice } from '../rating/io/import/NetAutoImportPausedNotice'
+import {
+  netAutoImport,
+  netAutoImportFailures,
+  netCredentials,
+  netImportLastSuccess,
+} from '../rating/io/import/netImportStorage'
+import { isMaimaiNetInMaintenance } from '../rating/io/import/useMaimaiNetStatus'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { CatalogUnverifiedHint } from './CatalogUnverifiedHint'
@@ -45,6 +59,9 @@ export const SideEffectorAutoImportRating: FC = () => {
   const repository = useScoreRepository()
   const activeSave = useActiveSave()
   const locale = useLocale()
+  const localeRef = useRef(locale)
+  localeRef.current = locale
+  const queryClient = useQueryClient()
   // An import resolves records against the catalog: run it once the complete catalog has loaded
   const catalog = useCompleteSongCatalog()
   // Into the save the visitor works on: wait until the choice of save is made. Once per catalog, as before
@@ -57,12 +74,34 @@ export const SideEffectorAutoImportRating: FC = () => {
     if (stored === false) return
     const mode = stored === true ? 'replace' : stored
 
-    // Cooldown: skip auto-import if last success was within 15 minutes
-    const lastSuccess = netImportLastSuccess.get()
-    if (lastSuccess !== null) {
-      const elapsed = Date.now() - lastSuccess
-      if (elapsed < NET_IMPORT_COOLDOWN_MS) {
-        const minutes = Math.round(elapsed / 60_000)
+    // A cloud save imports on the server (design §8.3, §5.5): trigger `auto`, one key per save and 15 minutes, so
+    // tabs and reloads in the same window attach to one job. With server imports off the browser fetches and
+    // uploads the records as client_reported (§7.4, see `importFromNETRecords`)
+    const cloud =
+      repository.kind === 'cloud' && activeSave.saveId
+        ? { trigger: 'auto' as const, idempotencyKey: autoNetImportKey(activeSave.saveId) }
+        : undefined
+
+    // When the last import failed, the policy paces the next one or waits for the player (meta#99)
+    const saved = netCredentials.get()
+    const failures = netAutoImportFailures.get()
+    const decision = decideNetAutoImport({
+      state: failures,
+      lastSuccess: netImportLastSuccess.get(),
+      credentials: saved ? credentialsFingerprint(saved) : null,
+      now: Date.now(),
+    })
+    if (!decision.run) {
+      captureAnalyticsEvent('auto_import_skipped', {
+        source: 'maimai_net',
+        reason: decision.reason,
+        region: saved?.region,
+        ...(decision.reason === 'cooldown' || !failures
+          ? {}
+          : { last_failure: failures.lastFailure, consecutive_failures: failures.consecutiveFailures }),
+      })
+      if (decision.reason === 'cooldown') {
+        const minutes = Math.round(decision.elapsedMs / 60_000)
         toast(
           <div className="flex flex-col">
             <span className="font-bold">{m.ratingCalculator_io_import_netRecords_cached_title({})}</span>
@@ -76,19 +115,33 @@ export const SideEffectorAutoImportRating: FC = () => {
             duration: 6000,
           },
         )
-        return
+      } else if (decision.reason === 'paused' && saved) {
+        // Retrying is the player's own import with the saved credentials: previewed, and a success lifts the pause
+        showNetAutoImportPausedNotice({
+          failure: decision.failure,
+          locale: localeRef.current,
+          onRetry: () => {
+            importFromNETRecords(catalog, repository, mode, undefined, saved).catch(reportRejection)
+          },
+        })
       }
+      // A backoff stays quiet: it clears up by itself and only moves the next attempt
+      return
     }
 
-    // A cloud save imports on the server (design §8.3, §5.5): trigger `auto`, one key per save and 15 minutes, so
-    // tabs and reloads in the same window attach to one job. With server imports off the browser fetches and
-    // uploads the records as client_reported (§7.4, see `importFromNETRecords`)
-    const cloud =
-      repository.kind === 'cloud' && activeSave.saveId
-        ? { trigger: 'auto' as const, idempotencyKey: autoNetImportKey(activeSave.saveId) }
-        : undefined
-    importFromNETRecords(catalog, repository, mode, undefined, undefined, cloud).catch(reportRejection)
-  }, [catalog, activeSave.decided, activeSave.saveId, repository, locale])
+    ;(async () => {
+      // Never send the password while SEGA is down: ask the backend's cached status first (no SEGA login)
+      if (saved && (await isMaimaiNetInMaintenance(queryClient, saved.region))) {
+        captureAnalyticsEvent('auto_import_skipped', {
+          source: 'maimai_net',
+          reason: 'maintenance',
+          region: saved.region,
+        })
+        return
+      }
+      await importFromNETRecords(catalog, repository, mode, undefined, undefined, cloud)
+    })().catch(reportRejection)
+  }, [catalog, activeSave.decided, activeSave.saveId, repository, queryClient])
 
   return null
 }

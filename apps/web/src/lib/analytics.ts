@@ -170,11 +170,24 @@ type AnalyticsEventProperties = CloudSaveEventProperties & {
     error_code: string
     mode: 'merge' | 'replace'
     trigger: 'automatic' | 'manual'
+    /** The region the records come from (maimai NET's), when the import has one */
+    region?: AnalyticsRegion
   }
   rating_import_started: {
     source: RatingImportSource
     mode: 'merge' | 'replace'
     trigger: 'automatic' | 'manual'
+    /** The region the records come from (maimai NET's), when the import has one */
+    region?: AnalyticsRegion
+  }
+  /** The automatic import did not start this visit, and why; no SEGA login happened */
+  auto_import_skipped: {
+    source: RatingImportSource
+    reason: 'cooldown' | 'paused' | 'backoff' | 'maintenance'
+    region?: AnalyticsRegion
+    /** `paused`: what SEGA said; `backoff`: the last failure */
+    last_failure?: string
+    consecutive_failures?: number
   }
   rating_import_succeeded: {
     source: RatingImportSource

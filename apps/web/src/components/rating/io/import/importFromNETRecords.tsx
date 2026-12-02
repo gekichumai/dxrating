@@ -37,6 +37,8 @@ import {
   summarizeImportJob,
 } from './cloudImport'
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
+import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
+import { netAutoImportFailures } from './netImportStorage'
 
 const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
 
@@ -115,8 +117,6 @@ const fetchNetRecords = async (
 
 const haptics = new WebHaptics()
 
-export const NET_IMPORT_COOLDOWN_MS = 15 * 60 * 1000 // 15 minutes
-
 let importInFlight = false
 
 export interface CloudNetImportOptions {
@@ -141,11 +141,18 @@ export const importFromNETRecords = async (
   importInFlight = true
   const importStart = performance.now()
   const trigger = authParams ? 'manual' : 'automatic'
+  // The maimai NET region signed in to, not the site's (the `region` super property): every import event carries it
+  const saved = netCredentials.get()
+  const netRegion = (authParams ?? saved)?.region
   captureAnalyticsEvent('rating_import_started', {
     source: 'maimai_net',
     mode,
     trigger,
+    region: netRegion,
   })
+  // Whether this import signs in with the saved credentials, whose failures pace the automatic import
+  const usesSavedCredentials =
+    saved !== null && (!authParams || credentialsFingerprint(authParams) === credentialsFingerprint(saved))
 
   netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
   try {
@@ -204,6 +211,7 @@ export const importFromNETRecords = async (
         </div>,
       )
       netImportLastSuccess.set(Date.now())
+      netAutoImportFailures.remove()
       captureAnalyticsEvent('rating_import_succeeded', {
         source: 'maimai_net',
         duration_ms: performance.now() - importStart,
@@ -250,6 +258,7 @@ export const importFromNETRecords = async (
           error_code: 'cancelled_by_user',
           mode,
           trigger,
+          region,
         })
         netImportProgress.update(null)
         toast(m.ratingCalculator_io_import_review_cancelled(), { id: 'import-review-cancelled' })
@@ -292,6 +301,7 @@ export const importFromNETRecords = async (
     )
 
     netImportLastSuccess.set(Date.now())
+    netAutoImportFailures.remove()
 
     const duration = performance.now() - importStart
     captureAnalyticsEvent('rating_import_succeeded', {
@@ -319,7 +329,20 @@ export const importFromNETRecords = async (
       error_code: error instanceof NetImportError ? error.code.toLowerCase() : 'unknown',
       mode,
       trigger,
+      region: netRegion,
     })
+    // An import that reached SEGA with the saved credentials and failed moves the next automatic one (or pauses it)
+    if (usesSavedCredentials && netRegion && !(error instanceof ImportAlreadyRunningError)) {
+      netAutoImportFailures.set(
+        recordNetSyncFailure({
+          failure: netSyncFailureOf(error instanceof NetImportError ? error.code : null),
+          region: netRegion,
+          state: netAutoImportFailures.get(),
+          credentials: credentialsFingerprint(saved),
+          now: Date.now(),
+        }),
+      )
+    }
     Sentry.metrics.count('net_import.failure', 1, {
       attributes: { error_code: error instanceof NetImportError ? error.code : 'unknown' },
     })

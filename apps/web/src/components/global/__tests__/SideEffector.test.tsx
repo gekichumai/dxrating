@@ -1,6 +1,13 @@
-import { render } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { SongCatalog } from '@gekichumai/maimai-domain'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
+import { orpc } from '@/lib/orpc'
+import { credentialsFingerprint, recordNetSyncFailure } from '@/components/rating/io/import/netAutoImportPolicy'
+import { netAutoImportFailures, netCredentials } from '@/components/rating/io/import/netImportStorage'
 import { type ActiveSave, ActiveSaveContext } from '@/models/scores/ActiveSaveContext'
 import { autoNetImportKey } from '@/models/scores/cloudImports'
 import type { ScoreRepository } from '@/models/scores/ScoreRepository'
@@ -13,13 +20,11 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../rating/io/import/importFromNETRecords', () => ({
-  NET_IMPORT_COOLDOWN_MS: 15 * 60 * 1000,
-  NET_IMPORT_LAST_SUCCESS_KEY: 'net-import-last-success',
   importFromNETRecords: mocks.importFromNETRecords,
 }))
 vi.mock('@/catalog/CatalogContext', () => ({ useCompleteSongCatalog: () => mocks.catalog }))
 vi.mock('../../../models/scores/useScoreRepository', () => ({ useScoreRepository: () => mocks.repository }))
-vi.mock('react-hot-toast', () => ({ default: vi.fn() }))
+vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { dismiss: vi.fn() }) }))
 
 const catalog = { id: 'catalog' } as unknown as SongCatalog
 const localRepository = { kind: 'local' } as ScoreRepository
@@ -39,28 +44,64 @@ const activeSave = (overrides: Partial<ActiveSave>): ActiveSave => ({
   ...overrides,
 })
 
+const SAVED = { region: 'jp' as const, username: 'synthetic', password: 'saved' }
+
+let queryClient: QueryClient
+
+/** The backend's maimai NET status, as the auto-import reads it before signing in */
+const netStatus = (jp: 'ok' | 'maintenance') =>
+  queryClient.setQueryData(orpc.maimaiNet.status.queryOptions().queryKey, {
+    intl: { status: 'ok', checkedAt: '2026-12-03T00:00:00.000Z' },
+    jp: { status: jp, checkedAt: '2026-12-03T00:00:00.000Z' },
+  })
+
+const Providers = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+)
+
 function renderWith(save: ActiveSave) {
   return render(
     <ActiveSaveContext.Provider value={save}>
       <SideEffectorAutoImportRating />
     </ActiveSaveContext.Provider>,
+    { wrapper: Providers },
   )
 }
+
+/** Lets the maintenance check settle before the import starts */
+const settled = () => act(async () => {})
+
+let capture: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   mocks.importFromNETRecords.mockReset()
   mocks.catalog = catalog
   mocks.repository = localRepository
   localStorage.setItem('rating-auto-import-from-net', JSON.stringify('merge'))
+  queryClient = new QueryClient()
+  netStatus('ok')
+  capture = vi.fn()
+  attachAnalyticsClient({
+    capture,
+    get_property: () => undefined,
+    identify: vi.fn(),
+    register: vi.fn(),
+    reset: vi.fn(),
+  } as unknown as AnalyticsClient)
 })
 
 afterEach(() => {
   localStorage.clear()
+  vi.mocked(toast).mockClear()
+  resetAnalyticsForTests()
 })
 
+const skipped = () => capture.mock.calls.filter(([event]) => event === 'auto_import_skipped').map(([, props]) => props)
+
 describe('SideEffectorAutoImportRating', () => {
-  it('waits until the active save is decided', () => {
+  it('waits until the active save is decided', async () => {
     const { rerender } = renderWith(activeSave({ decided: false }))
+    await settled()
     expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
 
     rerender(
@@ -68,11 +109,13 @@ describe('SideEffectorAutoImportRating', () => {
         <SideEffectorAutoImportRating />
       </ActiveSaveContext.Provider>,
     )
+    await settled()
     expect(mocks.importFromNETRecords).toHaveBeenCalledTimes(1)
   })
 
-  it('imports into the local save once, without cloud options, as before', () => {
+  it('imports into the local save once, without cloud options, as before', async () => {
     const { rerender } = renderWith(activeSave({}))
+    await settled()
 
     expect(mocks.importFromNETRecords).toHaveBeenCalledWith(
       catalog,
@@ -89,12 +132,14 @@ describe('SideEffectorAutoImportRating', () => {
         <SideEffectorAutoImportRating />
       </ActiveSaveContext.Provider>,
     )
+    await settled()
     expect(mocks.importFromNETRecords).toHaveBeenCalledTimes(1)
   })
 
-  it('runs on a cloud save as an auto import with the save’s 15-minute key', () => {
+  it('runs on a cloud save as an auto import with the save’s 15-minute key', async () => {
     mocks.repository = cloudRepository
     renderWith(activeSave({ kind: 'cloud', saveId: 'dsav_one' }))
+    await settled()
 
     expect(mocks.importFromNETRecords).toHaveBeenCalledWith(catalog, cloudRepository, 'merge', undefined, undefined, {
       trigger: 'auto',
@@ -102,7 +147,7 @@ describe('SideEffectorAutoImportRating', () => {
     })
   })
 
-  it('does nothing without the catalog, with auto import off, or within the cooldown', () => {
+  it('does nothing without the catalog, with auto import off, or within the cooldown', async () => {
     mocks.catalog = null
     renderWith(activeSave({})).unmount()
 
@@ -113,7 +158,82 @@ describe('SideEffectorAutoImportRating', () => {
     localStorage.setItem('rating-auto-import-from-net', JSON.stringify('merge'))
     localStorage.setItem('net-import-last-success', String(Date.now()))
     renderWith(activeSave({})).unmount()
+    await settled()
 
     expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+    expect(skipped()).toEqual([expect.objectContaining({ reason: 'cooldown' })])
+  })
+
+  describe('after a failure (meta#99, the iOS MaimaiNETSyncPolicy)', () => {
+    const failed = (failure: 'invalidCredentials' | 'loginRestricted' | 'unavailable', credentials = SAVED) =>
+      netAutoImportFailures.set(
+        recordNetSyncFailure({
+          failure,
+          region: 'jp',
+          state: null,
+          credentials: credentialsFingerprint(credentials),
+          now: Date.now(),
+        }),
+      )
+
+    beforeEach(() => {
+      netCredentials.set(SAVED)
+    })
+
+    it('sends no password after SEGA rejected it, shows one paused notice, and its retry imports as the player', async () => {
+      failed('invalidCredentials')
+      renderWith(activeSave({}))
+      await settled()
+
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+      expect(skipped()).toEqual([
+        expect.objectContaining({ reason: 'paused', region: 'jp', last_failure: 'invalidCredentials' }),
+      ])
+      expect(toast).toHaveBeenCalledTimes(1)
+      const [notice, options] = vi.mocked(toast).mock.calls[0]!
+      expect(options).toMatchObject({ id: 'net-auto-import-paused', duration: Number.POSITIVE_INFINITY })
+
+      render(<>{notice as ReactNode}</>)
+      expect(screen.getByText(/didn't accept the saved SEGA ID or password/)).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Retry now' }))
+      expect(mocks.importFromNETRecords).toHaveBeenCalledWith(catalog, localRepository, 'merge', undefined, SAVED)
+    })
+
+    it('says SEGA is restricting sign-in when that was the reason', async () => {
+      failed('loginRestricted')
+      renderWith(activeSave({}))
+      await settled()
+
+      render(<>{vi.mocked(toast).mock.calls[0]![0] as ReactNode}</>)
+      expect(screen.getByText(/temporarily restricting sign-in for the saved SEGA ID/)).toBeTruthy()
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+    })
+
+    it('imports again once the password is re-entered', async () => {
+      failed('invalidCredentials', { ...SAVED, password: 'old' })
+      renderWith(activeSave({}))
+      await settled()
+
+      expect(mocks.importFromNETRecords).toHaveBeenCalledTimes(1)
+      expect(toast).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet while backing off after an unknown failure', async () => {
+      failed('unavailable')
+      renderWith(activeSave({}))
+      await settled()
+
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+      expect(toast).not.toHaveBeenCalled()
+      expect(skipped()).toEqual([expect.objectContaining({ reason: 'backoff', consecutive_failures: 1 })])
+    })
+
+    it('does not sign in while SEGA has the region in maintenance', async () => {
+      netStatus('maintenance')
+      renderWith(activeSave({}))
+      await waitFor(() => expect(skipped()).toEqual([{ source: 'maimai_net', reason: 'maintenance', region: 'jp' }]))
+
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+    })
   })
 })
