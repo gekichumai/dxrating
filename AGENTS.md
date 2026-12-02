@@ -91,7 +91,6 @@ The web app reads the committed `apps/web/.env`, which points at a backend on `l
 
 ### API Layer
 - Contracts are defined with Zod in `packages/api-contract/`, which the backend and the web app both import.
-- Do not add raw `fetch` calls in the web app — use the `orpc` utility from `apps/web/src/lib/orpc.ts`.
 
 ### Auth
 - In oRPC handlers, the current user is `context.user`, undefined without a session. The `requireSession` middleware (`apps/backend/src/orpc-middleware.ts`) answers 401 without one and narrows `context.user`.
@@ -134,7 +133,7 @@ Sentry then resolves the issue once the release containing the commit ships, and
 
 1. Add the contract (input/output Zod schemas + route definition) to `packages/api-contract/src/contract.ts`, or to `packages/api-contract/src/private/` for session-only routes.
 2. Implement the handler in `apps/backend/src/router.ts`.
-3. In the web app, call it through `apps/web/src/lib/orpc.ts` (`orpc.<route>.queryOptions()` with TanStack Query, `apiClient.<route>()` otherwise) — never raw `fetch`.
+3. In the web app, call it through `apps/web/src/lib/orpc.ts` (`orpc.<route>.queryOptions()` with TanStack Query, `apiClient.<route>()` otherwise).
 4. Add an integration test in `apps/backend/src/test/`.
 
 ## Adding a Database Table

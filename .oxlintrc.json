@@ -192,6 +192,10 @@
           {
             "name": "sessionStorage",
             "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
+          },
+          {
+            "name": "fetch",
+            "message": "Call the API through @/lib/orpc (orpc.<route>.queryOptions() with TanStack Query, apiClient.<route>() otherwise): it sets credentials and the derived query key."
           }
         ],
         "no-restricted-properties": [
@@ -215,6 +219,16 @@
             "object": "globalThis",
             "property": "sessionStorage",
             "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
+          },
+          {
+            "object": "window",
+            "property": "fetch",
+            "message": "Call the API through @/lib/orpc (orpc.<route>.queryOptions() with TanStack Query, apiClient.<route>() otherwise): it sets credentials and the derived query key."
+          },
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "Call the API through @/lib/orpc (orpc.<route>.queryOptions() with TanStack Query, apiClient.<route>() otherwise): it sets credentials and the derived query key."
           },
           {
             "property": "ratingEligibility",
@@ -249,6 +263,29 @@
                 "message": "Use useQuery(orpc.<route>.queryOptions({ input })) or requestQuery from @/lib/query: the key is derived from the request."
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/lib/orpc.ts",
+        "apps/web/src/lib/privateApi.ts",
+        "apps/web/src/catalog/clientCatalog.ts",
+        "apps/web/src/catalog/communityOverlay.ts",
+        "apps/web/src/components/rating/io/export/RenderToOneShotImageButton.tsx",
+        "apps/web/src/components/rating/io/import/ImportFromDivingFishButtonListItem.tsx"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
           }
         ]
       }

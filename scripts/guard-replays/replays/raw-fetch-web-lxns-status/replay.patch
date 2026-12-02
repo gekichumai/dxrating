@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx b/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx
+index c1ed883d..7f9d149a 100644
+--- a/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx
++++ b/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx
+@@ -54,7 +54,7 @@ const LxnsImportDialogContent: FC<{
+   const checkStatus = useCallback(async () => {
+     try {
+       setState('loading')
+-      const result = await apiClient.lxns.status()
++      const result = await (await fetch(`/api/v1/lxns/status`)).json()
+       setState(result.connected ? 'connected' : 'not-connected')
+     } catch {
+       setState('not-connected')
