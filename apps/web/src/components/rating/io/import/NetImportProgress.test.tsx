@@ -93,6 +93,27 @@ describe('floating NET import progress', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('stays open when the click that confirmed the import is what brings its result', async () => {
+    start()
+    render(
+      <>
+        <button type="button" onClick={() => netImportProgress.finish('success', <span>Recap</span>, { reveal: true })}>
+          Confirm
+        </button>
+        <NetImportProgress />
+      </>,
+      { wrapper: NetImportSettingsProvider },
+    )
+    // Click-away listens from the tick after it mounts
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(screen.getByRole('button', { name: /Collapse import progress/ }).getAttribute('aria-expanded')).toBe('true')
+    // A later click outside closes it as usual
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    fireEvent.click(document.body)
+    expect(screen.getByRole('button', { name: /Show import progress/ }).getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('renders no server markup even when a client import snapshot exists', () => {
     start()
     expect(renderToString(<NetImportProgress />)).toBe('')
