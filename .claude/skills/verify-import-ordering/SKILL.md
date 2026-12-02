@@ -12,12 +12,12 @@ description: Model-check cloud save imports against user deletes, the tombstone 
 
 ## Does my change touch it?
 
-Coverage, last confirmed at commit `ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf`:
+Coverage, last confirmed at commit `0e9bbecd10104870e7d57245447b7d645f024d50`:
 
 | Code | Model |
 | --- | --- |
 | `apps/backend/src/services/cloud-save/merge.ts`: `shouldShortCircuit`, `hasDeletionSince`, `completeImportJob`, `applyImportRecords` | `ShortCircuits`, `Latest`, `HasDeletionSince`, `Reusable`, `RunMerge`, `CompleteServerJob`, `MergeSeq` |
-| `apps/backend/src/services/cloud-save/client-imports.ts`: `applyClientImportChunk` (one chunk, `chunks.timeBound`, `saveRevision`) | `BeginClientChunk`, `ApplyClientChunk` |
+| `apps/backend/src/services/cloud-save/client-imports.ts`: `applyClientImportChunk` (one chunk, `chunks.timeBound`, `saveRevision`; the hash covers only the records it accepted) | `BeginClientChunk`, `ApplyClientChunk` |
 | `apps/backend/src/services/cloud-save/replace.ts`: `replaceRecords` (no `saveRevision`, best entry per chart, `ifRevision`) | `BeginReplace`, `LockedReplace` |
 | `apps/backend/src/services/cloud-save/cleanup.ts`: `runCloudSaveCleanup` step 1 (`CloudSave.purgeTombstones`, the `invalidated` CTE) | `PurgeTombstone` |
 | `apps/backend/src/services/cloud-save/saves.ts`: `lockSave` (`clock_timestamp()` once locked), `saveTransaction` | the Begin/Locked split of every writer, `LockedDelete` |
@@ -31,10 +31,10 @@ Coverage, last confirmed at commit `ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf`:
 List what changed in the covered code since the sync commit:
 
 ```sh
-git diff --no-ext-diff ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf -- apps/backend/src/services/cloud-save apps/backend/src/db/schema.ts packages/maimai-domain/src/score-merge.ts
+git diff --no-ext-diff 0e9bbecd10104870e7d57245447b7d645f024d50 -- apps/backend/src/services/cloud-save apps/backend/src/db/schema.ts packages/maimai-domain/src/score-merge.ts
 ```
 
-The folder holds files the model does not cover (export, changes, NET import routes); skip their hunks. If a hunk changes what a covered function decides, writes or orders, the model needs another look before the sync commit can move.
+The folder holds files the model does not cover (export, changes, NET import routes, `validation.ts`); skip their hunks. If a hunk changes what a covered function decides, writes or orders, the model needs another look before the sync commit can move.
 
 ## Run it
 
@@ -42,6 +42,13 @@ The folder holds files the model does not cover (export, changes, NET import rou
 formal/tlc.sh formal/import-ordering/ImportOrdering.tla   # this model, about 30 s, needs Java 11+
 formal/check-all.sh                                       # every model, as the Formal models workflow does
 pnpm guard:replays --needs tlc                            # the six past bugs must still fail the model
+```
+
+Without Java, run TLC from the cached jar in a container (`formal/tlc.sh` downloads and checks it):
+
+```sh
+docker run --rm -v "$PWD/formal/import-ordering":/m -v "${XDG_CACHE_HOME:-$HOME/.cache}/dxrating-tlc":/c:ro -w /m eclipse-temurin:21-jre \
+  java -XX:+UseParallelGC -cp /c/tla2tools-1.7.4.jar tlc2.TLC -workers auto -cleanup -metadir /tmp/tlc -config ImportOrdering.cfg ImportOrdering.tla
 ```
 
 A pass ends with `Model checking completed. No error has been found.` A failure prints `Invariant <Name> is violated.` and the behavior that breaks it.
@@ -69,7 +76,7 @@ The `lastShortCircuit` ghost holds `kept` (the chart the short-circuit left) and
 
 Verified for every order of the steps above within these bounds: one chart, two automatic jobs, one delete, one manual set (to the lowest value), one replace, and any number of purges (at most one tombstone exists). The chart starts absent or as a verified LXNS record.
 
-Not modeled: user-started imports (`trigger = 'user'`, never short-circuit, revive by design); multi-chunk client uploads (they never short-circuit); comboFlag and syncFlag (scores differ only in achievement); `providerRecordId`, `best50Bucket` and the Diving-Fish refresh; the catalog (`skippedUnknownSheet`); source accounts (one per source); the save's record limit; a replace that leaves the chart out and so deletes it. A DX score is a present/absent flag, so "the provider reports a different DX score" is out. A verified record's job reference refresh is not part of ShortCircuitSound: the short-circuit skipping it is by design.
+Not modeled: user-started imports (`trigger = 'user'`, never short-circuit, revive by design); multi-chunk client uploads (they never short-circuit); comboFlag and syncFlag (scores differ only in achievement); `providerRecordId`, `best50Bucket` and the Diving-Fish refresh; the catalog: it is fixed, so `skippedUnknownSheet` and the impossible-score rejections (meta#82, `validation.ts` and the normalizers' `impossible-score` warnings) are a fixed filter on the payload before the merge, and a catalog update between two identical server payloads is out; source accounts (one per source); the save's record limit; a replace that leaves the chart out and so deletes it. A DX score is a present/absent flag, so "the provider reports a different DX score" is out. A verified record's job reference refresh is not part of ShortCircuitSound: the short-circuit skipping it is by design.
 
 Assumption: `PurgeTombstone` runs only when no job that started before the deletion is still running. The real purge waits for 90 days (`CLOUD_SAVE_RETENTION.tombstoneMs`), and a running job is abandoned after 15 minutes (`IMPORT_JOB_ABANDONED_AFTER_MS`).
 
