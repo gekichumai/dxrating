@@ -79,7 +79,7 @@ describe('answer pool', () => {
     expect(isGuessableSong(song('e', {}, [{ serverIds: ['jp'] }]))).toBe(true)
   })
 
-  it('takes a song from the day after its release, so a catalog update never changes the running puzzle', () => {
+  it('takes a song from the day after its release, so the songs a game update adds stay out of the running puzzle', () => {
     const fresh = song('f', {}, [{ releaseDate: '2026-12-03' }])
     expect(isDailyAnswerCandidate(fresh, '2026-12-03')).toBe(false)
     expect(isDailyAnswerCandidate(fresh, '2026-12-04')).toBe(true)

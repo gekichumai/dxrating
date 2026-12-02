@@ -93,6 +93,37 @@ describe('daily puzzle guesses', () => {
     expect(revealedAnswer(3, createDailyPuzzle(dailyPuzzleKey('test-secret')), smaller).id).toBe(answer.id)
   })
 
+  it('keeps a running puzzle answer when a later publication adds a candidate that outranks it', () => {
+    // Without the full catalog's answer, the morning catalog picks another song; the afternoon publication then adds
+    // back a candidate that outranks it, as when an older song gains `cn` or `intl`
+    const morning = catalogSnapshot.songs.filter((song) => song.id !== answer.id)
+    const instance = createDailyPuzzle(dailyPuzzleKey('test-secret'))
+    const morningAnswer = revealedAnswer(3, instance, morning)
+    expect(morningAnswer.id).not.toBe(answer.id)
+    const afternoon = instance.guess(
+      catalog(catalogSnapshot.songs, 'run-2'),
+      { number: 3, songId: answer.id, attempt: 1 },
+      NOW,
+    )
+    expect(afternoon).toMatchObject({ kind: 'ok', output: { feedback: { solved: false }, answer: null } })
+    expect(revealedAnswer(3, instance).id).toBe(morningAnswer.id)
+  })
+
+  it('picks again when the catalog no longer has the pinned answer', () => {
+    const instance = createDailyPuzzle(dailyPuzzleKey('test-secret'))
+    expect(revealedAnswer(3, instance).id).toBe(answer.id)
+    const withoutAnswer = catalogSnapshot.songs.filter((song) => song.id !== answer.id)
+    const gone: DailyPuzzleCatalog = {
+      catalogRunId: 'run-2',
+      songs: withoutAnswer,
+      getSong: (songId) => (songId === answer.id ? undefined : songsById.get(songId)),
+    }
+    const result = instance.guess(gone, { number: 3, songId: wrong.id, attempt: 8 }, LATER)
+    expect(result).toMatchObject({ kind: 'ok' })
+    if (result.kind !== 'ok') return
+    expect(result.output.answer!.songId).not.toBe(answer.id)
+  })
+
   it('derives its key from the secret without containing it', () => {
     const key = dailyPuzzleKey('test-secret')
     expect(key.toString('utf8')).not.toContain('test-secret')

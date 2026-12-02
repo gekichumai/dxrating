@@ -55,7 +55,9 @@ const ANSWER_SERVERS = [ServerEnum.JP, ServerEnum.INTL, ServerEnum.CN]
 /**
  * Whether a song can be a puzzle's answer: a guessable song with a BPM and a MASTER chart that plays on the Japanese,
  * international and Chinese servers, released before the puzzle's date. The date keeps the songs that a game update
- * adds out of the puzzle running on that day, so publishing a catalog never changes today's answer.
+ * adds out of the puzzle running on that day. It does not cover the servers: a publication that adds `cn` or `intl` to
+ * an older song's MASTER sheet, or removes `jp`, changes the pool of every day, today's included, so a caller that must
+ * not change a running puzzle's answer pins it.
  */
 export function isDailyAnswerCandidate(song: Song, puzzleDate: string): boolean {
   if (!isGuessableSong(song) || !song.bpm) return false
@@ -74,7 +76,7 @@ export function isDailyAnswerCandidate(song: Song, puzzleDate: string): boolean 
 /**
  * A puzzle's answer among the songs: the candidate with the lowest rank, where `rank` is a keyed hash of the puzzle
  * number and the song ID (rendezvous hashing). Adding a song changes an answer only when the new song outranks it, and
- * removing one only when it was the answer, so catalog updates leave the other days alone.
+ * removing one only when it was the answer, so most catalog updates leave a day's answer alone.
  */
 export function pickDailyAnswer(
   songs: readonly Song[],

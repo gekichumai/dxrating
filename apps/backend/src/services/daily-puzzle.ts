@@ -46,22 +46,30 @@ export type DailyGuessResult =
   /** The catalog has no candidate for the puzzle */
   | { kind: 'no-answer' }
 
-const MAX_CACHED_ANSWERS = 16
+/** Puzzles whose answers stay pinned: today's and the latest days before it, which an open page may still play */
+const MAX_PINNED_ANSWERS = 16
 
 export const createDailyPuzzle = (key: Buffer) => {
   const rank = (puzzleNumber: number, songId: string) =>
     createHmac('sha256', key).update(`${puzzleNumber}:${songId}`).digest('hex')
-  // Hashing every candidate takes a few milliseconds, once per catalog publication and puzzle
-  const answers = new Map<string, string | undefined>()
+  /**
+   * Each puzzle's answer, pinned by the first catalog that served it. A later publication can change which songs are
+   * candidates on the running day (a sheet gains `cn` or `intl`, or loses `jp`), so picking again from every new
+   * catalog could switch the answer under players who are part-way through. A pinned answer stays while the catalog
+   * still has it; this lasts for the process's lifetime, so a restart picks again from the catalog current then.
+   */
+  const answers = new Map<number, string>()
 
   const answerOf = (catalog: DailyPuzzleCatalog, puzzleNumber: number) => {
-    const cacheKey = `${catalog.catalogRunId}:${puzzleNumber}`
-    if (!answers.has(cacheKey)) {
-      if (answers.size >= MAX_CACHED_ANSWERS) answers.clear()
-      answers.set(cacheKey, pickDailyAnswer(catalog.songs, puzzleNumber, rank)?.id)
-    }
-    const songId = answers.get(cacheKey)
-    return songId === undefined ? undefined : catalog.getSong(songId)
+    const pinned = answers.get(puzzleNumber)
+    const pinnedSong = pinned === undefined ? undefined : catalog.getSong(pinned)
+    if (pinnedSong && isGuessableSong(pinnedSong)) return pinnedSong
+    // Hashing every candidate takes a few milliseconds, once per puzzle
+    const picked = pickDailyAnswer(catalog.songs, puzzleNumber, rank)
+    if (!picked) return undefined
+    answers.set(puzzleNumber, picked.id)
+    if (answers.size > MAX_PINNED_ANSWERS) answers.delete(Math.min(...answers.keys()))
+    return catalog.getSong(picked.id)
   }
 
   const guess = (
