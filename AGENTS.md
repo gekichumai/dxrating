@@ -168,6 +168,10 @@ These apply to every agent and contributor. The tracking issues and the full con
 
 Agents that run pstack get these rules, and the repo's verification tools, inside its playbooks through `.agents/playbooks/`: one file per bundled playbook it changes. After a pstack upgrade, run the playbook checker that ships in pstack's poteto-mode skill from the repo root; it fails when a playbook quotes step text the new version dropped.
 
+The pstack model roles and routing hook for this repo are set in `.claude/pstack-models.md`, so cloud sessions, which start with an empty home directory, get the same setup. Re-run pstack's `setup-pstack` (project sheet) to change it.
+
+@.claude/pstack-models.md
+
 ### Merging
 - **Default: merge, deploy, watch, then roll back or hotfix if something breaks.** Don't ask for approval on each item. This covers fixes, small changes, SEO, and docs and convention updates.
 - **Exception:** the large workstreams the owner has reserved for review. These stay as PRs, stacked where needed, until the owner says go: cloud save (meta#17), bot feature parity (meta#18), photo score entry (meta#19), the iPad redesign (meta#20), competitive research (meta#22), and new features or redesigns of similar size. For these, don't merge, don't deploy, don't upload to TestFlight, and don't change production data or flip feature flags.
