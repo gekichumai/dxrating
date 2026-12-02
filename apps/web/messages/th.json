@@ -1822,5 +1822,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "เป้าหมายถัดไป"
+  "sessionRecap_nextTarget": "เป้าหมายถัดไป",
+  "daily_title": "ทายเพลงประจำวัน",
+  "daily_description": "ทายเพลง maimai ของวันนี้ให้ได้ภายใน {max} ครั้ง ทุกครั้งที่ทายจะบอกว่าแนวเพลง เวอร์ชัน BPM เลเวล MASTER และศิลปินใกล้กับคำตอบแค่ไหน",
+  "daily_meta": "ข้อที่ {number} · เพลงใหม่ทุกวันเวลา 00:00 (UTC+8)",
+  "daily_streak": "ต่อเนื่อง {current} วัน · สูงสุด {best} วัน",
+  "daily_unavailable": "ทายเพลงประจำวันยังไม่เปิด",
+  "daily_error": "เกิดข้อผิดพลาด ลองอีกครั้ง",
+  "daily_loading": "กำลังโหลด…",
+  "daily_inputLabel": "ทายด้วยชื่อเพลงหรือชื่อเรียก",
+  "daily_noMatch": "ไม่มีเพลงที่ตรงกัน",
+  "daily_guessCount": "ครั้งที่ {guess}/{max}",
+  "daily_clue_genre": "แนวเพลง",
+  "daily_clue_version": "เวอร์ชัน",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "ศิลปิน",
+  "daily_verdict_match": "ตรงกับคำตอบ",
+  "daily_verdict_near": "ใกล้กับคำตอบ",
+  "daily_verdict_miss": "ไม่ใกล้",
+  "daily_direction_higher": "คำตอบสูงกว่า",
+  "daily_direction_lower": "คำตอบต่ำกว่า",
+  "daily_legend": "เขียว: ตรงกับคำตอบ เหลือง: ใกล้ (BPM ต่างไม่เกิน 15 เลเวลภายในต่างไม่เกิน 0.5 เวอร์ชันต่างไม่เกิน 2) ↑ / ↓: ค่าของคำตอบสูงกว่า / ต่ำกว่า สำหรับเวอร์ชัน สูงกว่าหมายถึงใหม่กว่า",
+  "daily_solved": "ทายถูกใน {guesses}/{max} ครั้ง",
+  "daily_failed": "หมดสิทธิ์ทายแล้ว เพลงของวันนี้:",
+  "daily_openSong": "เปิดหน้าเพลง",
+  "daily_share": "แชร์ผลลัพธ์",
+  "daily_nextPuzzle": "เพลงถัดไปเวลา {time}"
 }

@@ -1822,5 +1822,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "Mục tiêu tiếp theo"
+  "sessionRecap_nextTarget": "Mục tiêu tiếp theo",
+  "daily_title": "Đoán bài hát mỗi ngày",
+  "daily_description": "Đoán bài hát maimai hôm nay trong {max} lượt. Mỗi lượt đoán cho biết thể loại, phiên bản, BPM, level MASTER và nghệ sĩ gần với đáp án đến đâu.",
+  "daily_meta": "Câu #{number} · bài hát mới mỗi ngày lúc 00:00 (UTC+8)",
+  "daily_streak": "Chuỗi {current} · cao nhất {best}",
+  "daily_unavailable": "Trò đoán bài hát mỗi ngày chưa mở.",
+  "daily_error": "Đã xảy ra lỗi. Hãy thử lại.",
+  "daily_loading": "Đang tải…",
+  "daily_inputLabel": "Đoán bằng tên bài hát hoặc tên gọi khác",
+  "daily_noMatch": "Không có bài hát phù hợp",
+  "daily_guessCount": "Lượt {guess}/{max}",
+  "daily_clue_genre": "Thể loại",
+  "daily_clue_version": "Phiên bản",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "Nghệ sĩ",
+  "daily_verdict_match": "giống đáp án",
+  "daily_verdict_near": "gần đáp án",
+  "daily_verdict_miss": "không gần",
+  "daily_direction_higher": "đáp án cao hơn",
+  "daily_direction_lower": "đáp án thấp hơn",
+  "daily_legend": "Xanh lá: giống đáp án. Vàng: gần (BPM chênh tối đa 15, hằng số tối đa 0.5, phiên bản tối đa 2). ↑ / ↓: giá trị của đáp án cao hơn / thấp hơn; với phiên bản, cao hơn là mới hơn.",
+  "daily_solved": "Đoán đúng sau {guesses}/{max} lượt",
+  "daily_failed": "Hết lượt đoán. Bài hát hôm nay:",
+  "daily_openSong": "Mở trang bài hát",
+  "daily_share": "Chia sẻ kết quả",
+  "daily_nextPuzzle": "Bài tiếp theo lúc {time}"
 }

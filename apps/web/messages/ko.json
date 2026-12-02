@@ -1840,5 +1840,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "다음 목표"
+  "sessionRecap_nextTarget": "다음 목표",
+  "daily_title": "데일리 곡 맞히기",
+  "daily_description": "오늘의 maimai 곡을 {max}번 안에 맞혀 보세요. 답할 때마다 장르, 버전, BPM, MASTER 레벨, 아티스트가 정답과 얼마나 가까운지 알려 줍니다.",
+  "daily_meta": "제{number}문 · 매일 00:00(UTC+8)에 새 곡",
+  "daily_streak": "연속 정답 {current}일 · 최고 {best}일",
+  "daily_unavailable": "데일리 곡 맞히기는 아직 열리지 않았습니다.",
+  "daily_error": "문제가 발생했습니다. 다시 시도해 주세요.",
+  "daily_loading": "불러오는 중…",
+  "daily_inputLabel": "곡명이나 별칭으로 답하기",
+  "daily_noMatch": "일치하는 곡이 없습니다",
+  "daily_guessCount": "{guess}/{max}번째",
+  "daily_clue_genre": "장르",
+  "daily_clue_version": "버전",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "아티스트",
+  "daily_verdict_match": "정답과 같음",
+  "daily_verdict_near": "정답과 가까움",
+  "daily_verdict_miss": "정답과 멂",
+  "daily_direction_higher": "정답이 더 높음",
+  "daily_direction_lower": "정답이 더 낮음",
+  "daily_legend": "초록: 정답과 같음. 노랑: 가까움(BPM 15 이내, 상수 0.5 이내, 버전 2개 이내). ↑ / ↓: 정답의 값이 더 높음 / 낮음. 버전은 높을수록 최신입니다.",
+  "daily_solved": "{guesses}/{max}번 만에 정답",
+  "daily_failed": "기회를 모두 썼습니다. 오늘의 곡:",
+  "daily_openSong": "곡 페이지 보기",
+  "daily_share": "결과 공유",
+  "daily_nextPuzzle": "다음 곡은 {time}"
 }

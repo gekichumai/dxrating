@@ -1822,5 +1822,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "Target berikutnya"
+  "sessionRecap_nextTarget": "Target berikutnya",
+  "daily_title": "Tebak lagu harian",
+  "daily_description": "Tebak lagu maimai hari ini dalam {max} kali. Setiap tebakan menunjukkan seberapa dekat genre, versi, BPM, level MASTER, dan artisnya dengan jawaban.",
+  "daily_meta": "Teka-teki #{number} · lagu baru setiap hari pukul 00:00 (UTC+8)",
+  "daily_streak": "Beruntun {current} · terbaik {best}",
+  "daily_unavailable": "Tebak lagu harian belum dibuka.",
+  "daily_error": "Terjadi kesalahan. Coba lagi.",
+  "daily_loading": "Memuat…",
+  "daily_inputLabel": "Tebak dengan judul atau alias lagu",
+  "daily_noMatch": "Tidak ada lagu yang cocok",
+  "daily_guessCount": "Tebakan {guess} dari {max}",
+  "daily_clue_genre": "Genre",
+  "daily_clue_version": "Versi",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "Artis",
+  "daily_verdict_match": "sama dengan jawaban",
+  "daily_verdict_near": "dekat dengan jawaban",
+  "daily_verdict_miss": "tidak dekat",
+  "daily_direction_higher": "jawaban lebih tinggi",
+  "daily_direction_lower": "jawaban lebih rendah",
+  "daily_legend": "Hijau: sama dengan jawaban. Kuning: dekat (selisih BPM maks. 15, level internal maks. 0.5, versi maks. 2). ↑ / ↓: nilai jawaban lebih tinggi / lebih rendah; untuk versi, lebih tinggi berarti lebih baru.",
+  "daily_solved": "Terjawab dalam {guesses}/{max}",
+  "daily_failed": "Kesempatan habis. Lagu hari ini:",
+  "daily_openSong": "Buka halaman lagu",
+  "daily_share": "Bagikan hasil",
+  "daily_nextPuzzle": "Lagu berikutnya pukul {time}"
 }

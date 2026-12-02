@@ -8,6 +8,7 @@ import {
   sanitizeAnalyticsEvent,
   watchFirstEngagement,
 } from '@/lib/analytics'
+import { attachFeatureFlagClient, discardFeatureFlags } from '@/lib/featureFlags'
 import { readStoredAppContext } from '@/models/context/AppContext'
 
 export { normalizeDetectedLanguage } from './locale'
@@ -34,6 +35,7 @@ export function scheduleAnalytics() {
       .catch(() => {
         // Blocked or offline: keep working without analytics
         discardAnalyticsQueue()
+        discardFeatureFlags()
       })
   }
 
@@ -74,6 +76,7 @@ export function initPostHog(posthog: PostHog) {
         game_version: version,
         region,
       })
+      attachFeatureFlagClient(instance)
 
       // PostHog captures the initial `$pageview` after `loaded` (on the next tick, or once a background tab is shown).
       // The app's calls made while it loaded run right after it, in the order they had when PostHog loaded before

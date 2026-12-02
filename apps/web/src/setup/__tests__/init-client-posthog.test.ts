@@ -23,6 +23,7 @@ function fakeInstance() {
     identify: vi.fn(),
     register: vi.fn(),
     reset: vi.fn(),
+    onFeatureFlags: vi.fn(),
     on: vi.fn((_name: string, listener: Listener) => {
       listeners.push(listener)
       return () => listeners.splice(listeners.indexOf(listener), 1)
