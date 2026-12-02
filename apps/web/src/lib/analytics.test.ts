@@ -170,7 +170,7 @@ describe('analytics', () => {
       vi.unstubAllGlobals()
     })
 
-    it('asks once, after the first successful import, and reports the answer', async () => {
+    it('asks after the first successful import, once per page, and reports the answer', async () => {
       const persist = stubStorageManager(true)
 
       createRatingImportTracker('json').failed('bad_file')
@@ -180,7 +180,7 @@ describe('analytics', () => {
       await vi.waitFor(() =>
         expect(posthog.capture).toHaveBeenCalledWith(
           'storage_persist_requested',
-          expect.objectContaining({ granted: true }),
+          expect.objectContaining({ granted: true, trigger: 'import' }),
         ),
       )
 
