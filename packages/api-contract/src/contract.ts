@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { announcementsContract } from './announcements.ts'
 import { appUpdateContract } from './app-update.ts'
 import { credentials } from './credentials.ts'
+import { dailyPuzzleContract } from './daily-puzzle.ts'
 import { SUPPORTED_LOCALES } from './locales.ts'
 
 const oc = contractBuilder.errors({})
@@ -268,6 +269,7 @@ export const ArcadeVenueDetailInputSchema = z.object({
 export const publicContractRoutes = {
   announcements: announcementsContract,
   appUpdate: appUpdateContract,
+  dailyPuzzle: dailyPuzzleContract,
   tags: {
     list: oc
       .meta(

@@ -12,6 +12,7 @@ describe('publicAppContract', () => {
     expect(Object.keys(publicAppContract)).toEqual([
       'announcements',
       'appUpdate',
+      'dailyPuzzle',
       'tags',
       'comments',
       'aliases',
