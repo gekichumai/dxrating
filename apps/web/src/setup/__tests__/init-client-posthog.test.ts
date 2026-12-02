@@ -6,7 +6,7 @@ const posthog = vi.hoisted(() => ({
 
 vi.mock('posthog-js', () => ({ default: posthog }))
 
-import { captureAnalyticsEvent, resetAnalyticsForTests } from '@/lib/analytics'
+import { attachAnalyticsClient, captureAnalyticsEvent, resetAnalyticsForTests } from '@/lib/analytics'
 import { initPostHog, scheduleAnalytics } from '../init-client'
 
 type Listener = (event: { event: string }) => void
@@ -54,6 +54,20 @@ describe('PostHog client initialization', () => {
 
     await vi.runAllTimersAsync()
     await vi.waitFor(() => expect(posthog.init).toHaveBeenCalledOnce())
+  })
+
+  it('watches for the first real input from the moment it is scheduled', () => {
+    scheduleAnalytics()
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }))
+
+    const instance = fakeInstance()
+    attachAnalyticsClient(instance as never)
+
+    expect(instance.capture.mock.calls).toEqual([
+      ['engaged', { trigger: 'keydown', ms_since_load: expect.any(Number) }],
+    ])
   })
 
   it('disables replay, surveys and unused capture', () => {

@@ -6,6 +6,7 @@ import {
   discardAnalyticsQueue,
   registerBaseAnalyticsContext,
   sanitizeAnalyticsEvent,
+  watchFirstEngagement,
 } from '@/lib/analytics'
 import { readStoredAppContext } from '@/models/context/AppContext'
 
@@ -23,6 +24,9 @@ let scheduled = false
 export function scheduleAnalytics() {
   if (scheduled) return
   scheduled = true
+
+  // Listens from hydration, not from PostHog's load, so an early first input is queued rather than missed
+  watchFirstEngagement(window)
 
   const load = () => {
     import('posthog-js')
