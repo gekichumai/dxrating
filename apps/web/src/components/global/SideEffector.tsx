@@ -116,12 +116,16 @@ export const SideEffectorAutoImportRating: FC = () => {
           },
         )
       } else if (decision.reason === 'paused' && saved) {
-        // Retrying is the player's own import with the saved credentials: previewed, and a success lifts the pause
+        // Retrying is the player's own import with the saved credentials: previewed, and a success lifts the pause.
+        // The notice stays up while the player fixes the password under "Import from maimai NET" (saved as they type),
+        // so the retry reads the credentials when pressed, never the ones SEGA already rejected at page load
         showNetAutoImportPausedNotice({
           failure: decision.failure,
           locale: localeRef.current,
           onRetry: () => {
-            importFromNETRecords(catalog, repository, mode, undefined, saved).catch(reportRejection)
+            importFromNETRecords(catalog, repository, mode, undefined, netCredentials.get() ?? undefined).catch(
+              reportRejection,
+            )
           },
         })
       }

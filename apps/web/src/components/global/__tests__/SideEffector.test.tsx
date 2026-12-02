@@ -199,6 +199,19 @@ describe('SideEffectorAutoImportRating', () => {
       expect(mocks.importFromNETRecords).toHaveBeenCalledWith(catalog, localRepository, 'merge', undefined, SAVED)
     })
 
+    it('retries with the password the player saved after the notice appeared, not the rejected one', async () => {
+      failed('invalidCredentials')
+      renderWith(activeSave({}))
+      await settled()
+
+      // The player follows the notice: fixes the password under "Import from maimai NET", which saves it as they type
+      const FIXED = { ...SAVED, password: 'fixed' }
+      netCredentials.set(FIXED)
+      render(<>{vi.mocked(toast).mock.calls[0]![0] as ReactNode}</>)
+      fireEvent.click(screen.getByRole('button', { name: 'Retry now' }))
+      expect(mocks.importFromNETRecords).toHaveBeenCalledWith(catalog, localRepository, 'merge', undefined, FIXED)
+    })
+
     it('says SEGA is restricting sign-in when that was the reason', async () => {
       failed('loginRestricted')
       renderWith(activeSave({}))
