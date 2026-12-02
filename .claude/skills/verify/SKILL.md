@@ -11,7 +11,7 @@ Read `features/README.md` first, then the feature file that matches your change.
 
 ## Rules that hold for every run
 
-- Production is read-only. Everything below is local. The one exception is the check that only production can run: the HTML cache (AGENTS.md › Web SSR and Hydration) is a no-op on `workers.dev`, so it is verified on dxrating.net with anonymous `GET` requests to public pages, reading the `X-DXRating-Cache` header: `curl -s -o /dev/null -D - https://dxrating.net/<path>`, twice, expecting `MISS` and then `HIT`. Use `GET`, not `curl -I`: the cache skips `HEAD`. Send no cookies. Never sign up or sign in there, never send anything but `GET`, never call its API, and never use real data.
+- Production is read-only. Everything below is local. The one exception is the check that only production can run: the HTML cache (AGENTS.md › Web SSR and Hydration) is a no-op on `workers.dev`, so it is verified on dxrating.net with anonymous `GET` requests to public pages, reading the `X-DXRating-Cache` header: `curl -s -o /dev/null -D - https://dxrating.net/<path>`, twice: the second must be `HIT`, and the first is `MISS` unless visitors have already warmed the page in that data center. Use `GET`, not `curl -I`: the cache skips `HEAD`. Send no cookies. Never sign up or sign in there, never send anything but `GET`, never call its API, and never use real data.
 - Many worktrees run dev servers here. `verify.sh` asks the kernel for free ports and records them. Never use 5173 or 3000 (someone else probably owns them), and never kill a process you did not start. `apps/web/.env` is tracked and points at `localhost:3000`; the launch overrides it so the web app never talks to another checkout's backend.
 - `pnpm` only, never `npm`, `yarn` or `npx`.
 
