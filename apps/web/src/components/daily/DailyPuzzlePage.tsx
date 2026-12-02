@@ -245,10 +245,10 @@ const GuessBoard: FC<{ guesses: DailyGuessFeedbackDto[] }> = ({ guesses }) => {
                 return (
                   <span
                     key={clue}
-                    className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius-sm)] p-1.5 text-xs leading-snug"
+                    className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius-sm)] p-1 text-xs leading-snug sm:p-1.5"
                     style={VERDICT_STYLE[verdict]}
                   >
-                    <span className="text-[0.6875rem] text-fg-2 truncate">{labels[clue]}</span>
+                    <span className="text-[0.6875rem] leading-tight text-fg-2 break-words">{labels[clue]}</span>
                     <span className="font-semibold break-words line-clamp-3">
                       <ClueValue guess={guess} clue={clue} />
                       {direction && <span aria-hidden> {directions[direction]}</span>}
