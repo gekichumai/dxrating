@@ -119,6 +119,23 @@ export function reportFailure(error: unknown, { signal, ...context }: ReportCont
   return true
 }
 
+/**
+ * `reportFailure` for work that belongs to no request, such as a background loop. Effect resumes a fiber from whatever
+ * callback woke its scheduler, often a request's, so the current Sentry scopes and active span there are a stranger's:
+ * the first catalog freshness event carried a crawler's IP, URL and transaction (DXRATING-BACKEND-31). This reports from
+ * empty scopes, with no active span, on the same client.
+ */
+export function reportBackgroundFailure(error: unknown, context: Omit<ReportContext, 'signal'> = {}): boolean {
+  const client = Sentry.getClient()
+  const isolationScope = new Sentry.Scope()
+  const scope = new Sentry.Scope()
+  isolationScope.setClient(client)
+  scope.setClient(client)
+  return Sentry.withActiveSpan(null, () =>
+    Sentry.withIsolationScope(isolationScope, () => Sentry.withScope(scope, () => reportFailure(error, context))),
+  )
+}
+
 const isCredentialRoute = (value: string | undefined) => isCredentialPath(pathOf(value))
 
 function withoutBody<T extends Record<string, unknown>>(data: T | undefined): T | undefined {
