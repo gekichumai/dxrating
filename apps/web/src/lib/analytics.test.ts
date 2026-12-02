@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   achievementRateBand,
   attachAnalyticsClient,
@@ -16,6 +16,17 @@ import {
   sanitizeAnalyticsUrl,
   watchFirstEngagement,
 } from './analytics'
+import { resetPersistentStorageRequestForTests } from '@/utils/persistentStorage'
+
+/** The browser's StorageManager, with `persist()` answering `granted` */
+const stubStorageManager = (granted: boolean | undefined) => {
+  const persist = vi.fn(async () => granted ?? false)
+  vi.stubGlobal('navigator', {
+    ...globalThis.navigator,
+    storage: granted === undefined ? undefined : { persist, persisted: async () => false },
+  })
+  return persist
+}
 
 const fakePostHog = () => ({
   capture: vi.fn(),
@@ -147,6 +158,45 @@ describe('analytics', () => {
       expect.objectContaining({ source: 'lxns', entry_count: 42, warning_count: 1, region: 'cn' }),
     )
     expect(posthog.capture).toHaveBeenCalledTimes(2)
+  })
+
+  describe('keeping the storage', () => {
+    beforeEach(() => {
+      window.localStorage.clear()
+      resetPersistentStorageRequestForTests()
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('asks once, after the first successful import, and reports the answer', async () => {
+      const persist = stubStorageManager(true)
+
+      createRatingImportTracker('json').failed('bad_file')
+      expect(persist).not.toHaveBeenCalled()
+
+      createRatingImportTracker('json').succeeded(3)
+      await vi.waitFor(() =>
+        expect(posthog.capture).toHaveBeenCalledWith(
+          'storage_persist_requested',
+          expect.objectContaining({ granted: true }),
+        ),
+      )
+
+      createRatingImportTracker('json').succeeded(4)
+      await vi.waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(7))
+      expect(persist).toHaveBeenCalledOnce()
+    })
+
+    it('reports nothing more where the browser has no storage manager', async () => {
+      stubStorageManager(undefined)
+
+      createRatingImportTracker('json').succeeded(3)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(posthog.capture).not.toHaveBeenCalledWith('storage_persist_requested', expect.anything())
+    })
   })
 
   it('restores platform and deployment after an identity reset', () => {

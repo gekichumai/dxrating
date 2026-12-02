@@ -1,5 +1,7 @@
 import type { BeforeSendFn, PostHog, Properties } from 'posthog-js'
 import type { DXVersion, Region } from '@/models/context/AppContext'
+import { reportRejection } from '@/lib/rejections'
+import { requestPersistentStorageOnce } from '@/utils/persistentStorage'
 
 /**
  * The app's handle on PostHog. Nothing here imports the SDK at runtime: it loads after hydration
@@ -327,6 +329,10 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     song_id: string
     target: 'rating' | 'constants' | 'version' | 'plate' | 'neighbour'
   }
+  /** The browser's answer when the first successful import asked it to keep the site's storage */
+  storage_persist_requested: {
+    granted: boolean
+  }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties
@@ -336,6 +342,19 @@ export const captureAnalyticsEvent = <Event extends AnalyticsEventName>(
   properties: AnalyticsEventProperties[Event],
 ) => {
   run((posthog) => posthog.capture(event, properties as Properties))
+}
+
+/**
+ * `rating_import_succeeded`. Every successful import reports through here, so the first one also asks the browser to
+ * keep the site's storage, which holds the scores it imported (utils/persistentStorage.ts).
+ */
+export const captureRatingImportSucceeded = (properties: AnalyticsEventProperties['rating_import_succeeded']) => {
+  captureAnalyticsEvent('rating_import_succeeded', properties)
+  requestPersistentStorageOnce()
+    .then((granted) => {
+      if (granted !== null) captureAnalyticsEvent('storage_persist_requested', { granted })
+    })
+    .catch(reportRejection)
 }
 
 export const createRatingImportTracker = (
@@ -351,7 +370,7 @@ export const createRatingImportTracker = (
     succeeded: (entryCount: number, warningCount = 0, region?: AnalyticsRegion) => {
       if (finished) return
       finished = true
-      captureAnalyticsEvent('rating_import_succeeded', {
+      captureRatingImportSucceeded({
         source,
         duration_ms: performance.now() - startedAt,
         entry_count: entryCount,
