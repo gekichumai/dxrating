@@ -37,6 +37,13 @@ on either side exercise the same contract. The private producer calls this
 public workflow with its repository-scoped `GITHUB_TOKEN`; the workflow needs
 no cross-repository credential in DXRating.
 
+The producer publishes every hour, and each successful run moves `dxdata.catalog_publications.published_at` even when
+nothing changed. `src/services/catalog-freshness.ts` checks that pointer hourly (started by `src/index.ts`) and sends a
+`CatalogStaleError` to Sentry (one issue, fingerprint `catalog-stale`, tag `component:catalog-freshness`) at every
+check while the `production-v1` publication is older than 26 hours. When it fires, look at the producer's Coolify
+scheduled task "Hourly dxdata pipeline": Coolify disables a task after enough failed runs in a row, and its last
+executions hold the error.
+
 ## API Routes
 
 The oRPC contracts are in `packages/api-contract/src/` and `src/contract.ts`. They are served under `/api/v1` and
