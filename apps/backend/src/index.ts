@@ -9,6 +9,7 @@ import { config } from './config'
 import { serve } from './lifecycle'
 import { appRuntime, runApp, shutdownApp } from './runtime'
 import { cloudSaveCleanupLoop, sweepAbandonedImportJobsAtStartup } from './services/cloud-save/cleanup'
+import { catalogFreshnessLoop } from './services/catalog-freshness'
 import { API_CLIENT_HEADER, DXDATA_PATH, DXDATA_V2_PATH } from '@gekichumai/api-contract'
 import { EdgeCacheError, requestEdgeCache, watchEdgeCache } from './services/edge-cache'
 import { HttpClientLive } from './services/http-client'
@@ -32,6 +33,9 @@ runMain(
           .then(() => runApp(cloudSaveCleanupLoop))
           .catch(() => undefined)
       }
+      // The hourly catalog publication alarm: an error in Sentry while the newest publication is older than 26 h. It
+      // runs here, not in the producer, because the producer's scheduler is what stops.
+      void runApp(catalogFreshnessLoop).catch(() => undefined)
       const address = server.address()
       yield* Effect.logInfo(`Server is running on port ${typeof address === 'object' ? address?.port : config.port}`)
       const edgeCache = config.edgeCache

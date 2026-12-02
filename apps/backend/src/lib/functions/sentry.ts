@@ -102,6 +102,8 @@ type ReportContext = {
   readonly contexts?: Record<string, Record<string, unknown>>
   readonly extra?: Record<string, unknown>
   readonly level?: Sentry.SeverityLevel
+  /** Groups the events into one issue whatever their message, e.g. a recurring alarm whose message carries a number */
+  readonly fingerprint?: string[]
   /** The request's signal, so a failure caused by the client leaving is not reported. */
   readonly signal?: AbortSignal | undefined
 }
