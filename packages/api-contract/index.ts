@@ -1,7 +1,6 @@
 export * from './src/canonical-json.ts'
 export * from './src/contract.ts'
 export * from './src/credentials.ts'
-export * from './src/daily-puzzle.ts'
 export * from './src/announcements.ts'
 export * from './src/app-update.ts'
 export * from './src/locales.ts'

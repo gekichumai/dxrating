@@ -1,5 +1,5 @@
 diff --git a/packages/api-contract/src/contract.ts b/packages/api-contract/src/contract.ts
-index 9483c3cb..3fbbf036 100644
+index e0940165..3d142a61 100644
 --- a/packages/api-contract/src/contract.ts
 +++ b/packages/api-contract/src/contract.ts
 @@ -1,7 +1,7 @@
@@ -10,4 +10,4 @@ index 9483c3cb..3fbbf036 100644
 +import { announcementsContract } from './announcements'
  import { appUpdateContract } from './app-update.ts'
  import { credentials } from './credentials.ts'
- import { dailyPuzzleContract } from './daily-puzzle.ts'
+ import { SUPPORTED_LOCALES } from './locales.ts'
