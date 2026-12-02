@@ -24,8 +24,8 @@ glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 67 hits afte
 - chart.constant | 정수 | tools_rating_targetInvalid | 정수 = integer ("enter a whole number like 280").
 
 ## zh-Hans / zh-Hant
-- chart.latest | 新谱面 / 新譜面 | root_pages_recent_title, root_pages_recent_seoTitle, root_pages_recent_iconLabel, sheet_chartDiscovery_recent_title, home_recent_title, home_features_recent_title, home_features_recent_description | The canonical 最新谱面 / 最新譜面 contains the avoid term.
-- rating.b15 | 新谱 | same 7 keys (zh-Hans) | Substring of the canonical 最新谱面.
+- chart.latest | 新谱面 / 新譜面 | root_pages_recent_title, root_pages_recent_seoTitle, root_pages_recent_iconLabel, sheet_chartDiscovery_recent_title, home_recent_title, home_features_recent_title, home_features_recent_description, constants_latest_added | The canonical 最新谱面 / 最新譜面 contains the avoid term.
+- rating.b15 | 新谱 | same 8 keys (zh-Hans) | Substring of the canonical 最新谱面.
 - rating.b15 | 新版本 | settings_versionUpdate_title, settings_versionAndRegion_regional, developers_policy_versions, developers_policy_versionsDescription | New app, game or API version, not B15.
 - rating.b15 / rating.b35 | b15 / b35 | ratingCalculator_statistics_histogramLabel | The placeholders {b15} / {b35}.
 - rating.b35 | 旧版本 / 舊版本 | ratingCalculator_empty_description, ratingExplainer_intro (zh-Hans), ratingExplainer_faq_a1 | Defines B35 as the best 35 from older game versions, paired with 当前版本; game-version sense.

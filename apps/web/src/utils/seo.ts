@@ -19,6 +19,7 @@ import {
   buildSongOgImageAlt,
   buildSongOgImageUrl,
 } from '@/routes/-chart-og-meta'
+import { formatCalendarDate, utcDayOf } from '@/utils/dateFormatting'
 
 type SeoMeta =
   | { title: string }
@@ -727,13 +728,31 @@ export function buildConstantTableIndexSeo(locale: SupportedLocale) {
 
 export function buildConstantTableSeo(
   locale: SupportedLocale,
-  table: { level: string; path: string; count: number; min: string; max: string },
+  table: {
+    level: string
+    path: string
+    count: number
+    min: string
+    max: string
+    version: string
+    /** When the catalog was built (RFC 3339): the title's update date and `dateModified` */
+    updatedAt: string
+  },
 ) {
-  const values = { level: table.level, count: table.count, min: table.min, max: table.max }
+  const day = utcDayOf(table.updatedAt)
+  const values = {
+    level: table.level,
+    count: table.count,
+    min: table.min,
+    max: table.max,
+    version: table.version,
+    date: day ? formatCalendarDate(day, locale) : '',
+  }
   const seo = buildCollectionSeo(
     locale,
     table.path,
-    m.constants_seoTitle(values, { locale }),
+    // The update date leads search results to the freshest table; without one, the title without it
+    day ? m.constants_seoTitle(values, { locale }) : m.constants_title(values, { locale }),
     m.constants_seoDescription(values, { locale }),
   )
 
@@ -747,6 +766,7 @@ export function buildConstantTableSeo(
         name: m.constants_title(values, { locale }),
         description: seo.description,
         inLanguage: locale,
+        ...(day ? { dateModified: new Date(Date.parse(table.updatedAt)).toISOString() } : {}),
         isPartOf: { '@id': 'https://dxrating.net/#website' },
         breadcrumb: { '@id': `${seo.url}#breadcrumb` },
       },

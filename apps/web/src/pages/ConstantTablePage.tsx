@@ -1,6 +1,7 @@
 import { coverUrl } from '@gekichumai/dxdata'
 import clsx from 'clsx'
-import { type FC, startTransition, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { type FC, type ReactNode, startTransition, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import MdiArrowRight from '~icons/mdi/arrow-right'
 import MdiCheckCircle from '~icons/mdi/check-circle'
 import MdiViewGrid from '~icons/mdi/view-grid'
 import MdiViewList from '~icons/mdi/view-list'
@@ -29,6 +30,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { InternalLink } from '@/components/global/InternalLink'
 import { afterNextPaint } from '@/utils/afterNextPaint'
+import { formatCalendarDate, utcDayOf } from '@/utils/dateFormatting'
 
 export const constantTableRange = (table: ConstantTable) => ({
   max: table.groups[0]?.constant ?? '-',
@@ -55,6 +57,28 @@ const LevelNav: FC<{ current?: string }> = ({ current }) => {
 const constantAnchor = (constant: string) => `c${constant.replace('.', '-')}`
 
 type ConstantChart = ConstantTable['groups'][number]['charts'][number]
+
+/** A chart's internal level as text, with the estimate mark when the catalog has not confirmed it */
+const constantText = (chart: ConstantChart, locale: SupportedLocale) => {
+  const value = chart.internalLevelValue.toFixed(1)
+  return chart.estimated ? `${value} (${m.constants_estimated({}, { locale })})` : value
+}
+
+/** What a chart is in words: title, chart and internal level (a jacket's alt text, a tile's tooltip) */
+const chartLabel = (chart: ConstantChart, locale: SupportedLocale) =>
+  `${chart.title} ${getSheetTitleLabel(chart, locale)} ${constantText(chart, locale)}`
+
+/** Marks an internal level that is an estimate; quiet, so it never competes with the value it qualifies */
+const EstimateMark: FC<{ locale: SupportedLocale; className?: string }> = ({ locale, className }) => (
+  <span
+    className={clsx(
+      'inline-block rounded-[var(--radius-xs)] border border-solid border-[var(--glass-border)] px-1 text-[0.625rem] font-medium leading-normal text-fg-2',
+      className,
+    )}
+  >
+    {m.constants_estimated({}, { locale })}
+  </span>
+)
 
 const ConstantGroupTable: FC<{
   constant: string
@@ -124,6 +148,7 @@ const ConstantGroupTable: FC<{
                     </div>
                     <div className={`sm:hidden text-xs font-semibold ${difficultyTextClassName}`} style={ink}>
                       {getSheetTitleLabel(chart, locale)}
+                      {chart.estimated && <EstimateMark locale={locale} className="ml-1.5 align-middle" />}
                     </div>
                   </td>
                   <td
@@ -131,6 +156,7 @@ const ConstantGroupTable: FC<{
                     style={ink}
                   >
                     {getSheetTitleLabel(chart, locale)}
+                    {chart.estimated && <EstimateMark locale={locale} className="ml-1.5 align-middle" />}
                   </td>
                   <td className="px-2 py-1.5 text-xs text-fg-2 hidden sm:table-cell">{chart.version}</td>
                   <td className="px-2 py-1.5 text-right num hidden sm:table-cell">
@@ -193,7 +219,7 @@ const ConstantTile: FC<{
 }> = ({ chart, overlay, locale }) => {
   const done = overlay.active && overlay.statusOf(chart.sheetId) === 'done'
   const difficulty = DIFFICULTIES[chart.difficulty]
-  const label = `${chart.title} · ${getSheetTitleLabel(chart, locale)} ${chart.internalLevelValue.toFixed(1)}`
+  const label = chartLabel(chart, locale)
   const record = overlay.active ? overlay.records.get(chart.sheetId)?.best : undefined
 
   return (
@@ -210,11 +236,12 @@ const ConstantTile: FC<{
             done && 'ring-2 ring-[var(--status-positive)] ring-offset-1 ring-offset-transparent',
           )}
         >
+          {/* The alt names the chart, so image search can tell one jacket tile from another */}
           <img
             src={coverUrl(chart.songId)}
             width={190}
             height={190}
-            alt=""
+            alt={label}
             loading="lazy"
             decoding="async"
             className="size-full object-cover"
@@ -233,6 +260,13 @@ const ConstantTile: FC<{
               {DIFFICULTY_SHORT[chart.difficulty]}
             </span>
           </span>
+          {chart.estimated && (
+            <span aria-hidden className="absolute right-1 top-1 leading-none">
+              <span className="rounded-[var(--radius-xs)] bg-[rgb(0_0_0/0.7)] px-1 py-0.5 text-[0.625rem] font-bold text-white">
+                {m.constants_estimated({}, { locale })}
+              </span>
+            </span>
+          )}
           {done && (
             <MdiCheckCircle
               aria-hidden
@@ -240,13 +274,15 @@ const ConstantTile: FC<{
             />
           )}
         </span>
-        <span lang="ja" className="truncate text-xs font-medium leading-tight group-hover:underline underline-offset-2">
+        {/* The jacket's alt already names the chart for screen readers */}
+        <span
+          aria-hidden
+          lang="ja"
+          className="truncate text-xs font-medium leading-tight group-hover:underline underline-offset-2"
+        >
           {chart.title}
         </span>
-        <span className="sr-only">
-          {getSheetTitleLabel(chart, locale)} {chart.internalLevelValue.toFixed(1)}
-          {done && ` ${m.completion_statusDoneSr({}, { locale })}`}
-        </span>
+        {done && <span className="sr-only">{m.completion_statusDoneSr({}, { locale })}</span>}
         {overlay.active && (
           <span className="-mt-0.5 flex min-h-5 [&>span]:justify-start [&>span]:gap-0.5 [&_span]:text-[0.625rem]">
             <CompletionBadges record={record} />
@@ -384,6 +420,94 @@ function useProgressiveGroupCount(table: ConstantTable): number {
   return count
 }
 
+/** One chart in the updates block: a small jacket, the title and chart, and what is new about it on the right */
+const UpdateRow: FC<{ chart: ConstantChart; locale: SupportedLocale; children: ReactNode }> = ({
+  chart,
+  locale,
+  children,
+}) => (
+  <li className="min-w-0">
+    <InternalLink href={chart.href} className="group flex min-w-0 items-center gap-2.5 py-1 no-underline text-fg-1">
+      {/* Decorative: the title is right next to it */}
+      <img
+        src={coverUrl(chart.songId)}
+        width={36}
+        height={36}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="size-9 shrink-0 rounded-[var(--radius-sm)] object-cover outline outline-1 -outline-offset-1 outline-black/10 bg-black/6"
+      />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span lang="ja" className="truncate text-sm font-medium group-hover:underline underline-offset-2">
+          {chart.title}
+        </span>
+        <span
+          className={`truncate text-xs font-semibold ${difficultyTextClassName}`}
+          style={difficultyTextStyle(chart.difficulty)}
+        >
+          {getSheetTitleLabel(chart, locale)}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-sm num">{children}</span>
+    </InternalLink>
+  </li>
+)
+
+/**
+ * What is new at this level: the charts released last (in the current version) and the internal levels that changed
+ * from the previous version. Built from the catalog alone, so it is the same for everyone and safe to edge-cache.
+ */
+const ConstantTableUpdates: FC<{ table: ConstantTable; locale: SupportedLocale }> = ({ table, locale }) => {
+  const { latest, changes } = table
+  if (!latest && changes.length === 0) return null
+  const list = 'm-0 grid list-none grid-cols-1 gap-x-6 p-0 sm:grid-cols-2 lg:grid-cols-3'
+
+  return (
+    <section aria-labelledby="constant-updates" className="glass w-full px-4 py-3">
+      <div className="section-stack">
+        <h2 id="constant-updates" className="section-title m-0">
+          {m.constants_latest_title({}, { locale })}
+        </h2>
+        {latest && (
+          <div className="flex flex-col gap-1">
+            <h3 className="m-0 text-xs font-semibold text-fg-2">
+              <time dateTime={latest.releaseDate}>
+                {m.constants_latest_added({ date: formatCalendarDate(latest.releaseDate, locale) }, { locale })}
+              </time>
+            </h3>
+            <ul className={list}>
+              {latest.charts.map((chart) => (
+                <UpdateRow key={chart.href} chart={chart} locale={locale}>
+                  {chart.estimated && <EstimateMark locale={locale} />}
+                  <span>{chart.internalLevelValue.toFixed(1)}</span>
+                </UpdateRow>
+              ))}
+            </ul>
+          </div>
+        )}
+        {changes.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <h3 className="m-0 text-xs font-semibold text-fg-2">
+              {m.constants_latest_changed({ version: table.version }, { locale })}
+            </h3>
+            <ul className={list}>
+              {changes.map(({ chart, from, to }) => (
+                <UpdateRow key={chart.href} chart={chart} locale={locale}>
+                  <span className="text-fg-2">{from.toFixed(1)}</span>
+                  <MdiArrowRight aria-hidden className="size-3.5 text-fg-2" />
+                  <span className="sr-only">→</span>
+                  <span className="font-semibold">{to.toFixed(1)}</span>
+                </UpdateRow>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export const ConstantTablePage: FC<{ table: ConstantTable }> = ({ table }) => {
   const locale = useLocale()
   const range = constantTableRange(table)
@@ -391,6 +515,7 @@ export const ConstantTablePage: FC<{ table: ConstantTable }> = ({ table }) => {
   const overlay = useCompletionOverlay(table)
   const [view, setView] = useConstantTableView()
   const groupCount = useProgressiveGroupCount(table)
+  const updatedDay = utcDayOf(table.updatedAt)
 
   return (
     <div className="flex-container w-full max-w-7xl px-4 pb-global">
@@ -403,13 +528,23 @@ export const ConstantTablePage: FC<{ table: ConstantTable }> = ({ table }) => {
             ]}
           />
           <h1 className="page-title m-0 [word-break:auto-phrase]">
-            {m.constants_title({ level: table.level }, { locale })}
+            {m.constants_title({ level: table.level, version: table.version }, { locale })}
           </h1>
           <p className="page-description m-0">
             {m.constants_intro({ level: table.level, count: table.chartCount, ...range }, { locale })}
+            {updatedDay && (
+              <>
+                {' '}
+                <time dateTime={updatedDay} className="whitespace-nowrap">
+                  {m.constants_updated({ date: formatCalendarDate(updatedDay, locale) }, { locale })}
+                </time>
+              </>
+            )}
           </p>
           <LevelNav current={table.level} />
         </header>
+
+        <ConstantTableUpdates table={table} locale={locale} />
 
         {/* The controls for the table are one group (12px apart), then a full pause before the first level */}
         <div className="section-stack">

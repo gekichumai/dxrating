@@ -43,3 +43,13 @@ export function formatSheetReleaseDateParts(releaseDate: string, locale: string,
     relativeDate: getRelativeTimeFormatter(locale).format(releaseDay - referenceDay, 'day'),
   }
 }
+/** The UTC day (YYYY-MM-DD) of an RFC 3339 time such as the catalog's `updatedAt`, or '' when it has none */
+export function utcDayOf(time: string): string {
+  const timestamp = Date.parse(time)
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : ''
+}
+
+/** A date-only value (YYYY-MM-DD) in the locale's medium date style, read in UTC like release dates */
+export function formatCalendarDate(date: string, locale: string) {
+  return getDateFormatter(locale).format(new Date(sheetReleaseDateTimestamp(date)))
+}
