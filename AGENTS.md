@@ -166,6 +166,8 @@ All user-visible strings are Paraglide JS messages. Add each message to every fi
 
 These apply to every agent and contributor. The tracking issues and the full context live in gekichumai/meta: conventions are in meta#16, and each workstream has its own issue linked from meta#10. Read the relevant issue before you start, link your PRs to it, and keep its checklist current.
 
+Agents that run pstack get these rules inside its Opening a PR and Shipping playbooks through `.agents/playbooks/`. After a pstack upgrade, run its `skills/poteto-mode/scripts/check-playbooks.mjs` from the repo root; it fails when a playbook quotes step text the new version dropped.
+
 ### Merging
 - **Default: merge, deploy, watch, then roll back or hotfix if something breaks.** Don't ask for approval on each item. This covers fixes, small changes, SEO, and docs and convention updates.
 - **Exception:** the large workstreams the owner has reserved for review. These stay as PRs, stacked where needed, until the owner says go: cloud save (meta#17), bot feature parity (meta#18), photo score entry (meta#19), the iPad redesign (meta#20), competitive research (meta#22), and new features or redesigns of similar size. For these, don't merge, don't deploy, don't upload to TestFlight, and don't change production data or flip feature flags.
