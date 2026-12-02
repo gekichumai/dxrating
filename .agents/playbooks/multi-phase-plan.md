@@ -5,4 +5,4 @@ when: Planning a multi-PR change in gekichumai/dxrating.
 
 # Multi-phase plan in dxrating
 
-- **In** "Write the plan file." The plan lives in the workstream's gekichumai/meta issue, as the checklist AGENTS.md › Collaboration Rules asks for: one item per PR, with each PR linked once it opens. gekichumai/meta#79 is the model. Don't add a plan file to this repo.
+- **In** "Write the plan file." Write the plan in the body of the workstream's gekichumai/meta issue, not in a file in this repo. Create the issue if there is none. The body holds the whole plan: what changes, the landing order, the dependency graph, and one section per PR with the boxes steps 3 and 4 ask for, including the unit, live and perf verification boxes. Its checklist items link each PR once it opens, as AGENTS.md › Collaboration Rules asks. The "plan path" you hand back in step 5 is the issue URL.
