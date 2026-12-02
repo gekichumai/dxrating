@@ -837,7 +837,6 @@
   "ratingCalculator_io_import_netRecords_autoPaused_invalidCredentials": "maimai NET didn't accept the saved SEGA ID or password, so DXRating stopped sending it. Update it under “Import from maimai NET”, or retry.",
   "ratingCalculator_io_import_netRecords_autoPaused_loginRestricted": "SEGA is temporarily restricting sign-in for the saved SEGA ID, so DXRating stopped trying. Retry after a while.",
   "ratingCalculator_io_import_netRecords_autoPaused_retry": "Retry now",
-  "ratingCalculator_io_import_netRecords_autoPaused_dismiss": "Not now",
   "ratingCalculator_io_import_netRecords_cached_title": "Using cached play records",
   "ratingCalculator_io_import_netRecords_cached_description": "Last updated {minutes} min ago. To reduce load on maimai NET, records are reused within 15 minutes.",
   "ratingCalculator_io_import_netRecords_errors_maintenance": "SEGA's maimai NET / ALL.Net is under maintenance, so records can't be imported right now.",

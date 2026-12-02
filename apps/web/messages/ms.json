@@ -837,7 +837,6 @@
   "ratingCalculator_io_import_netRecords_autoPaused_invalidCredentials": "maimai NET tidak menerima SEGA ID atau kata laluan yang disimpan, jadi DXRating berhenti menghantarnya. Kemas kini dalam tetapan import maimai NET, atau cuba lagi.",
   "ratingCalculator_io_import_netRecords_autoPaused_loginRestricted": "SEGA menyekat log masuk untuk SEGA ID yang disimpan buat sementara, jadi DXRating berhenti mencuba. Cuba lagi sebentar nanti.",
   "ratingCalculator_io_import_netRecords_autoPaused_retry": "Cuba sekarang",
-  "ratingCalculator_io_import_netRecords_autoPaused_dismiss": "Nanti",
   "ratingCalculator_io_import_netRecords_cached_title": "Menggunakan rekod permainan dalam cache",
   "ratingCalculator_io_import_netRecords_cached_description": "Kemas kini terakhir {minutes} min yang lalu. Untuk mengurangkan beban pada maimai NET, rekod digunakan semula dalam tempoh 15 minit.",
   "ratingCalculator_io_import_netRecords_errors_maintenance": "maimai NET / ALL.Net SEGA sedang diselenggara, jadi rekod tidak boleh diimport buat masa ini.",

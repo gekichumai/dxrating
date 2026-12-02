@@ -837,7 +837,6 @@
   "ratingCalculator_io_import_netRecords_autoPaused_invalidCredentials": "သိမ်းထားသော SEGA ID သို့မဟုတ် စကားဝှက်ကို maimai NET က လက်မခံသဖြင့် DXRating က ပို့ခြင်းကို ရပ်ထားပါသည်။ maimai NET တင်သွင်းမှု ဆက်တင်တွင် ပြင်ပါ သို့မဟုတ် ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_autoPaused_loginRestricted": "သိမ်းထားသော SEGA ID ၏ ဝင်ရောက်မှုကို SEGA က ယာယီ ကန့်သတ်ထားသဖြင့် DXRating က ကြိုးစားခြင်းကို ရပ်ထားပါသည်။ ခဏနေမှ ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_autoPaused_retry": "ယခု ထပ်စမ်းရန်",
-  "ratingCalculator_io_import_netRecords_autoPaused_dismiss": "နောက်မှ",
   "ratingCalculator_io_import_netRecords_cached_title": "Cache ထဲရှိ ကစားမှတ်တမ်းများကို သုံးနေသည်",
   "ratingCalculator_io_import_netRecords_cached_description": "{minutes} မိနစ်က နောက်ဆုံး အပ်ဒိတ်လုပ်ခဲ့သည်။ maimai NET ၏ ဝန်ကို လျှော့ရန် 15 မိနစ်အတွင်း မှတ်တမ်းများကို ပြန်သုံးပါသည်။",
   "ratingCalculator_io_import_netRecords_errors_maintenance": "SEGA ၏ maimai NET / ALL.Net ကို ပြုပြင်ထိန်းသိမ်းနေသောကြောင့် ယခု မှတ်တမ်းများ တင်သွင်း၍ မရပါ။",

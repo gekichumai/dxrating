@@ -12,8 +12,8 @@ const REASONS = {
 } as const
 
 /**
- * The one notice of a paused automatic import (netAutoImportPolicy): it stays until the player retries or closes it,
- * and the fixed id keeps it to one however often the page asks.
+ * The one notice of a paused automatic import (netAutoImportPolicy): it stays until the player retries or closes it
+ * (the toaster's own close button), and the fixed id keeps it to one however often the page asks.
  */
 export function showNetAutoImportPausedNotice({
   failure,
@@ -28,7 +28,7 @@ export function showNetAutoImportPausedNotice({
     <div className="flex min-w-0 flex-col gap-1">
       <span className="font-semibold">{m.ratingCalculator_io_import_netRecords_autoPaused_title({}, { locale })}</span>
       <span className="text-sm text-fg-2">{REASONS[failure]({}, { locale })}</span>
-      <div className="mt-1 flex gap-2">
+      <div className="mt-1">
         <Button
           size="small"
           variant="outlined"
@@ -39,9 +39,6 @@ export function showNetAutoImportPausedNotice({
           }}
         >
           {m.ratingCalculator_io_import_netRecords_autoPaused_retry({}, { locale })}
-        </Button>
-        <Button size="small" color="inherit" onClick={() => toast.dismiss(NET_AUTO_IMPORT_PAUSED_TOAST_ID)}>
-          {m.ratingCalculator_io_import_netRecords_autoPaused_dismiss({}, { locale })}
         </Button>
       </div>
     </div>,
