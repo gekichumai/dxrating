@@ -13,14 +13,22 @@ The model is `formal/session-ownership/SessionOwnership.tla`; `SessionOwnership.
 
 ## Does my change touch the verified code?
 
-Synced at commit `ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf` plus the PR that added this skill. That PR changed how `cloud-save-router.ts` wires `requireExpectedUser` (one base for every route), not what the server answers, and fixed `listSaves` in `ActiveSaveContext.tsx` (`Bug_ListSavesUnbound`, `Bug_ListClearsAnySave`). List what changed since:
+Synced at commit `0e9bbecd10104870e7d57245447b7d645f024d50` on `main`. List what changed since:
 
 ```sh
-git diff --no-ext-diff --stat ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf..HEAD -- \
+git diff --no-ext-diff --stat 0e9bbecd10104870e7d57245447b7d645f024d50..HEAD -- \
   apps/web/src/models/scores/ActiveSaveContext.tsx apps/web/src/models/scores/userFeatures.ts \
   apps/web/src/models/scores/CloudScoreRepository.ts apps/web/src/lib/privateApi.ts \
   apps/backend/src/orpc-middleware.ts apps/backend/src/cloud-save-router.ts
 ```
+
+New code elsewhere can reach the same state. Compare the files this lists at the sync commit and at `HEAD`:
+
+```sh
+git grep -lE 'writeActiveSaveId|readActiveSaveId|active-save-id|dxr-features|clearUserFeaturesCache|getUserFeatures|privateApiClient\b|openCloudRepository|requireExpectedUser' HEAD -- apps
+```
+
+`hasActiveSaveSelection` (read by `RatingCalculator.tsx` to show a first visit its onboarding before the decision) only reads the map, so the model leaves it out.
 
 | Code | Function | Model |
 | --- | --- | --- |
@@ -45,7 +53,15 @@ If the diff touches a function in this table, read the matching action and check
 formal/tlc.sh formal/session-ownership/SessionOwnership.tla
 ```
 
-Java 11 or later; the script downloads a pinned TLC. About 200,000 distinct states in a few seconds. A pass ends with `Model checking completed. No error has been found.` `formal/check-all.sh` runs every model, as the `Formal models` workflow does.
+Java 11 or later; the script downloads a pinned TLC. Without Java on the host, let `formal/tlc.sh` download the jar once (it stops at `java`), then run TLC in Docker:
+
+```sh
+docker run --rm -v "$PWD/formal/session-ownership":/m -v "${XDG_CACHE_HOME:-$HOME/.cache}/dxrating-tlc":/c:ro -w /m \
+  eclipse-temurin:21-jre java -XX:+UseParallelGC -cp /c/tla2tools-1.7.4.jar tlc2.TLC \
+  -workers auto -cleanup -metadir /tmp/tlc -config SessionOwnership.cfg SessionOwnership.tla
+```
+
+About 200,000 distinct states in a few seconds. A pass ends with `Model checking completed. No error has been found.` `formal/check-all.sh` runs every model, as the `Formal models` workflow does.
 
 The past bugs are guard replays: `node scripts/guard-replays/run.ts --needs tlc` (or `--only model-session-ownership-late-404` and so on). Each sets one `Bug_` constant TRUE and expects its own invariant to fail.
 
