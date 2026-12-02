@@ -62,6 +62,11 @@ describe('netImportOrpcError, in the request language and with the window', () =
       'BAD_REQUEST',
       'INVALID_CREDENTIALS',
     ],
+    [
+      new NetImportError('LOGIN_RESTRICTED', 'The SEGA ID fixture is subject to login restrictions'),
+      'BAD_REQUEST',
+      'LOGIN_RESTRICTED',
+    ],
     [new NetImportError('AIME_CARD_UNAVAILABLE'), 'UNPROCESSABLE_CONTENT', 'AIME_CARD_UNAVAILABLE'],
     [new NetImportError('TOKEN_ERROR'), 'BAD_GATEWAY', 'TOKEN_ERROR'],
     [new NetImportError('UNKNOWN_ERROR', 'maimai NET answered 500'), 'BAD_GATEWAY', 'UNKNOWN_ERROR'],
@@ -90,6 +95,7 @@ describe('netImportOrpcError, in the request language and with the window', () =
       for (const error of [
         new NetImportError('NET_MAINTENANCE'),
         new NetImportError('INVALID_CREDENTIALS'),
+        new NetImportError('LOGIN_RESTRICTED'),
         new NetImportError('AIME_CARD_UNAVAILABLE'),
         new NetImportError('UNKNOWN_ERROR'),
       ]) {

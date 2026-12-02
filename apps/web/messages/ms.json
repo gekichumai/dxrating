@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "maimai NET / ALL.Net SEGA sedang diselenggara. Import akan berfungsi semula selepas SEGA memulihkannya.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Penyelenggaraan",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Tidak dapat log masuk. Semak SEGA ID dan kata laluan anda.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA menyekat log masuk untuk SEGA ID ini buat sementara.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "Tunggu sebentar sebelum mengimport lagi; percubaan berulang boleh mengekalkan sekatan. Jika anda terlupa kata laluan, tetapkan semula di laman SEGA ID dahulu.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "Log masuk SEGA ID berjaya, tetapi tiada kad Aime yang boleh digunakan dijumpai.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Buka maimai NET antarabangsa, selesaikan pendaftaran atau pautkan kad Aime anda ke SEGA ID ini, kemudian cuba lagi.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "Ralat yang tidak dijangka berlaku. Cuba lagi.",

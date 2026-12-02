@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA 的 maimai NET / ALL.Net 正在维护中。SEGA 恢复服务后即可重新导入。",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "维护中",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "登录失败，请检查您的 SEGA ID 和密码。",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA 暂时限制了这个 SEGA ID 的登录。",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "请稍等一段时间再导入，反复尝试可能会让限制持续。如果忘记了密码，请先在 SEGA ID 网站重设。",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "SEGA ID 登录成功，但没有找到可用的 Aime 卡。",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "请打开国际服 maimai NET，用这个 SEGA ID 完成 Aime 卡的注册或绑定后重试。",
   "ratingCalculator_io_import_netRecords_errors_unknown": "发生了意外错误，请重试。",

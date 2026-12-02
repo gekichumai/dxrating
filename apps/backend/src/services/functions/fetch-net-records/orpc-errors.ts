@@ -8,7 +8,7 @@ import { NetImportError, NetRequestError, type NetImportErrorCode } from '../../
  * answered `500 Internal Server Error`, which is what the iOS app then shows (gekichumai/dxrating-ios#242).
  *
  * The status says who has to act: 503 for SEGA's maintenance (try later), 400 for a rejected login (fix the
- * credentials), 422 for an account without a usable Aime card, 502 for anything else SEGA answered or failed to
+ * credentials, or wait out SEGA's lockout: `LOGIN_RESTRICTED`), 422 for an account without a usable Aime card, 502 for anything else SEGA answered or failed to
  * answer. `data.code` is the stable code clients switch on, the same one the SSE route sends as `code`. Inside the
  * Japanese server's daily maintenance window, `data.retryAfter` and `data.retryAfterSeconds` say when it ends (the
  * route also sends `Retry-After`).
@@ -25,6 +25,8 @@ const ANSWERS: Record<
 > = {
   NET_MAINTENANCE: { code: 'SERVICE_UNAVAILABLE' },
   INVALID_CREDENTIALS: { code: 'BAD_REQUEST' },
+  // a refused login too, so clients that only know the status pause or ask the player; `data.code` tells them apart
+  LOGIN_RESTRICTED: { code: 'BAD_REQUEST' },
   AIME_CARD_UNAVAILABLE: { code: 'UNPROCESSABLE_CONTENT' },
   TOKEN_ERROR: { code: 'BAD_GATEWAY' },
   UNKNOWN_ERROR: { code: 'BAD_GATEWAY' },
@@ -71,6 +73,8 @@ type Messages = {
   /** `{time}` is the end, as H:MM in Japan time */
   readonly maintenanceUntil: string
   readonly invalidCredentials: string
+  /** SEGA locked the SEGA ID after failed logins: wait, don't retry */
+  readonly loginRestricted: string
   readonly aimeUnavailable: string
   readonly unavailable: string
 }
@@ -81,6 +85,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET is under maintenance. Try again after it ends.',
     maintenanceUntil: 'maimai NET is under maintenance until {time} (Japan time). Try again after that.',
     invalidCredentials: 'maimai NET did not accept the SEGA ID or password. Check them and try again.',
+    loginRestricted:
+      'SEGA is temporarily restricting sign-in for this SEGA ID. Wait a while before trying again; repeated attempts can keep it restricted.',
     aimeUnavailable: 'Signed in to maimai NET, but found no Aime card to use. Check the Aime registered on maimai NET.',
     unavailable: 'maimai NET could not be read. Try again later. The scores you already imported are safe.',
   },
@@ -88,6 +94,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NETは現在メンテナンス中です。終了後にもう一度お試しください。',
     maintenanceUntil: 'maimai NETは日本時間{time}までメンテナンス中です。終了後にもう一度お試しください。',
     invalidCredentials: 'SEGA IDまたはパスワードが受け付けられませんでした。確認してもう一度お試しください。',
+    loginRestricted:
+      'SEGAがこのSEGA IDのログインを一時的に制限しています。しばらく待ってからお試しください。続けて試すと制限が解除されないことがあります。',
     aimeUnavailable:
       'maimai NETにログインできましたが、使えるAimeが見つかりませんでした。maimai NETでAimeの登録を確認してください。',
     unavailable:
@@ -97,6 +105,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: '현재 maimai NET 점검 중입니다. 점검이 끝난 후 다시 시도해 주세요.',
     maintenanceUntil: 'maimai NET은 일본 시간 {time}까지 점검 중입니다. 점검이 끝난 후 다시 시도해 주세요.',
     invalidCredentials: 'SEGA ID 또는 비밀번호가 거부되었습니다. 확인한 후 다시 시도해 주세요.',
+    loginRestricted:
+      'SEGA가 이 SEGA ID의 로그인을 일시적으로 제한하고 있습니다. 잠시 기다린 후 다시 시도해 주세요. 계속 시도하면 제한이 풀리지 않을 수 있습니다.',
     aimeUnavailable:
       'maimai NET에 로그인했지만 사용할 수 있는 Aime를 찾지 못했습니다. maimai NET에서 Aime 등록을 확인해 주세요.',
     unavailable:
@@ -106,6 +116,7 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET 正在维护，请在维护结束后重试。',
     maintenanceUntil: 'maimai NET 正在维护，预计于日本时间 {time} 结束，请在之后重试。',
     invalidCredentials: 'SEGA ID 或密码未被接受，请检查后重试。',
+    loginRestricted: 'SEGA 暂时限制了这个 SEGA ID 的登录。请稍等一段时间再试，反复尝试可能会让限制持续。',
     aimeUnavailable: '已登录 maimai NET，但找不到可用的 Aime。请在 maimai NET 确认 Aime 的绑定状态。',
     unavailable: '无法读取 maimai NET，请稍后重试。之前导入的成绩都会保留。',
   },
@@ -113,6 +124,7 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET 目前正在維護，請於維護結束後再試。',
     maintenanceUntil: 'maimai NET 正在維護，預計於日本時間 {time} 結束，請於之後再試。',
     invalidCredentials: 'SEGA ID 或密碼未被接受，請確認後再試一次。',
+    loginRestricted: 'SEGA 暫時限制了這個 SEGA ID 的登入。請稍等一段時間再試，反覆嘗試可能會讓限制持續。',
     aimeUnavailable: '已登入 maimai NET，但找不到可用的 Aime。請在 maimai NET 確認 Aime 的登錄狀態。',
     unavailable: '無法讀取 maimai NET，請稍後再試。先前匯入的成績都會保留。',
   },
@@ -120,6 +132,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET sedang diselenggara. Cuba lagi selepas penyelenggaraan tamat.',
     maintenanceUntil: 'maimai NET sedang diselenggara sehingga {time} (waktu Jepun). Cuba lagi selepas itu.',
     invalidCredentials: 'SEGA ID atau kata laluan tidak diterima. Semak dan cuba lagi.',
+    loginRestricted:
+      'SEGA menyekat log masuk untuk SEGA ID ini buat sementara. Tunggu sebentar sebelum mencuba lagi; percubaan berulang boleh mengekalkan sekatan.',
     aimeUnavailable:
       'Berjaya log masuk ke maimai NET, tetapi tiada Aime yang boleh digunakan. Semak Aime yang didaftarkan di maimai NET.',
     unavailable: 'maimai NET tidak dapat dibaca. Cuba lagi nanti. Skor yang telah anda import masih selamat.',
@@ -128,6 +142,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET sedang maintenance. Coba lagi setelah maintenance selesai.',
     maintenanceUntil: 'maimai NET sedang maintenance sampai pukul {time} (waktu Jepang). Coba lagi setelah itu.',
     invalidCredentials: 'SEGA ID atau kata sandi tidak diterima. Periksa lalu coba lagi.',
+    loginRestricted:
+      'SEGA membatasi login untuk SEGA ID ini untuk sementara. Tunggu sebentar sebelum mencoba lagi; percobaan berulang bisa membuat pembatasan berlanjut.',
     aimeUnavailable:
       'Berhasil masuk ke maimai NET, tetapi tidak ada Aime yang bisa dipakai. Periksa Aime yang terdaftar di maimai NET.',
     unavailable: 'maimai NET tidak bisa dibaca. Coba lagi nanti. Skor yang sudah kamu impor tetap aman.',
@@ -136,6 +152,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'Naka-maintenance ang maimai NET. Subukang muli kapag tapos na ang maintenance.',
     maintenanceUntil: 'Naka-maintenance ang maimai NET hanggang {time} (oras sa Japan). Subukang muli pagkatapos nito.',
     invalidCredentials: 'Hindi tinanggap ang SEGA ID o password. Tingnan ang mga ito at subukang muli.',
+    loginRestricted:
+      'Pansamantalang nililimitahan ng SEGA ang pag-sign in sa SEGA ID na ito. Maghintay muna bago subukang muli; puwedeng tumagal ang limitasyon kung paulit-ulit kang susubok.',
     aimeUnavailable:
       'Naka-sign in sa maimai NET, pero walang magagamit na Aime. Tingnan ang Aime na naka-register sa maimai NET.',
     unavailable: 'Hindi mabasa ang maimai NET. Subukang muli mamaya. Ligtas pa rin ang mga score na na-import mo na.',
@@ -144,6 +162,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET đang bảo trì. Hãy thử lại sau khi bảo trì kết thúc.',
     maintenanceUntil: 'maimai NET đang bảo trì đến {time} (giờ Nhật Bản). Hãy thử lại sau thời điểm đó.',
     invalidCredentials: 'SEGA ID hoặc mật khẩu không được chấp nhận. Hãy kiểm tra rồi thử lại.',
+    loginRestricted:
+      'SEGA đang tạm hạn chế đăng nhập cho SEGA ID này. Hãy chờ một lúc rồi thử lại; thử liên tục có thể khiến hạn chế kéo dài.',
     aimeUnavailable:
       'Đã đăng nhập maimai NET nhưng không tìm thấy Aime nào dùng được. Hãy kiểm tra Aime đã đăng ký trên maimai NET.',
     unavailable: 'Không thể đọc maimai NET. Hãy thử lại sau. Điểm bạn đã nhập trước đó vẫn được giữ nguyên.',
@@ -152,6 +172,7 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET อยู่ระหว่างปิดปรับปรุง โปรดลองอีกครั้งหลังปิดปรับปรุงเสร็จ',
     maintenanceUntil: 'maimai NET ปิดปรับปรุงถึงเวลา {time} (เวลาญี่ปุ่น) โปรดลองอีกครั้งหลังจากนั้น',
     invalidCredentials: 'SEGA ID หรือรหัสผ่านไม่ได้รับการยอมรับ ตรวจสอบแล้วลองอีกครั้ง',
+    loginRestricted: 'SEGA จำกัดการเข้าสู่ระบบของ SEGA ID นี้ชั่วคราว โปรดรอสักครู่ก่อนลองอีกครั้ง การลองซ้ำอาจทำให้ถูกจำกัดต่อไป',
     aimeUnavailable: 'เข้าสู่ระบบ maimai NET ได้ แต่ไม่พบ Aime ที่ใช้ได้ ตรวจสอบ Aime ที่ลงทะเบียนไว้ใน maimai NET',
     unavailable: 'อ่าน maimai NET ไม่ได้ โปรดลองอีกครั้งในภายหลัง สกอร์ที่นำเข้าไว้แล้วยังอยู่ครบ',
   },
@@ -159,6 +180,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     maintenance: 'maimai NET သည် ယခု ပြုပြင်ထိန်းသိမ်းမှု ပြုလုပ်နေပါသည်။ ပြီးဆုံးပြီးနောက် ထပ်စမ်းကြည့်ပါ။',
     maintenanceUntil: 'maimai NET သည် ဂျပန်စံတော်ချိန် {time} အထိ ပြုပြင်ထိန်းသိမ်းမှု ပြုလုပ်နေပါသည်။ ထို့နောက် ထပ်စမ်းကြည့်ပါ။',
     invalidCredentials: 'SEGA ID သို့မဟုတ် စကားဝှက်ကို လက်မခံပါ။ စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။',
+    loginRestricted:
+      'SEGA က ဤ SEGA ID ၏ ဝင်ရောက်မှုကို ယာယီ ကန့်သတ်ထားပါသည်။ ခဏစောင့်ပြီးမှ ထပ်စမ်းကြည့်ပါ။ ထပ်ခါထပ်ခါ စမ်းလျှင် ကန့်သတ်မှု ဆက်ရှိနေနိုင်ပါသည်။',
     aimeUnavailable: 'maimai NET သို့ ဝင်နိုင်သော်လည်း အသုံးပြုနိုင်သော Aime မတွေ့ပါ။ maimai NET တွင် မှတ်ပုံတင်ထားသော Aime ကို စစ်ဆေးပါ။',
     unavailable: 'maimai NET ကို ဖတ်၍ မရပါ။ ခဏနေမှ ထပ်စမ်းကြည့်ပါ။ ယခင် တင်သွင်းထားသော score များ မပျောက်ပါ။',
   },
@@ -194,6 +217,8 @@ export const netImportOrpcError = <E>(
       }
       case 'INVALID_CREDENTIALS':
         return answer(messages.invalidCredentials)
+      case 'LOGIN_RESTRICTED':
+        return answer(messages.loginRestricted)
       case 'AIME_CARD_UNAVAILABLE':
         return answer(messages.aimeUnavailable)
       default:

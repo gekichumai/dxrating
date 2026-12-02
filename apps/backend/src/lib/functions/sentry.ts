@@ -17,6 +17,7 @@ export type FailureClass = { readonly report: false } | { readonly report: true;
 
 const EXPECTED_NET_CODES: ReadonlySet<NetImportErrorCode> = new Set<NetImportErrorCode>([
   'INVALID_CREDENTIALS',
+  'LOGIN_RESTRICTED',
   'NET_MAINTENANCE',
   'AIME_CARD_UNAVAILABLE',
 ])

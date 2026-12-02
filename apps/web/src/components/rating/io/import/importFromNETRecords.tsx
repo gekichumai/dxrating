@@ -42,6 +42,7 @@ const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
 
 const ERROR_CODE_DETAIL_MESSAGES: Partial<Record<NetImportErrorCode, PlainMessage>> = {
   NET_MAINTENANCE: m.ratingCalculator_io_import_netRecords_errors_maintenanceDetail,
+  LOGIN_RESTRICTED: m.ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail,
   AIME_CARD_UNAVAILABLE: m.ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail,
 }
 

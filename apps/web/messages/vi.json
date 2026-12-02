@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "maimai NET / ALL.Net của SEGA đang bảo trì. Việc nhập sẽ hoạt động lại khi SEGA khôi phục dịch vụ.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Bảo trì",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Không đăng nhập được. Hãy kiểm tra SEGA ID và mật khẩu.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA đang tạm hạn chế đăng nhập cho SEGA ID này.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "Hãy chờ một lúc rồi mới nhập lại; thử liên tục có thể khiến hạn chế kéo dài. Nếu bạn quên mật khẩu, hãy đặt lại trên trang SEGA ID trước.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "Đăng nhập SEGA ID thành công, nhưng không tìm thấy thẻ Aime dùng được.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Mở maimai NET quốc tế, hoàn tất đăng ký hoặc liên kết thẻ Aime với SEGA ID này, rồi thử lại.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "Đã xảy ra lỗi không mong muốn. Hãy thử lại.",

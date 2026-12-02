@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA의 maimai NET / ALL.Net이 점검 중입니다. SEGA가 복구하면 다시 가져올 수 있습니다.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "점검 중",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "로그인하지 못했습니다. SEGA ID와 비밀번호를 확인하세요.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA가 이 SEGA ID의 로그인을 일시적으로 제한하고 있습니다.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "잠시 기다린 후 다시 가져오세요. 계속 시도하면 제한이 풀리지 않을 수 있습니다. 비밀번호를 잊었다면 먼저 SEGA ID 사이트에서 재설정하세요.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "SEGA ID 로그인에는 성공했지만, 사용할 수 있는 Aime 카드를 찾지 못했습니다.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "인터내셔널판 maimai NET을 열고 이 SEGA ID에 Aime 카드를 등록하거나 연동한 뒤 다시 시도해 주세요.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "예상하지 못한 오류가 발생했습니다. 다시 시도하세요.",

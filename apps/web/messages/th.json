@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "maimai NET / ALL.Net ของ SEGA กำลังปิดปรับปรุง การนำเข้าจะกลับมาใช้ได้เมื่อ SEGA เปิดบริการอีกครั้ง",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "ปิดปรับปรุง",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "เข้าสู่ระบบไม่ได้ ตรวจสอบ SEGA ID และรหัสผ่าน",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA จำกัดการเข้าสู่ระบบของ SEGA ID นี้ชั่วคราว",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "รอสักครู่ก่อนนำเข้าอีกครั้ง การลองซ้ำอาจทำให้ถูกจำกัดต่อไป หากลืมรหัสผ่าน ให้รีเซ็ตที่เว็บไซต์ SEGA ID ก่อน",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "เข้าสู่ระบบ SEGA ID สำเร็จ แต่ไม่พบบัตร Aime ที่ใช้งานได้",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "เปิด maimai NET เวอร์ชัน International ลงทะเบียนหรือผูกบัตร Aime กับ SEGA ID นี้ให้เสร็จ แล้วลองอีกครั้ง",
   "ratingCalculator_io_import_netRecords_errors_unknown": "เกิดข้อผิดพลาดที่ไม่คาดคิด ลองอีกครั้ง",
