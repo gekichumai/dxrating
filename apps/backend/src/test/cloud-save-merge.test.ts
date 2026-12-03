@@ -322,6 +322,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       sourceAccountId: 'friend-1',
       sha: 'b'.repeat(64),
     })
+    expect(second.path).toEqual({ kind: 'skip', reason: 'unchanged', previousJobId: first.job.id })
     expect(second.job.status).toBe('succeeded')
     expect(second.job.counts).toMatchObject({ fetched: 3, unchanged: 3, inserted: 0, improved: 0 })
     expect(second.revision).toBe(first.revision)
@@ -338,6 +339,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       sourceAccountId: 'friend-2',
       sha: 'b'.repeat(64),
     })
+    expect(otherAccount.path).toEqual({ kind: 'merge', reason: 'no-previous-job' })
     expect(otherAccount.job.counts).toMatchObject({ improved: 3 })
 
     // the user deletes a record; the same payload again: the save changed since the last job, so an automatic job
@@ -351,6 +353,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       sourceAccountId: 'friend-2',
       sha: 'b'.repeat(64),
     })
+    expect(auto.path).toEqual({ kind: 'merge', reason: 'save-changed' })
     expect(auto.job.counts).toMatchObject({ fetched: 3, unchanged: 2, inserted: 0, skippedDeleted: 1 })
     expect(auto.revision).toBe(deleted.result.revision)
     const tombstone = await pool.query(
@@ -364,6 +367,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       sourceAccountId: 'friend-2',
       sha: 'b'.repeat(64),
     })
+    expect(user.path).toEqual({ kind: 'merge', reason: 'user-trigger' })
     expect(user.job.counts).toMatchObject({ fetched: 3, inserted: 1, unchanged: 2 })
     expect(user.revision).toBe(deleted.result.revision + 1)
     const revived = await pool.query(
@@ -422,6 +426,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       sourceAccountId: 'friend-1',
       sha: '2'.repeat(64),
     })
+    expect(next.path).toEqual({ kind: 'merge', reason: 'save-changed' })
     expect(next.job.counts).toMatchObject({ inserted: 1, skippedDeleted: 0 })
     const record = await pool.query(
       `SELECT achievement, deleted_at FROM score_records WHERE save_id = 'dsav_during' AND sheet_id = $1`,
@@ -471,6 +476,8 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       trigger: 'auto',
       sha: canonicalSha256(records),
     })
+    // the replace left no revision to reuse, so the merge runs (and backfills the DX score)
+    expect(next.path).toEqual({ kind: 'merge', reason: 'save-changed' })
     const record = await pool.query(
       `SELECT dx_score FROM score_records WHERE save_id = 'dsav_replace' AND sheet_id = $1`,
       [sheetId(1)],
@@ -495,7 +502,9 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
     expect(deleted.result.results[0]!.status).toBe('applied')
     // the identical payload skips the deletion, then takes the shortcut at that revision
     expect((await auto()).job.counts).toMatchObject({ unchanged: 1, skippedDeleted: 1 })
-    expect((await auto()).job.counts).toMatchObject({ fetched: 2, unchanged: 2 })
+    const shortcut = await auto()
+    expect(shortcut.path).toMatchObject({ kind: 'skip' })
+    expect(shortcut.job.counts).toMatchObject({ fetched: 2, unchanged: 2 })
 
     // the tombstone ages past 90 days and the cleanup purges it: the save's revision does not move
     await pool.query(
@@ -507,6 +516,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
 
     // the same payload merges again, and with no tombstone left the record comes back
     const after = await auto()
+    expect(after.path).toEqual({ kind: 'merge', reason: 'save-changed' })
     expect(after.job.counts).toMatchObject({ fetched: 2, unchanged: 1, inserted: 1 })
     expect(after.revision).toBe(deleted.result.revision + 1)
   })

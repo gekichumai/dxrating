@@ -13,7 +13,7 @@ import type { VersionedSheet } from './types'
  *   DX score implies AP+ and 101% (R4).
  * - The DX rules (R3, R4, R7) need the chart's note count, and some region charts have counts that differ from
  *   dxdata. They only run when the caller knows the maximum DX score of the chart the player played
- *   ({@link ScoreValidationChart.maxDxScore}); otherwise they are skipped.
+ *   ({@link ScoreValidationChart.dxRules}); otherwise they are skipped, and the chart says why.
  */
 export const SCORE_VALIDATION_RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'] as const
 export type ScoreValidationRule = (typeof SCORE_VALIDATION_RULES)[number]
@@ -57,14 +57,29 @@ export interface ScoreValidationInput {
   playCount?: number | null
 }
 
+/** Why the DX rules (R3, R4, R7) are skipped for a record */
+export type DxRulesSkipReason =
+  /** UTAGE scores add up over two players and follow no single-chart arithmetic */
+  | 'utage'
+  /** The provider's charts may have other note counts than dxdata's ({@link catalogNoteCountsApply}) */
+  | 'provider'
+  /** dxdata has no note total for the chart, and the source showed no maximum */
+  | 'no-total'
+  /** The chart's internal ID names more than one chart family ({@link ambiguousInternalIds}) */
+  | 'ambiguous-id'
+  /** The caller has no chart for the record (no catalog, or an unknown sheet ID) */
+  | 'no-chart'
+
+/**
+ * Whether the DX rules run, and against which maximum: 3 × the total note count of the chart as the player's region
+ * has it. When they are skipped, the reason says which check decided it, so a test asserts the path it meant to take.
+ */
+export type DxRules = { kind: 'run'; maxDxScore: number } | { kind: 'skipped'; reason: DxRulesSkipReason }
+
 /** What the validator knows about the chart the record is for */
 export interface ScoreValidationChart {
   isUtage: boolean
-  /**
-   * 3 × the total note count of the chart as the player's region has it, or `null` when unknown or uncertain (no note
-   * count, an ambiguous internal ID, a region whose chart may differ): R3, R4 and R7 are then skipped.
-   */
-  maxDxScore: number | null
+  dxRules: DxRules
 }
 
 /** The rules a record breaks, in rule order; empty when it is possible */
@@ -85,7 +100,7 @@ export function validateScore(input: ScoreValidationInput, chart: ScoreValidatio
   if (!knownCombo || !(sync === null || SYNC_VALUES.has(sync)) || !knownDifficulty) broken.push('R2')
 
   // UTAGE scores add up over two players and follow no single-chart arithmetic: only R1 and R2 apply to them
-  const max = chart.isUtage ? null : chart.maxDxScore
+  const max = !chart.isUtage && chart.dxRules.kind === 'run' ? chart.dxRules.maxDxScore : null
   if (max !== null && max > 0 && dxScore !== null) {
     if (dxScore > max) broken.push('R3')
     if (dxScore === max && (combo !== 'app' || achievement !== ACHIEVEMENT_INT_MAX)) broken.push('R4')
@@ -153,32 +168,37 @@ export function catalogNoteCountsApply(provider: string | null | undefined): boo
   return provider != null && DXDATA_NOTE_COUNT_PROVIDERS.includes(provider)
 }
 
-/** `chart` without its maximum DX score unless the provider's charts are dxdata's ({@link catalogNoteCountsApply}) */
-export function forProvider(chart: ScoreValidationChart, provider: string | null | undefined): ScoreValidationChart {
-  return catalogNoteCountsApply(provider) ? chart : { ...chart, maxDxScore: null }
-}
+const skipped = (isUtage: boolean, reason: DxRulesSkipReason): ScoreValidationChart => ({
+  isUtage,
+  dxRules: { kind: 'skipped', reason },
+})
 
 /**
- * The validation context of a catalog sheet. The maximum DX score is 3 × dxdata's `noteCounts.total`, unless the
- * sheet is UTAGE, has no total, or has an ambiguous internal ID ({@link ambiguousInternalIds}). A source that shows
- * the chart's own maximum (maimai NET's `achieved / total`) passes it as `sourceMaxDxScore`, which wins: it is the
- * chart the player's region has.
+ * The validation context of a catalog sheet for a record of `provider`. The DX rules run against 3 × dxdata's
+ * `noteCounts.total`, unless the sheet is UTAGE, the provider's charts are not dxdata's
+ * ({@link catalogNoteCountsApply}), the sheet has no total, or it has an ambiguous internal ID
+ * ({@link ambiguousInternalIds}); `dxRules.reason` names the first of these that applies. A source that shows the
+ * chart's own maximum (maimai NET's `achieved / total`) passes it as `sourceMaxDxScore`, which wins over dxdata's:
+ * it is the chart the player's region has.
  */
 export function scoreValidationChartOf(
   catalog: Pick<SongCatalog, 'sheets'>,
   sheet: Pick<VersionedSheet, 'isTypeUtage' | 'internalId' | 'noteCounts'>,
-  sourceMaxDxScore?: number | null,
+  record: { provider: string | null | undefined; sourceMaxDxScore?: number | null },
 ): ScoreValidationChart {
-  if (sheet.isTypeUtage) return { isUtage: true, maxDxScore: null }
+  if (sheet.isTypeUtage) return skipped(true, 'utage')
+  if (!catalogNoteCountsApply(record.provider)) return skipped(false, 'provider')
+  const { sourceMaxDxScore } = record
   if (typeof sourceMaxDxScore === 'number' && Number.isSafeInteger(sourceMaxDxScore) && sourceMaxDxScore > 0) {
-    return { isUtage: false, maxDxScore: sourceMaxDxScore }
+    return { isUtage: false, dxRules: { kind: 'run', maxDxScore: sourceMaxDxScore } }
   }
   const total = sheet.noteCounts?.total
-  if (typeof total !== 'number' || !Number.isSafeInteger(total) || total <= 0) {
-    return { isUtage: false, maxDxScore: null }
-  }
+  if (typeof total !== 'number' || !Number.isSafeInteger(total) || total <= 0) return skipped(false, 'no-total')
   if (sheet.internalId !== undefined && ambiguousInternalIds(catalog).has(sheet.internalId)) {
-    return { isUtage: false, maxDxScore: null }
+    return skipped(false, 'ambiguous-id')
   }
-  return { isUtage: false, maxDxScore: 3 * total }
+  return { isUtage: false, dxRules: { kind: 'run', maxDxScore: 3 * total } }
 }
+
+/** No chart: only the rules that need no chart data run (saves hold no UTAGE, so the 101% cap applies) */
+export const UNKNOWN_SCORE_VALIDATION_CHART: ScoreValidationChart = skipped(false, 'no-chart')

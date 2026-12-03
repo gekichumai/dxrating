@@ -80,7 +80,8 @@ PayloadOf(j) ==
 
 (* server-imports.ts toMergeRecords: the records a payload gives under a catalog. With the note count wrong, the     *)
 (* server job's entry is rejected as impossible-score (validation.ts, meta#82) and never merged. A client upload     *)
-(* without claimedSource skips the note-count rules (forProvider), so the catalog leaves it alone.                    *)
+(* without claimedSource skips the note-count rules (scoreValidationChartOf, reason provider), so the catalog        *)
+(* leaves it alone.                                                                                                  *)
 Resolve(j, ok) == IF jobs[j].kind = "server" /\ ~ok THEN << >> ELSE PayloadOf(j)
 Incoming(j) == Resolve(j, catalogOk)
 

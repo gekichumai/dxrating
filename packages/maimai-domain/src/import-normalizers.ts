@@ -2,7 +2,7 @@ import { DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import { match } from 'ts-pattern'
 import { toAchievementInt } from './achievement.ts'
 import { mintRatingEntry } from './rating-entries.ts'
-import { forProvider, scoreValidationChartOf, validateScore, type ScoreValidationRule } from './score-validation.ts'
+import { scoreValidationChartOf, validateScore, type DxRules, type ScoreValidationRule } from './score-validation.ts'
 import type { SongCatalog } from './song-catalog'
 import type {
   Best50Bucket,
@@ -20,6 +20,20 @@ import type {
 export interface RatingImportResult {
   entries: RatingEntry[]
   warnings: ImportWarning[]
+}
+
+/** How the validator checked one resolved row: whether the DX rules ran on its sheet, or which check skipped them */
+export interface ImportScoreCheck {
+  sheetId: string
+  dxRules: DxRules
+}
+
+/**
+ * What a normalizer returns: the import, and one check per row that reached the validator, in row order. A test of a
+ * skipped rule asserts the check's reason, so a fixture that skips the rule for another reason fails.
+ */
+export interface NormalizedImport extends RatingImportResult {
+  checks: ImportScoreCheck[]
 }
 
 /** A normalized entry with its achievement as an integer in 1/10000 % (see `achievement.ts`) */
@@ -68,7 +82,9 @@ export function withAchievementInt(result: RatingImportResult): RatingImportResu
   return { entries, warnings }
 }
 
-type ImportRowResult = { entry: RatingEntryFields } | { warning: ImportWarning } | { skipped: true }
+type ImportRowResult = ({ entry: RatingEntryFields } | { warning: ImportWarning } | { skipped: true }) & {
+  check?: ImportScoreCheck
+}
 
 /**
  * Level index: 0 BASIC, 1 ADVANCED, 2 EXPERT, 3 MASTER, 4 Re:MASTER. LXNS, Diving-Fish, MuNET, AquaDX
@@ -137,7 +153,7 @@ export interface LxnsScoreRow {
   dxScore?: number
 }
 
-export function normalizeLxnsScores(catalog: SongCatalog, rows: LxnsScoreRow[]): RatingImportResult {
+export function normalizeLxnsScores(catalog: SongCatalog, rows: LxnsScoreRow[]): NormalizedImport {
   return finalizeImport(
     rows.map((row) => {
       if (row.type === 'utage') {
@@ -179,7 +195,7 @@ export interface MaimaiNetRecordRow {
   achievement: { rate: number; dxScore: { achieved: number; total: number }; flags: string[] }
 }
 
-export function normalizeMaimaiNetRecords(catalog: SongCatalog, rows: MaimaiNetRecordRow[]): RatingImportResult {
+export function normalizeMaimaiNetRecords(catalog: SongCatalog, rows: MaimaiNetRecordRow[]): NormalizedImport {
   return finalizeImport(
     rows.map((row) => {
       const type = normalizeStandardDxType(row.sheet.type)
@@ -233,7 +249,7 @@ export interface DivingFishRow {
   dxScore?: number
 }
 
-export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRow[]): RatingImportResult {
+export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRow[]): NormalizedImport {
   return finalizeImport(
     rows.map((row) => {
       const difficulty = difficultyFromLevelIndex(row.level_index)
@@ -292,7 +308,7 @@ export function normalizeAquaDxRows(
   rows: AquaDxRow[],
   map: ProviderMusicIdMap,
   legacySongIds?: LegacySongIdMap,
-): RatingImportResult {
+): NormalizedImport {
   return finalizeImport(
     rows.map((row) => {
       const difficulty = difficultyFromLevelIndex(row.level)
@@ -342,7 +358,7 @@ export function normalizeMuNetRows(
   rows: MuNetRow[],
   map: ProviderMusicIdMap,
   legacySongIds?: LegacySongIdMap,
-): RatingImportResult {
+): NormalizedImport {
   return finalizeImport(
     rows.map((row) => {
       const difficulty = difficultyFromLevelIndex(row.level)
@@ -388,7 +404,7 @@ export interface AquaSqliteGameplayRow {
 export function normalizeAquaSqliteRows(
   catalog: SongCatalog,
   input: { selectedUserId: number; gameplays: AquaSqliteGameplayRow[] },
-): RatingImportResult {
+): NormalizedImport {
   return finalizeImport(
     input.gameplays
       .filter((row) => row.user_id === input.selectedUserId)
@@ -426,8 +442,9 @@ export function normalizeAquaSqliteRows(
   )
 }
 
-function finalizeImport(results: ImportRowResult[]): RatingImportResult {
+function finalizeImport(results: ImportRowResult[]): NormalizedImport {
   const warnings = results.flatMap((result) => ('warning' in result ? [result.warning] : []))
+  const checks = results.flatMap((result) => (result.check ? [result.check] : []))
   const bySheetId = new Map<string, RatingEntryFields>()
 
   for (const result of results) {
@@ -441,7 +458,7 @@ function finalizeImport(results: ImportRowResult[]): RatingImportResult {
     }
   }
 
-  return { entries: [...bySheetId.values()].map(mintRatingEntry), warnings }
+  return { entries: [...bySheetId.values()].map(mintRatingEntry), warnings, checks }
 }
 
 function missing(
@@ -521,6 +538,9 @@ function checked(
   const achievement = toAchievementInt(entry.achievementRate)
   // `withAchievementInt` reports an achievement with no integer form
   if (achievement === null) return { entry }
+  // CN providers skip the DX rules: their charts' note counts often differ from dxdata's
+  const chart = scoreValidationChartOf(catalog, sheet, { provider, sourceMaxDxScore: raw.sourceMaxDxScore })
+  const check: ImportScoreCheck = { sheetId: sheet.id, dxRules: chart.dxRules }
   const rules = validateScore(
     {
       achievement,
@@ -529,11 +549,10 @@ function checked(
       dxScore: entry.dxScore,
       playCount: raw.playCount,
     },
-    // CN providers skip the DX rules: their charts' note counts often differ from dxdata's
-    forProvider(scoreValidationChartOf(catalog, sheet, raw.sourceMaxDxScore), provider),
+    chart,
   )
-  if (rules.length === 0) return { entry }
-  return impossible(provider, row, sheet.id, rules, `${sheet.id} at ${String(entry.achievementRate)}%`)
+  if (rules.length === 0) return { entry, check }
+  return { ...impossible(provider, row, sheet.id, rules, `${sheet.id} at ${String(entry.achievementRate)}%`), check }
 }
 
 /**
