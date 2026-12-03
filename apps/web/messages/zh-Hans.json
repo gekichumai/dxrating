@@ -1806,5 +1806,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ 但达成率低于 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP 但达成率低于 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP 但 DX 分数低于物量的 2 倍",
-  "ratingCalculator_io_import_impossibleRule_r8": "游玩次数为 0 却有成绩"
+  "ratingCalculator_io_import_impossibleRule_r8": "游玩次数为 0 却有成绩",
+  "sessionRecap_title": "自上次导入以来",
+  "sessionRecap_noChange": "无变化",
+  "sessionRecap_lastSession": "最近一次游玩",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} 首",
+        "countPlural=*": "{count} 首"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count} 首以上",
+  "sessionRecap_newBests": "刷新最佳成绩",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "还有 {count} 个",
+        "countPlural=*": "还有 {count} 个"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "下一个目标"
 }

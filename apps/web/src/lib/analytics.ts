@@ -113,7 +113,7 @@ type CloudSaveEventProperties = {
   sync_conflict_shown: { kind: 'superseded' | 'rejected' }
 }
 
-type AnalyticsEventProperties = CloudSaveEventProperties & {
+export type AnalyticsEventProperties = CloudSaveEventProperties & {
   about_dialog_opened: Record<string, never>
   add_sheet_alt_name_button_clicked: SheetProperties
   locale_selector_item_clicked: {
@@ -188,6 +188,19 @@ type AnalyticsEventProperties = CloudSaveEventProperties & {
     /** `paused`: what SEGA said; `backoff`: the last failure */
     last_failure?: string
     consecutive_failures?: number
+  }
+  /** The recap after an import was shown (meta#99): once per import, when it first appears */
+  session_recap_viewed: {
+    source: RatingImportSource
+    trigger: 'automatic' | 'manual'
+    rating_after: number
+    /** The B50 total's change; absent on the first import into an empty save */
+    rating_delta?: number
+    /** Charts the import added or raised */
+    new_best_count: number
+    /** Plays in the latest session at the arcade; absent without maimai NET's recent plays */
+    session_play_count?: number
+    has_next_target: boolean
   }
   rating_import_succeeded: {
     source: RatingImportSource

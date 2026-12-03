@@ -1806,5 +1806,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ 但達成率低於 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP 但達成率低於 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP 但 DX 分數低於物量的 2 倍",
-  "ratingCalculator_io_import_impossibleRule_r8": "遊玩次數為 0 卻有成績"
+  "ratingCalculator_io_import_impossibleRule_r8": "遊玩次數為 0 卻有成績",
+  "sessionRecap_title": "自上次匯入以來",
+  "sessionRecap_noChange": "無變化",
+  "sessionRecap_lastSession": "最近一次遊玩",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} 首",
+        "countPlural=*": "{count} 首"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count} 首以上",
+  "sessionRecap_newBests": "刷新最佳成績",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "還有 {count} 個",
+        "countPlural=*": "還有 {count} 個"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "下一個目標"
 }

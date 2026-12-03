@@ -1788,5 +1788,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ ต่ำกว่า 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP ต่ำกว่า 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP แต่คะแนน DX ต่ำกว่า 2 ต่อโน้ต",
-  "ratingCalculator_io_import_impossibleRule_r8": "มีคะแนนแต่ไม่เคยเล่น"
+  "ratingCalculator_io_import_impossibleRule_r8": "มีคะแนนแต่ไม่เคยเล่น",
+  "sessionRecap_title": "ตั้งแต่การนำเข้าครั้งก่อน",
+  "sessionRecap_noChange": "ไม่เปลี่ยนแปลง",
+  "sessionRecap_lastSession": "รอบเล่นล่าสุด",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} เพลง",
+        "countPlural=*": "{count} เพลง"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}+ เพลง",
+  "sessionRecap_newBests": "สถิติใหม่",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "และอีก {count} รายการ",
+        "countPlural=*": "และอีก {count} รายการ"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "เป้าหมายถัดไป"
 }

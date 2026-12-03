@@ -1788,5 +1788,31 @@
   "ratingCalculator_io_import_impossibleRule_r5": "AP+ dưới 101%",
   "ratingCalculator_io_import_impossibleRule_r6": "AP dưới 100.5%",
   "ratingCalculator_io_import_impossibleRule_r7": "AP với điểm DX dưới 2 mỗi note",
-  "ratingCalculator_io_import_impossibleRule_r8": "Có điểm nhưng chưa từng chơi"
+  "ratingCalculator_io_import_impossibleRule_r8": "Có điểm nhưng chưa từng chơi",
+  "sessionRecap_title": "Từ lần nhập trước",
+  "sessionRecap_noChange": "Không đổi",
+  "sessionRecap_lastSession": "Lần chơi gần nhất",
+  "sessionRecap_playCount": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} bài",
+        "countPlural=*": "{count} bài"
+      }
+    }
+  ],
+  "sessionRecap_playCountAtLeast": "{count}+ bài",
+  "sessionRecap_newBests": "Kỷ lục mới",
+  "sessionRecap_moreNewBests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "và {count} khác",
+        "countPlural=*": "và {count} khác"
+      }
+    }
+  ],
+  "sessionRecap_nextTarget": "Mục tiêu tiếp theo"
 }

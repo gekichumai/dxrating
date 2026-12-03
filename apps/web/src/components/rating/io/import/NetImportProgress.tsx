@@ -1,6 +1,6 @@
 import { Button, ClickAwayListener } from '@mui/material'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import IconMdiCheck from '~icons/mdi/check'
 import IconMdiExclamation from '~icons/mdi/exclamation'
 import IconMdiCogOutline from '~icons/mdi/cog-outline'
@@ -49,6 +49,29 @@ function FloatingImportProgress({ progress }: { progress: Progress }) {
   const reducedMotion = useReducedMotion()
   const { openSettings } = useNetImportSettings()
   const [expanded, setExpanded] = useState(false)
+  // A result that asks for it opens the panel once, when it arrives; the visitor can close it again
+  const [revealed, setRevealed] = useState<Progress | null>(null)
+  if (progress.reveal && revealed !== progress) {
+    setRevealed(progress)
+    setExpanded(true)
+  }
+  // The click that confirmed the import can reach the document after its result asked to open the panel, before or
+  // just after that result renders: it is not a click outside. Click-away skips a result that asks to open until it has
+  // rendered and the event that brought it is over
+  const revealSettled = useRef(true)
+  useLayoutEffect(() => {
+    if (!revealed) return
+    revealSettled.current = false
+    const timer = setTimeout(() => {
+      revealSettled.current = true
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [revealed])
+  const clickAway = () => {
+    const current = netImportProgress.getSnapshot()
+    if (current?.reveal && (current !== revealed || !revealSettled.current)) return
+    setExpanded(false)
+  }
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
   const titleId = useId()
@@ -62,7 +85,7 @@ function FloatingImportProgress({ progress }: { progress: Progress }) {
   }
 
   return (
-    <ClickAwayListener onClickAway={() => setExpanded(false)}>
+    <ClickAwayListener onClickAway={clickAway}>
       <motion.div
         layoutRoot
         className="fixed z-[1200] w-0"
