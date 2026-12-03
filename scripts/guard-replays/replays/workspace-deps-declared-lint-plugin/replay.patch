@@ -1,9 +1,9 @@
 diff --git a/package.json b/package.json
-index 2dd1f301869f74741dc8a215bae6c5863604e4f7..70e8e3dd7c6f793efeab0f2a27c2d3cbc299a120 100644
+index 0d0e8417015e0801677c9605c25344fc551bc605..50003f04809f00c6bf758318d27b4acb92cde855 100644
 --- a/package.json
 +++ b/package.json
-@@ -17,7 +17,6 @@
-     "check:changed": "node scripts/check-changed.mts"
+@@ -18,7 +18,6 @@
+     "pr:check-body": "node scripts/sentry-fixes/check.ts --body-file"
    },
    "devDependencies": {
 -    "@gdp-ts/core": "0.1.0",

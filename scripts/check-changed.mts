@@ -68,6 +68,8 @@ export function planChecks(input: {
   /** Files with uncommitted changes: the replay runner refuses to patch them. */
   uncommitted?: string[]
   relatedTests: (pkg: WorkspacePackage) => string[]
+  /** The merge base: the commits after it are checked for stray Sentry Fixes lines. */
+  base?: string
 }): Plan {
   const { changed, existing, packages, replays, relatedTests } = input
   const uncommitted = new Set(input.uncommitted ?? [])
@@ -85,6 +87,13 @@ export function planChecks(input: {
   const linted = existing.filter((file) => LINTED.test(file))
   if (linted.length > 0) {
     steps.push({ label: 'Lint (oxlint)', command: 'pnpm', args: ['exec', 'oxlint', ...linted] })
+  }
+  if (input.base) {
+    steps.push({
+      label: 'Sentry Fixes lines in the commits',
+      command: 'node',
+      args: ['scripts/sentry-fixes/check.ts', `${input.base}..HEAD`],
+    })
   }
   // Both read the whole repo in about a second, and a rename anywhere can break them.
   steps.push({ label: 'Docs paths', command: 'pnpm', args: ['test:docs'] })
@@ -311,8 +320,13 @@ if (import.meta.main) {
     }
   }
   if (changed.length === 0) {
-    console.log(`check:changed: no file differs from ${base.slice(0, 8)}.`)
-    process.exit(0)
+    // An empty commit pushed to re-run a check (#730) still reaches Sentry: its message is checked all the same
+    console.log(`check:changed: no file differs from ${base.slice(0, 8)}; checking the commits' messages only.`)
+    const sentry = spawnSync('node', ['scripts/sentry-fixes/check.ts', `${base}..HEAD`], {
+      cwd: root,
+      stdio: 'inherit',
+    })
+    process.exit(sentry.status ?? 1)
   }
   const packages = workspacePackages()
   const plan = planChecks({
@@ -321,6 +335,7 @@ if (import.meta.main) {
     packages,
     replays: guardReplays(),
     uncommitted: lines(git('diff', '--name-only', 'HEAD')),
+    base,
     relatedTests: (pkg) => testsImporting(pkg, existing, packages),
   })
   console.log(`check:changed: ${changed.length} file(s) differ from ${base.slice(0, 8)} (merge base with main).`)

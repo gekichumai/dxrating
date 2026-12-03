@@ -1,4 +1,10 @@
+// Checks that no PR title, PR body or commit message makes Sentry resolve an issue the change does not fix.
+//   node scripts/sentry-fixes/check.ts [<range>]          PR_TITLE, PR_BODY and the commits in <range> (CI)
+//   node scripts/sentry-fixes/check.ts --message-file <f>  a commit message (the prek commit-msg hook)
+//   pnpm pr:check-body <file> [--title <title>]           a PR body before `gh pr create` / `gh pr edit`
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 
 // Sentry's resolve-via-commit parser, ported from getsentry/sentry src/sentry/utils/groupreference.py.
 const fixKeyword = String.raw`\b(?:Fix|Fixes|Fixed|Close|Closes|Closed|Resolve|Resolves|Resolved):?\s+`
@@ -15,7 +21,9 @@ const howToFix =
   'Sentry resolves every issue that follows Fix, Fixes, Closes or Resolves anywhere in a PR title, PR body or commit message, ' +
   'even when the sentence says it does not fix it or the ID is in backticks. ' +
   'Write each issue this change fixes on a line of its own, outside code blocks and comments, that reads exactly `Fixes <SHORT-ID>`, ' +
-  'and mention any other issue without those words (e.g. "Investigates DXRATING-BACKEND-2J").'
+  'and mention any other issue without those words (e.g. "Investigates DXRATING-BACKEND-2J"). ' +
+  'That includes writing about a resolution that did not happen: "would have made Sentry resolve DXRATING-BACKEND-31" ' +
+  'resolves it too; write "would have marked DXRATING-BACKEND-31 done".'
 
 interface StrayFix {
   issue: string
@@ -71,13 +79,43 @@ function commitMessages(range: string) {
     })
 }
 
-if (import.meta.main) {
-  const range = process.argv[2]
-  const texts = [
+/**
+ * The message git will record. Git drops comment lines only from a message it opened in an editor, which carries its
+ * template (a hint or the scissors line); a message from `git commit -m` or `-F` keeps its `#` lines, so they are
+ * checked. What follows the scissors line is the verbose diff, never part of the message.
+ */
+export function commitMessageText(file: string) {
+  const lines = readFileSync(file, 'utf8').split('\n')
+  const scissors = lines.findIndex((line) => /^# -+ >8 -+$/.test(line))
+  const edited = scissors !== -1 || lines.some((line) => /^# Please enter (?:the|a) commit message\b/.test(line))
+  const message = scissors === -1 ? lines : lines.slice(0, scissors)
+  return (edited ? message.filter((line) => !line.startsWith('#')) : message).join('\n')
+}
+
+function textsToCheck() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { 'message-file': { type: 'string' }, 'body-file': { type: 'string' }, title: { type: 'string' } },
+  })
+  if (values['message-file']) {
+    return [{ source: 'commit message', text: commitMessageText(values['message-file']) }]
+  }
+  if (values['body-file']) {
+    return [
+      { source: 'PR title', text: values.title ?? '' },
+      { source: 'PR body', text: readFileSync(values['body-file'], 'utf8') },
+    ]
+  }
+  const range = positionals[0]
+  return [
     { source: 'PR title', text: process.env.PR_TITLE ?? '' },
     { source: 'PR body', text: process.env.PR_BODY ?? '' },
     ...(range ? commitMessages(range) : []),
   ]
+}
+
+if (import.meta.main) {
+  const texts = textsToCheck()
   const problems = texts.flatMap(({ source, text }) =>
     strayFixes(text).map(({ issue, line }) => `${source}: resolves ${issue} through "${line}"`),
   )

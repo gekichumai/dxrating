@@ -1,0 +1,7 @@
+diff --git a/pr-body-730.md b/pr-body-730.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d85054d7f894a3da829ed240329304c304987b3
+--- /dev/null
++++ b/pr-body-730.md
+@@ -0,0 +1 @@
++Replaces #729, whose commit message would have made Sentry resolve DXRATING-BACKEND-31; that issue must stay open while the catalog is stale.

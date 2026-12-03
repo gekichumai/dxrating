@@ -1,0 +1,10 @@
+diff --git a/commit-msg-729.txt b/commit-msg-729.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4896e1ef74cc283971a3f6b03eb6e433e2b73dc
+--- /dev/null
++++ b/commit-msg-729.txt
+@@ -0,0 +1,4 @@
++fix(backend): report the stale catalog as its own Sentry issue
++
++Fixes DXRATING-BACKEND-31's misattribution (the issue itself stays open
++while the catalog is stale).
