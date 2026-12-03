@@ -1,0 +1,13 @@
+diff --git a/formal/import-ordering/ImportOrdering.cfg b/formal/import-ordering/ImportOrdering.cfg
+index a0bf2c63..91c28a45 100644
+--- a/formal/import-ordering/ImportOrdering.cfg
++++ b/formal/import-ordering/ImportOrdering.cfg
+@@ -7,7 +7,7 @@ CONSTANTS
+   Bug_b4850bef = FALSE
+   Bug_d95f7c29 = FALSE
+   Bug_0d12d685_Replace = FALSE
+-  Bug_5dd72a5f = FALSE
++  Bug_5dd72a5f = TRUE
+ INVARIANTS
+   TypeOK
+   DeletionSticky
