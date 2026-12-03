@@ -34,8 +34,10 @@ import {
 import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
+import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzle } from './services/daily-puzzle'
 import { expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
+import type { Song } from '@gekichumai/dxdata'
 import { cloudSaveHandler } from './cloud-save-router'
 import * as authSchema from './db/auth-schema'
 
@@ -1094,6 +1096,48 @@ const appUpdateHandler = {
   ),
 }
 
+let dailyPuzzle: { secret: string; puzzle: DailyPuzzle } | undefined
+
+const dailyPuzzleHandler = {
+  today: os.dailyPuzzle.today.handler(
+    handlerGen(function* () {
+      return dailyPuzzleToday(yield* Clock.currentTimeMillis)
+    }),
+  ),
+  guess: os.dailyPuzzle.guess.handler(
+    handlerGen(function* ({ input }) {
+      const { secret } = (yield* AppConfig).auth
+      if (dailyPuzzle?.secret !== secret) dailyPuzzle = { secret, puzzle: createDailyPuzzle(dailyPuzzleKey(secret)) }
+      const catalogSource = yield* McpCatalogSource
+      const catalog = yield* catalogSource.current.pipe(
+        Effect.mapError(
+          (cause) => new ORPCError('SERVICE_UNAVAILABLE', { message: 'The song catalog is still loading', cause }),
+        ),
+      )
+      const songs = catalog.document.songs as unknown as Song[]
+      const result = dailyPuzzle.puzzle.guess(
+        {
+          catalogRunId: catalog.catalogRunId,
+          songs,
+          getSong: (songId) => catalog.songsById.get(songId)?.song as Song | undefined,
+        },
+        input,
+        yield* Clock.currentTimeMillis,
+      )
+      switch (result.kind) {
+        case 'ok':
+          return result.output
+        case 'not-open':
+          return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'This puzzle has not started yet' }))
+        case 'unknown-song':
+          return yield* Effect.fail(new ORPCError('BAD_REQUEST', { message: 'No song can be guessed with this ID' }))
+        case 'no-answer':
+          return yield* Effect.fail(new ORPCError('SERVICE_UNAVAILABLE', { message: 'This puzzle has no answer' }))
+      }
+    }),
+  ),
+}
+
 const featuresHandler = {
   // Checks X-DXRating-Expected-User when sent: the web caches the answer under that account (gekichumai/meta#103)
   get: os.features.get
@@ -1191,6 +1235,7 @@ const sessionsHandler = {
 export const appRouter = os.router({
   announcements: announcementsHandler,
   appUpdate: appUpdateHandler,
+  dailyPuzzle: dailyPuzzleHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,

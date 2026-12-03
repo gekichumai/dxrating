@@ -20,9 +20,10 @@ import { cleanDatabase, setupTestServer, teardownTestServer } from './setup'
 
 /**
  * Writes that may skip `X-DXRating-Expected-User`, each with the reason. `sessions.revoke` only deletes the caller's
- * own session rows, and the iOS Security screen calls it without the header.
+ * own session rows, and the iOS Security screen calls it without the header. `dailyPuzzle.guess` is a POST only for
+ * its body: it needs no session, reads no account and writes nothing.
  */
-const UNBOUND_WRITES = new Set(['sessions.revoke'])
+const UNBOUND_WRITES = new Set(['sessions.revoke', 'dailyPuzzle.guess'])
 
 /** Bodies for the writes that check the binding in their handler, after the input is parsed */
 const VALID_INPUTS: Record<string, unknown> = { 'features.optInCloudSave': { consentVersion: '2026-11-01' } }

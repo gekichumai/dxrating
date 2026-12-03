@@ -33,9 +33,15 @@ describe('privateContractRoutes', () => {
       'cloudSave.export',
       'sessions.list',
       'sessions.revoke',
+      'dailyPuzzle.today',
+      'dailyPuzzle.guess',
     ])
     for (const [path, procedure] of entries) {
-      const domain = path.startsWith('sessions.') ? 'account' : 'cloud-save'
+      const domain = path.startsWith('sessions.')
+        ? 'account'
+        : path.startsWith('dailyPuzzle.')
+          ? 'daily-puzzle'
+          : 'cloud-save'
       expect(getOpenAPIMeta(procedure as never)?.tags).toEqual(expect.arrayContaining(['internal', domain]))
     }
   })
