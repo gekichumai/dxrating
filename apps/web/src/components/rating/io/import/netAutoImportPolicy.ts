@@ -75,7 +75,7 @@ const HOUR_MS = 60 * 60 * 1000
  * every day from 4:00 to 7:00 JST; the international server has no window to rely on (the backend's
  * `netMaintenanceWindow`).
  */
-export function dailyMaintenanceEnd(region: 'jp' | 'intl', now: number): number | null {
+export function dailyMaintenanceEnd(region: 'jp' | 'intl' | null, now: number): number | null {
   if (region !== 'jp') return null
   const japan = new Date(now + JST_OFFSET_MS)
   const hour = japan.getUTCHours()
@@ -88,8 +88,13 @@ export function dailyMaintenanceEnd(region: 'jp' | 'intl', now: number): number 
  * the credentials themselves sit next to it in the same storage.
  */
 export function credentialsFingerprint(credentials: { region: string; username: string; password: string }): string {
+  return fingerprintText(`${credentials.region}\u0000${credentials.username}\u0000${credentials.password}`)
+}
+
+/** A short, stable FNV-1a fingerprint of a string: tells two values apart without keeping either */
+export function fingerprintText(text: string): string {
   let hash = 0x811c9dc5
-  for (const char of `${credentials.region}\u0000${credentials.username}\u0000${credentials.password}`) {
+  for (const char of text) {
     hash ^= char.codePointAt(0)!
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
@@ -102,12 +107,15 @@ export function decideNetAutoImport({
   lastSuccess,
   credentials,
   now,
+  minimumInterval = NET_SYNC_POLICY.minimumInterval,
 }: {
   state: NetSyncState | null
   lastSuccess: number | null
   /** `credentialsFingerprint` of the saved credentials now */
   credentials: string | null
   now: number
+  /** The gap after a success; maimai NET's 15 minutes by default (the CN probers pass their own) */
+  minimumInterval?: number
 }): NetAutoImportDecision {
   // A record of other credentials says nothing about these: the player typed a new password
   const current = state && state.credentials === credentials ? state : null
@@ -122,7 +130,7 @@ export function decideNetAutoImport({
     // A backoff replaces the usual interval once it has passed
     return now < current.notBefore ? { run: false, reason: 'backoff', until: current.notBefore } : { run: true }
   }
-  if (lastSuccess !== null && now - lastSuccess < NET_SYNC_POLICY.minimumInterval) {
+  if (lastSuccess !== null && now - lastSuccess < minimumInterval) {
     return { run: false, reason: 'cooldown', elapsedMs: now - lastSuccess }
   }
   return { run: true }
@@ -140,7 +148,8 @@ export function recordNetSyncFailure({
   now,
 }: {
   failure: NetSyncFailure
-  region: 'jp' | 'intl'
+  /** The maimai NET region, for its daily maintenance window; `null` for a source without one */
+  region: 'jp' | 'intl' | null
   state: NetSyncState | null
   credentials: string
   now: number
