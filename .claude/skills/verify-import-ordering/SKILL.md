@@ -5,18 +5,18 @@ description: Model-check cloud save imports against user deletes, the tombstone 
 
 # Verify import ordering
 
-`formal/import-ordering/ImportOrdering.tla` is a TLA+ model of one chart of one cloud save. TLC tries every order of two automatic imports (each a server import or a one-chunk client upload), one user delete, one manual set, one replace and the tombstone purge. It checks two properties:
+`formal/import-ordering/ImportOrdering.tla` is a TLA+ model of one chart of one cloud save. TLC tries every order of two automatic imports (each a server import or a one-chunk client upload), one user delete, one manual set, one replace, the tombstone purge and one catalog fix (a dxdata note count corrected). It checks two properties:
 
 - **DeletionSticky.** An automatic import never revives a deletion that took the save lock at or after the moment the import job started. Harm: a score the user deleted comes back.
 - **ShortCircuitSound.** When an import takes the content short-circuit (same payload hash as the last job, save unchanged), the chart is exactly what the full merge would have left: value, DX score, verification, source, deleted or not. Harm: a better or verified score stays hidden, or a purged record never returns.
 
 ## Does my change touch it?
 
-Coverage, last confirmed at commit `0e9bbecd10104870e7d57245447b7d645f024d50`:
+Coverage, last confirmed at commit `ac1361a30ca99ce2e7758f223c0884a31660068d` plus the fix for gekichumai/meta#102, which lands on top of it:
 
 | Code | Model |
 | --- | --- |
-| `apps/backend/src/services/cloud-save/merge.ts`: `shouldShortCircuit`, `hasDeletionSince`, `completeImportJob`, `applyImportRecords` | `ShortCircuits`, `Latest`, `HasDeletionSince`, `Reusable`, `RunMerge`, `CompleteServerJob`, `MergeSeq` |
+| `apps/backend/src/services/cloud-save/merge.ts`: `shouldShortCircuit` (payload hash, `saveRevision`, `recordsSha256`), `hasDeletionSince`, `completeImportJob`, `applyImportRecords` | `ShortCircuits`, `Latest`, `HasDeletionSince`, `Reusable`, `RunMerge`, `CompleteServerJob`, `MergeSeq` |
 | `apps/backend/src/services/cloud-save/client-imports.ts`: `applyClientImportChunk` (one chunk, `chunks.timeBound`, `saveRevision`; the hash covers only the records it accepted) | `BeginClientChunk`, `ApplyClientChunk` |
 | `apps/backend/src/services/cloud-save/replace.ts`: `replaceRecords` (no `saveRevision`, best entry per chart, `ifRevision`) | `BeginReplace`, `LockedReplace` |
 | `apps/backend/src/services/cloud-save/cleanup.ts`: `runCloudSaveCleanup` step 1 (`CloudSave.purgeTombstones`, the `invalidated` CTE) | `PurgeTombstone` |
@@ -24,24 +24,24 @@ Coverage, last confirmed at commit `0e9bbecd10104870e7d57245447b7d645f024d50`:
 | `apps/backend/src/services/cloud-save/mutations.ts`: `applyMutations` (delete, set) | `BeginDelete`, `LockedDelete`, `ManualSet` |
 | `apps/backend/src/services/cloud-save/jobs.ts`: `startImportJob` (one running job per source), `finishImportJob` (`finished_at`, `saveRevision`) | `StartServerJob`, `RunningOf`, job rows |
 | `apps/backend/src/services/cloud-save/records.ts`: `RecordWriter` (`deleted_at = save.now`, one revision per bump) | `LockedDelete`, `MergeBumps` |
-| `apps/backend/src/services/cloud-save/server-imports.ts`: `runServerImport` | `StartServerJob`, `CompleteServerJob` |
+| `apps/backend/src/services/cloud-save/server-imports.ts`: `runServerImport`, `toMergeRecords` (impossible-score rows never reach the merge) | `StartServerJob`, `CompleteServerJob`, `Resolve`, `FixCatalog` |
 | `apps/backend/src/db/schema.ts`: `score_import_jobs.started_at` default `now()` | `startedAt` = the transaction's begin time |
 | `packages/maimai-domain/src/score-merge.ts`: `decideImportMerge`, `decideManualMutation`, `manualVerification`, `VERIFICATION_RANK` | `DecideImportMerge`, `ManualSet`, `Rank` |
 
 List what changed in the covered code since the sync commit:
 
 ```sh
-git diff --no-ext-diff 0e9bbecd10104870e7d57245447b7d645f024d50 -- apps/backend/src/services/cloud-save apps/backend/src/db/schema.ts packages/maimai-domain/src/score-merge.ts
+git diff --no-ext-diff ac1361a30ca99ce2e7758f223c0884a31660068d -- apps/backend/src/services/cloud-save apps/backend/src/db/schema.ts packages/maimai-domain/src/score-merge.ts
 ```
 
-The folder holds files the model does not cover (export, changes, NET import routes, `validation.ts`); skip their hunks. If a hunk changes what a covered function decides, writes or orders, the model needs another look before the sync commit can move.
+The folder holds files the model does not cover (export, changes, NET import routes, `validation.ts` beyond "a wrong note count rejects the server row"); skip their hunks. If a hunk changes what a covered function decides, writes or orders, the model needs another look before the sync commit can move.
 
 ## Run it
 
 ```sh
 formal/tlc.sh formal/import-ordering/ImportOrdering.tla   # this model, about 30 s, needs Java 11+
 formal/check-all.sh                                       # every model, as the Formal models workflow does
-pnpm guard:replays --needs tlc                            # the six past bugs must still fail the model
+pnpm guard:replays --needs tlc                            # the seven past bugs must still fail the model
 ```
 
 Without Java, run TLC from the cached jar in a container (`formal/tlc.sh` downloads and checks it):
@@ -74,9 +74,9 @@ The `lastShortCircuit` ghost holds `kept` (the chart the short-circuit left) and
 
 ## Scope and assumptions
 
-Verified for every order of the steps above within these bounds: one chart, two automatic jobs, one delete, one manual set (to the lowest value), one replace, and any number of purges (at most one tombstone exists). The chart starts absent or as a verified LXNS record.
+Verified for every order of the steps above within these bounds: one chart, two automatic jobs, one delete, one manual set (to the lowest value), one replace, any number of purges (at most one tombstone exists) and one catalog fix. The chart starts absent or as a verified LXNS record, and the catalog starts with the chart's note count wrong, so a server job rejects its row as `impossible-score` until `FixCatalog` runs.
 
-Not modeled: user-started imports (`trigger = 'user'`, never short-circuit, revive by design); multi-chunk client uploads (they never short-circuit); comboFlag and syncFlag (scores differ only in achievement); `providerRecordId`, `best50Bucket` and the Diving-Fish refresh; the catalog: it is fixed, so `skippedUnknownSheet` and the impossible-score rejections (meta#82, `validation.ts` and the normalizers' `impossible-score` warnings) are a fixed filter on the payload before the merge, and a catalog update between two identical server payloads is out; source accounts (one per source); the save's record limit; a replace that leaves the chart out and so deletes it. A DX score is a present/absent flag, so "the provider reports a different DX score" is out. A verified record's job reference refresh is not part of ShortCircuitSound: the short-circuit skipping it is by design.
+Not modeled: user-started imports (`trigger = 'user'`, never short-circuit, revive by design); multi-chunk client uploads (they never short-circuit); comboFlag and syncFlag (scores differ only in achievement); `providerRecordId`, `best50Bucket` and the Diving-Fish refresh; the catalog beyond one note-count fix: the server job stands for a maimai NET row checked against dxdata's note count (its source stays `lxns` for provenance), a catalog that breaks a right note count or learns a chart (`skippedUnknownSheet`) is out, and the rules themselves (`validation.ts`) are one "rejected or not" switch. The job resolves its records with the catalog of its locked step, while the code reads it before the lock; a fix in between only moves `FixCatalog` earlier or later. A client upload without `claimedSource` skips the note-count rules, so the catalog never filters it; source accounts (one per source); the save's record limit; a replace that leaves the chart out and so deletes it. A DX score is a present/absent flag, so "the provider reports a different DX score" is out. A verified record's job reference refresh is not part of ShortCircuitSound: the short-circuit skipping it is by design.
 
 Assumption: `PurgeTombstone` runs only when no job that started before the deletion is still running. The real purge waits for 90 days (`CLOUD_SAVE_RETENTION.tombstoneMs`), and a running job is abandoned after 15 minutes (`IMPORT_JOB_ABANDONED_AFTER_MS`).
 

@@ -297,8 +297,7 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
     expect(first.job.counts).toMatchObject({ inserted: 3 })
     const eventsBefore = await pool.query(`SELECT count(*)::integer AS n FROM score_record_events`)
 
-    const changed = records.map((record) => ({ ...record, achievement: 1005000 }))
-    const second = await importRecords(USER, 'dsav_hash', 'lxns', changed, {
+    const second = await importRecords(USER, 'dsav_hash', 'lxns', records, {
       trigger: 'auto',
       sourceAccountId: 'friend-1',
       sha: 'b'.repeat(64),
@@ -307,6 +306,11 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
     expect(second.job.counts).toMatchObject({ fetched: 3, unchanged: 3, inserted: 0, improved: 0 })
     expect(second.revision).toBe(first.revision)
     expect((await pool.query(`SELECT count(*)::integer AS n FROM score_record_events`)).rows).toEqual(eventsBefore.rows)
+    // a merge would have pointed the verified records at the second job (the same-origin refresh); nothing was written
+    const jobRefs = await pool.query(`SELECT DISTINCT import_job_id FROM score_records WHERE save_id = 'dsav_hash'`)
+    expect(jobRefs.rows).toEqual([{ import_job_id: first.job.id }])
+
+    const changed = records.map((record) => ({ ...record, achievement: 1005000 }))
 
     // another account, or a user-started import, merges as usual
     const otherAccount = await importRecords(USER, 'dsav_hash', 'lxns', changed, {

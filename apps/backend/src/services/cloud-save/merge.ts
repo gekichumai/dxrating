@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import type { Database } from '../../db/index'
 import { CloudSaveNotFound } from './errors'
 import {
+  canonicalSha256,
   EMPTY_COUNTS,
   finishImportJob,
   IMPORT_JOB_COLUMNS,
@@ -92,27 +93,27 @@ export const applyImportRecords = (
  * `counts.saveRevision` from the save's jobs for the same reason. Only automatic and migration jobs
  * take it: a user-started import still merges, so it can revive records deleted since (§5.3 deletion rule 2).
  *
- * A server job resolves the upstream payload through the catalog, so the same payload can resolve to more charts
- * once the catalog learns a new one. It passes `skippedUnknownSheet` (the records it could not resolve this time):
- * the short-circuit also needs the previous job to have skipped exactly as many, otherwise the job merges and the
- * newly known charts land in the save.
+ * A server job resolves the upstream payload through the catalog, so the same payload can give other records once
+ * the catalog changes: it learns a chart, or a fixed note count lets through a score it rejected as impossible
+ * (meta#82, meta#102). It passes `recordsSha256`, the hash of the records it would merge: the short-circuit also needs
+ * the previous job to have stored the same hash (`counts.recordsSha256`), otherwise the job merges and those records
+ * land in the save.
  */
 export const shouldShortCircuit = (
   database: DatabaseService,
   job: ImportJobRow,
   saveRevision: number,
-  options: { skippedUnknownSheet?: number } = {},
+  options: { recordsSha256?: string } = {},
 ) =>
   Effect.gen(function* () {
     if (job.trigger === 'user' || job.raw_payload_sha256 === null) return false
     const { rows } = yield* database.raw<{
       raw_payload_sha256: string | null
       save_revision: string | null
-      skipped_unknown_sheet: number | null
+      records_sha256: string | null
     }>(
       'CloudSave.previousJobHash',
-      `SELECT raw_payload_sha256, counts->>'saveRevision' AS save_revision,
-         (counts->>'skippedUnknownSheet')::integer AS skipped_unknown_sheet
+      `SELECT raw_payload_sha256, counts->>'saveRevision' AS save_revision, counts->>'recordsSha256' AS records_sha256
        FROM score_import_jobs
        WHERE save_id = $1 AND source = $2 AND source_account_id IS NOT DISTINCT FROM $3
          AND status = 'succeeded' AND id <> $4
@@ -125,8 +126,7 @@ export const shouldShortCircuit = (
       previous.raw_payload_sha256 === job.raw_payload_sha256 &&
       previous.save_revision !== null &&
       previous.save_revision === String(saveRevision) &&
-      (options.skippedUnknownSheet === undefined ||
-        (previous.skipped_unknown_sheet ?? 0) === options.skippedUnknownSheet)
+      (options.recordsSha256 === undefined || previous.records_sha256 === options.recordsSha256)
     )
   })
 
@@ -176,11 +176,8 @@ export const completeImportJob = (
       // Whether the merge's decisions hold for a later identical job: not when it kept a deletion only because the
       // deletion is newer than this job (§5.3 rule 2), since a job that starts after it decides by score instead
       let reusable = true
-      if (
-        yield* shouldShortCircuit(database, jobRow, save.revision, {
-          skippedUnknownSheet: input.extraCounts?.skippedUnknownSheet,
-        })
-      ) {
+      const recordsSha256 = canonicalSha256(input.records)
+      if (yield* shouldShortCircuit(database, jobRow, save.revision, { recordsSha256 })) {
         counts = { ...EMPTY_COUNTS, fetched: input.records.length, unchanged: input.records.length }
       } else {
         counts = (yield* applyImportRecords(database, save, toMergeJob(jobRow), input.records)).counts
@@ -201,6 +198,7 @@ export const completeImportJob = (
         counts,
         // Without it, the next identical job runs the merge (see shouldShortCircuit)
         saveRevision: reusable ? save.revision : null,
+        recordsSha256,
         rejections: input.rejections,
       })
       return { job: toImportJobDTO(finished!), revision: save.revision }

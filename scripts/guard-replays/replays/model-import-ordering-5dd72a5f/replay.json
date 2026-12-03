@@ -1,0 +1,11 @@
+{
+  "mistake": "An automatic server import matched the last job on the raw payload hash and skippedUnknownSheet only, so after a catalog fix let through a score it had rejected as impossible, the same payload short-circuited and the score never landed.",
+  "history": [
+    "#691 5dd72a5f (impossible-score rejections depend on the catalog; the short-circuit key did not cover them)",
+    "gekichumai/meta#102"
+  ],
+  "guard": "formal/import-ordering ShortCircuitSound (Bug_5dd72a5f = shouldShortCircuit ignores the records the catalog let through)",
+  "check": "formal/tlc.sh formal/import-ordering/ImportOrdering.tla",
+  "expect": "Invariant ShortCircuitSound is violated",
+  "needs": ["tlc"]
+}
