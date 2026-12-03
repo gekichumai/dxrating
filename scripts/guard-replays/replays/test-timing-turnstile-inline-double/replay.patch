@@ -1,0 +1,22 @@
+diff --git a/apps/web/src/components/auth/__tests__/LoginForm.test.tsx b/apps/web/src/components/auth/__tests__/LoginForm.test.tsx
+index 6441f0f5ec1e4c5598a1272e1819a3310db47a50..85ddbe4c1ae94f8c9b07cc2bc8a7781d8a7e8738 100644
+--- a/apps/web/src/components/auth/__tests__/LoginForm.test.tsx
++++ b/apps/web/src/components/auth/__tests__/LoginForm.test.tsx
+@@ -55,6 +55,17 @@ vi.mock('web-haptics/react', () => ({
+   }),
+ }))
+ 
++// The widget passes its check once its effect has run
++vi.mock('@marsidev/react-turnstile', async () => {
++  const { useEffect } = await import('react')
++  return {
++    Turnstile: function Turnstile({ onSuccess }: { onSuccess: (token: string) => void }) {
++      useEffect(() => onSuccess('test-token'), [onSuccess])
++      return <div data-testid="turnstile" />
++    },
++  }
++})
++
+ describe('LoginForm', () => {
+   beforeEach(() => {
+     vi.clearAllMocks()

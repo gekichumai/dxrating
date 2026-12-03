@@ -1,0 +1,10 @@
+{
+  "mistake": "A test declares its own Turnstile double that passes its check in an effect, so on a busy machine the test clicks before the check has passed and the form only says to wait for it.",
+  "history": [
+    "#693 1599d1dc (LoginForm.test.tsx clicked \"Forgot password?\" before the inline Turnstile mock had passed; main run 45291524962, 3 of 10 runs failed under load)",
+    "7424a9a5 (meta#80: the inline mock the forgot-password tests relied on)"
+  ],
+  "guard": "oxlint rule test-boundaries/shared-test-double, with the one shared double in apps/web/src/test-utils/turnstile.tsx",
+  "check": "pnpm exec oxlint apps/web/src/components/auth/__tests__/LoginForm.test.tsx",
+  "expect": "test-boundaries(shared-test-double)"
+}

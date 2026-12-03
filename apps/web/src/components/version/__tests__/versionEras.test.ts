@@ -12,8 +12,8 @@ describe('pairVersions', () => {
       base: VersionEnum.Maimaiでらっくす,
       plus: VersionEnum.MaimaiでらっくすPLUS,
     })
-    for (const pair of pairs) {
-      if (pair.plus) expect(pair.plus).toBe(`${pair.base} PLUS`)
+    for (const pair of pairs.filter((pair) => pair.plus)) {
+      expect(pair.plus).toBe(`${pair.base} PLUS`)
     }
   })
 

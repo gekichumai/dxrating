@@ -138,7 +138,8 @@ describe('cloud save manual mutations (shared vectors, applied to the database)'
       const startRevision = existing ? existing.revision : 0
       const bumped = expected.status === 'applied' && expected.bumpRevision
       expect(result.results[0], context).toMatchObject({ mutationId, status: expected.status })
-      if (expected.status === 'rejected') expect(result.results[0]!.reason, context).toBe(expected.reason)
+      // Only a rejection carries a reason
+      expect(result.results[0]!.reason, context).toBe(expected.status === 'rejected' ? expected.reason : null)
       expect(result.revision, context).toBe(startRevision + (bumped ? 1 : 0))
 
       const { rows } = await pool.query('SELECT * FROM score_records WHERE save_id = $1', [saveId])
@@ -204,11 +205,10 @@ describe('cloud save manual mutations (shared vectors, applied to the database)'
       })
       expect(Number(row.revision), context).toBe(bumped ? startRevision + 1 : startRevision)
       expect(row.client_mutation_id, context).toBe(applied ? mutationId : null)
-      if (existing) {
-        expect(instant(row.value_changed_at) !== instant(VALUE_CHANGED_AT), context).toBe(
-          applied && expected.valueChanged,
-        )
-      }
+      // A record the mutation creates gets its value as it is written
+      expect(instant(row.value_changed_at) !== instant(VALUE_CHANGED_AT), context).toBe(
+        existing ? applied && expected.valueChanged : true,
+      )
     }
   })
 })

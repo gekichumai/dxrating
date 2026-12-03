@@ -234,7 +234,8 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
       })
       expect(Number(row.revision), context).toBe(expected.bumpRevision ? startRevision + 1 : startRevision)
       const valueMoved = instant(row.value_changed_at) !== instant('2026-01-01T00:00:00.000Z')
-      if (existing) expect(valueMoved, context).toBe(expected.valueChanged)
+      // A record the import creates gets its value as it is written
+      expect(valueMoved, context).toBe(existing ? expected.valueChanged : true)
     }
   })
 
@@ -252,25 +253,23 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
 
     const seen: string[] = []
     const revisions: number[] = []
+    // Only the last page carries the checksum of the whole save
+    const checksums: unknown[] = []
     let since = 0
-    let pages = 0
     for (;;) {
       const page = await runDatabase((database) => pullChanges(database, USER, 'dsav_cursor', since, 1000))
-      pages += 1
       expect(page.resetRequired).toBe(false)
       seen.push(...page.records.map((record) => record.sheetId))
       revisions.push(...page.records.map((record) => record.revision))
+      checksums.push(page.checksum)
       since = page.nextSince
-      if (!page.hasMore) {
-        expect(page.checksum).toEqual({
-          count: 2500,
-          sumAchievement: records.reduce((sum, record) => sum + record.achievement, 0),
-        })
-        break
-      }
-      expect(page.checksum).toBeNull()
+      if (!page.hasMore) break
     }
-    expect(pages).toBe(3)
+    expect(checksums).toEqual([
+      null,
+      null,
+      { count: 2500, sumAchievement: records.reduce((sum, record) => sum + record.achievement, 0) },
+    ])
     expect(seen).toHaveLength(2500)
     expect(new Set(seen).size).toBe(2500)
     expect(revisions).toEqual(Array.from({ length: 2500 }, (_, i) => i + 1))
@@ -508,10 +507,9 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
     const firstJob = Result.isSuccess(first) ? first.success.job : null
     const conflict = await start('key-00000002')
     expect(Result.isFailure(conflict)).toBe(true)
-    if (Result.isFailure(conflict)) {
-      expect(conflict.failure).toBeInstanceOf(ImportInProgress)
-      expect(conflict.failure instanceof ImportInProgress ? conflict.failure.jobId : null).toBe(firstJob!.id)
-    }
+    const failure = Result.isFailure(conflict) ? conflict.failure : null
+    expect(failure).toBeInstanceOf(ImportInProgress)
+    expect(failure instanceof ImportInProgress ? failure.jobId : null).toBe(firstJob!.id)
     const replay = await start('key-00000001')
     expect(Result.isSuccess(replay) && replay.success.replayed).toBe(true)
     expect(Result.isSuccess(replay) && replay.success.job.id).toBe(firstJob!.id)

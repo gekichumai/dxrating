@@ -988,7 +988,9 @@
         "apps/web/src/test-utils/**"
       ],
       "rules": {
-        "test-boundaries/no-own-module-mock": "error"
+        "test-boundaries/no-own-module-mock": "error",
+        "test-boundaries/shared-test-double": "error",
+        "test-boundaries/no-conditional-expect": "error"
       }
     },
     {

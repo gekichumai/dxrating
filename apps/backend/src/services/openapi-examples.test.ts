@@ -98,13 +98,13 @@ describe('public OpenAPI examples', () => {
           exampleValues.push(...values)
         }
 
-        if (operation.requestBody && !isReference(operation.requestBody)) {
-          for (const [mediaType, media] of Object.entries<OpenAPI.MediaTypeObject>(operation.requestBody.content)) {
-            if (!/^application\/json(?:;|$)/i.test(mediaType)) continue
-            const values = getExampleValues(media.examples)
-            expect(values.length, `${operation.operationId} request`).toBeGreaterThan(0)
-            exampleValues.push(...values)
-          }
+        const requestBody =
+          operation.requestBody && !isReference(operation.requestBody) ? operation.requestBody.content : {}
+        for (const [mediaType, media] of Object.entries<OpenAPI.MediaTypeObject>(requestBody)) {
+          if (!/^application\/json(?:;|$)/i.test(mediaType)) continue
+          const values = getExampleValues(media.examples)
+          expect(values.length, `${operation.operationId} request`).toBeGreaterThan(0)
+          exampleValues.push(...values)
         }
 
         for (const status of Object.keys(operation.responses ?? {})) {

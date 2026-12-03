@@ -53,10 +53,8 @@ describe('catalog during SSR and hydration', () => {
     expect(renderToString(app).replaceAll('<!-- -->', '')).toContain('slice:1:君の知らない物語:no catalog')
   })
 
-  it.each([
-    ['loads after hydration', false],
-    ['was cached before hydration', true],
-  ])('hydrates from the slice and then switches to the complete catalog that %s', async (_case, loadedEarly) => {
+  /** Hydrates the server-rendered slice; the complete catalog is at hand before hydration when `loadedEarly` */
+  const hydrate = async (loadedEarly: boolean) => {
     setLoadedCatalogDocumentForTests(null)
     const container = document.createElement('div')
     container.innerHTML = renderToString(app)
@@ -67,12 +65,23 @@ describe('catalog during SSR and hydration', () => {
     await act(async () => {
       hydrateRoot(container, app, { onRecoverableError })
     })
-    if (!loadedEarly) {
-      expect(container.textContent).toContain('slice:1:君の知らない物語:no catalog')
-      await act(async () => {
-        setLoadedCatalogDocumentForTests(catalogSnapshot)
-      })
-    }
+    return { container, onRecoverableError }
+  }
+
+  it('hydrates from the slice and then switches to the complete catalog that loads after hydration', async () => {
+    const { container, onRecoverableError } = await hydrate(false)
+    expect(container.textContent).toContain('slice:1:君の知らない物語:no catalog')
+    await act(async () => {
+      setLoadedCatalogDocumentForTests(catalogSnapshot)
+    })
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(`complete:${catalogSnapshot.songs.length}:`)
+    expect(container.textContent).toContain(':catalog')
+  })
+
+  it('hydrates from the slice and then switches to the complete catalog that was cached before hydration', async () => {
+    const { container, onRecoverableError } = await hydrate(true)
 
     expect(onRecoverableError).not.toHaveBeenCalled()
     expect(container.textContent).toContain(`complete:${catalogSnapshot.songs.length}:`)
