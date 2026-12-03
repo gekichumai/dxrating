@@ -274,7 +274,7 @@
         "apps/web/src/catalog/clientCatalog.ts",
         "apps/web/src/catalog/communityOverlay.ts",
         "apps/web/src/components/rating/io/export/RenderToOneShotImageButton.tsx",
-        "apps/web/src/components/rating/io/import/ImportFromDivingFishButtonListItem.tsx"
+        "apps/web/src/components/rating/io/import/divingFishImport.ts"
       ],
       "rules": {
         "no-restricted-globals": [

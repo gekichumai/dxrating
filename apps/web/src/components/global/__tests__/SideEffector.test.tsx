@@ -11,16 +11,20 @@ import { netAutoImportFailures, netCredentials } from '@/components/rating/io/im
 import { type ActiveSave, ActiveSaveContext } from '@/models/scores/ActiveSaveContext'
 import { autoNetImportKey } from '@/models/scores/cloudImports'
 import type { ScoreRepository } from '@/models/scores/ScoreRepository'
-import { SideEffectorAutoImportRating } from '../SideEffector'
+import { SideEffectorAutoImportRating, SideEffectorRefreshProbers } from '../SideEffector'
 
 const mocks = vi.hoisted(() => ({
   importFromNETRecords: vi.fn(async () => {}),
+  refreshProbersOnOpen: vi.fn(async () => {}),
   catalog: null as unknown,
   repository: null as unknown,
 }))
 
 vi.mock('../../rating/io/import/importFromNETRecords', () => ({
   importFromNETRecords: mocks.importFromNETRecords,
+}))
+vi.mock('../../rating/io/import/proberRefreshOnOpen', () => ({
+  refreshProbersOnOpen: mocks.refreshProbersOnOpen,
 }))
 vi.mock('@/catalog/CatalogContext', () => ({ useCompleteSongCatalog: () => mocks.catalog }))
 vi.mock('../../../models/scores/useScoreRepository', () => ({ useScoreRepository: () => mocks.repository }))
@@ -248,5 +252,38 @@ describe('SideEffectorAutoImportRating', () => {
 
       expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
     })
+  })
+})
+describe('SideEffectorRefreshProbers', () => {
+  const renderProbers = (save: ActiveSave) =>
+    render(
+      <ActiveSaveContext.Provider value={save}>
+        <SideEffectorRefreshProbers />
+      </ActiveSaveContext.Provider>,
+    )
+
+  it('refreshes the CN probers once per catalog, into the decided save, for the signed-in user', async () => {
+    mocks.refreshProbersOnOpen.mockClear()
+    const { rerender } = renderProbers(activeSave({ decided: false }))
+    expect(mocks.refreshProbersOnOpen).not.toHaveBeenCalled()
+
+    mocks.repository = cloudRepository
+    rerender(
+      <ActiveSaveContext.Provider value={activeSave({ kind: 'cloud', saveId: 'save-1', userId: 'user-1' })}>
+        <SideEffectorRefreshProbers />
+      </ActiveSaveContext.Provider>,
+    )
+    await settled()
+    expect(mocks.refreshProbersOnOpen).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ catalog, repository: cloudRepository, saveId: 'save-1', userId: 'user-1' }),
+    )
+
+    rerender(
+      <ActiveSaveContext.Provider value={activeSave({ kind: 'cloud', saveId: 'save-1', userId: 'user-1' })}>
+        <SideEffectorRefreshProbers />
+      </ActiveSaveContext.Provider>,
+    )
+    await settled()
+    expect(mocks.refreshProbersOnOpen).toHaveBeenCalledOnce()
   })
 })

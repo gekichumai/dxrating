@@ -28,6 +28,7 @@ import {
   netImportLastSuccess,
 } from '../rating/io/import/netImportStorage'
 import { isMaimaiNetInMaintenance } from '../rating/io/import/useMaimaiNetStatus'
+import { refreshProbersOnOpen } from '../rating/io/import/proberRefreshOnOpen'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { CatalogUnverifiedHint } from './CatalogUnverifiedHint'
@@ -150,6 +151,35 @@ export const SideEffectorAutoImportRating: FC = () => {
   return null
 }
 
+/**
+ * The refresh on page open of the CN probers the visitor has imported from (Diving-Fish, LXNS; meta#99): at most every
+ * 6 hours per source, paced and paused like the maimai NET import. Once per catalog, into the save chosen
+ * @internal Exported for tests
+ */
+export const SideEffectorRefreshProbers: FC = () => {
+  const repository = useScoreRepository()
+  const activeSave = useActiveSave()
+  const locale = useLocale()
+  const localeRef = useRef(locale)
+  localeRef.current = locale
+  const catalog = useCompleteSongCatalog()
+  const startedForRef = useRef<typeof catalog>(null)
+
+  useEffect(() => {
+    if (!catalog || !activeSave.decided || startedForRef.current === catalog) return
+    startedForRef.current = catalog
+    refreshProbersOnOpen({
+      catalog,
+      repository,
+      saveId: activeSave.saveId,
+      userId: activeSave.userId ?? null,
+      locale: localeRef.current,
+    }).catch(reportRejection)
+  }, [catalog, activeSave.decided, activeSave.saveId, activeSave.userId, repository])
+
+  return null
+}
+
 const SideEffectorAnalyticsContext: FC<{
   userId?: string
   version: DXVersion
@@ -215,6 +245,7 @@ export const SideEffector: FC = memo(() => {
       <SideEffectorThemeMeta />
       <SideEffectorLocaleMeta />
       <SideEffectorAutoImportRating />
+      <SideEffectorRefreshProbers />
       <SideEffectorAnalytics />
       <CatalogUnverifiedHint />
     </>
