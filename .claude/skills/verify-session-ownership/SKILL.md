@@ -1,6 +1,6 @@
 ---
 name: verify-session-ownership
-description: Model-check which account the web's active cloud save, cached features and stored save selection belong to when another tab signs a different account in (TLA+ model formal/session-ownership). Use when a change touches useActiveSaveDecision or defaultActiveSaveDependencies in apps/web/src/models/scores/ActiveSaveContext.tsx, getUserFeatures in userFeatures.ts, CloudScoreRepository's onStopped or dispose paths, privateApiClient / privateApiClientFor, or requireExpectedUser on the backend.
+description: Model-check which account the web's active cloud save, cached features and stored save selection belong to when another tab signs a different account in (TLA+ model formal/session-ownership). Use when a change touches useActiveSaveDecision or defaultActiveSaveDependencies in apps/web/src/models/scores/ActiveSaveContext.tsx, getUserFeatures in userFeatures.ts, CloudScoreRepository's onStopped or dispose paths, privateApiClient / privateApiClientFor, or requireExpectedUser or the GET /me/features handler on the backend.
 ---
 
 # Verify session ownership
@@ -13,13 +13,13 @@ The model is `formal/session-ownership/SessionOwnership.tla`; `SessionOwnership.
 
 ## Does my change touch the verified code?
 
-Synced at commit `0e9bbecd10104870e7d57245447b7d645f024d50` on `main`. List what changed since:
+Synced at commit `ac1361a30ca99ce2e7758f223c0884a31660068d` on `main`, plus the gekichumai/meta#103 fix that lands on top of it (`features.get` bound to its account). List what changed since:
 
 ```sh
-git diff --no-ext-diff --stat 0e9bbecd10104870e7d57245447b7d645f024d50..HEAD -- \
+git diff --no-ext-diff --stat ac1361a30ca99ce2e7758f223c0884a31660068d..HEAD -- \
   apps/web/src/models/scores/ActiveSaveContext.tsx apps/web/src/models/scores/userFeatures.ts \
   apps/web/src/models/scores/CloudScoreRepository.ts apps/web/src/lib/privateApi.ts \
-  apps/backend/src/orpc-middleware.ts apps/backend/src/cloud-save-router.ts
+  apps/backend/src/orpc-middleware.ts apps/backend/src/cloud-save-router.ts apps/backend/src/router.ts
 ```
 
 New code elsewhere can reach the same state. Compare the files this lists at the sync commit and at `HEAD`:
@@ -37,12 +37,13 @@ git grep -lE 'writeActiveSaveId|readActiveSaveId|active-save-id|dxr-features|cle
 | `ActiveSaveContext.tsx` | `onStopped` inside the decision | `OnStopped`, `RepoStops`, `FlushStops` |
 | `ActiveSaveContext.tsx` | `exposedRepository` (render) | `Exposed` |
 | `ActiveSaveContext.tsx` | `setActiveSaveId`, `readActiveSaveId`, `writeActiveSaveId` | `SelectSave`, `sel`, `ClearSel` |
-| `ActiveSaveContext.tsx` | `defaultActiveSaveDependencies.fetchFeatures`, `ensureSessionUser` | `FeatCheck1`, `FeatGet`, `FeatCheck2`, `FeatFail` |
+| `ActiveSaveContext.tsx` | `defaultActiveSaveDependencies.fetchFeatures`: `ensureSessionUser`, `privateApiClientFor(userId).features.get()`, `ensureSessionUser` | `FeatCheck1`, `FeatGet`, `FeatCheck2`, `FeatFail` |
 | `ActiveSaveContext.tsx` | `defaultActiveSaveDependencies.listSaves(userId)` and the check on its answer | `DecList` |
 | `userFeatures.ts` | `getUserFeatures` (memoryCache, sessionStorage), `clearUserFeaturesCache` | `req`, `featCache`, `OnStopped` |
 | `CloudScoreRepository.ts` | `classifySyncError`, `handleFailure`, `dispose` (flush before `disposed`) | `RepoAnswer`, `RepoStops`, `FlushStops`, `FlushEnds` |
-| `privateApi.ts` | `privateApiClientFor(userId)` (sends `X-DXRating-Expected-User`) | `RepoAnswer` (`mismatch`) |
+| `privateApi.ts` | `privateApiClientFor(userId)` (sends `X-DXRating-Expected-User`) | `RepoAnswer` (`mismatch`), `FeatGet` |
 | `orpc-middleware.ts`, `cloud-save-router.ts` | `requireSession`, `requireFeature`, `requireExpectedUser`: 401, then 404, then 409 | `RepoAnswer` order |
+| `router.ts` | `featuresHandler.get`: `requireSession`, then `requireExpectedUser` (409 when the header names another account; no header still reads) | `FeatGet` |
 | Better Auth cookie, `authClient.useSession()` | the session other tabs change; when this tab learns of it | `SwitchSession`, `SessionRefresh` |
 
 If the diff touches a function in this table, read the matching action and check it still says what the code does before you trust a pass.
@@ -73,7 +74,7 @@ TLC prints `Error: Invariant <Name> is violated.`, then `The behavior up to this
 | --- | --- | --- |
 | `ExposedOwner` | the repository a render exposes belongs to `seen` | `Bug_945ce071` |
 | `RepositoryDroppedOnSwitch` | once the effect ran for `seen`, no other account's repository is active | `Bug_0d2a2e32` |
-| `FeaturesHonest` | `featCache[u]` is `u`'s or empty | `Bug_61f5edfe` |
+| `FeaturesHonest` | `featCache[u]` is `u`'s or empty | `Bug_61f5edfe`, `Bug_FeaturesUnbound` |
 | `SelectionClearedOnlyWhenGone` | the code never clears a selection whose save still exists | `Bug_cc07485f`, `Bug_ListSavesUnbound`, `Bug_ListClearsAnySave` |
 
 ## Real bug or modeling error?
@@ -82,16 +83,12 @@ TLC prints `Error: Invariant <Name> is violated.`, then `The behavior up to this
 - **Modeling error**: a step in the trace splits code that runs in one synchronous block, lets an action fire that the code cannot reach (a server answer in the wrong order, a request for a save the account does not own), or TLC stops with a parse, type or `TypeOK` error. Fix the action so it matches the code it names, then rerun.
 - A pass covers only the bounds and assumptions below.
 
-## Open finding (today's code)
-
-`Finding_FeaturesSwitchBack` (`FeaturesHonest`), set TRUE, lets the session change twice while one features request is in flight. `ensureSessionUser(A)` passes; another tab signs B in; `features.get()` leaves with B's cookie; another tab signs A in again; the second `ensureSessionUser(A)` passes; B's features are stored under `dxr-features:A` for the browser session. `SessionOwnership.cfg` sets it FALSE, so a pass assumes the session changes at most once while one features request is in flight. A fix: send `features.get` through `privateApiClientFor(userId)` and check the header on `GET /me/features` on the server. Then delete the constant, keep the fixed branch, and turn the old branch into a `Bug_` constant with a guard replay.
-
 ## Bounds and what is left out
 
 - Accounts `a` and `b`; saves `a1`, `a2` (a's) and `b1` (b's); at most 3 session changes, 2 selections and 2 deletions; one tab runs the decision, other tabs only change the cookie.
 - Every account has cloud save on: features turned off mid-session (a 404 that clears the selection on purpose) and `refreshFeatures` are not modeled.
 - Not modeled: `useSession`'s loading state, the decision timeout and its toasts, the sync protocol inside `CloudScoreRepository` (outbox, acks, pages), and server writes. Two repositories for the same account and save compare equal.
-- The server half of the property, that every private write refuses another account, is a real-server test, not this model: `apps/backend/src/test/private-route-binding.test.ts` sends each non-GET route of `privateContractRoutes` and the NET import without the header (400) and for another account (409 `ACCOUNT_MISMATCH`).
+- The server half of the property, that every private write refuses another account, is a real-server test, not this model: `apps/backend/src/test/private-route-binding.test.ts` sends each non-GET route of `privateContractRoutes` and the NET import without the header (400) and for another account (409 `ACCOUNT_MISMATCH`), and `GET /me/features` for another account (409) and without the header (200, for iOS builds that send none).
 
 ## Update the model
 

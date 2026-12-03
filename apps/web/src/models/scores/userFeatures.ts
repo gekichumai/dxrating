@@ -19,10 +19,10 @@ export const FEATURES_OFF: UserFeatures = Object.freeze({
 const SESSION_KEY_PREFIX = 'dxr-features:'
 const memoryCache = new Map<string, Promise<UserFeatures>>()
 
-/** Fetches the features; resolves `null` for a 404, rejects on other failures */
 /**
- * Reads the features of `userId`, the account the caller asks for. The request carries whatever session the browser
- * has when it leaves: an implementation rejects instead of answering for another account
+ * Reads the features of `userId`: resolves `null` for a 404, rejects on other failures. The answer is cached under
+ * `userId`, so an implementation names that account in the request (`privateApiClientFor`) and rejects instead of
+ * answering for another one
  */
 export type FetchUserFeatures = (userId: string) => Promise<UserFeatures | null>
 

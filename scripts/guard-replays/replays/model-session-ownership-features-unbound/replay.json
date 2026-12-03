@@ -1,0 +1,8 @@
+{
+  "mistake": "fetchFeatures sends GET /me/features on the unbound privateApiClient, so a session that goes A -> B -> A while it is in flight caches B's features under dxr-features:A.",
+  "history": ["gekichumai/meta#103 (found by this model as Finding_FeaturesSwitchBack, fixed in this PR)"],
+  "guard": "formal/session-ownership model, invariant FeaturesHonest",
+  "check": "formal/tlc.sh formal/session-ownership/SessionOwnership.tla",
+  "expect": "Invariant FeaturesHonest is violated",
+  "needs": ["tlc"]
+}

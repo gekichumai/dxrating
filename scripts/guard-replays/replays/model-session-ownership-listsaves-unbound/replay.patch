@@ -9,5 +9,5 @@ index bb3b59ba..b89bf565 100644
 -  Bug_ListSavesUnbound = FALSE
 +  Bug_ListSavesUnbound = TRUE
    Bug_ListClearsAnySave = FALSE
-   Finding_FeaturesSwitchBack = FALSE
+   Bug_FeaturesUnbound = FALSE
  INVARIANTS

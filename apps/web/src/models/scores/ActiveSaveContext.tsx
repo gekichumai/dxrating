@@ -102,8 +102,6 @@ const isNotFound = (error: unknown) =>
   error !== null &&
   (('status' in error && error.status === 404) || ('code' in error && error.code === 'NOT_FOUND'))
 
-const loadPrivateApi = () => import('../../lib/privateApi').then((module) => module.privateApiClient)
-
 /** Rejects unless the browser's session (asked of the server) is still `userId` */
 async function ensureSessionUser(userId: string) {
   const { data } = await authClient.getSession({ query: { disableCookieCache: true } })
@@ -117,13 +115,13 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
     return isPending ? undefined : null
   },
   async fetchFeatures(userId) {
-    const client = await loadPrivateApi()
-    // Asked of the server (not a cached session), right before and after the request: another tab may have signed
-    // another account in while the client loaded, and that account's features must never be cached as this one's
+    const { privateApiClientFor } = await import('../../lib/privateApi')
+    // The request names userId, so the server answers 409 instead of another account's features (gekichumai/meta#103).
+    // The session checks around it cover a backend that predates that check
     await ensureSessionUser(userId)
     let features: UserFeatures | null
     try {
-      features = (await client.features.get()) as UserFeatures
+      features = (await privateApiClientFor(userId).features.get()) as UserFeatures
     } catch (error) {
       if (!isNotFound(error)) throw error
       features = null
