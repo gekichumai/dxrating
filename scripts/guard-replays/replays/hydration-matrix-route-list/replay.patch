@@ -1,0 +1,12 @@
+diff --git a/apps/web/e2e/hydration-pages.ts b/apps/web/e2e/hydration-pages.ts
+index 029600822d35c162755b1e34267d9ecc6eafa987..7fe7a0dec1508c9e1ae21f302f78190dc759b93b 100644
+--- a/apps/web/e2e/hydration-pages.ts
++++ b/apps/web/e2e/hydration-pages.ts
+@@ -31,7 +31,6 @@ export const PAGES: Record<string, string> = {
+   'tools/rating.tsx': '/tools/rating',
+   'tools/tolerance.tsx': '/tools/tolerance',
+   'random.tsx': '/random',
+-  'daily.tsx': '/daily',
+   'me/progress.tsx': '/me/progress',
+   'me/records.tsx': '/me/records',
+   'me/recommend.tsx': '/me/recommend',

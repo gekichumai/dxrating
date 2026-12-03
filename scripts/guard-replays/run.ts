@@ -36,7 +36,7 @@ function sh(command: string, args: string[], extraEnv: Record<string, string> = 
     shell: false,
     env: { ...env, ...extraEnv },
   })
-  return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` }
+  return { status: result.status, stdout: result.stdout ?? '', output: `${result.stdout ?? ''}${result.stderr ?? ''}` }
 }
 
 function loadReplay(id: string): Replay {
@@ -198,7 +198,8 @@ for (const id of ids) {
     continue
   }
   const paths = touchedPaths(patchPath)
-  const dirty = paths.filter((path) => sh('git', ['status', '--porcelain', '--', path]).output.trim())
+  // stdout only: git warns on stderr about a path in a directory the patch creates
+  const dirty = paths.filter((path) => sh('git', ['status', '--porcelain', '--', path]).stdout.trim())
   if (dirty.length > 0) {
     failures.push(`${id}: refusing to patch files with local changes: ${dirty.join(', ')}`)
     continue

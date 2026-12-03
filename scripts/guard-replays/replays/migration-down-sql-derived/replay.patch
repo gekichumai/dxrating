@@ -1,0 +1,7 @@
+diff --git a/apps/backend/drizzle/20261204000000_daily_puzzles/migration.sql b/apps/backend/drizzle/20261204000000_daily_puzzles/migration.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..e7c41e9d039d38a4a165efa9db73b2c7907b887c
+--- /dev/null
++++ b/apps/backend/drizzle/20261204000000_daily_puzzles/migration.sql
+@@ -0,0 +1 @@
++CREATE TABLE "daily_puzzles" ("id" text PRIMARY KEY);
