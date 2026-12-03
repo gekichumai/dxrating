@@ -24,6 +24,10 @@ Run `pnpm --filter @gekichumai/oneshot-renderer build` before importing the comp
 
 Source imports are extensionless. esbuild bundles local modules into the ESM entry point in `dist`, while TypeScript emits declarations for the workspace's bundler-resolution consumers. Dependencies remain external, including native renderer libraries. Development watches both the JavaScript bundle and declarations. `pnpm test` rebuilds and checks the public package in Node as well as running the unit tests; Node's type transform is still needed for the external `dxdata` package.
 
+## Share link
+
+The header ends with the printed `dxrating.net/rating` and a QR tile (`src/shareLink.ts`). The QR encodes `https://dxrating.net/rating?utm_source=b50&utm_medium=share_image`, so PostHog attributes scans to the image; the web app's other share images use the same `utm_medium` with their own `utm_source`. The code is drawn as an SVG at 2 px per module with a 4-module quiet zone and medium error correction, and `test/shareLink.test.ts` decodes it at the default 1500 px width and after a downscaled JPEG repost.
+
 ## Compatibility decision
 
 | Component | Previous | Stage 1 | Evidence |

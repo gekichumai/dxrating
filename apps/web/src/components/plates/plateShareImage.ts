@@ -66,7 +66,7 @@ const TARGET_RATE: Record<PlateKind, number> = { hasha: 80, sho: 100, kiwami: 10
  * reader's site region, which can change the plate's charts and levels. The printed URL stays the bare path.
  */
 export const plateShareLink = (plateId: string, region: PlateRegion): ShareLink =>
-  shareLink(platePath(plateId), { region })
+  shareLink('plate', platePath(plateId), { region })
 
 /** Two decimals, rounded down like the game so 99.995% never reads 100.00% */
 export const formatAchievement = (rate: number) => `${(Math.floor(rate * 100) / 100).toFixed(2)}%`

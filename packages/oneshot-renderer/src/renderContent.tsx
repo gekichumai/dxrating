@@ -4,6 +4,7 @@ import type { FC, PropsWithChildren } from 'react'
 import type { LoadAsset, RenderEntry, RenderInput } from './types'
 import { imageData } from './imageData'
 import { MAGICAL_BACKGROUND_SVG } from './magicalBackground.generated'
+import { SHARE_URL_DISPLAY, shareQrSvg } from './shareLink'
 
 declare module 'react' {
   // oxlint-disable-next-line @typescript-eslint/no-unused-vars
@@ -13,6 +14,9 @@ declare module 'react' {
 }
 
 const magicalBackground = `data:image/svg+xml;base64,${Buffer.from(MAGICAL_BACKGROUND_SVG).toString('base64')}`
+
+const shareQr = shareQrSvg()
+const shareQrImage = `data:image/svg+xml;base64,${Buffer.from(shareQr.svg).toString('base64')}`
 
 interface VersionTheme {
   background: string
@@ -407,6 +411,16 @@ export const renderContent = async (
 
             <FactItem value={b15Sum.toFixed(0)} label="B15" tw="mr-4" />
             <FactItem value={b35Sum.toFixed(0)} label="B35" />
+
+            <div tw="flex flex-col items-end justify-center ml-auto">
+              <div tw="leading-none font-bold text-[22px] mb-[6px]">{SHARE_URL_DISPLAY}</div>
+              <div tw="leading-none text-sm opacity-70">Scan to make your own B50</div>
+            </div>
+          </div>
+
+          {/* The quiet zone is part of the QR image; the tile only adds the white margin to the header's height */}
+          <div tw="flex items-center justify-center rounded-lg bg-white h-full w-[94px] ml-[8px]">
+            <img src={shareQrImage} alt="" width={shareQr.size} height={shareQr.size} />
           </div>
         </div>
 
