@@ -284,6 +284,7 @@
       "files": [
         "apps/web/src/lib/orpc.ts",
         "apps/web/src/lib/privateApi.ts",
+        "apps/web/src/lib/dailyPuzzleApi.ts",
         "apps/web/src/catalog/clientCatalog.ts",
         "apps/web/src/catalog/communityOverlay.ts",
         "apps/web/src/components/rating/io/export/RenderToOneShotImageButton.tsx",

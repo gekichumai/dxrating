@@ -1,0 +1,12 @@
+diff --git a/apps/backend/src/router.ts b/apps/backend/src/router.ts
+index 68492e6608e7e3eb07a560e16d75e1cc0e9e6fac..73f9d972ba1862e21747a27b0967f20a3e8bacd8 100644
+--- a/apps/backend/src/router.ts
++++ b/apps/backend/src/router.ts
+@@ -1098,7 +1098,6 @@ const featuresHandler = {
+   // Checks X-DXRating-Expected-User when sent: the web caches the answer under that account (gekichumai/meta#103)
+   get: os.features.get
+     .use(requireSession)
+-    .use(requireExpectedUser)
+     .handler(
+       handlerGen(function* ({ context }) {
+         const featureFlags = yield* FeatureFlags

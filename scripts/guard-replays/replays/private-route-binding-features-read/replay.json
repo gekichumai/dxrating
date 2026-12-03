@@ -1,0 +1,10 @@
+{
+  "mistake": "A private read (GET /me/features) runs without the account binding, so a request that names account A but carries account B's cookie is answered with B's data.",
+  "history": [
+    "#749 af4e4482, gekichumai/meta#103 (GET /me/features had no requireExpectedUser; the web cached B's features as dxr-features:A)"
+  ],
+  "guard": "apps/backend/src/test/private-route-binding.test.ts sends a header naming another account to every private route, reads included, and expects 409 ACCOUNT_MISMATCH",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/private-route-binding.test.ts",
+  "expect": "features.get answers 409 ACCOUNT_MISMATCH when the header names another account",
+  "needs": ["postgres"]
+}

@@ -64,10 +64,10 @@ export interface CloudMigrationDialogProps {
   /** Makes the save active (`ActiveSave.setActiveSaveId`) */
   onActivate(saveId: string): void
   /**
-   * The signed-in account that opens the dialog: the migration only writes while the session is still this account,
-   * and stops when the dialog closes
+   * The signed-in account that opens the dialog: every request names it, the migration only writes while the session
+   * is still this account, and stops when the dialog closes
    */
-  userId?: string
+  userId: string
 }
 
 type ExistingChoice = 'merge' | 'cloud-only'
@@ -141,7 +141,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
     async (changed = false) => {
       setStep({ kind: 'loading' })
       try {
-        const saves = await api.listSaves()
+        const saves = await api.listSaves(userId)
         if (!mounted.current) return
         const target = findMigrationTarget(saves, region)
         setStep(target ? { kind: 'existing', target, changed } : { kind: 'fresh' })
@@ -149,7 +149,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
         if (mounted.current) setStep({ kind: 'load-error' })
       }
     },
-    [api, region],
+    [api, region, userId],
   )
 
   useEffect(() => {

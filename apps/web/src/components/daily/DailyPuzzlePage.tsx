@@ -27,8 +27,8 @@ import {
 const SHARE_URL = 'https://dxrating.net/daily'
 
 /** The daily puzzle routes are private (an experiment, not part of the public contract); load their client on demand */
-const loadPrivateApi = () => import('@/lib/privateApi').then((module) => module.privateApiClient)
-const todayQuery = requestQuery('dailyPuzzle.today', {}, async () => (await loadPrivateApi()).dailyPuzzle.today())
+const loadDailyPuzzleApi = () => import('@/lib/dailyPuzzleApi').then((module) => module.dailyPuzzleApiClient)
+const todayQuery = requestQuery('dailyPuzzle.today', {}, async () => (await loadDailyPuzzleApi()).dailyPuzzle.today())
 
 type Clue = keyof Pick<DailyGuessFeedbackDto, 'genre' | 'version' | 'bpm' | 'level' | 'artist'>
 const CLUES: Clue[] = ['genre', 'version', 'bpm', 'level', 'artist']
@@ -85,7 +85,7 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday }> = ({ today }) => {
     setFailed(false)
     const attempt = game.guesses.length + 1
     try {
-      const client = await loadPrivateApi()
+      const client = await loadDailyPuzzleApi()
       const { feedback, answer } = await client.dailyPuzzle.guess({ number: today.number, songId, attempt })
       // Read the stored state again: another tab may have played meanwhile
       const next = withGuess(readDailyPuzzleState(), today.number, feedback, answer?.songId ?? null)

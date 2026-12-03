@@ -186,9 +186,11 @@ before the method was recorded (see below).
 - Account binding (§10): every write (saves, mutations, replace, client and server imports, the NET import, the beta
   opt-in) must name its account in `X-DXRating-Expected-User` (`CLOUD_SAVE_EXPECTED_USER_HEADER`), or it is answered
   400; a session that is another account is answered 409 `{ reason: 'ACCOUNT_MISMATCH' }` before anything is written.
-  Reads check the header when sent. `requireExpectedUser` in `src/orpc-middleware.ts` runs after the feature guard, so
-  a disabled feature stays a 404; the opt-in checks it after the opt-in phase. The web sends it through
-  `privateApiClientFor(userId)`.
+  Reads check the header when sent (older iOS builds and cached web bundles read without it). `sessions.revoke` may
+  skip it too. `requireExpectedUser` in `src/orpc-middleware.ts` runs after the feature guard, so a disabled feature
+  stays a 404; the opt-in checks it after the opt-in phase. `src/test/private-route-binding.test.ts` sends a mismatched
+  header to every private route. The web's only private client is `privateApiClientFor(userId)`, which sends it on
+  every request.
 - Credential hygiene (`src/lib/credential-hygiene.ts`, §7.2): SEGA IDs and passwords are never stored or logged. The
   credential routes (`CREDENTIAL_ROUTES`: every contract procedure that takes a credential field or is marked
   `credentials(...)`, plus the direct routes listed there) get a scrubbing evlog logger; Sentry never attaches their

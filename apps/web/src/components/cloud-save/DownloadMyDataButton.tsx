@@ -2,6 +2,7 @@ import { Button } from '@mui/material'
 import { type FC, useState } from 'react'
 import toast from 'react-hot-toast'
 import IconMdiDownload from '~icons/mdi/download'
+import { useActiveSave } from '@/models/scores/ActiveSaveContext'
 import { saveBlobAsFile, useCloudSaveActions } from '@/models/scores/cloudSaveActions'
 import { m } from '@/paraglide/messages'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -16,14 +17,15 @@ const isRateLimited = (error: unknown) =>
 export const DownloadMyDataButton: FC = () => {
   const locale = useLocale()
   const actions = useCloudSaveActions()
+  const { userId } = useActiveSave()
   const [busy, setBusy] = useState(false)
 
   const download = async () => {
     // Stays focusable while busy (aria-disabled): a second press does nothing
-    if (busy) return
+    if (busy || !userId) return
     setBusy(true)
     try {
-      const { blob, fileName } = await actions.exportData()
+      const { blob, fileName } = await actions.exportData(userId)
       saveBlobAsFile(blob, fileName)
       toast.success(m.ratingCalculator_cloudSave_export_success({}, { locale }), {
         id: 'cloud-export',

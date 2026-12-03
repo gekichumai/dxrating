@@ -23,18 +23,14 @@ export interface CloudSaveActions {
    * `POST /me/features/cloud-save/opt-in`; resolves the features after opting in. The guard is checked once the
    * private client is ready, right before the request leaves: consent is the account's that gave it
    */
-  optIn(consentVersion: string, guard?: MigrationWriteGuard): Promise<UserFeatures>
-  /** `GET /me/export` as a file */
-  exportData(): Promise<CloudSaveExportFile>
+  optIn(consentVersion: string, guard: MigrationWriteGuard): Promise<UserFeatures>
+  /** `GET /me/export` of the account `userId`, as a file */
+  exportData(userId: string): Promise<CloudSaveExportFile>
 }
 
-const loadPrivateApi = () => import('../../lib/privateApi').then((module) => module.privateApiClient)
-
-/** The client of a write: bound to the guard's account when it names one (§10) */
-const loadWriteApi = async (guard?: MigrationWriteGuard) => {
-  const module = await import('../../lib/privateApi')
-  return guard?.expectedUserId ? module.privateApiClientFor(guard.expectedUserId) : module.privateApiClient
-}
+/** The private client bound to `userId` (§10): every request names the account it is for */
+const loadPrivateApi = (userId: string) =>
+  import('../../lib/privateApi').then((module) => module.privateApiClientFor(userId))
 
 /** The server refused a write for another account than the session's: the work stops as if cancelled */
 export function isAccountMismatch(error: unknown): boolean {
@@ -75,31 +71,31 @@ export function exportBodyToBlob(body: unknown): Blob {
 
 export const defaultCloudSaveActions: CloudSaveActions = {
   migration: {
-    async listSaves() {
-      const client = await loadPrivateApi()
+    async listSaves(userId) {
+      const client = await loadPrivateApi(userId)
       return (await client.cloudSave.saves.list()).saves as SaveDTO[]
     },
     async createSave(input, guard) {
-      const client = await loadWriteApi(guard)
-      await guard?.beforeSend()
-      return sendGuarded(async () => (await client.cloudSave.saves.create(input, { signal: guard?.signal })) as SaveDTO)
+      const client = await loadPrivateApi(guard.expectedUserId)
+      await guard.beforeSend()
+      return sendGuarded(async () => (await client.cloudSave.saves.create(input, { signal: guard.signal })) as SaveDTO)
     },
     async clientImport(input, guard) {
-      const client = await loadWriteApi(guard)
-      await guard?.beforeSend()
+      const client = await loadPrivateApi(guard.expectedUserId)
+      await guard.beforeSend()
       return sendGuarded(
-        async () => (await client.cloudSave.imports.client(input, { signal: guard?.signal })) as ImportResultDTO,
+        async () => (await client.cloudSave.imports.client(input, { signal: guard.signal })) as ImportResultDTO,
       )
     },
     async replace(input, guard) {
-      const client = await loadWriteApi(guard)
-      await guard?.beforeSend()
+      const client = await loadPrivateApi(guard.expectedUserId)
+      await guard.beforeSend()
       return sendGuarded(
-        async () => (await client.cloudSave.records.replace(input, { signal: guard?.signal })) as ImportResultDTO,
+        async () => (await client.cloudSave.records.replace(input, { signal: guard.signal })) as ImportResultDTO,
       )
     },
-    async getImportJob(jobId) {
-      const client = await loadPrivateApi()
+    async getImportJob(jobId, userId) {
+      const client = await loadPrivateApi(userId)
       return (await client.cloudSave.imports.get({ jobId })) as ImportJobDTO
     },
     async currentUserId() {
@@ -109,14 +105,14 @@ export const defaultCloudSaveActions: CloudSaveActions = {
     },
   },
   async optIn(consentVersion, guard) {
-    const client = await loadWriteApi(guard)
-    await guard?.beforeSend()
+    const client = await loadPrivateApi(guard.expectedUserId)
+    await guard.beforeSend()
     return sendGuarded(
-      async () => (await client.features.optInCloudSave({ consentVersion }, { signal: guard?.signal })) as UserFeatures,
+      async () => (await client.features.optInCloudSave({ consentVersion }, { signal: guard.signal })) as UserFeatures,
     )
   },
-  async exportData() {
-    const client = await loadPrivateApi()
+  async exportData(userId) {
+    const client = await loadPrivateApi(userId)
     const result = (await client.cloudSave.export()) as { headers: Record<string, string>; body: unknown }
     return { blob: exportBodyToBlob(result.body), fileName: exportFileName(result.headers ?? {}) }
   },

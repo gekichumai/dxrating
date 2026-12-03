@@ -35,7 +35,7 @@ import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
 import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzle } from './services/daily-puzzle'
-import { expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
+import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
 import { cloudSaveHandler } from './cloud-save-router'
@@ -1178,58 +1178,66 @@ const featuresHandler = {
  * fresh session, by the same `freshAge` rule, so an old or stolen cookie can't sign the owner's other devices out.
  */
 const sessionsHandler = {
-  list: os.sessions.list.use(requireSession).handler(
-    handlerGen(function* ({ context }) {
-      const database = yield* Database
-      const rows = yield* database.query('Sessions.list', (db) =>
-        db
-          .select({
-            id: authSchema.session.id,
-            createdAt: authSchema.session.createdAt,
-            updatedAt: authSchema.session.updatedAt,
-            expiresAt: authSchema.session.expiresAt,
-            ipAddress: authSchema.session.ipAddress,
-            userAgent: authSchema.session.userAgent,
-          })
-          .from(authSchema.session)
-          .where(and(eq(authSchema.session.userId, context.user.id), gte(authSchema.session.expiresAt, new Date())))
-          .orderBy(desc(authSchema.session.updatedAt)),
-      )
-      return {
-        sessions: rows.map((row) => ({
-          ...row,
-          createdAt: row.createdAt.toISOString(),
-          updatedAt: row.updatedAt.toISOString(),
-          expiresAt: row.expiresAt.toISOString(),
-        })),
-      }
-    }),
-  ),
-  revoke: os.sessions.revoke.use(requireSession).handler(
-    handlerGen(function* ({ context, input }) {
-      const auth = yield* Authentication
-      const freshAge = yield* auth.freshAge
-      // Better Auth's `freshSessionMiddleware`: fresh while `now - createdAt < freshAge`; a freshAge of 0 turns it off.
-      if (freshAge !== 0) {
-        const createdAt = context.sessionCreatedAt?.getTime()
-        if (createdAt === undefined || Date.now() - createdAt >= freshAge * 1000) {
-          return yield* Effect.fail(
-            new ORPCError('FORBIDDEN', { message: 'Session is not fresh', data: { reason: 'SESSION_NOT_FRESH' } }),
-          )
+  list: os.sessions.list
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const database = yield* Database
+        const rows = yield* database.query('Sessions.list', (db) =>
+          db
+            .select({
+              id: authSchema.session.id,
+              createdAt: authSchema.session.createdAt,
+              updatedAt: authSchema.session.updatedAt,
+              expiresAt: authSchema.session.expiresAt,
+              ipAddress: authSchema.session.ipAddress,
+              userAgent: authSchema.session.userAgent,
+            })
+            .from(authSchema.session)
+            .where(and(eq(authSchema.session.userId, context.user.id), gte(authSchema.session.expiresAt, new Date())))
+            .orderBy(desc(authSchema.session.updatedAt)),
+        )
+        return {
+          sessions: rows.map((row) => ({
+            ...row,
+            createdAt: row.createdAt.toISOString(),
+            updatedAt: row.updatedAt.toISOString(),
+            expiresAt: row.expiresAt.toISOString(),
+          })),
         }
-      }
-      const database = yield* Database
-      // The same row Better Auth's `revoke-session` deletes (no secondary storage or cookie cache is configured),
-      // found by id instead of token and only among the caller's own sessions.
-      const deleted = yield* database.query('Sessions.revoke', (db) =>
-        db
-          .delete(authSchema.session)
-          .where(and(eq(authSchema.session.id, input.id), eq(authSchema.session.userId, context.user.id)))
-          .returning({ id: authSchema.session.id }),
-      )
-      return { revoked: deleted.length > 0 }
-    }),
-  ),
+      }),
+    ),
+  // The iOS Security screen signs a device out without X-DXRating-Expected-User; one that names another account is
+  // still refused
+  revoke: os.sessions.revoke
+    .use(requireSession)
+    .use(checkExpectedUserWhenSent)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const auth = yield* Authentication
+        const freshAge = yield* auth.freshAge
+        // Better Auth's `freshSessionMiddleware`: fresh while `now - createdAt < freshAge`; a freshAge of 0 turns it off.
+        if (freshAge !== 0) {
+          const createdAt = context.sessionCreatedAt?.getTime()
+          if (createdAt === undefined || Date.now() - createdAt >= freshAge * 1000) {
+            return yield* Effect.fail(
+              new ORPCError('FORBIDDEN', { message: 'Session is not fresh', data: { reason: 'SESSION_NOT_FRESH' } }),
+            )
+          }
+        }
+        const database = yield* Database
+        // The same row Better Auth's `revoke-session` deletes (no secondary storage or cookie cache is configured),
+        // found by id instead of token and only among the caller's own sessions.
+        const deleted = yield* database.query('Sessions.revoke', (db) =>
+          db
+            .delete(authSchema.session)
+            .where(and(eq(authSchema.session.id, input.id), eq(authSchema.session.userId, context.user.id)))
+            .returning({ id: authSchema.session.id }),
+        )
+        return { revoked: deleted.length > 0 }
+      }),
+    ),
 }
 
 export const appRouter = os.router({
