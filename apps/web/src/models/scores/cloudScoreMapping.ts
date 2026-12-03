@@ -1,11 +1,20 @@
-import type { RecordDTO, SetValue } from '@gekichumai/api-contract'
+import type { SetValue } from '@gekichumai/api-contract'
+import { isKnownServerValue, type RecordDTO, type UnknownServerValue } from '@/lib/serverTypes'
 import {
+  ENTRY_METHODS,
+  FETCHED_BY,
   fromAchievementInt,
+  SCORE_SOURCES,
   toAchievementInt,
+  VERIFICATIONS,
+  type Best50Bucket,
+  type ComboFlag,
   type ExistingScoreRecord,
   type ImportProvider,
+  type Provenance,
   type ScoreSource,
   type SheetIdentity,
+  type SyncFlag,
 } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '../../components/rating/RatingCalculatorAddEntryForm'
 import type { ManualEntry, ScoreRecord } from './ScoreRepository'
@@ -22,16 +31,56 @@ export interface CloudRecord extends ExistingScoreRecord {
   pending: boolean
 }
 
+const COMBO_FLAGS: Record<NonNullable<ComboFlag>, true> = { fc: true, fcp: true, ap: true, app: true }
+const SYNC_FLAGS: Record<NonNullable<SyncFlag>, true> = { fs: true, fsp: true, fsd: true, fsdp: true, sync: true }
+const BEST50_BUCKETS: Record<Best50Bucket, true> = { b15: true, b35: true }
+
+/** A value this build knows, or null: a flag or hint a newer backend added reads as none */
+function knownOrNull<K extends string>(
+  known: Readonly<Record<K, true>>,
+  value: K | UnknownServerValue | null,
+): K | null {
+  return value !== null && isKnownServerValue(known, value) ? value : null
+}
+
+/**
+ * A record's provenance as this build can tell it. A value a newer backend added (a new source, a new kind of
+ * verification) never makes the record read as more than this build can check: it reads as not verified, and an
+ * unknown source reads as a claim of that source.
+ */
+function provenanceFromDTO(provenance: RecordDTO['provenance']): Provenance {
+  const { source, fetchedBy, verification, entryMethod } = provenance
+  if (
+    isKnownServerValue(SCORE_SOURCES, source) &&
+    isKnownServerValue(FETCHED_BY, fetchedBy) &&
+    isKnownServerValue(VERIFICATIONS, verification) &&
+    isKnownServerValue(ENTRY_METHODS, entryMethod)
+  ) {
+    return { ...provenance, source, fetchedBy, verification, entryMethod }
+  }
+  const knownSource = isKnownServerValue(SCORE_SOURCES, source)
+  return {
+    ...provenance,
+    source: knownSource ? source : 'dxrating-json',
+    claimedSource: knownSource ? provenance.claimedSource : String(source),
+    // A file claim of an unknown source is the client's, whoever fetched the real one
+    fetchedBy: knownSource && isKnownServerValue(FETCHED_BY, fetchedBy) ? fetchedBy : 'client',
+    verification:
+      isKnownServerValue(VERIFICATIONS, verification) && verification !== 'verified' ? verification : 'client_reported',
+    entryMethod: isKnownServerValue(ENTRY_METHODS, entryMethod) ? entryMethod : 'import',
+  }
+}
+
 export function recordFromDTO(dto: RecordDTO): CloudRecord {
   return {
     sheetId: dto.sheetId,
     achievement: dto.achievement,
-    comboFlag: dto.comboFlag,
-    syncFlag: dto.syncFlag,
+    comboFlag: knownOrNull(COMBO_FLAGS, dto.comboFlag),
+    syncFlag: knownOrNull(SYNC_FLAGS, dto.syncFlag),
     dxScore: dto.dxScore,
-    best50Bucket: dto.best50Bucket,
+    best50Bucket: knownOrNull(BEST50_BUCKETS, dto.best50Bucket),
     providerRecordId: dto.providerRecordId,
-    provenance: dto.provenance,
+    provenance: provenanceFromDTO(dto.provenance),
     revision: dto.revision,
     deletedAt: dto.deletedAt,
     pending: false,

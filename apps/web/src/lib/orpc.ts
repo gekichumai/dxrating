@@ -3,7 +3,7 @@ import type { RouterContractClient } from '@orpc/contract'
 import type { JsonifiedClient } from '@orpc/openapi'
 import { OpenAPILink } from '@orpc/openapi/fetch'
 import { createTanstackQueryUtils } from '@orpc/tanstack-query'
-import { CORS_POLICIES, corsGroupFor, decodeLegacyErrorResponse } from '@gekichumai/api-contract'
+import { CORS_POLICIES, corsGroupFor, decodeLegacyErrorResponse, type OpenServerValues } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 
 export const credentialsFor = (url: string | URL | Request, method = 'GET'): RequestCredentials => {
@@ -19,7 +19,9 @@ const link = new OpenAPILink(appContract, {
   fetch: (r, i) => fetch(r, { ...i, credentials: credentialsFor(r, i?.method) }),
 })
 
-export const apiClient: JsonifiedClient<RouterContractClient<typeof appContract>> = createORPCClient(link)
+/** Its outputs are open (`OpenServerValues`): a newer backend may send an enum value this build does not know */
+export const apiClient: OpenServerValues<JsonifiedClient<RouterContractClient<typeof appContract>>> =
+  createORPCClient(link)
 
 export const orpc = createTanstackQueryUtils(apiClient)
 

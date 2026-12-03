@@ -1,4 +1,4 @@
-import type { SaveDTO } from '@gekichumai/api-contract'
+import { knownServerValue, type KnownServerValue, type SaveDTO } from '@/lib/serverTypes'
 import {
   Alert,
   Button,
@@ -89,7 +89,7 @@ type Step =
       retryable: boolean
     }
 
-const REGION_LABELS: Record<SaveDTO['region'], string> = {
+const REGION_LABELS: Record<KnownServerValue<SaveDTO['region']>, string> = {
   jp: 'JP',
   intl: 'Intl',
   cn: 'CN',
@@ -321,7 +321,8 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
       break
     case 'existing': {
       const { target } = step
-      const region = REGION_LABELS[target.region]
+      // A region a newer backend added shows as itself
+      const region = knownServerValue(REGION_LABELS, target.region) ?? String(target.region)
       body = (
         <>
           {title(m.ratingCalculator_cloudSave_migration_existingTitle({}, { locale }))}

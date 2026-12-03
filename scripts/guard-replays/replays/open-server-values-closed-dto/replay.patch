@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/components/cloud-save/ImportHistoryList.tsx b/apps/web/src/components/cloud-save/ImportHistoryList.tsx
+index 773b647dc922b9a3375ff84e52ceaad419a524f0..78561ba6c76a39524bc103debca5808d610a1af6 100644
+--- a/apps/web/src/components/cloud-save/ImportHistoryList.tsx
++++ b/apps/web/src/components/cloud-save/ImportHistoryList.tsx
+@@ -1,10 +1,5 @@
+-import {
+-  knownServerValue,
+-  type ImportCountsDTO,
+-  type ImportJobDTO,
+-  type ImportRejectionDTO,
+-  type KnownServerValue,
+-} from '@/lib/serverTypes'
++import type { ImportCountsDTO, ImportJobDTO, ImportRejectionDTO } from '@gekichumai/api-contract'
++import { knownServerValue, type KnownServerValue } from '@/lib/serverTypes'
+ import type { SongCatalogDocument } from '@gekichumai/dxdata'
+ import { CircularProgress } from '@mui/material'
+ import { type FC, useEffect, useMemo, useState } from 'react'

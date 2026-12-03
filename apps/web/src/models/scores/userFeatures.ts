@@ -1,4 +1,4 @@
-import type { UserFeatures } from '@gekichumai/api-contract'
+import type { UserFeatures } from '@/lib/serverTypes'
 import { browserStorage } from '@/utils/persisted'
 
 /**

@@ -1,4 +1,4 @@
-import type { ImportJobDTO, SaveDTO, UserFeatures } from '@gekichumai/api-contract'
+import type { SaveDTO, UserFeatures } from '@/lib/serverTypes'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { captureAnalyticsEvent } from '../../lib/analytics'
@@ -121,7 +121,7 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
     await ensureSessionUser(userId)
     let features: UserFeatures | null
     try {
-      features = (await privateApiClientFor(userId).features.get()) as UserFeatures
+      features = await privateApiClientFor(userId).features.get()
     } catch (error) {
       if (!isNotFound(error)) throw error
       features = null
@@ -131,7 +131,7 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
   },
   async listSaves(userId) {
     const { privateApiClientFor } = await import('../../lib/privateApi')
-    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves as SaveDTO[]
+    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves
   },
   async openCloudRepository(options) {
     const [{ CloudScoreRepository }, { streamNetImport }, { privateApiClientFor }, Sentry] = await Promise.all([
@@ -153,8 +153,8 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
         client: (input) => imports.client(input as Parameters<typeof imports.client>[0]),
         lxns: (input) => imports.lxns(input),
         divingFish: (input) => imports.divingFish(input as Parameters<typeof imports.divingFish>[0]),
-        get: (input) => imports.get(input) as Promise<ImportJobDTO>,
-        list: (input) => imports.list(input) as Promise<ImportJobDTO[]>,
+        get: (input) => imports.get(input),
+        list: (input) => imports.list(input),
       },
       netImport: streamNetImport,
       // The source and who fetched it, nothing else (§12.3)

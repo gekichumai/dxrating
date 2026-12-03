@@ -1,14 +1,17 @@
 import {
   CLOUD_SAVE_MAX_CHANGES_LIMIT,
   CLOUD_SAVE_MAX_MUTATIONS,
-  type ChangesDTO,
-  type ImportJobDTO,
   type ImportRecordInput,
-  type ImportResultDTO,
   type MutationItemInput,
-  type MutationsResultDTO,
-  type RecordDTO,
 } from '@gekichumai/api-contract'
+import type {
+  ChangesDTO,
+  ImportJobDTO,
+  ImportResultDTO,
+  MutationsResultDTO,
+  RecordDTO,
+  UnknownServerValue,
+} from '@/lib/serverTypes'
 import { type ChangesMode, decideManualMutation, type ManualEntryMethod } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '../../components/rating/RatingCalculatorAddEntryForm'
 import { FETCH_STATE_PROGRESS, isFetchNetRecordProgressState } from '../../components/rating/io/import/netImportStages'
@@ -453,9 +456,13 @@ export class CloudScoreRepository implements WebScoreRepository {
     }
   }
 
-  private reportImportJob(status: ImportJobReport['status'], source: string, fetchedBy: ImportJobReport['fetchedBy']) {
+  private reportImportJob(
+    status: ImportJobReport['status'],
+    source: string | UnknownServerValue,
+    fetchedBy: ImportJobReport['fetchedBy'],
+  ) {
     try {
-      this.options.onImportJobFinished?.({ status, source, fetchedBy })
+      this.options.onImportJobFinished?.({ status, source: String(source), fetchedBy })
     } catch {
       // Analytics never breaks an import
     }

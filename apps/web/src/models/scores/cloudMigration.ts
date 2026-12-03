@@ -1,5 +1,6 @@
 import { canonicalJson } from '@gekichumai/api-contract'
-import type { ImportJobDTO, ImportRecord, ImportRecordInput, ImportResultDTO, SaveDTO } from '@gekichumai/api-contract'
+import type { ImportRecord, ImportRecordInput } from '@gekichumai/api-contract'
+import type { ImportJobDTO, ImportResultDTO, SaveDTO } from '@/lib/serverTypes'
 import { isPublicSheetId } from '@gekichumai/maimai-domain'
 import type { SheetIdentity } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '../../components/rating/RatingCalculatorAddEntryForm'
@@ -70,7 +71,7 @@ export interface MigrationWriteGuard {
 export interface CloudMigrationApi {
   listSaves(userId: string): Promise<readonly SaveDTO[]>
   createSave(
-    input: { name: string; region: SaveDTO['region']; clientProfileKey: string },
+    input: { name: string; region: Region; clientProfileKey: string },
     guard: MigrationWriteGuard,
   ): Promise<SaveDTO>
   clientImport(

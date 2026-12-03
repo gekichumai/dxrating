@@ -354,6 +354,18 @@ describe('ImportHistoryList', () => {
     expect(item!.textContent).toContain('R9, AP+ below 101%')
   })
 
+  it('shows a trigger and a source this build does not know as their IDs (a newer backend)', async () => {
+    const { repository, ui } = demo()
+    const [first] = await repository.listImportJobs()
+    vi.spyOn(repository, 'listImportJobs').mockResolvedValue([
+      { ...first!, source: 'new-provider' as never, trigger: 'scheduled' as never },
+    ])
+    render(<ImportHistoryList />, { wrapper: withCloud(ui) })
+    const [item] = await screen.findAllByRole('listitem')
+    expect(item!.textContent).toContain('new-provider')
+    expect(item!.textContent).toContain('scheduled')
+  })
+
   it('names uploads of this browser as such, and counts one chart in the singular', async () => {
     const { repository, ui } = demo()
     const jobs = await repository.listImportJobs()

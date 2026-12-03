@@ -1,4 +1,4 @@
-import type { SaveDTO } from '@gekichumai/api-contract'
+import { knownServerValue, type KnownServerValue, type SaveDTO } from '@/lib/serverTypes'
 import { CircularProgress } from '@mui/material'
 import clsx from 'clsx'
 import { type FC, useEffect, useMemo, useState } from 'react'
@@ -10,7 +10,7 @@ import { m } from '@/paraglide/messages'
 import { useLocale } from '@/i18n/LocaleProvider'
 import './cloud-save.css'
 
-const REGION_LABELS: Record<SaveDTO['region'], string> = {
+const REGION_LABELS: Record<KnownServerValue<SaveDTO['region']>, string> = {
   jp: 'JP',
   intl: 'Intl',
   cn: 'CN',
@@ -95,7 +95,10 @@ export const SaveOptionList: FC<{
     >
       {saves.map((save) => {
         const active = save.id === activeId
-        const region = REGION_LABELS[save.region] || m.ratingCalculator_cloudSave_saves_regionAny({}, { locale })
+        // A region a newer backend added shows as itself
+        const region =
+          (knownServerValue(REGION_LABELS, save.region) ?? String(save.region)) ||
+          m.ratingCalculator_cloudSave_saves_regionAny({}, { locale })
         const details = [
           m.ratingCalculator_cloudSave_saves_records(
             {

@@ -1,4 +1,4 @@
-import type { ImportJobDTO, ImportResultDTO, SaveDTO, UserFeatures } from '@gekichumai/api-contract'
+import type { UserFeatures } from '@/lib/serverTypes'
 import { createContext, useContext } from 'react'
 import { authClient } from '../../lib/auth-client'
 import { MigrationCancelledError, type CloudMigrationApi, type MigrationWriteGuard } from './cloudMigration'
@@ -73,30 +73,26 @@ export const defaultCloudSaveActions: CloudSaveActions = {
   migration: {
     async listSaves(userId) {
       const client = await loadPrivateApi(userId)
-      return (await client.cloudSave.saves.list()).saves as SaveDTO[]
+      return (await client.cloudSave.saves.list()).saves
     },
     async createSave(input, guard) {
       const client = await loadPrivateApi(guard.expectedUserId)
       await guard.beforeSend()
-      return sendGuarded(async () => (await client.cloudSave.saves.create(input, { signal: guard.signal })) as SaveDTO)
+      return sendGuarded(async () => await client.cloudSave.saves.create(input, { signal: guard.signal }))
     },
     async clientImport(input, guard) {
       const client = await loadPrivateApi(guard.expectedUserId)
       await guard.beforeSend()
-      return sendGuarded(
-        async () => (await client.cloudSave.imports.client(input, { signal: guard.signal })) as ImportResultDTO,
-      )
+      return sendGuarded(async () => await client.cloudSave.imports.client(input, { signal: guard.signal }))
     },
     async replace(input, guard) {
       const client = await loadPrivateApi(guard.expectedUserId)
       await guard.beforeSend()
-      return sendGuarded(
-        async () => (await client.cloudSave.records.replace(input, { signal: guard.signal })) as ImportResultDTO,
-      )
+      return sendGuarded(async () => await client.cloudSave.records.replace(input, { signal: guard.signal }))
     },
     async getImportJob(jobId, userId) {
       const client = await loadPrivateApi(userId)
-      return (await client.cloudSave.imports.get({ jobId })) as ImportJobDTO
+      return await client.cloudSave.imports.get({ jobId })
     },
     async currentUserId() {
       // Asked of the server: another tab may have signed another account in on this browser
@@ -107,9 +103,7 @@ export const defaultCloudSaveActions: CloudSaveActions = {
   async optIn(consentVersion, guard) {
     const client = await loadPrivateApi(guard.expectedUserId)
     await guard.beforeSend()
-    return sendGuarded(
-      async () => (await client.features.optInCloudSave({ consentVersion }, { signal: guard.signal })) as UserFeatures,
-    )
+    return sendGuarded(async () => await client.features.optInCloudSave({ consentVersion }, { signal: guard.signal }))
   },
   async exportData(userId) {
     const client = await loadPrivateApi(userId)

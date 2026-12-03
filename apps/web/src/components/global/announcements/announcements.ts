@@ -1,4 +1,5 @@
-import { resolveLocalized, type PublicAnnouncement } from '@gekichumai/api-contract'
+import { resolveLocalized } from '@gekichumai/api-contract'
+import type { PublicAnnouncement } from '@/lib/serverTypes'
 
 /** Dismissed announcements, as `{ [id]: revision }`: an edit that bumps the revision shows the notice again */
 export const DISMISSED_ANNOUNCEMENTS_STORAGE_KEY = 'dxrating.announcements.dismissed'

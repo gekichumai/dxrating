@@ -1,10 +1,10 @@
 import {
   CLOUD_SAVE_EXPECTED_USER_HEADER,
   CLOUD_SAVE_NET_IMPORT_ROUTE,
-  type ImportResultDTO,
   type NetImportInput,
   NET_IMPORT_SSE_EVENTS,
 } from '@gekichumai/api-contract'
+import type { ImportResultDTO } from '@/lib/serverTypes'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { CloudImportHttpError } from './cloudImports'
 

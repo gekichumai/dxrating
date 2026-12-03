@@ -1,3 +1,4 @@
+import type { UnknownServerValue } from '@/lib/serverTypes'
 import type { Provenance } from '@gekichumai/maimai-domain'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
@@ -28,8 +29,9 @@ const SOURCE_NAMES: Record<string, string> = {
   'dxrating-json': 'DXRating JSON',
 }
 
-export function sourceName(source: string): string {
-  return SOURCE_NAMES[source] ?? source
+/** A source this build does not name (a newer backend added it) shows as its ID */
+export function sourceName(source: string | UnknownServerValue): string {
+  return SOURCE_NAMES[String(source)] ?? String(source)
 }
 
 const ACCOUNT_PREFIX_LENGTH = 4

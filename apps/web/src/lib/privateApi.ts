@@ -2,10 +2,15 @@ import { createORPCClient } from '@orpc/client'
 import type { RouterContractClient } from '@orpc/contract'
 import type { JsonifiedClient } from '@orpc/openapi'
 import { OpenAPILink } from '@orpc/openapi/fetch'
-import { CLOUD_SAVE_EXPECTED_USER_HEADER, decodeLegacyErrorResponse } from '@gekichumai/api-contract'
+import {
+  CLOUD_SAVE_EXPECTED_USER_HEADER,
+  decodeLegacyErrorResponse,
+  type OpenServerValues,
+} from '@gekichumai/api-contract'
 import { privateAppContract } from './privateContract'
 
-type Client = JsonifiedClient<RouterContractClient<typeof privateAppContract>>
+/** Its outputs are open (`OpenServerValues`): a newer backend may send an enum value this build does not know */
+type Client = OpenServerValues<JsonifiedClient<RouterContractClient<typeof privateAppContract>>>
 
 /** Every request of the link names `userId` as the account it is for; this module builds no other link */
 const createLink = (userId: string) =>
