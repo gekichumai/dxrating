@@ -186,6 +186,15 @@ describe('credential hygiene', () => {
     expect(scrubUrl('/api/auth/reset-password')).toBe('/api/auth/reset-password')
   })
 
+  it('drops the parameters of a failed drizzle query, which Better Auth errors carry whole', () => {
+    const error = new Error('Failed query: select "id" from "user" where "email" = $1\nparams: leak@example.com,x')
+    error.stack = `Error: ${error.message}\n    at query (/app/node_modules/drizzle-orm/pg-core/session.js:1:1)`
+    const scrubbed = scrubValue(error)
+    expect(scrubbed.message).toBe(`Failed query: select "id" from "user" where "email" = $1\nparams: ${FILTERED}`)
+    expect(scrubbed.stack).not.toContain('leak@example.com')
+    expect(scrubbed.stack).toContain('at query (')
+  })
+
   it('scrubs credential query parameters in span data, trace data and breadcrumb queries', () => {
     const callback = '/api/v1/io/import/lxns/oauth_callback?code=OAUTHCODE&state=STATEVAL'
     const event = scrubSentryEvent({

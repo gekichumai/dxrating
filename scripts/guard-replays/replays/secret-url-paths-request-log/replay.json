@@ -1,0 +1,10 @@
+{
+  "mistake": "The request log (evlog) keeps a list of its own and misses a path that carries a secret, so opening a mailed password reset link prints its unspent token to stdout although the Sentry scrubbers filter it.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/685 757f5632 (the reset token stayed in evlog's request log after the Sentry scrubbers were fixed)"
+  ],
+  "guard": "evlog's exclude list spreads SECRET_URL_PATH_GLOBS from packages/api-contract/src/credentials.ts; src/test/credential-routes.test.ts requests every SECRET_URL_PATHS route and greps the console",
+  "check": "pnpm --filter @gekichumai/oneshot-renderer build >/dev/null && pnpm --filter @gekichumai/backend exec vitest run src/test/credential-routes.test.ts",
+  "expect": "the request log never prints a secret path segment",
+  "needs": ["postgres"]
+}

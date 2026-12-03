@@ -1,13 +1,19 @@
 diff --git a/apps/web/src/lib/sentryScrub.ts b/apps/web/src/lib/sentryScrub.ts
-index 7595fe904cd498cde9f9d8c2f37247a62dcf7e57..d494e7d4bbc92ebc845ef5412635325e2902fd44 100644
+index 584f51700e13a7be87875335735304eef76d938f..831d0a96ee2a8704a62bdf02e07d5768336cc348 100644
 --- a/apps/web/src/lib/sentryScrub.ts
 +++ b/apps/web/src/lib/sentryScrub.ts
-@@ -4,7 +4,7 @@
-  * used). The pages remove them from the address bar after mounting, but Sentry captures the request (worker) and the
-  * page URL (browser) before that, so every event, transaction and breadcrumb drops these parameters' values first.
-  */
--const SECRET_QUERY_PARAMS = ['code', 'state', 'token'] as const
-+const SECRET_QUERY_PARAMS = ['code', 'state'] as const
- const REDACTED = '[Filtered]'
+@@ -1,4 +1,4 @@
+-import { FILTERED as REDACTED, SECRET_QUERY_KEYS, scrubSecretPathSegments } from '@gekichumai/api-contract'
++import { FILTERED as REDACTED, scrubSecretPathSegments } from '@gekichumai/api-contract'
  
- export function scrubUrl(url: string): string {
+ /**
+  * Some pages are opened with a credential in the query: OAuth callbacks (`/io/import/lxns/oauth_callback?code=…&state=…`)
+@@ -8,7 +8,7 @@ import { FILTERED as REDACTED, SECRET_QUERY_KEYS, scrubSecretPathSegments } from
+  * and the secret path segments of the backend's links (`SECRET_URL_PATHS`) too. The lists are api-contract's, which
+  * the backend's scrubber and request log read as well.
+  */
+-const SECRET_QUERY_PARAMS: readonly string[] = SECRET_QUERY_KEYS
++const SECRET_QUERY_PARAMS: readonly string[] = ['code', 'state']
+ 
+ export function scrubUrl(input: string): string {
+   const url = scrubSecretPathSegments(input)

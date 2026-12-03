@@ -1,5 +1,5 @@
-import { sql } from 'drizzle-orm'
-import { Effect, Layer, ManagedRuntime } from 'effect'
+import { DrizzleQueryError, sql } from 'drizzle-orm'
+import { Cause, Effect, Layer, ManagedRuntime } from 'effect'
 import net from 'node:net'
 import pg from 'pg'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import { HttpClientLive } from '@gekichumai/backend/http-client'
 import { accessVerifierTestLayer } from './access'
 import { createAdminApiApp } from './app'
 import { adminApiConfigLayer, envSchema } from './config'
-import { AdminDatabase, adminDatabaseFromPool, describeCause, passwordOf, redact } from './db'
+import { AdminDatabase, adminDatabaseFromPool, DatabaseError, describeCause, passwordOf, redact } from './db'
 import { RateLimiterLive } from './rate-limit'
 import { makeAdminApiRuntime } from './runtime'
 
@@ -67,6 +67,25 @@ describe('describeCause', () => {
     expect(message).toBe('bad [redacted-url] and [redacted] again')
     expect(redact('postgresql://u:p@h/db')).toBe('[redacted-url]')
     expect(passwordOf('not a url')).toEqual([])
+  })
+})
+
+describe('DatabaseError', () => {
+  it('never carries the query parameters, only the safe description of its cause', () => {
+    const driver = Object.assign(new Error('duplicate key value violates unique constraint "announcements_pkey"'), {
+      code: '23505',
+      detail: 'Key (id)=(private-id) already exists.',
+    })
+    const error = DatabaseError.fromFailure(
+      'insert announcement',
+      new DrizzleQueryError('insert into announcements values ($1, $2)', ['private-id', 'private text'], driver),
+    )
+    expect(error.details).toMatchObject({ code: '23505' })
+    const shown = [String(error), error.stack ?? '', JSON.stringify(error), Cause.pretty(Cause.fail(error))]
+    expect(
+      shown.filter((text) => text.includes('private')),
+      'a DatabaseError never carries the query parameters',
+    ).toEqual([])
   })
 })
 

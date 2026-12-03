@@ -172,7 +172,7 @@ describe('native Effect database transactions', () => {
     expect(await rows()).toEqual([{ value: 'after' }, { value: 'outer' }])
   })
 
-  it('retains native query errors with the operation context', async () => {
+  it('keeps the operation, SQLSTATE and query text of a native query error, never the driver error', async () => {
     const exit = await Effect.runPromiseExit(
       database.query('Read missing column', (db) =>
         db.execute(sql`SELECT nonexistent_column FROM effect_transaction_probe`),
@@ -183,7 +183,9 @@ describe('native Effect database transactions', () => {
     const failure = Option.getOrThrow(Cause.findErrorOption(exit.cause))
     expect(failure).toBeInstanceOf(DatabaseError)
     expect(failure.operation).toBe('Read missing column')
-    expect(failure.cause).toBeInstanceOf(Error)
+    expect(failure.sqlState).toBe('42703')
+    expect(failure.query).toContain('nonexistent_column')
+    expect(failure).not.toHaveProperty('cause')
   })
 
   it('rejects a commit after a swallowed SQL error and makes the pool usable again', async () => {

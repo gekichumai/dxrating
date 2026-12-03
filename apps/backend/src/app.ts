@@ -59,6 +59,7 @@ import {
   DXDATA_V2_COMMUNITY_PATH,
   DXDATA_V2_PATH,
   isPublicSpecProcedure,
+  SECRET_URL_PATH_GLOBS,
   MCP_PATH,
   MCP_SERVER_CARD_PATH,
 } from '@gekichumai/api-contract'
@@ -310,10 +311,9 @@ app.use(
       '/',
       '/.well-known/api-catalog',
       '/api/v1/monitoring/tunnel',
-      // Better Auth's mailed reset link carries its token in the path, and opening the link doesn't spend it: a
-      // logged path would let anyone who reads the logs reset the account. Setting the password (POST
-      // /api/auth/reset-password, token in the body) is still logged.
-      '/api/auth/reset-password/*',
+      // Paths that carry a secret, such as Better Auth's mailed reset link (/api/auth/reset-password/<token>). Setting
+      // the password (POST /api/auth/reset-password, token in the body) is still logged.
+      ...SECRET_URL_PATH_GLOBS,
     ],
   }) as unknown as MiddlewareHandler,
 )

@@ -1,7 +1,6 @@
 import * as Sentry from '@sentry/node'
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
 import { Cause } from 'effect'
-import { isSqlError } from 'effect/sql/SqlError'
 import { config, currentEnvironment } from '../../config'
 import { DatabaseError } from '../../db/errors'
 import { isExpectedRequestEnd } from '../../request-runner'
@@ -53,8 +52,8 @@ const isExpectedLink = (link: unknown) =>
  * Decides whether a failure reaches Sentry. The outermost error is what the client was answered, so an `ORPCError`
  * with a 4xx status is not reported. Neither is a failure with an expected one anywhere in its cause chain: the client
  * left, the server is shutting down, a maimai NET account state, invalid input. A reported failure is tagged with the
- * database operation and SQL error reason and with the maimai NET code, step and error code found down its chain. No
- * tag holds query text, parameters, URLs or credentials.
+ * database operation and failure reason (a `DatabaseError` holds nothing else) and with the maimai NET code, step and
+ * error code found down its chain. No tag holds query text, parameters, URLs or credentials.
  */
 export function classifyFailure(error: unknown): FailureClass {
   if (error instanceof ORPCError) {
@@ -65,13 +64,12 @@ export function classifyFailure(error: unknown): FailureClass {
   if (chain.some(isExpectedLink)) return { report: false }
 
   const database = chain.find((link) => link instanceof DatabaseError)
-  const sql = chain.find(isSqlError)
   const net = chain.find((link) => link instanceof NetImportError)
   return {
     report: true,
     tags: {
       ...(database ? { 'db.operation': database.operation } : {}),
-      ...(database && sql ? { 'db.error': sql.reason['_tag'] } : {}),
+      ...(database ? { 'db.error': database.reason } : {}),
       ...(net ? { 'net.code': net.code } : {}),
       ...(net?.step ? { 'net.step': net.step } : {}),
       ...(net?.netErrorCode ? { 'net.error_code': net.netErrorCode } : {}),

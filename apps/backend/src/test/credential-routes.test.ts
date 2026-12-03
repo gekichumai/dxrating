@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { format } from 'node:util'
+import { SECRET_URL_PATHS } from '@gekichumai/api-contract'
+import { Effect } from 'effect'
+import { describe, expect, it, vi } from 'vitest'
 import { app } from '../app'
-import { isCredentialPath } from '../lib/credential-hygiene'
+import { createAuth } from '../auth'
+import { AppConfig } from '../config'
+import { Database } from '../db/index'
+import { isCredentialPath, scrubString } from '../lib/credential-hygiene'
+import { makeEvpVerifier } from '../lib/email-verification-protocol/verifier'
+import { appRuntime } from '../runtime'
+import { nodeEvpTransport } from '../services/email-verification-protocol'
+import { Mailer } from '../services/mailer'
 
 /**
  * Direct Hono routes that take a request body without credentials in it. Every other direct route that takes a body
@@ -49,5 +59,53 @@ describe('direct routes and credentials', () => {
       expect(routes.has(route), route).toBe(true)
       expect(isCredentialPath(samplePath(route.slice(route.indexOf(' ') + 1))), route).toBe(false)
     }
+  })
+})
+/** A path parameter named like a secret: `:token`, `:code`, `:otp`, `:secret`, `:key`, `:nonce` */
+const SECRET_PARAMETER = /^:.*(?:token|code|otp|secret|key|nonce|password)/i
+
+describe('paths that carry a secret', () => {
+  it('lists every Better Auth or Hono route whose path parameter is a secret in SECRET_URL_PATHS', async () => {
+    const auth = await appRuntime.runPromise(
+      Effect.gen(function* () {
+        return createAuth(yield* Database, yield* AppConfig, yield* Mailer, makeEvpVerifier(nodeEvpTransport))
+      }),
+    )
+    const authPaths = Object.values(auth.api as Record<string, { path?: unknown }>).flatMap((endpoint) =>
+      typeof endpoint?.path === 'string' ? [`/api/auth${endpoint.path}`] : [],
+    )
+    expect(authPaths).toContain('/api/auth/reset-password/:token')
+    const secretPaths = [...authPaths, ...app.routes.map(({ path }) => path)].filter((path) =>
+      path.split('/').some((segment) => SECRET_PARAMETER.test(segment)),
+    )
+    const listed: readonly string[] = SECRET_URL_PATHS
+    expect(
+      [...new Set(secretPaths)].filter((path) => !listed.includes(path)),
+      'Add each path to SECRET_URL_PATHS in packages/api-contract/src/credentials.ts: its parameter is a secret, ' +
+        'and every log and telemetry sink filters the paths listed there',
+    ).toEqual([])
+  })
+
+  it.each(SECRET_URL_PATHS)('keeps the secret of %s out of telemetry and the request log', async (template) => {
+    const secret = 'SYNTHETIC-SECRET-SEGMENT'
+    const path = template.replace(/:[^/]+/g, secret)
+    expect(scrubString(`GET https://miruku.dxrating.net${path}?callbackURL=x`)).not.toContain(secret)
+
+    const logged: string[] = []
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => void logged.push(format(...args))),
+    )
+    try {
+      await app.request(`${path}?callbackURL=${encodeURIComponent('http://localhost:5173/account/reset-password')}`)
+      await app.request('/api/auth/ok')
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
+    // the check is meaningful: the request log is on
+    expect(logged.some((line) => line.includes('/api/auth/ok'))).toBe(true)
+    expect(
+      logged.filter((line) => line.includes(secret)),
+      'the request log never prints a secret path segment',
+    ).toEqual([])
   })
 })

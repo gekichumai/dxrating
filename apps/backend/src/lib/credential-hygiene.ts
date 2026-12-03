@@ -2,7 +2,14 @@ import type { MiddlewareHandler } from 'hono'
 import { ProcedureContract } from '@orpc/contract'
 import { getOpenAPIMeta } from '@orpc/openapi'
 import { z } from 'zod'
-import { CLOUD_SAVE_NET_IMPORT_ROUTE, getCredentials, type CredentialKind } from '@gekichumai/api-contract'
+import {
+  CLOUD_SAVE_NET_IMPORT_ROUTE,
+  FILTERED,
+  getCredentials,
+  SECRET_QUERY_KEYS,
+  scrubSecretPathSegments,
+  type CredentialKind,
+} from '@gekichumai/api-contract'
 import { appContract } from '../contract'
 
 /**
@@ -19,7 +26,7 @@ import { appContract } from '../contract'
  *   The registry is memory only and never persisted.
  */
 
-export const FILTERED = '[Filtered]'
+export { FILTERED }
 
 /** Keys whose values are credentials on every route (compared lower-cased, without `-` and `_`) */
 const CREDENTIAL_KEYS = new Set([
@@ -40,19 +47,8 @@ const CREDENTIAL_KEYS = new Set([
 /** Keys that hold the SEGA ID on the maimai NET routes (`id` in their bodies, `sid` in the intl login form) */
 const NET_ROUTE_CREDENTIAL_KEYS = new Set(['id', 'sid'])
 
-/**
- * Query parameters whose values are secrets: the LXNS OAuth callback's `code` and `state`, tokens, and `ssid`, the
- * session hand-off token of the intl maimai NET login redirect
- */
-const CREDENTIAL_QUERY_PARAMETERS = new Set([
-  'code',
-  'state',
-  'password',
-  'access_token',
-  'refresh_token',
-  'token',
-  'ssid',
-])
+/** Query parameters whose values are secrets, from the list every sink shares */
+const CREDENTIAL_QUERY_PARAMETERS: ReadonlySet<string> = new Set(SECRET_QUERY_KEYS)
 
 /**
  * A credential query parameter inside any string: a URL (`url.full`, `http.target`, a span description, an error
@@ -65,11 +61,11 @@ const CREDENTIAL_QUERY_PATTERN = new RegExp(
 )
 
 /**
- * Paths with a secret segment: Better Auth's mailed password reset link, `/api/auth/reset-password/<token>`. Opening it
- * doesn't spend the token (only setting the password does), so a token that reached telemetry would reset the account.
- * The segment runs to the next `/`, `?`, `#`, quote, angle bracket or whitespace.
+ * The parameters drizzle puts in a failed query's message (`Failed query: …\nparams: a@b.c,…`), up to the stack. A
+ * `DatabaseError` never carries that message, but Better Auth queries through its own drizzle instance and its errors
+ * can reach telemetry whole.
  */
-const CREDENTIAL_PATH_PATTERN = /(\/reset-password\/)[^/?#\s"'<>]+/g
+const QUERY_PARAMETERS_PATTERN = /(Failed query: [\s\S]*?\nparams: )[\s\S]*?(?=\n\s+at |$)/g
 
 const normalizeKey = (key: string) => key.toLowerCase().replace(/[-_]/g, '')
 
@@ -212,12 +208,13 @@ export function holdCredentials(values: Iterable<string | undefined | null>): ()
 export const heldCredentialCount = () => activeSecrets.size
 
 /**
- * `value` with every registered credential, the values of credential query parameters and credential path segments
- * replaced
+ * `value` with every registered credential, the values of credential query parameters, the secret path segments of
+ * `SECRET_URL_PATHS` (api-contract) and the parameters of a failed drizzle query replaced
  */
 export function scrubString(value: string): string {
   let result = value.includes('=') ? value.replace(CREDENTIAL_QUERY_PATTERN, `$1$2=${FILTERED}`) : value
-  if (result.includes('/reset-password/')) result = result.replace(CREDENTIAL_PATH_PATTERN, `$1${FILTERED}`)
+  result = scrubSecretPathSegments(result)
+  if (result.includes('\nparams: ')) result = result.replace(QUERY_PARAMETERS_PATTERN, `$1${FILTERED}`)
   if (activeSecrets.size === 0) return result
   // longest first, so a password containing the SEGA ID is replaced whole
   for (const secret of [...activeSecrets.keys()].sort((a, b) => b.length - a.length)) {

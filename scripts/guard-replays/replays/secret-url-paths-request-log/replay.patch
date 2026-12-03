@@ -1,0 +1,20 @@
+diff --git a/apps/backend/src/app.ts b/apps/backend/src/app.ts
+index 2b599910cc6083b72e8e23f834510b61f6754dbb..e04f2b82514ec15d8e8405a217b01cbd0e74a401 100644
+--- a/apps/backend/src/app.ts
++++ b/apps/backend/src/app.ts
+@@ -59,7 +59,6 @@ import {
+   DXDATA_V2_COMMUNITY_PATH,
+   DXDATA_V2_PATH,
+   isPublicSpecProcedure,
+-  SECRET_URL_PATH_GLOBS,
+   MCP_PATH,
+   MCP_SERVER_CARD_PATH,
+ } from '@gekichumai/api-contract'
+@@ -313,7 +312,6 @@ app.use(
+       '/api/v1/monitoring/tunnel',
+       // Paths that carry a secret, such as Better Auth's mailed reset link (/api/auth/reset-password/<token>). Setting
+       // the password (POST /api/auth/reset-password, token in the body) is still logged.
+-      ...SECRET_URL_PATH_GLOBS,
+     ],
+   }) as unknown as MiddlewareHandler,
+ )

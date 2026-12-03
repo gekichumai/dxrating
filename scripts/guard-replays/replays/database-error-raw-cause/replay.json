@@ -1,0 +1,10 @@
+{
+  "mistake": "A DatabaseError keeps the driver's error as its cause, so a log line, Cause.pretty or a Sentry event of it prints drizzle's message with the query parameters (an address, a user id), and a call site logs the raw error.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/686 3d9e5fd7 (EVP nonce cleanup logged the raw DatabaseError, whose cause message lists the query parameters)",
+    "https://github.com/gekichumai/dxrating/pull/687 47320fc6 (the EVP sign-up hook logged a raw DatabaseError carrying the proven address)"
+  ],
+  "guard": "DatabaseError.fromFailure (apps/backend/src/db/errors.ts) keeps only operation, reason, SQLSTATE and query text; the private constructor makes `new DatabaseError(...)` a type error even with a complete failure, and src/db/errors.test.ts checks every printed form of a failed insert",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/db/errors.test.ts",
+  "expect": "a DatabaseError never carries the query parameters"
+}

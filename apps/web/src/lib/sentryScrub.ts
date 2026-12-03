@@ -1,13 +1,17 @@
+import { FILTERED as REDACTED, SECRET_QUERY_KEYS, scrubSecretPathSegments } from '@gekichumai/api-contract'
+
 /**
  * Some pages are opened with a credential in the query: OAuth callbacks (`/io/import/lxns/oauth_callback?code=…&state=…`)
  * and the mailed password reset link (`/account/reset-password?token=…`, a token that resets the account until it is
  * used). The pages remove them from the address bar after mounting, but Sentry captures the request (worker) and the
- * page URL (browser) before that, so every event, transaction and breadcrumb drops these parameters' values first.
+ * page URL (browser) before that, so every event, transaction and breadcrumb drops these parameters' values first,
+ * and the secret path segments of the backend's links (`SECRET_URL_PATHS`) too. The lists are api-contract's, which
+ * the backend's scrubber and request log read as well.
  */
-const SECRET_QUERY_PARAMS = ['code', 'state', 'token'] as const
-const REDACTED = '[Filtered]'
+const SECRET_QUERY_PARAMS: readonly string[] = SECRET_QUERY_KEYS
 
-export function scrubUrl(url: string): string {
+export function scrubUrl(input: string): string {
+  const url = scrubSecretPathSegments(input)
   if (!SECRET_QUERY_PARAMS.some((name) => url.includes(`${name}=`))) return url
   try {
     const isAbsolute = /^[a-z][a-z\d+.-]*:\/\//i.test(url)
@@ -26,7 +30,7 @@ export function scrubUrl(url: string): string {
   }
 }
 
-const isSecret = (key: string) => (SECRET_QUERY_PARAMS as readonly string[]).includes(key)
+const isSecret = (key: string) => SECRET_QUERY_PARAMS.includes(key)
 
 type QueryString = string | Record<string, string> | Array<[string, string]>
 
@@ -61,7 +65,10 @@ function scrubData(data: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** Transaction names and span descriptions look like `GET /path?query`: scrub only the URL part */
-const scrubText = (text: string) => (text.includes('?') ? text.replace(/\S*\?\S*/g, scrubUrl) : text)
+const scrubText = (text: string) => {
+  const scrubbed = scrubSecretPathSegments(text)
+  return scrubbed.includes('?') ? scrubbed.replace(/\S*\?\S*/g, scrubUrl) : scrubbed
+}
 
 type ScrubbableSpan = { description?: string; data?: Record<string, unknown> }
 
