@@ -14,6 +14,7 @@ import {
   resetAnalyticsUser,
   sanitizeAnalyticsEvent,
   sanitizeAnalyticsUrl,
+  watchFirstEngagement,
 } from './analytics'
 
 const fakePostHog = () => ({
@@ -231,5 +232,75 @@ describe('analytics before PostHog loads', () => {
     attachAnalyticsClient(client)
 
     expect(client.capture).not.toHaveBeenCalled()
+  })
+})
+describe('engaged', () => {
+  const engagedCalls = (client: ReturnType<typeof fakePostHog>) =>
+    client.capture.mock.calls.filter(([event]) => event === 'engaged')
+
+  beforeEach(() => {
+    resetAnalyticsForTests()
+  })
+
+  it('fires once per page load, on the first real input', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('pointerdown'))
+    page.dispatchEvent(new Event('keydown'))
+    page.dispatchEvent(new Event('wheel'))
+    page.dispatchEvent(new Event('touchstart'))
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger: 'pointerdown', ms_since_load: expect.any(Number) }]])
+  })
+
+  it.each(['keydown', 'wheel', 'touchstart'] as const)('counts %s as the first input', (trigger) => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event(trigger))
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger, ms_since_load: expect.any(Number) }]])
+  })
+
+  it('never fires on load alone, nor on a scroll the page made itself', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    watchFirstEngagement(page)
+
+    // Scroll restoration and anchor jumps fire `scroll` with nobody there
+    page.dispatchEvent(new Event('scroll'))
+    page.dispatchEvent(new Event('load'))
+    attachAnalyticsClient(client)
+    client.capture('$pageview')
+
+    expect(engagedCalls(client)).toEqual([])
+  })
+
+  it('listens once even when it is asked to watch again', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('keydown'))
+
+    expect(engagedCalls(client)).toHaveLength(1)
+  })
+
+  it('keeps an input made before PostHog loads and sends it once it does', () => {
+    const page = new EventTarget()
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('touchstart'))
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger: 'touchstart', ms_since_load: expect.any(Number) }]])
   })
 })

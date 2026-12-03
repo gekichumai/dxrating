@@ -48,6 +48,7 @@ export const resetAnalyticsForTests = () => {
   client = undefined
   queue = []
   deviceContext = undefined
+  engagementWatched = false
 }
 
 export type RatingImportSource = 'maimai_net' | 'diving_fish' | 'lxns' | 'json' | 'aqua_dx' | 'mu_net' | 'aqua_sqlite'
@@ -65,6 +66,13 @@ export type SheetViewSource =
   | 'home'
   | 'song_hub'
   | 'unknown'
+
+/**
+ * The first input of a page load that only a person (or a scripted browser acting as one) produces. Scrolling counts
+ * through `wheel`, `touchstart` and `keydown`, not through `scroll`: the router's scroll restoration and anchor jumps
+ * fire `scroll` on load with nobody there.
+ */
+export type EngagementTrigger = 'pointerdown' | 'keydown' | 'wheel' | 'touchstart'
 
 /** Where a share image was exported to */
 export type ShareImageOutcome = 'viewed' | 'shared' | 'downloaded' | 'copied' | 'cancelled' | 'failed'
@@ -114,6 +122,15 @@ type CloudSaveEventProperties = {
 }
 
 export type AnalyticsEventProperties = CloudSaveEventProperties & {
+  /**
+   * Once per page load, on the first real input; never on load alone. Human DAU counts it (docs/analytics/human-dau.md):
+   * it marks a one-page reader as a person, which a single `$pageview` cannot.
+   */
+  engaged: {
+    trigger: EngagementTrigger
+    /** Milliseconds from navigation start to that input */
+    ms_since_load: number
+  }
   about_dialog_opened: Record<string, never>
   add_sheet_alt_name_button_clicked: SheetProperties
   locale_selector_item_clicked: {
@@ -351,6 +368,30 @@ export const createRatingImportTracker = (
       })
     },
   }
+}
+
+const ENGAGEMENT_TRIGGERS: readonly EngagementTrigger[] = ['pointerdown', 'keydown', 'wheel', 'touchstart']
+
+let engagementWatched = false
+
+/**
+ * Captures `engaged` on the first pointer press, key, wheel or touch of this page load, then stops listening. Client
+ * navigations don't reset it: it is one event per document. An input made before PostHog loads is queued like any other
+ * call; one made before hydration (before this runs) is missed, and the next one counts.
+ */
+export const watchFirstEngagement = (target: EventTarget) => {
+  if (engagementWatched) return
+  engagementWatched = true
+
+  const options = { capture: true, passive: true } as const
+  const onFirstInput = (event: Event) => {
+    for (const type of ENGAGEMENT_TRIGGERS) target.removeEventListener(type, onFirstInput, options)
+    captureAnalyticsEvent('engaged', {
+      trigger: event.type as EngagementTrigger,
+      ms_since_load: Math.round(performance.now()),
+    })
+  }
+  for (const type of ENGAGEMENT_TRIGGERS) target.addEventListener(type, onFirstInput, options)
 }
 
 const NATIVE_SHELL_PROTOCOLS = new Set(['capacitor:', 'ionic:'])
