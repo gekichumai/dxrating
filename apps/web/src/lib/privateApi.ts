@@ -27,7 +27,8 @@ const boundClients = new Map<string, Client>()
 /**
  * A client whose every request names `userId` as the account it is for (`X-DXRating-Expected-User`): the server
  * answers 409 `ACCOUNT_MISMATCH` instead of acting when the session became another account (§10). Cloud save writes
- * and the beta opt-in go through one; the server refuses them without the header.
+ * and the beta opt-in go through one, and the server refuses them without the header. The features read goes through
+ * one too, so another account's features are never cached as this one's (gekichumai/meta#103).
  */
 export function privateApiClientFor(userId: string): Client {
   const known = boundClients.get(userId)

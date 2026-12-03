@@ -92,4 +92,25 @@ describe('account binding of every private write (§10)', () => {
       expect(mismatch.body).toMatchObject({ code: 'CONFLICT', data: { reason: 'ACCOUNT_MISMATCH' } })
     },
   )
+
+  // The web caches the answer under the account it asked for (gekichumai/meta#103); iOS builds that predate the
+  // header still read it without one
+  it('GET /me/features answers 409 ACCOUNT_MISMATCH for another account, and reads without the header', async () => {
+    const signedIn = await session(pool, 'bound-features@example.com')
+    const other = await session(pool, 'other-features@example.com')
+
+    const mismatch = await api(signedIn.cookie, 'GET', '/me/features', undefined, {
+      [CLOUD_SAVE_EXPECTED_USER_HEADER]: other.userId,
+    })
+    expect(mismatch.status).toBe(409)
+    expect(mismatch.body).toMatchObject({ code: 'CONFLICT', data: { reason: 'ACCOUNT_MISMATCH' } })
+
+    const bound = await api(signedIn.cookie, 'GET', '/me/features', undefined, {
+      [CLOUD_SAVE_EXPECTED_USER_HEADER]: signedIn.userId,
+    })
+    const unbound = await api(signedIn.cookie, 'GET', '/me/features')
+    expect(bound.status).toBe(200)
+    expect(unbound.status).toBe(200)
+    expect(unbound.body).toEqual(bound.body)
+  })
 })

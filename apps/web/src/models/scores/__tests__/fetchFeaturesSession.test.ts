@@ -5,7 +5,9 @@ import { clearUserFeaturesCache, getUserFeatures } from '../userFeatures'
 const mocks = vi.hoisted(() => ({ getSession: vi.fn(), getFeatures: vi.fn() }))
 
 vi.mock('../../../lib/auth-client', () => ({ authClient: { getSession: mocks.getSession, useSession: vi.fn() } }))
-vi.mock('../../../lib/privateApi', () => ({ privateApiClient: { features: { get: mocks.getFeatures } } }))
+vi.mock('../../../lib/privateApi', () => ({
+  privateApiClientFor: (userId: string) => ({ features: { get: () => mocks.getFeatures(userId) } }),
+}))
 
 const session = (id: string) => ({ data: { user: { id } } })
 const FEATURES_B = { cloudSave: false, serverImports: false, optInAvailable: false }
@@ -49,6 +51,19 @@ describe('defaultActiveSaveDependencies.fetchFeatures', () => {
 
     await getUserFeatures('user-a', defaultActiveSaveDependencies.fetchFeatures, storage)
 
+    expect(storage.length).toBe(0)
+  })
+
+  // gekichumai/meta#103: A -> B -> A while the request is out passes both session checks; the server refuses the
+  // request, which names A, because it carried B's cookie
+  it('never caches an answer the server refused for naming another account', async () => {
+    mocks.getSession.mockResolvedValue(session('user-a'))
+    mocks.getFeatures.mockRejectedValue(Object.assign(new Error('conflict'), { code: 'CONFLICT', status: 409 }))
+    const storage = memoryStorage()
+
+    await getUserFeatures('user-a', defaultActiveSaveDependencies.fetchFeatures, storage)
+
+    expect(mocks.getFeatures).toHaveBeenCalledWith('user-a')
     expect(storage.length).toBe(0)
   })
 

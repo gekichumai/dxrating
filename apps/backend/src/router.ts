@@ -34,7 +34,7 @@ import {
 import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
-import { expectedUserFailure, requireSession } from './orpc-middleware'
+import { expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import { cloudSaveHandler } from './cloud-save-router'
 import * as authSchema from './db/auth-schema'
@@ -1095,12 +1095,16 @@ const appUpdateHandler = {
 }
 
 const featuresHandler = {
-  get: os.features.get.use(requireSession).handler(
-    handlerGen(function* ({ context }) {
-      const featureFlags = yield* FeatureFlags
-      return yield* featureFlags.features(context.user.id)
-    }),
-  ),
+  // Checks X-DXRating-Expected-User when sent: the web caches the answer under that account (gekichumai/meta#103)
+  get: os.features.get
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const featureFlags = yield* FeatureFlags
+        return yield* featureFlags.features(context.user.id)
+      }),
+    ),
   optInCloudSave: os.features.optInCloudSave.use(requireSession).handler(
     handlerGen(function* ({ context, input }) {
       const featureFlags = yield* FeatureFlags

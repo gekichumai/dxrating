@@ -10,4 +10,4 @@ index 35cae459..b4507ae0 100644
 +  Bug_cc07485f = TRUE
    Bug_ListSavesUnbound = FALSE
    Bug_ListClearsAnySave = FALSE
-   Finding_FeaturesSwitchBack = FALSE
+   Bug_FeaturesUnbound = FALSE

@@ -1,0 +1,13 @@
+diff --git a/formal/session-ownership/SessionOwnership.cfg b/formal/session-ownership/SessionOwnership.cfg
+index 92977f59..38b059eb 100644
+--- a/formal/session-ownership/SessionOwnership.cfg
++++ b/formal/session-ownership/SessionOwnership.cfg
+@@ -9,7 +9,7 @@ CONSTANTS
+   Bug_cc07485f = FALSE
+   Bug_ListSavesUnbound = FALSE
+   Bug_ListClearsAnySave = FALSE
+-  Bug_FeaturesUnbound = FALSE
++  Bug_FeaturesUnbound = TRUE
+ INVARIANTS
+   TypeOK
+   ExposedOwner

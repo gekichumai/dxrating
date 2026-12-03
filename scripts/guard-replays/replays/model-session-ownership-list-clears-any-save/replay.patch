@@ -8,6 +8,6 @@ index bb3b59ba..9508aedd 100644
    Bug_ListSavesUnbound = FALSE
 -  Bug_ListClearsAnySave = FALSE
 +  Bug_ListClearsAnySave = TRUE
-   Finding_FeaturesSwitchBack = FALSE
+   Bug_FeaturesUnbound = FALSE
  INVARIANTS
    TypeOK
