@@ -23,7 +23,7 @@ import { evlog, type EvlogVariables } from 'evlog/hono'
 import type { MiddlewareHandler } from 'hono'
 import { drain } from './logger'
 import { appRouter, type ApiContext } from './router'
-import { AppConfig } from './config'
+import { AppConfig, config } from './config'
 import { OpenAPIHandler } from '@orpc/openapi/fetch'
 import { COMMON_ERROR_STATUS_MAP, OpenAPIGenerator } from '@orpc/openapi'
 import { ZodToJsonSchemaConverter } from '@orpc/zod'
@@ -399,7 +399,7 @@ app.use('*', async (c, next) => {
           headers,
           clientAddress: address,
           ...view,
-          deployment: process.env.NODE_ENV ?? 'development',
+          deployment: config.nodeEnv,
         }),
       ),
     ).catch(() => undefined)
@@ -484,7 +484,7 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
             via,
             durationMs: telemetry.durationMs,
             status: response.status,
-            deployment: process.env.NODE_ENV ?? 'development',
+            deployment: config.nodeEnv,
           },
           requestBody,
           responseBody,

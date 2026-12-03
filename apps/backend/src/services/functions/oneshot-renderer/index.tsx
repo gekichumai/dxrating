@@ -18,6 +18,7 @@ import { match } from 'ts-pattern'
 import { z } from 'zod'
 import { reportFailure, Sentry } from '../../../lib/functions/sentry'
 import { runApp } from '../../../runtime'
+import { currentEnvironment } from '../../../config'
 import { fetchAsset, fetchImageAsset, getAssetSourceKey } from './assetFetcher'
 import { calculateDXScoreStars } from './calculateDXScore'
 import { demo } from './demo'
@@ -307,7 +308,7 @@ const getRenderService = () => {
     const draw = createOneshotRenderer({
       loadAsset: fetchAsset,
       loadImage: fetchImageAsset,
-      revision: process.env.GIT_COMMIT ?? 'unknown',
+      revision: currentEnvironment().GIT_COMMIT ?? 'unknown',
     })
     service = {
       source,

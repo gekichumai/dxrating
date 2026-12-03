@@ -906,6 +906,30 @@
       }
     },
     {
+      "files": ["apps/backend/**/*.ts", "apps/backend/**/*.tsx", "apps/backend/**/*.mjs"],
+      "rules": {
+        "dxrating/single-env-loader": "error"
+      }
+    },
+    {
+      "files": ["apps/backend/src/**/*.ts", "apps/backend/src/**/*.tsx"],
+      "rules": {
+        "dxrating/settings-from-config": "error"
+      }
+    },
+    {
+      "files": ["apps/backend/src/config.ts", "apps/backend/src/test/env.ts"],
+      "rules": {
+        "dxrating/single-env-loader": "off"
+      }
+    },
+    {
+      "files": ["apps/backend/src/config.ts", "apps/backend/src/test/**", "apps/backend/src/**/*.test.ts"],
+      "rules": {
+        "dxrating/settings-from-config": "off"
+      }
+    },
+    {
       "files": [
         "**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
         "**/__tests__/**",

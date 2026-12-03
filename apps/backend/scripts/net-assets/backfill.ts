@@ -4,6 +4,9 @@
 //   DATABASE_URL=... pnpm --filter @gekichumai/backend net-assets:backfill [--dry-run] [--no-upload]
 //     [--remote galvinr2:dxrating-assets] [--export <SDEZ export dir>] [--limit 100]
 //
+// The database comes from src/config.ts: a DATABASE_URL on the command line beats .env.local, and the script prints the
+// host and database it reads before it reads a row.
+//
 // For each unresolved row (oldest first): fetch the public NET image, match it with the hosted assets (read from
 // --export when given, else the CDN), and publish the matched asset (else the NET image) as
 // assetbundle/net-<kind>/<id>.png with `rclone copyto --ignore-existing`, checking the CDN serves it. Then each row an
@@ -29,6 +32,7 @@ import {
   type UnresolvedNetAsset,
 } from '../../src/services/net-assets/backfill'
 import { NET_ASSET_CDN_ORIGIN } from '../../src/services/net-assets/vocabulary'
+import { config } from '../../src/config'
 
 const { values } = parseArgs({
   options: {
@@ -42,7 +46,6 @@ const { values } = parseArgs({
 const remote = assertAssetsRemote(values.remote)
 const limit = Number(values.limit)
 if (!Number.isInteger(limit) || limit < 1) throw new Error('--limit must be a positive integer')
-if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required')
 
 const run = promisify(execFile)
 const read = async (url: string) => {
@@ -60,7 +63,9 @@ const exportFile = (assetPath: string) => {
   return path.join(values.export, match[1]!, name)
 }
 
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 })
+const target = new URL(config.databaseUrl)
+console.log(`database ${target.hostname}:${target.port || '5432'}${target.pathname}`)
+const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 1 })
 const scratch = mkdtempSync(path.join(tmpdir(), 'dxrating-net-assets-'))
 try {
   const { rows } = await pool.query<{ id: string; kind: 'icon' | 'plate'; source_url: string }>(

@@ -1,4 +1,5 @@
 import { McpServer, type CallToolResult, type ToolAnnotations } from '@modelcontextprotocol/server'
+import { currentEnvironment } from '../../config'
 import type { McpCatalog } from './catalog'
 import { CATALOG_LOADING_MESSAGE, ICONS, SITE_URL, toolError } from './output'
 import { calculateBest50Tool, runCalculateBest50 } from './tool-calculate-best50'
@@ -58,7 +59,7 @@ export function serverVersion(build: string | undefined): string {
  * The MCP server of catalog, for one request (the transport is stateless). Without a catalog, before the first one
  * is loaded, the tools answer that the data is still loading.
  */
-export function createMcpServer(catalog: McpCatalog | undefined, build = process.env.VERSION): McpServer {
+export function createMcpServer(catalog: McpCatalog | undefined, build = currentEnvironment().VERSION): McpServer {
   const server = new McpServer(
     {
       name: SERVER_NAME,

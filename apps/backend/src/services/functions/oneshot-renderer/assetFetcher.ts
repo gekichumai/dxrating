@@ -3,6 +3,7 @@ import { Effect, Data } from 'effect'
 import os from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
+import { currentEnvironment } from '../../../config'
 import { reportFailure } from '../../../lib/functions/sentry'
 import { runApp } from '../../../runtime'
 
@@ -15,12 +16,14 @@ export class RendererAssetError extends Data.TaggedError('RendererAssetError')<{
   }
 }
 
-export const getAssetSourceKey = () =>
-  JSON.stringify({
-    baseDir: process.env.ASSETS_BASE_DIR,
-    cacheDir: process.env.ASSETS_LOCAL_CACHE_DIR || path.join(os.tmpdir(), 'dxrating-assets'),
-    remoteUrl: process.env.ASSETS_REMOTE_URL || 'https://shama.dxrating.net',
+export const getAssetSourceKey = () => {
+  const environment = currentEnvironment()
+  return JSON.stringify({
+    baseDir: environment.ASSETS_BASE_DIR,
+    cacheDir: environment.ASSETS_LOCAL_CACHE_DIR || path.join(os.tmpdir(), 'dxrating-assets'),
+    remoteUrl: environment.ASSETS_REMOTE_URL || 'https://shama.dxrating.net',
   })
+}
 
 let source: string | undefined
 let loader: ReturnType<typeof createAssetLoader> | undefined
