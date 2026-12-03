@@ -34,7 +34,7 @@ export interface LxnsImportOptions {
   trigger: 'manual' | 'automatic'
   /** The signed-in DXRating user, whose LXNS connection the server holds */
   userId: string | null
-  /** A cloud save's automatic refresh: its key, one per save and interval (`autoProberImportKey`) */
+  /** A cloud save's automatic refresh: its key, one per save, interval and attempt (`autoProberImportKey`) */
   idempotencyKey?: string
 }
 

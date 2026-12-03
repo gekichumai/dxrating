@@ -16,6 +16,7 @@ import {
   proberAccount,
   proberFailureOf,
   type ProberRefreshDecision,
+  proberRefreshAttempt,
   type ProberSource,
   proberRefreshStates,
 } from './proberAutoRefresh'
@@ -116,7 +117,9 @@ export async function refreshProbersOnOpen(context: ProberRefreshContext) {
     () =>
       importFromDivingFish(catalog, profile, repository, {
         trigger: 'automatic',
-        idempotencyKey: cloud ? autoProberImportKey('diving-fish', saveId, now) : undefined,
+        idempotencyKey: cloud
+          ? autoProberImportKey('diving-fish', saveId, proberRefreshAttempt('diving-fish'), now)
+          : undefined,
       }),
     { ...context, now },
   ).catch(reportRejection)
@@ -128,7 +131,7 @@ export async function refreshProbersOnOpen(context: ProberRefreshContext) {
       importFromLxns(async () => catalog, repository, {
         trigger: 'automatic',
         userId,
-        idempotencyKey: cloud ? autoProberImportKey('lxns', saveId, now) : undefined,
+        idempotencyKey: cloud ? autoProberImportKey('lxns', saveId, proberRefreshAttempt('lxns'), now) : undefined,
       }),
     { ...context, now },
   ).catch(reportRejection)

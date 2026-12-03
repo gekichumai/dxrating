@@ -124,10 +124,12 @@ describe('what a failure means for the next refresh', () => {
   })
 })
 
-it('keys a cloud save refresh by source, save and 6-hour window', () => {
-  const key = autoProberImportKey('diving-fish', 'save-1', T0)
+it('keys a cloud save refresh by source, save, 6-hour window and attempt', () => {
+  const key = autoProberImportKey('diving-fish', 'save-1', 0, T0)
   expect(key).toMatch(/^[A-Za-z0-9][\w.:-]{7,127}$/)
-  expect(autoProberImportKey('diving-fish', 'save-1', T0 + 1)).toBe(key)
-  expect(autoProberImportKey('lxns', 'save-1', T0)).not.toBe(key)
-  expect(autoProberImportKey('diving-fish', 'save-1', T0 + PROBER_REFRESH_INTERVAL)).not.toBe(key)
+  expect(autoProberImportKey('diving-fish', 'save-1', 0, T0 + 1)).toBe(key)
+  expect(autoProberImportKey('lxns', 'save-1', 0, T0)).not.toBe(key)
+  expect(autoProberImportKey('diving-fish', 'save-1', 0, T0 + PROBER_REFRESH_INTERVAL)).not.toBe(key)
+  // A retry after a failure in the same window is a new job: the server replays a known key as it is
+  expect(autoProberImportKey('diving-fish', 'save-1', 1, T0 + 1)).not.toBe(key)
 })

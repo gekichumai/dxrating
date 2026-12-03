@@ -148,7 +148,21 @@ export function proberFailureOf(source: ProberSource, error: unknown): NetSyncFa
   return 'unavailable'
 }
 
-/** The bucket of the automatic refresh's server import key: tabs opened together attach to one job (§5.5) */
-export function autoProberImportKey(source: ProberSource, saveId: string, now: number = Date.now()): string {
-  return `auto-${source}-${saveId}-${Math.floor(now / PROBER_REFRESH_INTERVAL)}`
+/**
+ * The automatic refresh's server import key: tabs opened together attach to one job (§5.5). It names the attempt (the
+ * failures in a row so far), because the server replays a known key whatever the job's status: a retry after a
+ * backoff, which can fall in the same 6-hour window, needs a key of its own to reach the source again.
+ */
+export function autoProberImportKey(
+  source: ProberSource,
+  saveId: string,
+  attempt: number,
+  now: number = Date.now(),
+): string {
+  return `auto-${source}-${saveId}-${Math.floor(now / PROBER_REFRESH_INTERVAL)}-${attempt}`
+}
+
+/** The automatic refresh's attempt for `autoProberImportKey`: the source's failures in a row since its last success */
+export function proberRefreshAttempt(source: ProberSource): number {
+  return proberRefreshStates[source].get()?.failures?.consecutiveFailures ?? 0
 }

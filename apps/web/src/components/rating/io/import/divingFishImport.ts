@@ -85,7 +85,7 @@ export type DivingFishImportOutcome =
 export interface DivingFishImportOptions {
   /** `manual`: the visitor pressed import (replaces the save, always previewed). `automatic`: the refresh on open */
   trigger: 'manual' | 'automatic'
-  /** A cloud save's automatic refresh: its key, one per save and interval (`autoProberImportKey`) */
+  /** A cloud save's automatic refresh: its key, one per save, interval and attempt (`autoProberImportKey`) */
   idempotencyKey?: string
 }
 

@@ -15,6 +15,7 @@ import {
   PROBER_REFRESH_INTERVAL,
   proberAccount,
   proberRefreshStates,
+  recordProberFailure,
   recordProberSuccess,
 } from '../proberAutoRefresh'
 import { refreshProbersOnOpen } from '../proberRefreshOnOpen'
@@ -252,12 +253,37 @@ describe('Diving-Fish refresh on page open', () => {
     expect(runServerImport).toHaveBeenCalledWith('diving-fish', {
       username: 'synthetic',
       trigger: 'auto',
-      idempotencyKey: autoProberImportKey('diving-fish', 'save-1', now),
+      idempotencyKey: autoProberImportKey('diving-fish', 'save-1', 0, now),
     })
     expect(mocks.toast.success).toHaveBeenCalledWith('Imported from Diving-Fish: 2 improved', expect.anything())
     expect(eventsNamed('rating_import_succeeded')).toEqual([
       expect.objectContaining({ source: 'diving_fish', trigger: 'automatic', entry_count: 50 }),
     ])
+  })
+
+  it('on a cloud save, a retry after a failure sends a new key, so the server does not replay the failed job', async () => {
+    const now = Date.now()
+    recordProberSuccess('diving-fish', DF_ACCOUNT, now - PROBER_REFRESH_INTERVAL)
+    recordProberFailure('diving-fish', DF_ACCOUNT, 'unavailable', now - 2 * HOUR)
+    const job = {
+      counts: { fetched: 50, inserted: 0, improved: 0, provenanceUpgraded: 0, unchanged: 50, keptUserEdit: 0 },
+    } as unknown as ImportJobDTO
+    const runServerImport = vi.fn(async function* () {
+      yield { stage: 'done', progress: 1, job }
+    })
+    const cloud = {
+      kind: 'cloud',
+      serverImportsEnabled: true,
+      runServerImport,
+      entries: () => [],
+    } as unknown as ScoreRepository & WebScoreRepository
+
+    await open(now, { repository: cloud, saveId: 'save-1' })
+
+    const retryKey = autoProberImportKey('diving-fish', 'save-1', 1, now)
+    expect(retryKey).not.toBe(autoProberImportKey('diving-fish', 'save-1', 0, now))
+    expect(runServerImport).toHaveBeenCalledWith('diving-fish', expect.objectContaining({ idempotencyKey: retryKey }))
+    expect(proberRefreshStates['diving-fish'].get()).toMatchObject({ account: DF_ACCOUNT, failures: null })
   })
 })
 
