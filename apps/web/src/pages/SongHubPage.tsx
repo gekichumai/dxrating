@@ -5,16 +5,20 @@ import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetImage } from '@/components/sheet/SheetListItem'
 import { SongBackLink } from '@/components/song/SongBackLink'
 import { SongChartsTable } from '@/components/song/hub/SongChartsTable'
+import { SongHubRelated } from '@/components/song/hub/SongHubRelated'
 import { useSongSheets } from './useSongSheets'
-import { LinkBehavior } from '@/components/global/InternalLink'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 
 const routeApi = getRouteApi('/songs_/$songId')
 
-/** `/songs/<id>`: the song's facts (artist, BPM, version, aliases) and every chart of it in one table */
+/**
+ * `/songs/<id>`: the song's facts (artist, BPM, version, aliases), every chart of it in one table, and links into the
+ * rest of the site (the rating calculator, internal level tables, version pages, plates, neighbouring songs)
+ */
 export const SongHubPage: FC = () => {
   const { songId } = routeApi.useParams()
+  const { links } = routeApi.useLoaderData()
   const locale = useLocale()
   const { song, searchAcronyms, flattenedSheets } = useSongSheets(songId)
 
@@ -68,7 +72,11 @@ export const SongHubPage: FC = () => {
         </div>
       </MaterialSurface>
 
-      <SongChartsTable songId={song.id} sheets={flattenedSheets} />
+      {/* One column of its own on desktop, so the song facts stay sticky beside all of it */}
+      <div className="min-w-0 flex flex-col gap-4">
+        <SongChartsTable songId={song.id} sheets={flattenedSheets} />
+        <SongHubRelated songId={song.id} links={links} />
+      </div>
     </div>
   )
 }
