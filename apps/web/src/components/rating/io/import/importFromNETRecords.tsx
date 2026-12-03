@@ -18,7 +18,7 @@ import {
 } from './netImportErrorFeedback'
 import type { PlainMessage } from '@/i18n/message'
 import { getLocale } from '@/paraglide/runtime'
-import { captureAnalyticsEvent } from '@/lib/analytics'
+import { captureAnalyticsEvent, captureRatingImportSucceeded } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
 import { netImportProgress } from './netImportProgressStore'
 import { netCredentials, netImportLastSuccess } from './netImportStorage'
@@ -214,7 +214,7 @@ export const importFromNETRecords = async (
       )
       netImportLastSuccess.set(Date.now())
       netAutoImportFailures.remove()
-      captureAnalyticsEvent('rating_import_succeeded', {
+      captureRatingImportSucceeded({
         source: 'maimai_net',
         duration_ms: performance.now() - importStart,
         entry_count: job.counts.fetched,
@@ -319,7 +319,7 @@ export const importFromNETRecords = async (
     netAutoImportFailures.remove()
 
     const duration = performance.now() - importStart
-    captureAnalyticsEvent('rating_import_succeeded', {
+    captureRatingImportSucceeded({
       source: 'maimai_net',
       duration_ms: duration,
       entry_count: entries.length,

@@ -5,6 +5,7 @@ import {
   captureAnalyticsEvent,
   identifyAnalyticsUser,
   registerAnalyticsContext,
+  requestPersistentStorageAndReport,
   resetAnalyticsUser,
 } from '@/lib/analytics'
 import type { DXVersion, Region } from '@/models/context/AppContext'
@@ -51,6 +52,18 @@ const SideEffectorLocaleMeta: FC = () => {
     console.info(`[i18n] Language detected as ${locale}`)
     document.documentElement.lang = locale
   }, [locale])
+
+  return null
+}
+
+/**
+ * A player who imported in a browser tab and then installed the app is asked to keep the storage when the app opens,
+ * without importing again (utils/persistentStorage.ts decides whether it is due)
+ */
+const SideEffectorPersistentStorage: FC = () => {
+  useEffectOnce(() => {
+    requestPersistentStorageAndReport('launch')
+  })
 
   return null
 }
@@ -244,6 +257,7 @@ export const SideEffector: FC = memo(() => {
     <>
       <SideEffectorThemeMeta />
       <SideEffectorLocaleMeta />
+      <SideEffectorPersistentStorage />
       <SideEffectorAutoImportRating />
       <SideEffectorRefreshProbers />
       <SideEffectorAnalytics />

@@ -1,5 +1,7 @@
 import type { BeforeSendFn, PostHog, Properties } from 'posthog-js'
 import type { DXVersion, Region } from '@/models/context/AppContext'
+import { reportRejection } from '@/lib/rejections'
+import { type PersistentStorageTrigger, requestPersistentStorage } from '@/utils/persistentStorage'
 
 /**
  * The app's handle on PostHog. Nothing here imports the SDK at runtime: it loads after hydration
@@ -327,6 +329,11 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     song_id: string
     target: 'rating' | 'constants' | 'version' | 'plate' | 'neighbour'
   }
+  /** The browser's answer when the app asked it to keep the site's storage (utils/persistentStorage.ts) */
+  storage_persist_requested: {
+    granted: boolean
+    trigger: PersistentStorageTrigger
+  }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties
@@ -336,6 +343,27 @@ export const captureAnalyticsEvent = <Event extends AnalyticsEventName>(
   properties: AnalyticsEventProperties[Event],
 ) => {
   run((posthog) => posthog.capture(event, properties as Properties))
+}
+
+/**
+ * Asks the browser to keep the site's storage when it is due (utils/persistentStorage.ts) and reports the answer as
+ * `storage_persist_requested`. The app calls it with `launch` when it starts.
+ */
+export const requestPersistentStorageAndReport = (trigger: PersistentStorageTrigger) => {
+  requestPersistentStorage(trigger)
+    .then((granted) => {
+      if (granted !== null) captureAnalyticsEvent('storage_persist_requested', { granted, trigger })
+    })
+    .catch(reportRejection)
+}
+
+/**
+ * `rating_import_succeeded`. Every successful import reports through here, so it can also ask the browser to keep the
+ * site's storage, which holds the scores it imported.
+ */
+export const captureRatingImportSucceeded = (properties: AnalyticsEventProperties['rating_import_succeeded']) => {
+  captureAnalyticsEvent('rating_import_succeeded', properties)
+  requestPersistentStorageAndReport('import')
 }
 
 export const createRatingImportTracker = (
@@ -351,7 +379,7 @@ export const createRatingImportTracker = (
     succeeded: (entryCount: number, warningCount = 0, region?: AnalyticsRegion) => {
       if (finished) return
       finished = true
-      captureAnalyticsEvent('rating_import_succeeded', {
+      captureRatingImportSucceeded({
         source,
         duration_ms: performance.now() - startedAt,
         entry_count: entryCount,

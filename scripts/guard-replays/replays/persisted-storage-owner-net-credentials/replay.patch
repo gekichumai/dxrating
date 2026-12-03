@@ -1,9 +1,9 @@
 diff --git a/apps/web/src/components/rating/io/import/importFromNETRecords.tsx b/apps/web/src/components/rating/io/import/importFromNETRecords.tsx
-index 0177f176..f814c38c 100644
+index 48fc8fdc..7454245c 100644
 --- a/apps/web/src/components/rating/io/import/importFromNETRecords.tsx
 +++ b/apps/web/src/components/rating/io/import/importFromNETRecords.tsx
 @@ -21,7 +21,7 @@ import { getLocale } from '@/paraglide/runtime'
- import { captureAnalyticsEvent } from '@/lib/analytics'
+ import { captureAnalyticsEvent, captureRatingImportSucceeded } from '@/lib/analytics'
  import { m } from '@/paraglide/messages'
  import { netImportProgress } from './netImportProgressStore'
 -import { netCredentials, netImportLastSuccess } from './netImportStorage'
@@ -11,7 +11,7 @@ index 0177f176..f814c38c 100644
  import {
    FETCH_STATE_PROGRESS,
    type FetchNetRecordProgressState,
-@@ -140,7 +140,17 @@ export const importFromNETRecords = async (
+@@ -148,7 +148,17 @@ export const importFromNETRecords = async (
  
    netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
    try {
