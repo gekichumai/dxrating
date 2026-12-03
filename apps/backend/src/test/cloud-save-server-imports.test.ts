@@ -42,8 +42,11 @@ vi.mock('undici', async (original) => {
   }
 })
 
-/** Song titles the import catalog leaves out (a catalog that has not caught up with the game yet) */
-const catalogState = vi.hoisted(() => ({ missingTitles: new Set<string>() }))
+/**
+ * Song titles the import catalog leaves out (a catalog that has not caught up with the game yet), and `noteCounts.total`
+ * overrides by sheet ID (a dxdata note count gone wrong)
+ */
+const catalogState = vi.hoisted(() => ({ missingTitles: new Set<string>(), noteTotals: new Map<string, number>() }))
 
 // The published catalog is not in the test database: imports resolve through the bundled snapshot
 vi.mock('../services/cloud-save/import-catalog', async () => {
@@ -54,12 +57,20 @@ vi.mock('../services/cloud-save/import-catalog', async () => {
   const full = getSongCatalog(catalogSnapshot, VersionEnum.MAGiCAL)
   return {
     importCatalog: Effect.sync(() =>
-      catalogState.missingTitles.size === 0
+      catalogState.missingTitles.size === 0 && catalogState.noteTotals.size === 0
         ? full
         : getSongCatalog(
             {
               ...catalogSnapshot,
-              songs: catalogSnapshot.songs.filter((song) => !catalogState.missingTitles.has(song.title)),
+              songs: catalogSnapshot.songs
+                .filter((song) => !catalogState.missingTitles.has(song.title))
+                .map((song) => ({
+                  ...song,
+                  sheets: song.sheets.map((sheet) => {
+                    const total = catalogState.noteTotals.get(sheet.id)
+                    return total === undefined ? sheet : { ...sheet, noteCounts: { ...sheet.noteCounts, total } }
+                  }),
+                })),
             },
             VersionEnum.MAGiCAL,
           ),
@@ -171,6 +182,7 @@ beforeEach(async () => {
   upstream.http = undefined
   upstream.httpCalls.length = 0
   catalogState.missingTitles.clear()
+  catalogState.noteTotals.clear()
 })
 
 describe('maimai NET server import', () => {
@@ -692,6 +704,34 @@ describe('maimai NET server import', () => {
     const third = (await postNetImport(user.cookie, user.saveId, netBody({ trigger: 'auto' }))).events.at(-1)!
     expect(third.data.job.counts).toMatchObject({ inserted: 0, unchanged: 3, skippedUnknownSheet: 1 })
     expect(await saveRevision(user.saveId)).toBe(revision)
+  })
+
+  it('imports a score a wrong note count rejected once the catalog is fixed, though the payload is unchanged (meta#102)', async () => {
+    const user = await newUser()
+    upstream.net = createFakeNet({
+      id: SEGA_ID,
+      password: PASSWORD,
+      friendCode: FRIEND_CODE,
+      records: [
+        netRecord(CHARTS.kiminoDxMaster, '100.5000%', ['fc', 'fs']),
+        // NET shows no chart maximum, so dxdata's note count decides: 550 fits 203 notes (609), not 150 (450)
+        { ...netRecord(CHARTS.ourFightingStdBasic, '99.0000%'), dxScore: '550 / 0' },
+      ],
+    }).fetch
+    catalogState.noteTotals.set(CHARTS.ourFightingStdBasic.sheetId, 150)
+    const first = (await postNetImport(user.cookie, user.saveId, netBody({ trigger: 'auto' }))).events.at(-1)!
+    expect(first.data.job.counts).toMatchObject({ inserted: 1, rejected: 1 })
+    expect(first.data.job.rejections).toEqual([{ sheetId: CHARTS.ourFightingStdBasic.sheetId, rules: ['R3'] }])
+
+    // dxdata is fixed: the same payload now passes, so the job merges and the real score lands
+    catalogState.noteTotals.clear()
+    const second = (await postNetImport(user.cookie, user.saveId, netBody({ trigger: 'auto' }))).events.at(-1)!
+    expect(second.data.job.rawPayloadSha256).toBe(first.data.job.rawPayloadSha256)
+    expect(second.data.job.counts).toMatchObject({ inserted: 1, unchanged: 1, rejected: 0 })
+    expect((await records(user.saveId)).map((r) => [r.sheet_id, r.dx_score])).toContainEqual([
+      CHARTS.ourFightingStdBasic.sheetId,
+      550,
+    ])
   })
 })
 
