@@ -213,7 +213,7 @@ export const findRunningJob = (database: DatabaseService, saveId: string, source
 /**
  * Ends a job; only a running job changes. `saveRevision` (the save's revision once the job is applied, in the same
  * transaction) is kept in the `counts` column, internal: the content short-circuit (§5.5) only trusts a previous
- * job's payload hash while the save is still at that revision.
+ * job's records hash while the save is still at that revision.
  */
 export const finishImportJob = (
   database: DatabaseService,
@@ -223,7 +223,7 @@ export const finishImportJob = (
     counts: Partial<ImportCountsDTO>
     errorCode?: string | null
     saveRevision?: number | null
-    /** The hash of the records the job merged, which the short-circuit compares (merge.ts shouldShortCircuit) */
+    /** The hash of the records the job merged, which the short-circuit compares (merge.ts mergeOrShortCircuit) */
     recordsSha256?: string
     /**
      * Every impossible record the job rejected (meta#82): the first ones are kept next to the counts, with the total

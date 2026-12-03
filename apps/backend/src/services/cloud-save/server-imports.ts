@@ -282,7 +282,9 @@ export const runServerImport = <R>(
       extraCounts,
       rejections,
     })
-    return fetched.playerProfile ? { ...completed, playerProfile: fetched.playerProfile } : completed
+    // the merge path is for tests and logs, not the answer
+    const result = { job: completed.job, revision: completed.revision }
+    return fetched.playerProfile ? { ...result, playerProfile: fetched.playerProfile } : result
   })
 
   const fail = (code: ServerImportErrorCode) =>

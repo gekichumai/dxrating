@@ -1,6 +1,6 @@
 ---
 name: verify-import-ordering
-description: Model-check cloud save imports against user deletes, the tombstone purge and the replace (TLA+ model formal/import-ordering). Use when a change touches the import short-circuit (counts.saveRevision), hasDeletionSince or chunks.timeBound, lockSave's clock, decideImportMerge, the tombstone purge, replaceRecords or manual delete/set in apps/backend/src/services/cloud-save or packages/maimai-domain/src/score-merge.ts.
+description: Model-check cloud save imports against user deletes, the tombstone purge and the replace (TLA+ model formal/import-ordering). Use when a change touches the import short-circuit (mergeOrShortCircuit, counts.saveRevision, counts.recordsSha256), hasDeletionSince or chunks.timeBound, lockSave's clock, decideImportMerge, the tombstone purge, replaceRecords or manual delete/set in apps/backend/src/services/cloud-save or packages/maimai-domain/src/score-merge.ts.
 ---
 
 # Verify import ordering
@@ -8,16 +8,16 @@ description: Model-check cloud save imports against user deletes, the tombstone 
 `formal/import-ordering/ImportOrdering.tla` is a TLA+ model of one chart of one cloud save. TLC tries every order of two automatic imports (each a server import or a one-chunk client upload), one user delete, one manual set, one replace, the tombstone purge and one catalog fix (a dxdata note count corrected). It checks two properties:
 
 - **DeletionSticky.** An automatic import never revives a deletion that took the save lock at or after the moment the import job started. Harm: a score the user deleted comes back.
-- **ShortCircuitSound.** When an import takes the content short-circuit (same payload hash as the last job, save unchanged), the chart is exactly what the full merge would have left: value, DX score, verification, source, deleted or not. Harm: a better or verified score stays hidden, or a purged record never returns.
+- **ShortCircuitSound.** When an import takes the content short-circuit (the same records as the last job, save unchanged), the chart is exactly what the full merge would have left: value, DX score, verification, source, deleted or not. Harm: a better or verified score stays hidden, or a purged record never returns.
 
 ## Does my change touch it?
 
-Coverage, last confirmed at commit `ac1361a30ca99ce2e7758f223c0884a31660068d` plus the fix for gekichumai/meta#102, which lands on top of it:
+Coverage, last confirmed at commit `ac1361a30ca99ce2e7758f223c0884a31660068d` plus the fix for gekichumai/meta#102 and the single short-circuit owner `mergeOrShortCircuit` (gekichumai/meta#79), which land on top of it:
 
 | Code | Model |
 | --- | --- |
-| `apps/backend/src/services/cloud-save/merge.ts`: `shouldShortCircuit` (payload hash, `saveRevision`, `recordsSha256`), `hasDeletionSince`, `completeImportJob`, `applyImportRecords` | `ShortCircuits`, `Latest`, `HasDeletionSince`, `Reusable`, `RunMerge`, `CompleteServerJob`, `MergeSeq` |
-| `apps/backend/src/services/cloud-save/client-imports.ts`: `applyClientImportChunk` (one chunk, `chunks.timeBound`, `saveRevision`; the hash covers only the records it accepted) | `BeginClientChunk`, `ApplyClientChunk` |
+| `apps/backend/src/services/cloud-save/merge.ts`: `mergeOrShortCircuit` (`recordsSha256`, `saveRevision`; the payload hash is no part of the key), `hasDeletionSince`, `completeImportJob`, `applyImportRecords` | `ShortCircuits`, `Latest`, `HasDeletionSince`, `Reusable`, `RunMerge`, `CompleteServerJob`, `MergeSeq` |
+| `apps/backend/src/services/cloud-save/client-imports.ts`: `applyClientImportChunk` (one chunk through `mergeOrShortCircuit`, `chunks.timeBound`, `saveRevision`, `recordsSha256` of the records it accepted) | `BeginClientChunk`, `ApplyClientChunk` |
 | `apps/backend/src/services/cloud-save/replace.ts`: `replaceRecords` (no `saveRevision`, best entry per chart, `ifRevision`) | `BeginReplace`, `LockedReplace` |
 | `apps/backend/src/services/cloud-save/cleanup.ts`: `runCloudSaveCleanup` step 1 (`CloudSave.purgeTombstones`, the `invalidated` CTE) | `PurgeTombstone` |
 | `apps/backend/src/services/cloud-save/saves.ts`: `lockSave` (`clock_timestamp()` once locked), `saveTransaction` | the Begin/Locked split of every writer, `LockedDelete` |
