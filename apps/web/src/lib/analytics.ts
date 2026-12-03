@@ -334,6 +334,12 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     granted: boolean
     trigger: PersistentStorageTrigger
   }
+  /** The daily song puzzle (gekichumai/meta#99): opened, with where this device stands on today's puzzle */
+  daily_puzzle_viewed: { puzzle_number: number; status: 'new' | 'playing' | 'solved' | 'failed' }
+  daily_puzzle_guessed: { puzzle_number: number; attempt: number; solved: boolean }
+  daily_puzzle_finished: { puzzle_number: number; solved: boolean; guess_count: number; streak: number }
+  daily_puzzle_shared: { puzzle_number: number; outcome: 'shared' | 'copied' | 'failed' }
+  daily_puzzle_answer_opened: { puzzle_number: number }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties

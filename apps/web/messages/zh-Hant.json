@@ -1840,5 +1840,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "下一個目標"
+  "sessionRecap_nextTarget": "下一個目標",
+  "daily_title": "每日猜曲",
+  "daily_description": "在 {max} 次之內猜出今天的 maimai 樂曲。每次猜測都會顯示類型、版本、BPM、MASTER 等級和曲師與答案有多接近。",
+  "daily_meta": "第 {number} 題 · 每天 00:00（UTC+8）更新樂曲",
+  "daily_streak": "連續答對 {current} 天 · 最高 {best} 天",
+  "daily_unavailable": "每日猜曲尚未開放。",
+  "daily_error": "發生問題，請再試一次。",
+  "daily_loading": "正在載入…",
+  "daily_inputLabel": "輸入曲名或別名來猜",
+  "daily_noMatch": "沒有符合的樂曲",
+  "daily_guessCount": "第 {guess}/{max} 次",
+  "daily_clue_genre": "類型",
+  "daily_clue_version": "版本",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "曲師",
+  "daily_verdict_match": "與答案相同",
+  "daily_verdict_near": "接近答案",
+  "daily_verdict_miss": "相差較遠",
+  "daily_direction_higher": "答案較高",
+  "daily_direction_lower": "答案較低",
+  "daily_legend": "綠色：與答案相同。黃色：接近（BPM 相差 15 以內，定數相差 0.5 以內，版本相差 2 個以內）。↑ / ↓：答案的值較高 / 較低；版本越高越新。",
+  "daily_solved": "{guesses}/{max} 次猜中",
+  "daily_failed": "次數已用完。今天的樂曲是：",
+  "daily_openSong": "查看樂曲頁面",
+  "daily_share": "分享結果",
+  "daily_nextPuzzle": "下一題 {time} 開始"
 }

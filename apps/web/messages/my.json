@@ -1822,5 +1822,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "နောက်ထပ် ပန်းတိုင်"
+  "sessionRecap_nextTarget": "နောက်ထပ် ပန်းတိုင်",
+  "daily_title": "နေ့စဉ် သီချင်းခန့်မှန်း",
+  "daily_description": "ယနေ့ maimai သီချင်းကို {max} ကြိမ်အတွင်း ခန့်မှန်းပါ။ ခန့်မှန်းတိုင်း genre၊ version၊ BPM၊ MASTER level နှင့် အနုပညာရှင်တို့ အဖြေနှင့် မည်မျှနီးကြောင်း ပြပါမည်။",
+  "daily_meta": "ပဟေဠိ #{number} · နေ့စဉ် 00:00 (UTC+8) တွင် သီချင်းအသစ်",
+  "daily_streak": "ဆက်တိုက် {current} · အမြင့်ဆုံး {best}",
+  "daily_unavailable": "နေ့စဉ် သီချင်းခန့်မှန်းကို မဖွင့်ရသေးပါ။",
+  "daily_error": "တစ်ခုခု မှားသွားပါသည်။ ထပ်စမ်းကြည့်ပါ။",
+  "daily_loading": "ဖွင့်နေသည်…",
+  "daily_inputLabel": "သီချင်းအမည် သို့မဟုတ် alias ဖြင့် ခန့်မှန်းပါ",
+  "daily_noMatch": "ကိုက်ညီသော သီချင်း မရှိပါ",
+  "daily_guessCount": "ခန့်မှန်းချက် {guess}/{max}",
+  "daily_clue_genre": "အမျိုးအစား",
+  "daily_clue_version": "Version",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "အနုပညာရှင်",
+  "daily_verdict_match": "အဖြေနှင့် တူသည်",
+  "daily_verdict_near": "အဖြေနှင့် နီးသည်",
+  "daily_verdict_miss": "မနီးပါ",
+  "daily_direction_higher": "အဖြေက ပိုမြင့်သည်",
+  "daily_direction_lower": "အဖြေက ပိုနိမ့်သည်",
+  "daily_legend": "အစိမ်း- အဖြေနှင့် တူသည်။ အဝါ- နီးသည် (BPM 15 အတွင်း၊ internal level 0.5 အတွင်း၊ version 2 ခုအတွင်း)။ ↑ / ↓- အဖြေ၏ တန်ဖိုးက ပိုမြင့် / ပိုနိမ့်သည်။ version တွင် ပိုမြင့်လေ ပိုသစ်လေ ဖြစ်သည်။",
+  "daily_solved": "{guesses}/{max} ကြိမ်ဖြင့် မှန်သည်",
+  "daily_failed": "ခန့်မှန်းခွင့် ကုန်သွားပါပြီ။ ယနေ့ သီချင်း-",
+  "daily_openSong": "သီချင်းစာမျက်နှာ ဖွင့်ရန်",
+  "daily_share": "ရလဒ် မျှဝေရန်",
+  "daily_nextPuzzle": "နောက်သီချင်း {time}"
 }

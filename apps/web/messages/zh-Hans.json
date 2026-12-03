@@ -1840,5 +1840,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "下一个目标"
+  "sessionRecap_nextTarget": "下一个目标",
+  "daily_title": "每日猜曲",
+  "daily_description": "在 {max} 次之内猜出今天的 maimai 乐曲。每次猜测都会显示类别、版本、BPM、MASTER 等级和曲师与答案有多接近。",
+  "daily_meta": "第 {number} 题 · 每天 00:00（UTC+8）更新乐曲",
+  "daily_streak": "连续答对 {current} 天 · 最高 {best} 天",
+  "daily_unavailable": "每日猜曲尚未开放。",
+  "daily_error": "出了点问题，请重试。",
+  "daily_loading": "正在加载…",
+  "daily_inputLabel": "输入曲名或别名来猜",
+  "daily_noMatch": "没有匹配的乐曲",
+  "daily_guessCount": "第 {guess}/{max} 次",
+  "daily_clue_genre": "类别",
+  "daily_clue_version": "版本",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "曲师",
+  "daily_verdict_match": "与答案相同",
+  "daily_verdict_near": "接近答案",
+  "daily_verdict_miss": "相差较远",
+  "daily_direction_higher": "答案更高",
+  "daily_direction_lower": "答案更低",
+  "daily_legend": "绿色：与答案相同。黄色：接近（BPM 相差 15 以内，定数相差 0.5 以内，版本相差 2 个以内）。↑ / ↓：答案的值更高 / 更低；版本越高越新。",
+  "daily_solved": "{guesses}/{max} 次猜中",
+  "daily_failed": "次数已用完。今天的乐曲是：",
+  "daily_openSong": "查看乐曲页面",
+  "daily_share": "分享结果",
+  "daily_nextPuzzle": "下一题 {time} 开始"
 }

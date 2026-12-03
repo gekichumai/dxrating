@@ -1832,5 +1832,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "Susunod na target"
+  "sessionRecap_nextTarget": "Susunod na target",
+  "daily_title": "Daily na hulaan ng kanta",
+  "daily_description": "Hulaan ang maimai na kanta ngayong araw sa loob ng {max} subok. Bawat hula ay nagpapakita kung gaano kalapit ang genre, version, BPM, MASTER level at artist nito sa sagot.",
+  "daily_meta": "Puzzle #{number} · bagong kanta araw-araw sa 00:00 (UTC+8)",
+  "daily_streak": "Streak {current} · pinakamataas {best}",
+  "daily_unavailable": "Hindi pa bukas ang daily na hulaan ng kanta.",
+  "daily_error": "Nagkaproblema. Subukan ulit.",
+  "daily_loading": "Nilo-load…",
+  "daily_inputLabel": "Manghula gamit ang title o alias ng kanta",
+  "daily_noMatch": "Walang tugmang kanta",
+  "daily_guessCount": "Hula {guess} sa {max}",
+  "daily_clue_genre": "Genre",
+  "daily_clue_version": "Version",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "Artist",
+  "daily_verdict_match": "kapareho ng sagot",
+  "daily_verdict_near": "malapit sa sagot",
+  "daily_verdict_miss": "malayo",
+  "daily_direction_higher": "mas mataas ang sagot",
+  "daily_direction_lower": "mas mababa ang sagot",
+  "daily_legend": "Berde: kapareho ng sagot. Dilaw: malapit (BPM hanggang 15 ang layo, internal level hanggang 0.5, version hanggang 2). ↑ / ↓: mas mataas / mas mababa ang value ng sagot; sa version, mas mataas ay mas bago.",
+  "daily_solved": "Nahulaan sa {guesses}/{max}",
+  "daily_failed": "Ubos na ang mga hula. Ang kanta ngayong araw:",
+  "daily_openSong": "Buksan ang page ng kanta",
+  "daily_share": "I-share ang resulta",
+  "daily_nextPuzzle": "Susunod na kanta sa {time}"
 }

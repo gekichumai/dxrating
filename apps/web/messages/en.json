@@ -1840,5 +1840,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "Next target"
+  "sessionRecap_nextTarget": "Next target",
+  "daily_title": "Daily song puzzle",
+  "daily_description": "Guess today’s maimai song in {max} tries. Each guess shows how close its genre, version, BPM, MASTER level and artist are.",
+  "daily_meta": "Puzzle #{number} · a new song every day at 00:00 (UTC+8)",
+  "daily_streak": "Streak {current} · best {best}",
+  "daily_unavailable": "The daily song puzzle isn’t open yet.",
+  "daily_error": "Something went wrong. Try again.",
+  "daily_loading": "Loading the puzzle…",
+  "daily_inputLabel": "Guess a song by title or alias",
+  "daily_noMatch": "No song matches",
+  "daily_guessCount": "Guess {guess} of {max}",
+  "daily_clue_genre": "Genre",
+  "daily_clue_version": "Version",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "Artist",
+  "daily_verdict_match": "same as the answer",
+  "daily_verdict_near": "close to the answer",
+  "daily_verdict_miss": "not close",
+  "daily_direction_higher": "the answer’s is higher",
+  "daily_direction_lower": "the answer’s is lower",
+  "daily_legend": "Green: same as the answer. Yellow: close (BPM within 15, internal level within 0.5, version within 2). ↑ or ↓: the answer’s value is higher or lower; for versions, higher means newer.",
+  "daily_solved": "Solved in {guesses}/{max}",
+  "daily_failed": "Out of guesses. Today’s song:",
+  "daily_openSong": "Open the song page",
+  "daily_share": "Share result",
+  "daily_nextPuzzle": "Next song at {time}"
 }

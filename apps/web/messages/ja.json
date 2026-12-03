@@ -1840,5 +1840,30 @@
       }
     }
   ],
-  "sessionRecap_nextTarget": "次の目標"
+  "sessionRecap_nextTarget": "次の目標",
+  "daily_title": "デイリー楽曲当て",
+  "daily_description": "今日のmaimaiの楽曲を{max}回以内で当ててください。回答するたびに、ジャンル・バージョン・BPM・MASTERのレベル・アーティストが正解にどれだけ近いかが分かります。",
+  "daily_meta": "第{number}問 · 毎日0:00（UTC+8）に新しい楽曲",
+  "daily_streak": "連続正解{current}日 · 最高{best}日",
+  "daily_unavailable": "デイリー楽曲当てはまだ公開されていません。",
+  "daily_error": "問題が発生しました。もう一度お試しください。",
+  "daily_loading": "読み込み中…",
+  "daily_inputLabel": "曲名または別名で回答",
+  "daily_noMatch": "一致する楽曲がありません",
+  "daily_guessCount": "{guess}/{max}回目",
+  "daily_clue_genre": "ジャンル",
+  "daily_clue_version": "バージョン",
+  "daily_clue_level": "MASTER",
+  "daily_clue_artist": "アーティスト",
+  "daily_verdict_match": "正解と同じ",
+  "daily_verdict_near": "正解に近い",
+  "daily_verdict_miss": "正解から遠い",
+  "daily_direction_higher": "正解のほうが上",
+  "daily_direction_lower": "正解のほうが下",
+  "daily_legend": "緑：正解と同じ。黄：近い（BPMは15以内、定数は0.5以内、バージョンは2つ以内）。↑・↓：正解の値のほうが上・下です。バージョンでは上ほど新しくなります。",
+  "daily_solved": "{guesses}/{max}回で正解",
+  "daily_failed": "回答できる回数が終わりました。今日の楽曲：",
+  "daily_openSong": "楽曲ページを見る",
+  "daily_share": "結果を共有",
+  "daily_nextPuzzle": "次の楽曲は{time}"
 }
