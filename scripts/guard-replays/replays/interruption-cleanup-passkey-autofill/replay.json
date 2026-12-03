@@ -1,0 +1,9 @@
+{
+  "mistake": "The sign-in form started its passkey autofill request itself and, on unmount, only ignored the result instead of cancelling the request, so it stayed pending in the browser and surfaced as a full \"Use a saved passkey\" dialog over the sign-up's error.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/690 (6ae02f24: ConditionalPasskey only ignored its autofill request on unmount; owner report of a passkey dialog over the sign-up error)"
+  ],
+  "guard": "dxrating/webauthn-request-owner (packages/oxlint-plugin/webauthn-request-owner.ts): passkey autofill starts only in useConditionalPasskey, which cancels it on unmount",
+  "check": "pnpm exec oxlint apps/web/src/components/auth/LoginForm.tsx",
+  "expect": "dxrating(webauthn-request-owner): Start passkey autofill with useConditionalPasskey"
+}

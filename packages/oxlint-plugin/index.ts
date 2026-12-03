@@ -1,8 +1,10 @@
 import type { RuleTester } from 'oxlint/plugins-dev'
+import { cleanupInFinalizer } from './cleanup-in-finalizer.ts'
 import { derivedQueryKeys } from './derived-query-keys.ts'
 import { internalHref } from './internal-href.ts'
 import { noVoid } from './no-void.ts'
 import { settingsFromConfig, singleEnvLoader } from './single-env-loader.ts'
+import { webauthnRequestOwner } from './webauthn-request-owner.ts'
 
 type Rule = Parameters<RuleTester['run']>[1]
 type Visitor = ReturnType<Extract<Rule, { create: unknown }>['create']>
@@ -72,5 +74,7 @@ export default {
     'single-env-loader': singleEnvLoader,
     'settings-from-config': settingsFromConfig,
     'internal-href': internalHref,
+    'webauthn-request-owner': webauthnRequestOwner,
+    'cleanup-in-finalizer': cleanupInFinalizer,
   },
 }

@@ -33,8 +33,7 @@ import { cloudSaveRateLimits } from './services/rate-limit'
 import { applyClientImportChunk } from './services/cloud-save/client-imports'
 import { importCatalog } from './services/cloud-save/import-catalog'
 import {
-  beginServerImport,
-  failInterruptedImport,
+  acquireServerImport,
   replayOutcome,
   runServerImport,
   type ServerImportFailure,
@@ -230,13 +229,12 @@ const serverImport = <R>(
   source: 'lxns' | 'diving-fish',
   fetch: Effect.Effect<UpstreamFetch, ServerImportFailure, R>,
 ) =>
-  // Starting and handing over are one unit: an interruption in between fails the new job (`interrupted`) instead of
-  // leaving it running
-  Effect.uninterruptibleMask((restore) =>
+  // The job belongs to this request's scope: an interruption anywhere after it started fails it (`interrupted`)
+  Effect.scoped(
     Effect.gen(function* () {
       const database = yield* Database
       const started = yield* apiErrors(
-        beginServerImport(database, {
+        acquireServerImport(database, {
           userId: context.user.id,
           saveId: input.id,
           source,
@@ -250,9 +248,7 @@ const serverImport = <R>(
         const { job, revision } = replayOutcome(started)
         return { job, revision }
       }
-      const { job, revision } = yield* restore(
-        runServerImport(database, started, fetch, { timeout: API_IMPORT_TIMEOUT }),
-      ).pipe(Effect.onInterrupt(() => failInterruptedImport(database, started.job.id)))
+      const { job, revision } = yield* runServerImport(database, started, fetch, { timeout: API_IMPORT_TIMEOUT })
       return { job, revision }
     }),
   )

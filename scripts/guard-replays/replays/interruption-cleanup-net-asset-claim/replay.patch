@@ -1,0 +1,13 @@
+diff --git a/apps/backend/src/services/net-assets/vocabulary.ts b/apps/backend/src/services/net-assets/vocabulary.ts
+index 5979959d27c3dd20c91713941ee91610c99e56ed..03a7b928b518c44279abca27f1b5eeffa62efb0d 100644
+--- a/apps/backend/src/services/net-assets/vocabulary.ts
++++ b/apps/backend/src/services/net-assets/vocabulary.ts
+@@ -162,7 +162,7 @@ interface ClaimedMatch {
+  * back, so the next import tries again at once.
+  */
+ const settleClaim = (database: DatabaseService, id: string, exit: Exit.Exit<ClaimedMatch, unknown>) => {
+-  if (Exit.isSuccess(exit) && exit.value.finished) return Effect.void
++  if (!Exit.isSuccess(exit) || exit.value.finished) return Effect.void
+   const interrupted = Exit.hasInterrupts(exit)
+   return database
+     .query(interrupted ? 'NetAssets.releaseClaim' : 'NetAssets.retryMatchSoon', (db) =>

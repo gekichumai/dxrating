@@ -1,0 +1,11 @@
+{
+  "mistake": "A NET asset match that was interrupted (the import ran out of time) kept its match_attempted_at claim, so the icon was not tried again for 6 hours: the claim was settled only when the match returned, not by a release that runs on interruption.",
+  "history": [
+    "gekichumai/dxrating#703 (f99c4ac4 added the release on interruption, after a review round found the timed-out match waiting 6 hours)",
+    "the release it added sat one yield after the claim query, so an interruption at that yield still kept the claim (fixed with Effect.acquireUseRelease)"
+  ],
+  "guard": "apps/backend/src/test/net-asset-vocabulary.test.ts interrupts resolveNetAssetOutcome after each database step (interrupt-each-step.ts) and checks that no claim is left",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/net-asset-vocabulary.test.ts",
+  "expect": "claim still held after interruption at step",
+  "needs": ["postgres"]
+}
