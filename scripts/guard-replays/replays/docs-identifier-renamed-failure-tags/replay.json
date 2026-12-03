@@ -1,0 +1,10 @@
+{
+  "mistake": "An agent doc keeps naming a function after the code renamed it.",
+  "history": [
+    "f1e56cd9 (#687 wrote that a database failure is logged by databaseErrorTags in apps/backend/CLAUDE.md)",
+    "b4d9edf7 (#652 renamed databaseErrorTags to failureTags the same day; the doc kept the old name until gekichumai/meta#79 round 2)"
+  ],
+  "guard": "pnpm test:docs checks that every camelCase or PascalCase name an agent doc backticks is spelled in tracked source",
+  "check": "pnpm test:docs",
+  "expect": "apps/backend/CLAUDE.md:321 names `databaseErrorTags`, which no tracked source defines"
+}
