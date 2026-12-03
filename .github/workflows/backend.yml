@@ -97,7 +97,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # Full history without old file contents: a guard replay whose code changed since it was recorded is merged
+        # with a 3-way apply, which fetches the blob it was recorded against on demand
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4

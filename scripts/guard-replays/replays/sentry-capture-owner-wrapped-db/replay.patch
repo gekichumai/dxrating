@@ -1,8 +1,8 @@
 diff --git a/apps/backend/src/lib/functions/sentry.ts b/apps/backend/src/lib/functions/sentry.ts
-index cca42ebc..c5c736a3 100644
+index 9a2dfb3852d96998beb521f3f7e42b0dde15639f..9bd861fa8c7267c6c857aed85bf2fec6c8e5ceda 100644
 --- a/apps/backend/src/lib/functions/sentry.ts
 +++ b/apps/backend/src/lib/functions/sentry.ts
-@@ -63,7 +63,7 @@ export function classifyFailure(error: unknown): FailureClass {
+@@ -62,7 +62,7 @@ export function classifyFailure(error: unknown): FailureClass {
    const chain = causeChain(error)
    if (chain.some(isExpectedLink)) return { report: false }
  

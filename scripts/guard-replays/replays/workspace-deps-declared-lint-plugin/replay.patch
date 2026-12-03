@@ -1,8 +1,8 @@
 diff --git a/package.json b/package.json
-index d33818ec..a42d20aa 100644
+index 58701a7a7b6aa7f6e92b158b272e1025e4f0907f..adaca75d14ccb965b51de165f73d945d62c30044 100644
 --- a/package.json
 +++ b/package.json
-@@ -13,7 +13,6 @@
+@@ -14,7 +14,6 @@
      "guard:replays": "node scripts/guard-replays/run.ts"
    },
    "devDependencies": {

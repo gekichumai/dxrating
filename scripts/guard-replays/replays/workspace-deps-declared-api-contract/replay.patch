@@ -1,5 +1,5 @@
 diff --git a/apps/admin/package.json b/apps/admin/package.json
-index 06ef377e..ae7327a5 100644
+index 06ef377e2bd10d24aa58e91806774d9513872677..ae7327a55afd5bcef9c91b969e13b43d8bdd5fe4 100644
 --- a/apps/admin/package.json
 +++ b/apps/admin/package.json
 @@ -12,7 +12,6 @@

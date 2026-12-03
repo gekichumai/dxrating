@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/hooks/useAuth.tsx b/apps/web/src/hooks/useAuth.tsx
-index 824a300a..4a2b3f5c 100644
+index 824a300a43f0ed8665f2f5ae8e4ff05429a7025e..4a2b3f5cce9ea18d8d77894711e331b1ddbdb6af 100644
 --- a/apps/web/src/hooks/useAuth.tsx
 +++ b/apps/web/src/hooks/useAuth.tsx
 @@ -27,6 +27,8 @@ export const useAuth = () => {

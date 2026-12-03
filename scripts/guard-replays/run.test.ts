@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { after, before, test } from 'node:test'
+
+// A real replay whose patch edits maintained code: it drops `!packages/maimai-domain/` from .dockerignore (#239).
+const ID = 'build-manifests-dockerignore'
+const FILE = '.dockerignore'
+const REPLAYED = '!packages/maimai-domain/\n'
+// Three lines below the replayed line: inside the patch's context, but not next to the line it removes. #718 and #742
+// broke their replays with edits of this shape.
+const NEARBY = '# apps/admin-api/Dockerfile (gekichumai/meta#50)\n'
+
+const source = resolve(import.meta.dirname, '../..')
+const harness = 'scripts/guard-replays'
+const patch = join(harness, 'replays', ID, 'replay.patch')
+let scratch: string
+let tree: string
+let original: string
+
+const git = (...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=guard-replays', '-c', 'user.email=guard-replays@localhost', ...args], {
+    cwd: tree,
+    encoding: 'utf8',
+  })
+
+/** Commits a version of FILE in the scratch tree, as a PR would, so the replay finds it clean */
+function commitFile(content: string) {
+  writeFileSync(join(tree, FILE), content)
+  git('-c', 'commit.gpgsign=false', 'commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'edit', '--', FILE)
+}
+
+// Every index entry (mode, blob, stage, path); `git status` itself rewrites the cached file stats, so not the raw file
+const treeState = () => ({
+  status: git('status', '--porcelain', '--untracked-files=all'),
+  index: createHash('sha256').update(git('ls-files', '--stage')).digest('hex'),
+})
+
+function replay() {
+  const before = treeState()
+  // Without NODE_TEST_CONTEXT, so a check that runs `node --test` reports its own result instead of this runner's
+  const { NODE_TEST_CONTEXT: _context, ...env } = process.env
+  const run = spawnSync(process.execPath, [join(harness, 'run.ts'), '--only', ID], { cwd: tree, encoding: 'utf8', env })
+  // Whatever happened, the harness leaves the working tree and the index exactly as it found them
+  assert.deepEqual(treeState(), before)
+  return { status: run.status, output: `${run.stdout}${run.stderr}` }
+}
+
+before(() => {
+  scratch = mkdtempSync(join(tmpdir(), 'guard-replays-'))
+  tree = join(scratch, 'tree')
+  execFileSync('git', ['worktree', 'add', '--detach', '--quiet', tree, 'HEAD'], { cwd: source })
+  // The harness and the replay as this checkout has them, which may be ahead of HEAD
+  cpSync(join(source, harness, 'run.ts'), join(tree, harness, 'run.ts'))
+  cpSync(join(source, harness, 'replays', ID), join(tree, harness, 'replays', ID), { recursive: true })
+  original = readFileSync(join(tree, FILE), 'utf8')
+  assert.ok(original.includes(REPLAYED) && original.includes(NEARBY), `${FILE} changed: update this test's lines`)
+})
+
+after(() => {
+  if (tree) execFileSync('git', ['worktree', 'remove', '--force', tree], { cwd: source })
+  if (scratch) rmSync(scratch, { recursive: true, force: true })
+})
+
+test('a replay still applies after an unrelated edit next to its hunk, and the guard still fires', () => {
+  commitFile(original.replace(NEARBY, '# apps/admin-api/Dockerfile (gekichumai/meta#50, the admin API image)\n'))
+  // A plain apply fails here, which is how the edit broke replays before
+  assert.notEqual(spawnSync('git', ['apply', '--check', patch], { cwd: tree }).status, 0)
+
+  const { status, output } = replay()
+  assert.equal(status, 0, output)
+  assert.match(output, new RegExp(`✓ ${ID}: .* \\(merged into code that changed after the patch was recorded\\)`))
+})
+
+test('an edit to the replayed lines themselves is reported, with what to do', () => {
+  commitFile(original.replace(REPLAYED, '!packages/maimai-domain/**\n'))
+
+  const { status, output } = replay()
+  assert.equal(status, 1, output)
+  assert.match(
+    output,
+    /The replayed lines themselves were edited after the patch was recorded \(conflicts in \.dockerignore\)/,
+  )
+  assert.match(
+    output,
+    /Reintroduce the mistake \(.*\) in today's code and record the patch again with `git diff --full-index/,
+  )
+})
+
+test('a patch recorded without --full-index is refused', () => {
+  commitFile(original)
+  const full = readFileSync(join(tree, patch), 'utf8')
+  writeFileSync(
+    join(tree, patch),
+    full.replace(/^index ([0-9a-f]{8})[0-9a-f]+\.\.([0-9a-f]{8})[0-9a-f]+/m, 'index $1..$2'),
+  )
+  try {
+    const { status, output } = replay()
+    assert.equal(status, 1, output)
+    assert.match(output, /replay\.patch has abbreviated blob ids/)
+  } finally {
+    writeFileSync(join(tree, patch), full)
+  }
+})

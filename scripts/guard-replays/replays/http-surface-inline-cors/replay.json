@@ -4,6 +4,6 @@
     "#533 e7dccdb6 (publicListCors written inline in app.ts, with the public list paths copied into the web's credentialsFor)"
   ],
   "guard": "the no-restricted-imports rule on hono/cors outside apps/backend/src/cors.ts",
-  "check": "pnpm exec oxlint apps/backend/src/app.ts",
+  "check": "pnpm exec oxlint apps/backend/src/public-list-cors.ts",
   "expect": "CORS comes from the HTTP surface"
 }

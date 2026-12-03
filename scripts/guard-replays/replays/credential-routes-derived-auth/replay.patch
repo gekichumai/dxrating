@@ -1,8 +1,8 @@
 diff --git a/apps/backend/src/lib/credential-hygiene.ts b/apps/backend/src/lib/credential-hygiene.ts
-index 279cf693..42ff7544 100644
+index 9d9f06aab2c27451936d90086a94be2dc67eb6c7..636a6805a9a12a18c41df3f04020004dd3d8b5a6 100644
 --- a/apps/backend/src/lib/credential-hygiene.ts
 +++ b/apps/backend/src/lib/credential-hygiene.ts
-@@ -91,11 +91,9 @@ export interface CredentialRoute {
+@@ -98,11 +98,9 @@ export interface CredentialRoute {
   * credentials (`src/test/credential-routes.test.ts`).
   */
  export const DIRECT_CREDENTIAL_ROUTES: ReadonlyArray<CredentialRoute> = [

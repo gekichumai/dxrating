@@ -1,5 +1,5 @@
 diff --git a/apps/backend/Dockerfile b/apps/backend/Dockerfile
-index ba3960d5..0ee2c9fb 100644
+index ba3960d509657bb0a04d8fb223d31259f63bee01..0ee2c9fbe80641e27f85e1961353ca9d4845a525 100644
 --- a/apps/backend/Dockerfile
 +++ b/apps/backend/Dockerfile
 @@ -17,8 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \

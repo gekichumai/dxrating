@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/models/context/RatingCalculatorContext.tsx b/apps/web/src/models/context/RatingCalculatorContext.tsx
-index bdeab674..443c30bf 100644
+index 0452df32ab23137fd44dda85fae9c241425c5d21..f55fe228bc2e3c62b90494f975daa68c7ea4bde7 100644
 --- a/apps/web/src/models/context/RatingCalculatorContext.tsx
 +++ b/apps/web/src/models/context/RatingCalculatorContext.tsx
-@@ -163,7 +163,6 @@ export const RatingCalculatorContextProvider: FC<PropsWithChildren<object>> = ({
+@@ -154,7 +154,6 @@ export const RatingCalculatorContextProvider: FC<PropsWithChildren<object>> = ({
          repository.applyMigration(result.records)
          reportMigration('rating-entries', result)
        })

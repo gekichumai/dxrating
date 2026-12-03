@@ -5,6 +5,6 @@
     "#647 aeb39bae (six web tests had to edit their useAppContext mock because CatalogContext started reading the region; none could catch the CN bug)"
   ],
   "guard": "oxlint rule test-boundaries/no-own-module-mock",
-  "check": "pnpm exec oxlint apps/backend/src/services/functions/fetch-net-records/telemetry.test.ts",
+  "check": "pnpm exec oxlint apps/backend/src/services/functions/fetch-net-records/telemetry-sentry.test.ts",
   "expect": "no-own-module-mock"
 }

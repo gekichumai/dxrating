@@ -1,5 +1,5 @@
 diff --git a/packages/api-contract/src/private/storable.ts b/packages/api-contract/src/private/storable.ts
-index a25bb37f..9c215380 100644
+index a25bb37f9232c646694484d3823d42905e6e55b7..9c215380723412d0fb35562e12220ed0d61784c1 100644
 --- a/packages/api-contract/src/private/storable.ts
 +++ b/packages/api-contract/src/private/storable.ts
 @@ -19,9 +19,6 @@ export const PgInteger = z.int32()

@@ -1,14 +1,14 @@
-diff --git a/apps/web/src/components/rating/io/import/ImportFromDivingFishButtonListItem.tsx b/apps/web/src/components/rating/io/import/ImportFromDivingFishButtonListItem.tsx
-index 8a977bcd..9e746c08 100644
---- a/apps/web/src/components/rating/io/import/ImportFromDivingFishButtonListItem.tsx
-+++ b/apps/web/src/components/rating/io/import/ImportFromDivingFishButtonListItem.tsx
-@@ -59,7 +59,8 @@ const fetchDivingFish = async (
-   repository: WebScoreRepository,
-   messages: DivingFishImportMessages,
- ) => {
--  const toastId = toast.loading(messages.loading)
+diff --git a/apps/web/src/components/rating/io/import/divingFishImportToast.ts b/apps/web/src/components/rating/io/import/divingFishImportToast.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b418a653390e6e7534513b9e466d80d09a5fe69d
+--- /dev/null
++++ b/apps/web/src/components/rating/io/import/divingFishImportToast.ts
+@@ -0,0 +1,8 @@
++import toast from 'react-hot-toast'
++import { useLocale } from '@/i18n/LocaleProvider'
++import { m } from '@/paraglide/messages'
++
++export const showDivingFishLoading = async () => {
 +  const locale = useLocale()
-+  const toastId = toast.loading(m.ratingCalculator_io_import_divingFish_loading({}, { locale }))
-   try {
-     const outcome = await importFromDivingFish(catalog, divingFishProfile, repository, { trigger: 'manual' })
-     if (outcome.path === 'server') {
++  return toast.loading(m.ratingCalculator_io_import_divingFish_loading({}, { locale }))
++}

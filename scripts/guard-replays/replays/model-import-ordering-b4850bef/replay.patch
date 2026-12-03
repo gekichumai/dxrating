@@ -1,5 +1,5 @@
 diff --git a/formal/import-ordering/ImportOrdering.cfg b/formal/import-ordering/ImportOrdering.cfg
-index a0bf2c63..7d4f5868 100644
+index a0bf2c63c00fe70e88678b50c4bcc031473c319b..7d4f586820826634503b5dfa07aeb531173cf6bc 100644
 --- a/formal/import-ordering/ImportOrdering.cfg
 +++ b/formal/import-ordering/ImportOrdering.cfg
 @@ -4,7 +4,7 @@ CONSTANTS

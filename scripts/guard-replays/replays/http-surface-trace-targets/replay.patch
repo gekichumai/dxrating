@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/setup/trace-propagation.ts b/apps/web/src/setup/trace-propagation.ts
-index ab4c65d5..4c9f98cc 100644
+index ab4c65d5eede95e214f02b214a21154ea8a9896c..4c9f98cc0f2c3de1935ac920e59623cf45e8f8c2 100644
 --- a/apps/web/src/setup/trace-propagation.ts
 +++ b/apps/web/src/setup/trace-propagation.ts
 @@ -1,12 +1,7 @@

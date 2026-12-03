@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/song/SongSheetContent.tsx b/apps/web/src/components/song/SongSheetContent.tsx
-index 660bf4ff..9760dc8c 100644
+index 660bf4ff34eb70b30ef423eccc821afc2243b1c7..9760dc8c37683ddc222165bd1f3948aa6769fa3d 100644
 --- a/apps/web/src/components/song/SongSheetContent.tsx
 +++ b/apps/web/src/components/song/SongSheetContent.tsx
 @@ -311,8 +311,14 @@ const UtageKindBadge: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {

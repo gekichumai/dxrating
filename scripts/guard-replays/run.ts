@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 interface Replay {
@@ -27,8 +28,14 @@ const given = new Set(values.needs ?? [])
 // help text that an `expect` names, so checks run with the local output format.
 const { GITHUB_ACTIONS: _annotations, ...env } = process.env
 
-function sh(command: string, args: string[], timeoutMs = 600_000) {
-  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', timeout: timeoutMs, shell: false, env })
+function sh(command: string, args: string[], extraEnv: Record<string, string> = {}) {
+  const result = spawnSync(command, args, {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 600_000,
+    shell: false,
+    env: { ...env, ...extraEnv },
+  })
   return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` }
 }
 
@@ -46,13 +53,109 @@ function loadReplay(id: string): Replay {
 }
 
 function touchedPaths(patchPath: string): string[] {
-  const { status, output } = sh('git', ['apply', '--numstat', patchPath])
+  const { status, output } = sh('git', ['apply', '--numstat', '-z', patchPath])
   if (status !== 0) return []
-  return output
-    .trim()
+  // -z: "added\tdeleted\tpath\0", or "added\tdeleted\t\0from\0to\0" for a rename
+  const fields = output.split('\0')
+  const paths: string[] = []
+  for (let i = 0; i < fields.length; i++) {
+    const path = fields[i].split('\t')[2]
+    if (path === undefined) continue
+    if (path === '') {
+      paths.push(fields[i + 1], fields[i + 2])
+      i += 2
+    } else paths.push(path)
+  }
+  return paths
+}
+
+/**
+ * A patch recorded with --full-index names the exact blobs it was made against, which `git apply --3way` needs to merge
+ * it into code that has changed since. An abbreviated id can stop resolving once the repository grows.
+ */
+function hasAbbreviatedBlobIds(patch: string): boolean {
+  return patch
     .split('\n')
-    .filter(Boolean)
-    .map((line) => line.split('\t')[2])
+    .filter((line) => line.startsWith('index '))
+    .some((line) => !/^index [0-9a-f]{40}(?:[0-9a-f]{24})?\.\.[0-9a-f]{40}(?:[0-9a-f]{24})?(?: |$)/.test(line))
+}
+
+function scratchIndex<T>(run: (index: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'guard-replay-index-'))
+  try {
+    return run(join(dir, 'index'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** Directories a new file in the patch would create, so they are removed again afterwards */
+function missingDirs(paths: string[]): string[] {
+  const dirs = new Set<string>()
+  for (const path of paths) {
+    for (let dir = dirname(path); dir !== '.' && !existsSync(join(root, dir)); dir = dirname(dir)) dirs.add(dir)
+  }
+  return [...dirs].sort((a, b) => b.length - a.length)
+}
+
+/**
+ * Puts the patched paths back as HEAD has them. A replay runs only on paths that match HEAD, so this restores the tree
+ * as it was found. The checkout goes through a throwaway index, so the real index is never written.
+ */
+function restore(paths: string[], createdDirs: string[]): string | null {
+  const tracked = paths.filter((path) => sh('git', ['cat-file', '-e', `HEAD:${path}`]).status === 0)
+  if (tracked.length > 0) {
+    const checkout = scratchIndex((index) =>
+      sh('git', ['checkout', 'HEAD', '--', ...tracked], { GIT_INDEX_FILE: index }),
+    )
+    if (checkout.status !== 0) return checkout.output
+  }
+  for (const path of paths.filter((path) => !tracked.includes(path))) rmSync(join(root, path), { force: true })
+  for (const dir of createdDirs) {
+    try {
+      rmdirSync(join(root, dir))
+    } catch {
+      // Not empty: something else wrote there
+    }
+  }
+  return null
+}
+
+const shallow = () =>
+  sh('git', ['rev-parse', '--is-shallow-repository']).output.trim() === 'true'
+    ? ' (this clone is shallow: check out with fetch-depth: 0)'
+    : ''
+
+type Applied = { ok: true; merged: boolean } | { ok: false; reason: string }
+
+/**
+ * Applies the patch to the working tree. When lines near the mistake changed after the patch was recorded, it merges the
+ * patch with a 3-way apply against the recorded blobs, so an unrelated edit next to the hunk does not break the replay.
+ * Only an edit to the replayed lines themselves conflicts. The 3-way apply stages its result, so it runs on a copy of
+ * the index and the real index stays as found.
+ */
+function apply(patchPath: string): Applied {
+  if (sh('git', ['apply', '--check', patchPath]).status === 0) {
+    const plain = sh('git', ['apply', patchPath])
+    return plain.status === 0 ? { ok: true, merged: false } : { ok: false, reason: plain.output }
+  }
+  return scratchIndex((index): Applied => {
+    const realIndex = resolve(root, sh('git', ['rev-parse', '--git-path', 'index']).output.trim())
+    if (existsSync(realIndex)) copyFileSync(realIndex, index)
+    // rerere off: it would record the restored file as the resolution of a replay's conflict
+    const merged = sh('git', ['-c', 'rerere.enabled=false', 'apply', '--3way', patchPath], { GIT_INDEX_FILE: index })
+    if (merged.status === 0) return { ok: true, merged: true }
+    const conflicts = sh('git', ['diff', '--name-only', '--diff-filter=U'], { GIT_INDEX_FILE: index })
+      .output.split('\n')
+      .filter(Boolean)
+    return {
+      ok: false,
+      reason:
+        conflicts.length > 0
+          ? `The replayed lines themselves were edited after the patch was recorded (conflicts in ${conflicts.join(', ')}).\n${merged.output}`
+          : `It cannot be merged either: git does not have the blobs it was recorded against${shallow()}, or the file moved.\n${merged.output}`,
+    }
+  })
 }
 
 const ids = readdirSync(replaysDir, { withFileTypes: true })
@@ -70,39 +173,53 @@ const failures: string[] = []
 let ran = 0
 for (const id of ids) {
   const replay = loadReplay(id)
-  const needs = replay.needs ?? []
-  if (needs.length > 0 !== given.size > 0 || needs.some((need) => !given.has(need))) {
-    console.log(`- ${id}: skipped here, needs ${needs.join(', ') || 'nothing'}`)
-    continue
-  }
   const patchPath = join(replaysDir, id, 'replay.patch')
   if (!existsSync(patchPath)) {
     failures.push(`${id}: replay.patch is missing`)
     continue
   }
-  const dirty = touchedPaths(patchPath).filter((path) => sh('git', ['status', '--porcelain', '--', path]).output.trim())
+  const record = `git diff --full-index --no-ext-diff > ${relative(root, patchPath)}`
+  // Checked for every replay, even those that run in another job, so a bad recording fails the PR that adds it
+  if (hasAbbreviatedBlobIds(readFileSync(patchPath, 'utf8'))) {
+    failures.push(
+      `${id}: replay.patch has abbreviated blob ids, so it cannot be merged into code that changes later. Record it with \`${record}\`.`,
+    )
+    continue
+  }
+  const needs = replay.needs ?? []
+  if (needs.length > 0 !== given.size > 0 || needs.some((need) => !given.has(need))) {
+    console.log(`- ${id}: skipped here, needs ${needs.join(', ') || 'nothing'}`)
+    continue
+  }
+  const paths = touchedPaths(patchPath)
+  const dirty = paths.filter((path) => sh('git', ['status', '--porcelain', '--', path]).output.trim())
   if (dirty.length > 0) {
     failures.push(`${id}: refusing to patch files with local changes: ${dirty.join(', ')}`)
     continue
   }
-  const applies = sh('git', ['apply', '--check', patchPath])
-  if (applies.status !== 0) {
+  const createdDirs = missingDirs(paths)
+  const restoreOrExit = () => {
+    const failed = restore(paths, createdDirs)
+    if (failed !== null) {
+      console.error(`${id}: could not restore ${paths.join(', ')}; restore them by hand.\n${failed}`)
+      process.exit(2)
+    }
+  }
+
+  const applied = apply(patchPath)
+  if (!applied.ok) {
+    restoreOrExit()
     failures.push(
-      `${id}: replay.patch no longer applies. Reintroduce the mistake (${replay.history.join(', ')}) in today's code and regenerate it with \`git diff --no-ext-diff > ${relative(root, patchPath)}\`.\n${applies.output}`,
+      `${id}: replay.patch no longer applies. Reintroduce the mistake (${replay.history.join(', ')}) in today's code and record the patch again with \`${record}\` (scripts/guard-replays/README.md, "When a replay fails").\n${applied.reason}`,
     )
     continue
   }
   ran++
-  sh('git', ['apply', patchPath])
   let result: { status: number | null; output: string }
   try {
     result = sh('sh', ['-c', replay.check])
   } finally {
-    const reverted = sh('git', ['apply', '-R', patchPath])
-    if (reverted.status !== 0) {
-      console.error(`${id}: could not revert replay.patch; restore the files by hand.\n${reverted.output}`)
-      process.exit(2)
-    }
+    restoreOrExit()
   }
   if (result.status === 0) {
     failures.push(
@@ -113,7 +230,8 @@ for (const id of ids) {
       `${id}: \`${replay.check}\` failed, but not with "${replay.expect}". It may be failing for an unrelated reason.\n${result.output.slice(-4000)}`,
     )
   } else {
-    console.log(`✓ ${id}: ${replay.guard} catches ${replay.history.join(', ')}`)
+    const merged = applied.merged ? ' (merged into code that changed after the patch was recorded)' : ''
+    console.log(`✓ ${id}: ${replay.guard} catches ${replay.history.join(', ')}${merged}`)
   }
 }
 
