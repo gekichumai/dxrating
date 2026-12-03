@@ -174,7 +174,8 @@ The pstack model roles and routing hook for this repo are set in `.claude/pstack
 
 ### Merging
 - **Default: merge, deploy, watch, then roll back or hotfix if something breaks.** Don't ask for approval on each item. This covers fixes, small changes, SEO, and docs and convention updates.
-- **Exception:** the large workstreams the owner has reserved for review. These stay as PRs, stacked where needed, until the owner says go: cloud save (meta#17), bot feature parity (meta#18), photo score entry (meta#19), the iPad redesign (meta#20), competitive research (meta#22), and new features or redesigns of similar size. For these, don't merge, don't deploy, don't upload to TestFlight, and don't change production data or flip feature flags.
+- **Exception:** the large workstreams the owner has reserved for review. These stay as PRs, stacked where needed, until the owner says go: bot feature parity (meta#18), photo score entry (meta#19), the iPad redesign (meta#20), competitive research (meta#22), and new features or redesigns of similar size. For these, don't merge, don't deploy, don't upload to TestFlight, and don't change production data or flip feature flags.
+- **Cloud save (meta#17)** is approved by the owner (2026-11-03, meta#16) to merge and deploy in its planned stages behind the feature flag, which stays off (`CLOUD_SAVE_MODE=off`, a dark launch). Moving to the allowlist and every later stage still needs the owner, and so does the backup check before its first migration reaches production.
 - For dependent PRs, use `gh stack` where it makes sense. Check it's installed first (`gh stack --help`). If it isn't, chain base branches by hand and put the order (n/N) plus prev/next links in each PR body.
 - Every workstream needs an issue in gekichumai/meta. If you start something that has none, create it.
 
