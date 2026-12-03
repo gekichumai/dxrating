@@ -1,0 +1,15 @@
+diff --git a/apps/backend/src/lib/functions/parsePlaylogDetail.ts b/apps/backend/src/lib/functions/parsePlaylogDetail.ts
+index 7f90551378b6cb564c18b7c62729305e16b26511..86afb22c39eda43be873537873cd96fb8a69ed00 100644
+--- a/apps/backend/src/lib/functions/parsePlaylogDetail.ts
++++ b/apps/backend/src/lib/functions/parsePlaylogDetail.ts
+@@ -56,9 +56,7 @@ const kindOfImage = (src: string | null | undefined): NoteKind | undefined =>
+   NOTE_KINDS.find((kind) => imageNamed(src, kind))
+ 
+ const isHeader = (row: NotesDetailRow) =>
+-  !row.kind &&
+-  (row.iconCells === true ||
+-    (row.cells.some((cell) => /[A-Za-z]/.test(cell)) && !row.cells.some((cell) => /\d/.test(cell))))
++  !row.kind && row.cells.some((cell) => /[A-Za-z]/.test(cell)) && !row.cells.some((cell) => /\d/.test(cell))
+ 
+ const BLANK = /^(?:|-|―)$/
+ 

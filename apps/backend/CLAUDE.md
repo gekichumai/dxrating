@@ -62,11 +62,11 @@ read (one unreadable page only leaves its play without a table). A play without 
 is there, every row blank) reads as `no-notes`: no table, and it never counts toward that stop
 (`src/services/functions/fetch-net-records/playlog-details.ts`, parser `src/lib/functions/parsePlaylogDetail.ts`).
 Each such record gets an optional `playlogDetail` (judgement table, FAST/LATE, MAX COMBO, MAX SYNC); nothing is stored.
-Without the field the route behaves as before. The parsers are tested on pages with the real markup
-(`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's header row is five image cells,
-the rows are labelled by images, FAST and LATE are images followed by numbers); each page's header comment names the
-open-source project it comes from and what was changed. Recorded error pages stay directly in
-`src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
+Without the field the route behaves as before. Every NET page parser is registered in `src/lib/functions/net-pages.ts`
+with the real pages it must read (`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's
+header row is five image cells, the rows are labelled by images, FAST and LATE are images followed by numbers); each
+page's header comment names the open-source project it comes from and what was changed. Recorded error pages stay
+directly in `src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
 `net_fetch.playlog_detail_pages` metrics (pages attached, unreadable, no notes, not attached; why the fetching
 stopped). A rise in `unreadable` means the parser no longer reads NET's page.
 
@@ -367,8 +367,7 @@ from the home page (`fetchPlayerProfileEffect` in `src/lib/functions/client.ts`,
 `src/lib/functions/parsePlayerProfile.ts`); a JP login already ends on the home page, so JP reuses it. It is bounded
 and best effort (`src/services/net-assets/player-profile.ts`: 5 s for the page, then 5 s for the pictures, so a slow
 match drops only the pictures): a failure leaves fields out and never fails the import. The nameplate collection page
-is not read yet: its parser (`parseCurrentNameplate`) was written against a synthetic page and must be confirmed on a
-real account first, so `nameplateUrl` is never sent today.
+is not read: no real one is recorded, so it has no parser and `nameplateUrl` is never sent today.
 
 - maimai NET serves icons and nameplates under hashed file names (`/maimai-mobile/img/Icon/<name>.png`). Those names
   are the only key: `net_asset_vocabulary` gives each one our own id (`dpa_…`) and the object it shows in the

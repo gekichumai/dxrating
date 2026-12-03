@@ -15,11 +15,10 @@ import { DOMParser, XMLSerializer } from 'xmldom-qsa'
 import { URLS } from './URLS'
 
 import { Agent, Headers, type RequestInit, fetch } from 'undici'
-import { parseMusicRecordNode } from './parseMusicRecordNode'
-import { parseRecentRecordNode } from './parseRecentRecordNode'
-import { type NoNotes, parsePlaylogDetailPage, parsePlaylogIdx } from './parsePlaylogDetail'
-import type { AchievementRecord, PlaylogDetail, RecentRecord } from './record'
-import { parseHomePlayerProfile, type NetAssetReference, type NetPlayerProfilePage } from './parsePlayerProfile'
+import { readNetPage } from './net-pages'
+import type { NoNotes } from './parsePlaylogDetail'
+import type { AchievementRecord, PlaylogDetail } from './record'
+import type { NetAssetReference, NetPlayerProfilePage } from './parsePlayerProfile'
 
 const parseNetResponse = <A>(parse: () => A) =>
   Effect.try({
@@ -343,36 +342,7 @@ export interface ClientOptions {
   strictPages?: boolean
 }
 
-/**
- * The friend code shown on `/maimai-mobile/friend/userFriendCode/`: the one text of digits in a
- * `see_through_block`, or else the one element whose whole text is digits. `null` unless exactly one distinct code
- * is found. Written against synthetic fixtures; the page must be checked on real JP and intl accounts (design §16.4).
- */
-const hasNoChildElements = (element: Element) =>
-  !Array.from(element.childNodes).some((node) => node.nodeType === NODE_ELEMENT_NODE)
-
-export function parseFriendCode(page: Document): string | null {
-  const codeOf = (element: Element) => {
-    const text = element.textContent?.replace(/\s+/g, '') ?? ''
-    return /^\d{8,20}$/.test(text) ? text : null
-  }
-  const distinct = (elements: Element[]) => [
-    ...new Set(elements.map(codeOf).filter((code): code is string => code !== null)),
-  ]
-  const blocks = distinct(Array.from(page.querySelectorAll('.see_through_block')))
-  if (blocks.length === 1) return blocks[0]!
-  if (blocks.length > 1) return null
-  const leaves = distinct(Array.from(page.querySelectorAll('div, span, p, td')).filter(hasNoChildElements))
-  return leaves.length === 1 ? leaves[0]! : null
-}
-
 export type StateUpdateCallback = (newState: ClientFetchState) => void | Promise<void>
-
-/** A record of the recent page with the `idx` its detail button submits (undefined when it has none) */
-export interface RecentPlay {
-  readonly record: RecentRecord
-  readonly playlogIdx?: string
-}
 
 export class Client {
   #cookies = new Map<string, Cookie[]>()
@@ -393,7 +363,7 @@ export class Client {
    */
   protected fetchFriendCodeAtEffect = (url: string) =>
     this.fetchStrictPageEffect(url).pipe(
-      Effect.map((page) => parseFriendCode(page)),
+      Effect.map((page) => readNetPage('friend-code', page)),
       Effect.orElseSucceed(() => null),
     )
 
@@ -564,12 +534,7 @@ export class Client {
       if (!recentRecordsPage) {
         return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
       }
-      const plays = yield* parseNetResponse(() =>
-        Array.from(recentRecordsPage.querySelectorAll('.wrapper > div.p_10')).flatMap((node): RecentPlay[] => {
-          const playlogIdx = parsePlaylogIdx(node)
-          return parseRecentRecordNode(node).map((record) => (playlogIdx ? { record, playlogIdx } : { record }))
-        }),
-      )
+      const plays = yield* parseNetResponse(() => readNetPage('record-recent', recentRecordsPage))
       yield* this.progress('fetch:recent:completed')
       return plays
     })
@@ -584,7 +549,7 @@ export class Client {
     idx: string,
   ): Effect.Effect<PlaylogDetail | NoNotes | null, NetImportError | NetRequestError> =>
     this.fetchStrictPageEffect(`${base}?idx=${encodeURIComponent(idx)}`).pipe(
-      Effect.flatMap((page) => parseNetResponse(() => parsePlaylogDetailPage(page))),
+      Effect.flatMap((page) => parseNetResponse(() => readNetPage('playlog-detail', page))),
     )
 
   protected progress = (state: ClientFetchState) =>
@@ -603,16 +568,15 @@ export class Client {
 
   /**
    * The player's name, title and icon (meta#88), after a login: the home page, reused from the login when it read one.
-   * The nameplate collection page is not read until its markup is confirmed on a real account
-   * (`parseCurrentNameplate`). Best effort: a page that fails or does not parse leaves its fields out, and nothing here
-   * ever fails.
+   * The nameplate collection page is not read: no real one is recorded (`net-pages.ts`). Best effort: a page that fails
+   * or does not parse leaves its fields out, and nothing here ever fails.
    */
   protected fetchPlayerProfileAtEffect = (region: 'jp' | 'intl', homeURL: string) =>
     Effect.gen({ self: this }, function* () {
       const html = this.loginHomePage
       const page = html === undefined ? this.fetchStrictPageEffect(homeURL) : parsePageEffect(html)
       return yield* page.pipe(
-        Effect.map((document): NetPlayerProfile => parseHomePlayerProfile(document, region)),
+        Effect.map((document): NetPlayerProfile => readNetPage('player-block', document, region)),
         Effect.orElseSucceed((): NetPlayerProfile => ({})),
       )
     })
@@ -719,9 +683,7 @@ export class MaimaiNETJpClient extends Client {
         if (!musicRecordsPage) {
           return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse music records page'))
         }
-        const records = yield* parseNetResponse(() =>
-          Array.from(musicRecordsPage.querySelectorAll('.w_450.m_15.p_r.f_0')).flatMap(parseMusicRecordNode),
-        )
+        const records = yield* parseNetResponse(() => readNetPage('record-music', musicRecordsPage))
         musicRecords.push(...records)
         yield* this.progress(fetchState)
       }
@@ -796,9 +758,7 @@ export class MaimaiNETIntlClient extends Client {
         if (!musicRecordsPage) {
           return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse music records page'))
         }
-        const records = yield* parseNetResponse(() =>
-          Array.from(musicRecordsPage.querySelectorAll('.w_450.m_15.p_r.f_0')).flatMap(parseMusicRecordNode),
-        )
+        const records = yield* parseNetResponse(() => readNetPage('record-music', musicRecordsPage))
         musicRecords.push(...records)
         yield* this.progress(fetchState)
       }

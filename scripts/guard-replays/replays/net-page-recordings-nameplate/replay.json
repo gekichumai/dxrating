@@ -1,0 +1,10 @@
+{
+  "mistake": "A maimai NET page parser written against a synthetic page is wired into every import without any recording of the real page: the nameplate collection page was read with parseCurrentNameplate on each import.",
+  "history": [
+    "#704 d07aaf3c (review found the nameplate parser unverified and read on every import; the page stopped being read, the parser stayed as dead code)",
+    "#705 4a06b624 → #707 5564cf6d (the same habit on the playlog detail page failed on every real page)"
+  ],
+  "guard": "net-pages.test.ts: only src/lib/functions/net-pages.ts imports a parser, and NET_PAGES needs a recorded real page of each kind it reads",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/lib/functions/net-pages.test.ts",
+  "expect": "src/lib/functions/client.ts imports parseCurrentNameplate from src/lib/functions/parsePlayerProfile.ts"
+}

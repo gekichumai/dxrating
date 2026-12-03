@@ -1,9 +1,8 @@
 /**
  * Synthetic upstreams of the server import tests: a fake maimai NET (JP and intl) behind the undici `fetch` of the NET
  * client, and request routers for LXNS and Diving-Fish behind the global `fetch` of the Effect HTTP client. Nothing
- * here is recorded from a real account; the HTML follows the selectors of the parsers (`parseMusicRecordNode`,
- * `parseFriendCode`). The friend code page in particular is synthetic and must be checked against real JP and intl
- * accounts by the owner (design §16.4).
+ * here is recorded from a real account; the HTML follows the selectors of the parsers, which are held to recorded
+ * real pages in `src/lib/functions/net-pages.ts`. These pages test the routes, never a parser.
  */
 import { URLS } from '../lib/functions/URLS'
 import { authenticatedFetch, getBaseUrl } from './setup'

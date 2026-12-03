@@ -1,0 +1,50 @@
+diff --git a/apps/backend/src/lib/functions/client.ts b/apps/backend/src/lib/functions/client.ts
+index 28fa37fc8231954853e013e4abae7820b23d551a..afed575ff100f09d20922bd15fd6829a62dcb239 100644
+--- a/apps/backend/src/lib/functions/client.ts
++++ b/apps/backend/src/lib/functions/client.ts
+@@ -18,7 +18,7 @@ import { Agent, Headers, type RequestInit, fetch } from 'undici'
+ import { readNetPage } from './net-pages'
+ import type { NoNotes } from './parsePlaylogDetail'
+ import type { AchievementRecord, PlaylogDetail } from './record'
+-import type { NetAssetReference, NetPlayerProfilePage } from './parsePlayerProfile'
++import { parseCurrentNameplate, type NetAssetReference, type NetPlayerProfilePage } from './parsePlayerProfile'
+ 
+ const parseNetResponse = <A>(parse: () => A) =>
+   Effect.try({
+@@ -560,10 +560,15 @@ export class Client {
+     Effect.gen({ self: this }, function* () {
+       const html = this.loginHomePage
+       const page = html === undefined ? this.fetchStrictPageEffect(homeURL) : parsePageEffect(html)
+-      return yield* page.pipe(
++      const home = yield* page.pipe(
+         Effect.map((document): NetPlayerProfile => readNetPage('player-block', document, region)),
+         Effect.orElseSucceed((): NetPlayerProfile => ({})),
+       )
++      const plate = yield* this.fetchStrictPageEffect(homeURL.replace('/home/', '/collection/nameplate/')).pipe(
++        Effect.map((document) => parseCurrentNameplate(document, region)),
++        Effect.orElseSucceed(() => undefined),
++      )
++      return { ...home, ...(plate ? { plate } : {}) } satisfies NetPlayerProfile
+     })
+ 
+   /**
+diff --git a/apps/backend/src/lib/functions/parsePlayerProfile.ts b/apps/backend/src/lib/functions/parsePlayerProfile.ts
+index 25a6ae86f76709e83a0dad3a401e4800b9b9d38d..1a087dca5bb65788e9e8fb2a613da2e8d7b0ee7e 100644
+--- a/apps/backend/src/lib/functions/parsePlayerProfile.ts
++++ b/apps/backend/src/lib/functions/parsePlayerProfile.ts
+@@ -98,4 +98,13 @@ export function parseHomePlayerProfile(page: Document | undefined, region: 'jp'
+     ...(titleText ? { title: { text: titleText, ...(rarity ? { rarity } : {}) } } : {}),
+     ...(icon ? { icon } : {}),
+   }
+-}
+\ No newline at end of file
++}
++
++/** The nameplate the player has set, from the nameplate collection page: the first nameplate shown outside any form */
++export function parseCurrentNameplate(page: Document, region: 'jp' | 'intl'): NetAssetReference | undefined {
++  for (const image of Array.from(page.querySelectorAll('img'))) {
++    const asset = netAssetFromSource(image.getAttribute('src'), 'plate', region)
++    if (asset && !image.closest?.('form')) return asset
++  }
++  return undefined
++}
