@@ -5,7 +5,7 @@ import type { Json } from './diff'
 import { annotate, type FieldRule, leaves, legacyPath, resolveSources, ruleMatches } from './provenance'
 
 // The producer's rule table, extracted from dxdata-assembly-line `src/output/provenance.rs` (`field_rules`, master
-// f8f5640). Real rules, so the matcher and leaf paths are checked against what the producer writes.
+// 14ddf97). Real rules, so the matcher and leaf paths are checked against what the producer writes.
 const rules = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/producer-field-rules.json'), 'utf8'),
 ) as FieldRule[]
