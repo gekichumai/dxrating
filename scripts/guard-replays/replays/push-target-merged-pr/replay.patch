@@ -1,0 +1,9 @@
+diff --git a/scripts/guard-replays/replays/push-target-merged-pr/bin/gh b/scripts/guard-replays/replays/push-target-merged-pr/bin/gh
+new file mode 100755
+index 0000000000000000000000000000000000000000..c9ab23123958f30cf0f19e7a3f760d7ebbcb5219
+--- /dev/null
++++ b/scripts/guard-replays/replays/push-target-merged-pr/bin/gh
+@@ -0,0 +1,3 @@
++#!/bin/sh
++# What GitHub answered for i18n/glossary-alignment after #694 merged on 2026-11-27.
++echo '[{"number":694,"state":"MERGED"}]'

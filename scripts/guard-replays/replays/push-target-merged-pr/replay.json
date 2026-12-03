@@ -1,0 +1,9 @@
+{
+  "mistake": "A session pushes to the branch of a PR that has already merged, recreating the deleted branch with a fix another PR had already shipped.",
+  "history": [
+    "#694 (merged 2026-11-27T11:31Z; a session pushed to i18n/glossary-alignment at about 13:57Z, recreating it with the fix #696 had shipped)"
+  ],
+  "guard": "the prek pre-push hook (node scripts/check-changed.mts --pre-push) runs scripts/check-push-target.mts, which asks gh for the branch's PRs (only the first branch of a push that sends several, the one prek names); the patch stubs gh with GitHub's answer for that branch",
+  "check": "PATH=\"$PWD/scripts/guard-replays/replays/push-target-merged-pr/bin:$PATH\" PRE_COMMIT_REMOTE_BRANCH=refs/heads/i18n/glossary-alignment node scripts/check-changed.mts --pre-push",
+  "expect": "PR #694 is MERGED; branch from origin/main"
+}
