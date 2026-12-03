@@ -1,0 +1,10 @@
+{
+  "mistake": "The Opening a PR playbook restated the stacking rule and made gh stack mandatory, where AGENTS.md › Merging says to use it where it makes sense.",
+  "history": [
+    "4a75025f (#721 wrote 'Use `gh stack` when `gh stack --help` works' into .agents/playbooks/opening-a-pr.md)",
+    "ce7c8c87 (#721 review: stricter than AGENTS.md)"
+  ],
+  "guard": "pnpm test:docs requires a playbook or skill line that mentions gh stack to cite AGENTS.md › Merging",
+  "check": "pnpm test:docs",
+  "expect": ".agents/playbooks/opening-a-pr.md:12 mentions `gh stack`, which the owner rule in AGENTS.md › Merging governs"
+}

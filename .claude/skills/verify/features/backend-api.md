@@ -27,5 +27,5 @@ Preconditions: `verify.sh up --backend` printed a backend URL; `doctor` is OK an
 
 - Start the database with `$S up --backend`, not `db:up` (SKILL.md › Launch says why). The backend does not run migrations at startup; `up` runs them.
 - `GET /api/v2/dxdata/community` answers 503 on the empty database, and the web shows "Song data may be out of date". Publishing a catalog is a write path outside this map.
-- Sign-up requires Turnstile and email; do not create accounts in production to get around this. Signed-in flows are unreachable here.
+- Sign-up requires Turnstile and email, so signed-in flows are unreachable here.
 - The integration tests (`pnpm --filter @gekichumai/backend test`) need their own PostgreSQL on 5432 and `.env.test`; they are not part of this skill.

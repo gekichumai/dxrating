@@ -11,9 +11,8 @@ Read `features/README.md` first, then the feature file that matches your change.
 
 ## Rules that hold for every run
 
-- Production is read-only. Everything below is local. The one exception is the check that only production can run: the HTML cache (AGENTS.md › Web SSR and Hydration) is a no-op on `workers.dev`, so it is verified on dxrating.net with `$S cache-check <path>`, which sends two anonymous `GET` requests to a public page and passes when the second is served from the cache. Never sign up or sign in there, never send anything but `GET`, never call its API, and never use real data.
+- Everything below is local. The one check on dxrating.net is `verify.sh cache-check <path>`, within what AGENTS.md › Production allows.
 - Many worktrees run dev servers here. `verify.sh` asks the kernel for free ports and records them. Never use 5173 or 3000 (someone else probably owns them), and never kill a process you did not start. `apps/web/.env` is tracked and points at `localhost:3000`; the launch overrides it so the web app never talks to another checkout's backend.
-- `pnpm` only, never `npm`, `yarn` or `npx`.
 
 ## Launch
 
@@ -31,7 +30,7 @@ eval "$($S env)"     # exports WEB_URL, WEB_PORT, BACKEND_URL, EVIDENCE_DIR, ...
 - Run `up` once per checkout and run id. If state already exists it refuses; run `doctor`, then `down` if it is stale.
 - Web only is enough for every feature in the map. The page then shows a "Song data may be out of date" notice because there is no backend to serve a fresher catalog; that is expected. With `--backend` the notice stays: the throwaway database holds no published catalog (the backend answers 503 for it), so the web still renders from its built-in copy. Use `--backend` for API contract, auth endpoints and cache headers, not for catalog data.
 - Why not `pnpm --filter @gekichumai/backend db:up`: `apps/backend/docker-compose.yml` binds the fixed port 5432, which another checkout may hold, and keeps its data in a volume shared by every checkout. `verify.sh` runs `postgres:18-alpine` with a tmpfs on `/var/lib/postgresql` and a random port instead. Migrations are not automatic: the script runs `apps/backend/src/migrate.ts` itself. The backend also needs `@gekichumai/oneshot-renderer` built, which the script does.
-- Auth against the local backend: sign-up goes through Turnstile, which a local run does not satisfy. Do not work around it in production; if a flow needs a signed-in user, report it as unreachable.
+- Auth against the local backend: sign-up goes through Turnstile, which a local run does not satisfy. If a flow needs a signed-in user, report it as unreachable.
 
 ## Doctor
 

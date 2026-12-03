@@ -87,7 +87,7 @@ The web app reads the committed `apps/web/.env`, which points at a backend on `l
 - Language switches happen in place (`useSetLocale()`, no reload), and the picker then pushes the same page under the new prefix. Don't add `locale` to effect dependencies just to refresh text; that makes a language switch re-run the effect.
 - For sheet release dates and other date-only values rendered in SSR, use the date helpers in `apps/web/src/utils/dateFormatting.ts`. Avoid ad hoc `new Date(...)` plus `toLocaleString()` in components, especially without an explicit `timeZone`.
 - For relative times, use the rendered-at timestamp from `apps/web/src/utils/renderEnvironment.tsx` for the first render and update after mount. This preserves SSR/client parity while keeping the live UI behavior.
-- Anonymous page HTML is cached per data center for 7 days (`apps/web/src/setup/html-cache.ts`, wired in `apps/web/src/server.ts`), keyed by build commit, path (which carries the locale prefix) and query; a copy older than 30 minutes is still served and rendered again in the background. A page on its allowlist must render from those inputs alone: no cookies, no user data, and no loader that fetches remote data. Otherwise, take the page off the list. Cache hits get a fresh CSP nonce; every other per-request value, such as the render time, is served as cached, so the first render's relative times can be days old and must update after mount. The Cache API is a no-op on `workers.dev`, so PR previews never hit the cache; verify on dxrating.net.
+- Anonymous page HTML is cached per data center for 7 days (`apps/web/src/setup/html-cache.ts`, wired in `apps/web/src/server.ts`), keyed by build commit, path (which carries the locale prefix) and query; a copy older than 30 minutes is still served and rendered again in the background. A page on its allowlist must render from those inputs alone: no cookies, no user data, and no loader that fetches remote data. Otherwise, take the page off the list. Cache hits get a fresh CSP nonce; every other per-request value, such as the render time, is served as cached, so the first render's relative times can be days old and must update after mount. The Cache API is a no-op on `workers.dev`, so PR previews never hit the cache; verify it on dxrating.net, as Production below allows.
 
 ### API Layer
 - Contracts are defined with Zod in `packages/api-contract/`, which the backend and the web app both import.
@@ -164,9 +164,9 @@ All user-visible strings are Paraglide JS messages. Add each message to every fi
 
 ## Collaboration Rules (owner-set)
 
-These apply to every agent and contributor. The tracking issues and the full context live in gekichumai/meta: conventions are in meta#16, and each workstream has its own issue linked from meta#10. Read the relevant issue before you start, link your PRs to it, and keep its checklist current.
+These apply to every agent and contributor. This section is where the owner's rules live. gekichumai/meta#16 is the log of the owner's decisions; a decision takes effect when it is written here. Each workstream has its own issue linked from meta#10. Read the relevant issue before you start, link your PRs to it, and keep its checklist current.
 
-Agents that run pstack get these rules, and the repo's verification tools, inside its playbooks through `.agents/playbooks/`: one file per bundled playbook it changes. After a pstack upgrade, run the playbook checker that ships in pstack's poteto-mode skill from the repo root; it fails when a playbook quotes step text the new version dropped.
+Agents that run pstack get these rules, and the repo's verification tools, inside its playbooks through `.agents/playbooks/`: one file per bundled playbook it changes. A playbook or skill cites the section it follows (`AGENTS.md › Merging`) and adds only repo mechanics such as commands and paths; to change or tighten an owner rule, edit it here. After a pstack upgrade, run the playbook checker that ships in pstack's poteto-mode skill from the repo root; it fails when a playbook quotes step text the new version dropped.
 
 The pstack model roles and routing hook for this repo are set in `.claude/pstack-models.md`, so cloud sessions, which start with an empty home directory, get the same setup. Re-run pstack's `setup-pstack` (project sheet) to change it.
 
@@ -190,5 +190,6 @@ The pstack model roles and routing hook for this repo are set in `.claude/pstack
 
 ### Production
 - Production is read-only for agents: no sign-ups and no writes to real users' data. Test with fixtures, local databases or demo accounts.
+- The one check only production can run is the HTML cache (Web SSR and Hydration): anonymous `GET` requests to public pages on dxrating.net, with no cookies, reading `X-DXRating-Cache`. `.claude/skills/verify/scripts/verify.sh cache-check <path>` does it. Never sign in there, never send anything but `GET`, and never call its API.
 - The web CSP is enforced with per-request nonces. Don't loosen it or add third-party origins without a stated reason.
 - Imported scores need provenance. Data the server fetches from the source (maimai NET, LXNS, Diving-Fish) goes straight into server storage with a provenance record, never server → client → server. A manual edit by the user strips the verified provenance. See meta#17.
