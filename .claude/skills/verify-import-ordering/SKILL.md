@@ -12,7 +12,7 @@ description: Model-check cloud save imports against user deletes, the tombstone 
 
 ## Does my change touch it?
 
-Coverage, last confirmed at commit `0e9bbecd10104870e7d57245447b7d645f024d50`:
+Coverage, last confirmed at commit `ac1361a30ca99ce2e7758f223c0884a31660068d` plus the fix for gekichumai/meta#102, which lands on top of it:
 
 | Code | Model |
 | --- | --- |
@@ -31,7 +31,7 @@ Coverage, last confirmed at commit `0e9bbecd10104870e7d57245447b7d645f024d50`:
 List what changed in the covered code since the sync commit:
 
 ```sh
-git diff --no-ext-diff 0e9bbecd10104870e7d57245447b7d645f024d50 -- apps/backend/src/services/cloud-save apps/backend/src/db/schema.ts packages/maimai-domain/src/score-merge.ts
+git diff --no-ext-diff ac1361a30ca99ce2e7758f223c0884a31660068d -- apps/backend/src/services/cloud-save apps/backend/src/db/schema.ts packages/maimai-domain/src/score-merge.ts
 ```
 
 The folder holds files the model does not cover (export, changes, NET import routes, `validation.ts` beyond "a wrong note count rejects the server row"); skip their hunks. If a hunk changes what a covered function decides, writes or orders, the model needs another look before the sync commit can move.
