@@ -26,6 +26,7 @@ const lastSuccessAt = new Map<string, number>()
 const OUTCOMES: Record<string, string> = {
   NET_MAINTENANCE: 'maintenance',
   INVALID_CREDENTIALS: 'login_rejected',
+  LOGIN_RESTRICTED: 'login_restricted',
   AIME_CARD_UNAVAILABLE: 'no_aime_card',
   TOKEN_ERROR: 'login_page_changed',
   UNKNOWN_ERROR: 'net_error_page',

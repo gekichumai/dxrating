@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGAのmaimai NET／ALL.Netがメンテナンス中です。SEGAが復旧すると、再びインポートできます。",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "メンテ中",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "ログインに失敗しました。SEGA IDとパスワードをご確認ください。",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGAがこのSEGA IDのログインを一時的に制限しています。",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "しばらく待ってからインポートしてください。続けて試すと制限が解除されないことがあります。パスワードを忘れた場合は、先にSEGA IDのサイトで再設定してください。",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "SEGA IDにはログインできましたが、利用できるAimeカードが見つかりません。",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "インターナショナル版のmaimai NETを開き、このSEGA IDでAimeカードの登録・連携を完了してから、もう一度お試しください。",
   "ratingCalculator_io_import_netRecords_errors_unknown": "予期しないエラーが発生しました。もう一度お試しください。",

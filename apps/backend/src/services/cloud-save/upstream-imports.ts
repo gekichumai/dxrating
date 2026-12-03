@@ -27,6 +27,8 @@ import { ServerImportFailure, type ServerImportErrorCode, type UpstreamFetch } f
 
 const NET_ERROR_CODES: Record<string, ServerImportErrorCode> = {
   INVALID_CREDENTIALS: 'invalid_credentials',
+  // A job's codes stay the set cloud save clients already know (meta#17 is review-gated): a lockout is a refused login
+  LOGIN_RESTRICTED: 'invalid_credentials',
   NET_MAINTENANCE: 'net_maintenance',
   AIME_CARD_UNAVAILABLE: 'aime_card_unavailable',
   TOKEN_ERROR: 'token_error',

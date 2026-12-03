@@ -35,6 +35,7 @@ export interface AuthParams {
 export type NetImportErrorCode =
   | 'NET_MAINTENANCE'
   | 'INVALID_CREDENTIALS'
+  | 'LOGIN_RESTRICTED'
   | 'AIME_CARD_UNAVAILABLE'
   | 'UNKNOWN_ERROR'
   | 'INTERNAL_ERROR'
@@ -132,6 +133,20 @@ export function netErrorPageMessage(netErrorCode: string | undefined): string {
 }
 
 const MAINTENANCE_MESSAGE = 'maimai NET or the SEGA ID login is under maintenance.'
+
+/**
+ * What the international SEGA ID login shows in its `#error` box when it has locked the SEGA ID after failed logins:
+ * "The entered SEGA ID is currently subject to login restrictions. Please log in again after a while." Taken from
+ * production, not guessed: Sentry logs `maimai NET import failed` (dxrating-backend) carried exactly this text 147
+ * times in the 30 days to 2026-12-03, all `region:intl`, `step:login_submit`. Another try extends the lockout, so it
+ * is `LOGIN_RESTRICTED`, not `INVALID_CREDENTIALS` ("check the password"). The Japanese login has not shown a
+ * readable message for a refused login yet, so it has no equivalent here.
+ */
+const INTL_LOGIN_RESTRICTION_TEXT = /subject to login restrictions/i
+
+/** Whether the international login's error text says the SEGA ID is locked for a while */
+export const isIntlLoginRestriction = (errorText: string | undefined) =>
+  errorText !== undefined && INTL_LOGIN_RESTRICTION_TEXT.test(errorText)
 
 export type NetPage =
   | { readonly kind: 'Page'; readonly status: 200; readonly html: string }
@@ -745,10 +760,14 @@ export class MaimaiNETIntlClient extends Client {
         )
         const errorString = textDom.querySelector('#error')?.textContent?.trim() ?? undefined
         return yield* Effect.fail(
-          new NetImportError('INVALID_CREDENTIALS', errorString, {
-            step: 'login_submit',
-            upstreamMessage: pageSignals(page, id),
-          }),
+          new NetImportError(
+            isIntlLoginRestriction(errorString) ? 'LOGIN_RESTRICTED' : 'INVALID_CREDENTIALS',
+            errorString,
+            {
+              step: 'login_submit',
+              upstreamMessage: pageSignals(page, id),
+            },
+          ),
         )
       }
       if (callback.kind === 'UnexpectedStatus') {

@@ -5,6 +5,7 @@ import { m } from '@/paraglide/messages'
 export type NetImportErrorCode =
   | 'NET_MAINTENANCE'
   | 'INVALID_CREDENTIALS'
+  | 'LOGIN_RESTRICTED'
   | 'AIME_CARD_UNAVAILABLE'
   | 'UNKNOWN_ERROR'
   | 'INTERNAL_ERROR'
@@ -14,6 +15,8 @@ export type NetImportErrorCode =
 export const NET_IMPORT_ERROR_MESSAGES: Record<NetImportErrorCode, PlainMessage> = {
   NET_MAINTENANCE: m.ratingCalculator_io_import_netRecords_errors_maintenance,
   INVALID_CREDENTIALS: m.ratingCalculator_io_import_netRecords_errors_invalidCredentials,
+  // SEGA's lockout: "wait", never "check the password", which invites the retry that keeps it locked
+  LOGIN_RESTRICTED: m.ratingCalculator_io_import_netRecords_errors_loginRestricted,
   AIME_CARD_UNAVAILABLE: m.ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable,
   UNKNOWN_ERROR: m.ratingCalculator_io_import_netRecords_errors_unknown,
   INTERNAL_ERROR: m.ratingCalculator_io_import_netRecords_errors_internal,

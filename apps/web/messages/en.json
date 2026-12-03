@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA's maimai NET / ALL.Net is under maintenance. Importing will work again once SEGA restores it.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Maintenance",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Unable to sign in. Check your SEGA ID and password.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA is temporarily restricting sign-in for this SEGA ID.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "Wait a while before importing again; repeated attempts can keep it restricted. If you've forgotten the password, reset it on the SEGA ID site first.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "SEGA ID login succeeded, but no usable Aime card was found.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Open international maimai NET, finish registering or linking your Aime card to this SEGA ID, then try again.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "An unexpected error occurred. Try again.",

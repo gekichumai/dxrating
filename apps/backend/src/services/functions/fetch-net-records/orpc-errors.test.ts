@@ -35,6 +35,15 @@ describe('what POST /io/import/maimai-net answers when maimai NET fails', () => 
     expect(classifyFailure(mapped)).toEqual({ report: false })
   })
 
+  it("answers 400 LOGIN_RESTRICTED for SEGA's lockout, with a sentence that says to wait", () => {
+    const mapped = answer(new NetImportError('LOGIN_RESTRICTED', 'subject to login restrictions'))
+    expect(statusOf(mapped)).toBe(400)
+    expect(mapped.data).toEqual({ code: 'LOGIN_RESTRICTED' })
+    expect(mapped.message).toMatch(/^SEGA is temporarily restricting sign-in/)
+    expect(mapped.message).not.toContain('subject to login restrictions')
+    expect(classifyFailure(mapped)).toEqual({ report: false })
+  })
+
   it('answers 422 for an account without a usable Aime card', () => {
     const mapped = answer(new NetImportError('AIME_CARD_UNAVAILABLE', 'No usable Aime card.'))
     expect(statusOf(mapped)).toBe(422)
@@ -79,6 +88,7 @@ describe('what POST /io/import/maimai-net answers when maimai NET fails', () => 
     for (const code of [
       'NET_MAINTENANCE',
       'INVALID_CREDENTIALS',
+      'LOGIN_RESTRICTED',
       'AIME_CARD_UNAVAILABLE',
       'TOKEN_ERROR',
       'UNKNOWN_ERROR',

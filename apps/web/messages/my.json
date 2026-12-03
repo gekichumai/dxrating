@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA ၏ maimai NET / ALL.Net ကို ပြုပြင်ထိန်းသိမ်းနေသည်။ SEGA က ပြန်ဖွင့်သည်နှင့် တင်သွင်းမှု ပြန်အလုပ်လုပ်ပါမည်။",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "ပြုပြင်ထိန်းသိမ်းမှု",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "အကောင့်ဝင်၍ မရပါ။ သင့် SEGA ID နှင့် စကားဝှက်ကို စစ်ဆေးပါ။",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA က ဤ SEGA ID ၏ ဝင်ရောက်မှုကို ယာယီ ကန့်သတ်ထားပါသည်။",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "ခဏစောင့်ပြီးမှ ထပ်တင်သွင်းပါ။ ထပ်ခါထပ်ခါ စမ်းလျှင် ကန့်သတ်မှု ဆက်ရှိနေနိုင်ပါသည်။ စကားဝှက် မေ့နေပါက SEGA ID ဆိုက်တွင် အရင် ပြန်သတ်မှတ်ပါ။",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "SEGA ID ဖြင့် အကောင့်ဝင်ပြီးသော်လည်း အသုံးပြုနိုင်သော Aime card မတွေ့ပါ။",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "International maimai NET ကို ဖွင့်ပြီး သင့် Aime card ကို ဤ SEGA ID နှင့် မှတ်ပုံတင်ခြင်း သို့မဟုတ် ချိတ်ဆက်ခြင်း ပြီးဆုံးအောင် လုပ်ပြီးနောက် ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_errors_unknown": "မမျှော်လင့်သော error ဖြစ်ပွားခဲ့သည်။ ထပ်စမ်းကြည့်ပါ။",

@@ -73,7 +73,7 @@ stopped). A rise in `unreadable` means the parser no longer reads NET's page.
 The route's maimai NET failures are typed (#706, gekichumai/dxrating-ios#242,
 `src/services/functions/fetch-net-records/orpc-errors.ts`, declared with `.errors` on the contract): maintenance is 503
 `data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the Japanese server's
-daily 4:00–7:00 JST window), a refused login 400 `INVALID_CREDENTIALS`, no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
+daily 4:00–7:00 JST window), a refused login 400 `INVALID_CREDENTIALS` (or `LOGIN_RESTRICTED` when the international SEGA ID login says the ID is "subject to login restrictions"), no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
 anything else from maimai NET 502 (`TOKEN_ERROR`, `UNKNOWN_ERROR` with `netErrorCode`, `INTERNAL_ERROR`,
 `NET_UNREACHABLE`). `message` is a fixed sentence in the
 request's Accept-Language (`detectRequestLocale`), because iOS 0.4.0 and 0.5.0 show it as it is; it never holds

@@ -9,6 +9,7 @@ import {
   NetRequestError,
   classifyNetResponse,
   gatewayStatusEffect,
+  isIntlLoginRestriction,
   netErrorPageMessage,
   netStepOf,
   pageSignals,
@@ -250,6 +251,32 @@ describe('what SEGA said when it refused a login (the 2026-11-01 outage)', () =>
       step: 'login_submit',
       upstreamMessage: '[id] is locked. Try later.',
     })
+  })
+})
+describe("SEGA's login restriction (meta#99)", () => {
+  // The #error text exactly as production recorded it: Sentry logs `maimai NET import failed`, region intl,
+  // step login_submit, 147 events in the 30 days to 2026-12-03
+  const RESTRICTION =
+    'The entered SEGA ID is currently subject to login restrictions. Please log in again after a while.'
+  const rejectedWith = (errorText: string) =>
+    stubbed(new MaimaiNETIntlClient(), (url) => {
+      if (url === URLS.INTL.LOGIN_PAGE) return html('<form></form>')
+      if (url === URLS.INTL.LOGIN_ENDPOINT) return redirect(`${URLS.INTL.LOGIN_PAGE}&e=1`)
+      return html(`<html><head><title>SEGA ID</title></head><body><div id="error">${errorText}</div></body></html>`)
+    }).client
+
+  it('answers LOGIN_RESTRICTED for the lockout page, not INVALID_CREDENTIALS, and does not report it', async () => {
+    const error = await failure(rejectedWith(RESTRICTION).loginEffect({ id: 'synthetic', password: 'synthetic' }))
+    expect(error).toMatchObject({ code: 'LOGIN_RESTRICTED', step: 'login_submit', upstreamMessage: RESTRICTION })
+    expect(classifyFailure(error).report).toBe(false)
+  })
+
+  it('keeps any other refusal INVALID_CREDENTIALS', async () => {
+    const error = await failure(
+      rejectedWith('The SEGA ID or password is incorrect.').loginEffect({ id: 'synthetic', password: 'synthetic' }),
+    )
+    expect(error).toMatchObject({ code: 'INVALID_CREDENTIALS', step: 'login_submit' })
+    expect(isIntlLoginRestriction(undefined)).toBe(false)
   })
 })
 describe('the maimai NET status the import UI warns with', () => {

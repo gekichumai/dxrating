@@ -841,6 +841,8 @@
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "Naka-maintenance ang maimai NET / ALL.Net ng SEGA. Gagana ulit ang pag-import kapag naibalik na ito ng SEGA.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Maintenance",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Hindi makapag-sign in. Tingnan ang iyong SEGA ID at password.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestricted": "Pansamantalang nililimitahan ng SEGA ang pag-sign in sa SEGA ID na ito.",
+  "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "Maghintay muna bago mag-import ulit; puwedeng tumagal ang limitasyon kung paulit-ulit kang susubok. Kung nakalimutan mo ang password, i-reset muna ito sa SEGA ID site.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "Matagumpay ang pag-login sa SEGA ID, pero walang nahanap na magagamit na Aime card.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Buksan ang international maimai NET, tapusin ang pag-register o pag-link ng iyong Aime card sa SEGA ID na ito, pagkatapos ay subukang muli.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "May hindi inaasahang error. Subukang muli.",
