@@ -33,6 +33,8 @@ export interface ProberRefreshContext {
 
 type RefreshOutcome = DivingFishImportOutcome | LxnsImportOutcome
 
+const TOAST_DURATION = 6000
+
 const ANALYTICS_SOURCE: Record<ProberSource, RatingImportSource> = { 'diving-fish': 'diving_fish', lxns: 'lxns' }
 
 /** Whether this visit may refresh the source; reports a skip the policy chose (not a cooldown, the common case) */
@@ -86,11 +88,12 @@ async function refreshSource(
     if (outcome.path !== 'server' && !outcome.applied) return
     // Quiet unless the save changed: a refresh that found nothing new is not news
     const summary = changedSummary(source, outcome, locale)
-    if (summary) toast.success(summary, { id: `prober-refresh-${source}` })
+    // Unprompted, so it stays long enough to be read (the NET import's cached notice does the same)
+    if (summary) toast.success(summary, { id: `prober-refresh-${source}`, duration: TOAST_DURATION })
   } catch (error) {
     // The import told the policy already. A failure that paused the refresh says so once; a backoff stays quiet
     if (proberFailureOf(source, error) === 'invalidCredentials') {
-      toast.error(pausedMessage(source, locale), { id: `prober-refresh-${source}` })
+      toast.error(pausedMessage(source, locale), { id: `prober-refresh-${source}`, duration: TOAST_DURATION })
     } else {
       console.warn(`[proberRefreshOnOpen] ${source} refresh failed`, error)
     }

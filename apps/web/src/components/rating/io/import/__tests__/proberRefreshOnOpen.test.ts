@@ -130,6 +130,7 @@ describe('Diving-Fish refresh on page open', () => {
     ])
     expect(mocks.toast.success).toHaveBeenCalledWith('Imported from Diving-Fish: 1 new', {
       id: 'prober-refresh-diving-fish',
+      duration: 6000,
     })
     expect(proberRefreshStates['diving-fish'].get()?.lastSuccess).toBeGreaterThanOrEqual(now)
   })
@@ -299,7 +300,7 @@ describe('LXNS refresh on page open', () => {
     expect(lxnsStarts()).toHaveLength(1)
     expect(mocks.toast.error).toHaveBeenCalledWith(
       'Your LXNS connection has expired. Reconnect your account to keep importing.',
-      { id: 'prober-refresh-lxns' },
+      { id: 'prober-refresh-lxns', duration: 6000 },
     )
     expect(eventsNamed('rating_import_failed')).toEqual([
       expect.objectContaining({ source: 'lxns', error_code: 'reconnect_required', trigger: 'automatic' }),
