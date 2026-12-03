@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 0090d54ba9d8f6479598b216e0747e37e55c2f73..0d3b690bf78150a6b6b5aedba69e7dda3a4d6a24 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -20,7 +20,7 @@ permissions:
+ jobs:
+   gate:
+     name: Gate
+-    runs-on: ubuntu-latest
++    runs-on: boat
+     timeout-minutes: 20
+     steps:
+       - name: Checkout

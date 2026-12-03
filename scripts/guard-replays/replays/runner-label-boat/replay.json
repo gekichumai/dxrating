@@ -1,0 +1,10 @@
+{
+  "mistake": "A workflow job runs on a runner label that has no runner registered for the repo, so its CI and deploys queue instead of running.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/644 (moved every job to `boat`; merged while its own checks were still queued)",
+    "https://github.com/gekichumai/dxrating/pull/680 (moved every job back to ubuntu-latest)"
+  ],
+  "guard": "infra/runtime-targets.test.mts allows only GitHub-hosted runner labels in runs-on",
+  "check": "node --test infra/runtime-targets.test.mts",
+  "expect": "No runner is registered for this label; GitHub-hosted runners are free for this public repo (#680)"
+}

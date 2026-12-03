@@ -243,28 +243,32 @@ jobs:
             --header "CF-Access-Client-Secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}" \
             --fail --silent --show-error
 
+      # A webhook that answers 200 is not a deploy (#689). Production reported the new commit 2 to 5 minutes after the
+      # trigger in the November and December 2026 runs, so 10 minutes without it means the deploy did not happen.
       - name: Wait for the deployed commit
         timeout-minutes: 12
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          for attempt in $(seq 1 60); do
-            COMMIT=$(curl --fail --silent --show-error --max-time 10 \
+          deadline=$(( $(date +%s) + 600 ))
+          commit=''
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            commit=$(curl --fail --silent --show-error --max-time 10 \
               https://miruku.dxrating.net/version | jq -r '.commit' || true)
-            if [ "$COMMIT" = "$EXPECTED_COMMIT" ]; then
-              echo "Verified deployed commit $COMMIT"
+            if [ "$commit" = "$EXPECTED_COMMIT" ]; then
+              echo "Verified deployed commit $commit"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::The backend did not deploy the expected commit"
+          echo "::error::Production still reports ${commit:-no commit} 10 minutes after deploying $EXPECTED_COMMIT. Check the Coolify deployment, and fix it before merging more backend changes."
           exit 1
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Record Sentry deployment
-        uses: getsentry/action-release@v3
+        uses: getsentry/action-release@2e505a70ff06dac263413242aa3617fec90134e5 # v3.9.1
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: gekichumai

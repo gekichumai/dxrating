@@ -1,0 +1,10 @@
+{
+  "mistake": "A deploy job ends when the Coolify webhook answers, without waiting for the service to report the deployed commit, so a deploy that did not happen looks green.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/593 (the admin API deploy of #590 went green while the old image kept running)",
+    "https://github.com/gekichumai/dxrating/pull/689 (a Coolify upgrade was declared working without a deploy; production stayed on an old commit for five days)"
+  ],
+  "guard": "infra/runtime-targets.test.mts requires every job that triggers a Coolify deployment to poll /version for github.sha afterwards",
+  "check": "node --test infra/runtime-targets.test.mts",
+  "expect": "A webhook that answers 200 is not a deploy (#689, #593)"
+}

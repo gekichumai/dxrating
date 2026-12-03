@@ -1,0 +1,11 @@
+{
+  "mistake": "A compose file runs postgres:18 but mounts its named volume at the old /var/lib/postgresql/data, so the volume stays empty and the data lives in an unnamed volume.",
+  "history": [
+    "3f8d5489 (bumped postgres to 18 without moving the mount)",
+    "https://github.com/gekichumai/dxrating/pull/728 (moved the dev and devcontainer mounts)",
+    "https://github.com/gekichumai/dxrating/pull/745 (moves the production mount)"
+  ],
+  "guard": "infra/runtime-targets.test.mts checks the postgres volume mount of every compose file against the image's major version",
+  "check": "node --test infra/runtime-targets.test.mts",
+  "expect": "apps/backend/docker-compose.yml#postgres: postgres:18 mounts /var/lib/postgresql/data, use /var/lib/postgresql"
+}
