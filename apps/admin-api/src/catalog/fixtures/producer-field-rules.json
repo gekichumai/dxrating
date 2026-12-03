@@ -21,13 +21,13 @@
   },
   {
     "outputPath": "songs[].artist",
-    "sources": ["assembly.songs.*.catalog", "assembly.songs.*.enrichment", "viscum_json"],
-    "transforms": ["normalize_song_identity", "merge_live_catalog_with_history"]
+    "sources": ["assembly.songs.*.catalog", "assembly.songs.*.enrichment", "viscum_json", "catalog_reference"],
+    "transforms": ["normalize_song_identity", "merge_live_catalog_with_history", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].bpm",
-    "sources": ["assembly.songs.*.catalog", "assembly.songs.*.enrichment", "viscum_json"],
-    "transforms": ["normalize_song_identity", "merge_live_catalog_with_history"]
+    "sources": ["assembly.songs.*.catalog", "assembly.songs.*.enrichment", "viscum_json", "catalog_reference"],
+    "transforms": ["normalize_song_identity", "merge_live_catalog_with_history", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].isNew",
@@ -66,43 +66,99 @@
   },
   {
     "outputPath": "songs[].sheets[].internalLevelValue",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "internal_level_overrides"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_internal_level_overrides"]
   },
   {
     "outputPath": "songs[].sheets[].noteDesigner",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].noteCounts.tap",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].noteCounts.hold",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].noteCounts.slide",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].noteCounts.touch",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].noteCounts.break",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].noteCounts.total",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].isSpecial",
@@ -111,8 +167,15 @@
   },
   {
     "outputPath": "songs[].sheets[].version",
-    "sources": ["sega_official", "sega_announcements", "otoge_db_gamerch", "viscum_json", "legacy_bootstrap"],
-    "transforms": ["extract_chart", "parse_level", "merge_enrichment"]
+    "sources": [
+      "sega_official",
+      "sega_announcements",
+      "otoge_db_gamerch",
+      "viscum_json",
+      "legacy_bootstrap",
+      "catalog_reference"
+    ],
+    "transforms": ["extract_chart", "parse_level", "merge_enrichment", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].regions.jp",
@@ -210,8 +273,8 @@
   },
   {
     "outputPath": "songs[].sheets[].internalId",
-    "sources": ["MusicSort.xml", "lxns_song_list", "viscum_json"],
-    "transforms": ["match_title_and_chart_type"]
+    "sources": ["MusicSort.xml", "lxns_song_list", "viscum_json", "catalog_reference"],
+    "transforms": ["match_title_and_chart_type", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].releaseDate",
@@ -233,9 +296,10 @@
       "postgres.SheetExtras",
       "google_sheets",
       "catalog_reference",
-      "version_internal_levels"
+      "version_internal_levels",
+      "catalog_reference"
     ],
-    "transforms": ["resolve_release_date", "merge_multiversion_internal_levels"]
+    "transforms": ["resolve_release_date", "merge_multiversion_internal_levels", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].multiverInternalLevelValue.*",
@@ -245,9 +309,10 @@
       "postgres.SheetExtras",
       "google_sheets",
       "catalog_reference",
-      "version_internal_levels"
+      "version_internal_levels",
+      "catalog_reference"
     ],
-    "transforms": ["resolve_release_date", "merge_multiversion_internal_levels"]
+    "transforms": ["resolve_release_date", "merge_multiversion_internal_levels", "apply_catalog_reference"]
   },
   {
     "outputPath": "songs[].sheets[].comment",
