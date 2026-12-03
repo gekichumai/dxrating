@@ -19,6 +19,7 @@ import { formatErrorMessage } from '../../utils/formatErrorMessage'
 import { hasErrorCode } from './authLinks'
 import { isAuthMailEnabled } from '../../setup/auth-mail'
 import { PasswordVisibilityAdornment } from './PasswordVisibilityAdornment'
+import { InternalLink } from '@/components/global/InternalLink'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { m } from '@/paraglide/messages'
@@ -696,9 +697,9 @@ export const LoginForm = ({
             options={{ locale }}
             markup={{
               terms: ({ children }) => (
-                <a href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="link">
+                <InternalLink href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="link">
                   {children}
-                </a>
+                </InternalLink>
               ),
             }}
           />

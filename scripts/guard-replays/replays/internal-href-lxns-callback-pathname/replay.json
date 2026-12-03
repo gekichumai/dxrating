@@ -1,0 +1,10 @@
+{
+  "mistake": "The root ?error= handler compares the raw window.location.pathname with route paths, so on /ja/ pages (the LXNS callback, the mailed verify and reset links) the exemption never matches and the page's own error is toasted over and stripped.",
+  "history": [
+    "c239d29a (compared window.location.pathname with '/io/import/lxns/oauth_callback'; #595 did not migrate it)",
+    "#685 3fcea0f1 (fixed by comparing splitLocalePath(window.location.pathname).pathname)"
+  ],
+  "guard": "dxrating/internal-href (packages/oxlint-plugin) at error for apps/web/src",
+  "check": "pnpm exec oxlint apps/web/src/routes/__root.tsx",
+  "expect": "dxrating(internal-href): window.location.pathname carries the language prefix"
+}

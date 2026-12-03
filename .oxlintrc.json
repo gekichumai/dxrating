@@ -83,8 +83,21 @@
       }
     },
     {
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "dxrating/internal-href": "error"
+      }
+    },
+    {
+      "files": ["apps/web/src/setup/**", "apps/web/src/routes/-chart-og-meta.ts"],
+      "rules": {
+        "dxrating/internal-href": "off"
+      }
+    },
+    {
       "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
+        "dxrating/internal-href": "off",
         "dxrating/no-void": "off",
         "typescript/no-floating-promises": "off",
         "typescript/no-misused-promises": "off"
