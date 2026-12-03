@@ -121,10 +121,12 @@
       "sega_announcements",
       "otoge_intl",
       "maimai_cn",
+      "lxns_song_list",
       "usa_derived_from_intl",
+      "usa_locked_charts",
       "catalog_history"
     ],
-    "transforms": ["match_chart_availability", "derive_usa_from_intl"]
+    "transforms": ["match_chart_availability", "derive_usa_from_intl", "apply_usa_locks", "trim_intl_levels"]
   },
   {
     "outputPath": "songs[].sheets[].regions.intl",
@@ -133,10 +135,12 @@
       "sega_announcements",
       "otoge_intl",
       "maimai_cn",
+      "lxns_song_list",
       "usa_derived_from_intl",
+      "usa_locked_charts",
       "catalog_history"
     ],
-    "transforms": ["match_chart_availability", "derive_usa_from_intl"]
+    "transforms": ["match_chart_availability", "derive_usa_from_intl", "apply_usa_locks", "trim_intl_levels"]
   },
   {
     "outputPath": "songs[].sheets[].regions.usa",
@@ -145,10 +149,12 @@
       "sega_announcements",
       "otoge_intl",
       "maimai_cn",
+      "lxns_song_list",
       "usa_derived_from_intl",
+      "usa_locked_charts",
       "catalog_history"
     ],
-    "transforms": ["match_chart_availability", "derive_usa_from_intl"]
+    "transforms": ["match_chart_availability", "derive_usa_from_intl", "apply_usa_locks", "trim_intl_levels"]
   },
   {
     "outputPath": "songs[].sheets[].regions.cn",
@@ -157,10 +163,12 @@
       "sega_announcements",
       "otoge_intl",
       "maimai_cn",
+      "lxns_song_list",
       "usa_derived_from_intl",
+      "usa_locked_charts",
       "catalog_history"
     ],
-    "transforms": ["match_chart_availability", "derive_usa_from_intl"]
+    "transforms": ["match_chart_availability", "derive_usa_from_intl", "apply_usa_locks", "trim_intl_levels"]
   },
   {
     "outputPath": "songs[].sheets[].regionOverrides.intl",
@@ -169,10 +177,12 @@
       "sega_announcements",
       "otoge_intl",
       "maimai_cn",
+      "lxns_song_list",
       "usa_derived_from_intl",
+      "usa_locked_charts",
       "catalog_history"
     ],
-    "transforms": ["match_chart_availability", "derive_usa_from_intl"]
+    "transforms": ["match_chart_availability", "derive_usa_from_intl", "apply_usa_locks", "trim_intl_levels"]
   },
   {
     "outputPath": "songs[].sheets[].regionOverrides.intl.*",
@@ -181,10 +191,22 @@
       "sega_announcements",
       "otoge_intl",
       "maimai_cn",
+      "lxns_song_list",
       "usa_derived_from_intl",
+      "usa_locked_charts",
       "catalog_history"
     ],
-    "transforms": ["match_chart_availability", "derive_usa_from_intl"]
+    "transforms": ["match_chart_availability", "derive_usa_from_intl", "apply_usa_locks", "trim_intl_levels"]
+  },
+  {
+    "outputPath": "songs[].sheets[].regionOverrides.cn",
+    "sources": ["lxns_song_list", "catalog_history"],
+    "transforms": ["match_chart_availability", "trim_cn_levels"]
+  },
+  {
+    "outputPath": "songs[].sheets[].regionOverrides.cn.*",
+    "sources": ["lxns_song_list", "catalog_history"],
+    "transforms": ["match_chart_availability", "trim_cn_levels"]
   },
   {
     "outputPath": "songs[].sheets[].internalId",
@@ -193,17 +215,38 @@
   },
   {
     "outputPath": "songs[].sheets[].releaseDate",
-    "sources": ["sega_official.release", "sega_announcements", "postgres.SheetExtras", "google_sheets"],
+    "sources": [
+      "sega_official.release",
+      "sega_announcements",
+      "postgres.SheetExtras",
+      "google_sheets",
+      "catalog_reference",
+      "version_internal_levels"
+    ],
     "transforms": ["resolve_release_date", "merge_multiversion_internal_levels"]
   },
   {
     "outputPath": "songs[].sheets[].multiverInternalLevelValue",
-    "sources": ["sega_official.release", "sega_announcements", "postgres.SheetExtras", "google_sheets"],
+    "sources": [
+      "sega_official.release",
+      "sega_announcements",
+      "postgres.SheetExtras",
+      "google_sheets",
+      "catalog_reference",
+      "version_internal_levels"
+    ],
     "transforms": ["resolve_release_date", "merge_multiversion_internal_levels"]
   },
   {
     "outputPath": "songs[].sheets[].multiverInternalLevelValue.*",
-    "sources": ["sega_official.release", "sega_announcements", "postgres.SheetExtras", "google_sheets"],
+    "sources": [
+      "sega_official.release",
+      "sega_announcements",
+      "postgres.SheetExtras",
+      "google_sheets",
+      "catalog_reference",
+      "version_internal_levels"
+    ],
     "transforms": ["resolve_release_date", "merge_multiversion_internal_levels"]
   },
   {
