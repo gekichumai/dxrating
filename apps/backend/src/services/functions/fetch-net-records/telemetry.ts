@@ -1,7 +1,8 @@
-import { NetImportError } from '../../../lib/functions/client'
+import { NetImportError, type NetImportErrorCode } from '../../../lib/functions/client'
 import { Sentry } from '../../../lib/functions/sentry'
 
-// Metrics and logs of maimai NET imports, the same on every route (the SSE and JSON functions and the oRPC API).
+// Metrics and logs of maimai NET imports, the same on every route (the SSE and JSON functions, the oRPC API and the
+// cloud save server job): runNetImport (run.ts) records them, so no route can leave them out.
 //
 // - net_fetch.success (counter) per import that returned records: the success baseline, and what the per-region
 //   "no successes" alert watches. net_fetch.duration / music_records / recent_records (distributions) as before.
@@ -15,7 +16,7 @@ import { Sentry } from '../../../lib/functions/sentry'
 //
 // None of it holds a URL, an address or anything the person typed.
 
-export type NetRoute = 'sse' | 'json' | 'api'
+export type NetRoute = 'sse' | 'json' | 'api' | 'server_import'
 
 /** How long a region may go without a successful import before its failures count as an outage */
 export const NO_SUCCESS_WINDOW_MS = 2 * 60 * 60 * 1000
@@ -23,7 +24,7 @@ const processStartedAt = Date.now()
 const lastSuccessAt = new Map<string, number>()
 
 /** Our error codes as words Sentry's scrubber leaves alone */
-const OUTCOMES: Record<string, string> = {
+const OUTCOMES: Record<NetImportErrorCode, string> = {
   NET_MAINTENANCE: 'maintenance',
   INVALID_CREDENTIALS: 'login_rejected',
   LOGIN_RESTRICTED: 'login_restricted',
@@ -39,14 +40,17 @@ export const netOutcome = (error: unknown) =>
 export function recordNetSuccess(
   region: string,
   route: NetRoute,
-  result: { durationMs: number; recent: number; music: number },
+  /** `recent` is left out by an import that reads no recent plays (a cloud save job) */
+  result: { durationMs: number; recent?: number; music: number },
 ) {
   const attributes = { region, route }
   lastSuccessAt.set(region, Date.now())
   Sentry.metrics.count('net_fetch.success', 1, { attributes })
   Sentry.metrics.distribution('net_fetch.duration', result.durationMs, { unit: 'millisecond', attributes })
   Sentry.metrics.distribution('net_fetch.music_records', result.music, { unit: 'none', attributes })
-  Sentry.metrics.distribution('net_fetch.recent_records', result.recent, { unit: 'none', attributes })
+  if (result.recent !== undefined) {
+    Sentry.metrics.distribution('net_fetch.recent_records', result.recent, { unit: 'none', attributes })
+  }
 }
 
 export function recordNetFailure(region: string, route: NetRoute, error: unknown) {
@@ -103,7 +107,7 @@ export interface PlayerProfileTelemetry {
 
 const UNRESOLVED_OUTCOMES = new Set(['no-candidate', 'no-match'])
 
-export function recordPlayerProfile(region: string, route: NetRoute | 'server_import', report: PlayerProfileTelemetry) {
+export function recordPlayerProfile(region: string, route: NetRoute, report: PlayerProfileTelemetry) {
   const attributes = { region, route }
   Sentry.addBreadcrumb({
     category: 'net-profile',

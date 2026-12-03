@@ -1,37 +1,48 @@
 import type { SupportedLocale } from '@gekichumai/api-contract'
 import { ORPCError } from '@orpc/server'
+import { Data } from 'effect'
 import { NetImportError, NetRequestError, type NetImportErrorCode } from '../../../lib/functions/client'
+import type { ServerImportErrorCode } from '../../cloud-save/server-imports'
 
 /**
- * What `POST /io/import/maimai-net` answers when maimai NET, not DXRating, is why the import failed. Without this the
- * failure reaches oRPC as an unknown error and every case (maintenance, a wrong password, SEGA's error page) is
- * answered `500 Internal Server Error`, which is what the iOS app then shows (gekichumai/dxrating-ios#242).
+ * How every NET import route answers when maimai NET, not DXRating, is why the import failed: one row per failure,
+ * read by `runNetImport` (run.ts), which fails with a {@link NetImportFailure} carrying the answer. The routes only
+ * render it: `POST /io/import/maimai-net` with {@link netImportOrpcError}, the SSE and JSON functions as their `error`
+ * event or JSON body, a cloud save job as its `serverImport` code. Without one table, one route answered a bare 500
+ * while another sent the code (#706, gekichumai/dxrating-ios#242). A new `NetImportErrorCode` fails typecheck here
+ * until it has an answer for every route.
  *
  * The status says who has to act: 503 for SEGA's maintenance (try later), 400 for a rejected login (fix the
- * credentials, or wait out SEGA's lockout: `LOGIN_RESTRICTED`), 422 for an account without a usable Aime card, 502 for anything else SEGA answered or failed to
- * answer. `data.code` is the stable code clients switch on, the same one the SSE route sends as `code`. Inside the
+ * credentials, or wait out SEGA's lockout: `LOGIN_RESTRICTED`), 422 for an account without a usable Aime card, 502 for
+ * anything else SEGA answered or failed to answer. `data.code` is the stable code clients switch on. Inside the
  * Japanese server's daily maintenance window, `data.retryAfter` and `data.retryAfterSeconds` say when it ends (the
- * route also sends `Retry-After`).
+ * HTTP routes also send `Retry-After`).
  *
  * `message` is one of the fixed sentences below, in the request's language: iOS 0.4.0 and 0.5.0 show it as it is, so
  * it must be a sentence a player can act on, and it never holds upstream text (SEGA's page could echo the SEGA ID).
  * Newer clients word `data.code` themselves.
  *
- * The NET failure stays in `cause`, so Sentry's classification (`classifyFailure`) still sees its code and step.
+ * A cloud save job keeps the codes its clients already know (meta#17 is review-gated): a lockout is a refused login.
  */
-const ANSWERS: Record<
-  NetImportErrorCode,
-  { readonly code: 'SERVICE_UNAVAILABLE' | 'BAD_REQUEST' | 'UNPROCESSABLE_CONTENT' | 'BAD_GATEWAY' }
-> = {
-  NET_MAINTENANCE: { code: 'SERVICE_UNAVAILABLE' },
-  INVALID_CREDENTIALS: { code: 'BAD_REQUEST' },
+const ANSWERS = {
+  NET_MAINTENANCE: { status: 503, orpc: 'SERVICE_UNAVAILABLE', serverImport: 'net_maintenance' },
+  INVALID_CREDENTIALS: { status: 400, orpc: 'BAD_REQUEST', serverImport: 'invalid_credentials' },
   // a refused login too, so clients that only know the status pause or ask the player; `data.code` tells them apart
-  LOGIN_RESTRICTED: { code: 'BAD_REQUEST' },
-  AIME_CARD_UNAVAILABLE: { code: 'UNPROCESSABLE_CONTENT' },
-  TOKEN_ERROR: { code: 'BAD_GATEWAY' },
-  UNKNOWN_ERROR: { code: 'BAD_GATEWAY' },
-  INTERNAL_ERROR: { code: 'BAD_GATEWAY' },
-}
+  LOGIN_RESTRICTED: { status: 400, orpc: 'BAD_REQUEST', serverImport: 'invalid_credentials' },
+  AIME_CARD_UNAVAILABLE: { status: 422, orpc: 'UNPROCESSABLE_CONTENT', serverImport: 'aime_card_unavailable' },
+  TOKEN_ERROR: { status: 502, orpc: 'BAD_GATEWAY', serverImport: 'token_error' },
+  UNKNOWN_ERROR: { status: 502, orpc: 'BAD_GATEWAY', serverImport: 'upstream_error' },
+  INTERNAL_ERROR: { status: 502, orpc: 'BAD_GATEWAY', serverImport: 'upstream_error' },
+  // maimai NET did not answer at all (`NetRequestError`)
+  NET_UNREACHABLE: { status: 502, orpc: 'BAD_GATEWAY', serverImport: 'upstream_error' },
+} as const satisfies Record<
+  NetImportErrorCode | 'NET_UNREACHABLE',
+  {
+    readonly status: 400 | 422 | 502 | 503
+    readonly orpc: 'SERVICE_UNAVAILABLE' | 'BAD_REQUEST' | 'UNPROCESSABLE_CONTENT' | 'BAD_GATEWAY'
+    readonly serverImport: ServerImportErrorCode
+  }
+>
 
 export interface NetImportErrorData {
   /** The stable NET failure code, e.g. `NET_MAINTENANCE` or `INVALID_CREDENTIALS` */
@@ -193,44 +204,87 @@ const japanTime = (date: Date) => {
   return `${japan.getUTCHours()}:${String(japan.getUTCMinutes()).padStart(2, '0')}`
 }
 
+/** What a NET import route answers for a failure of maimai NET, whatever its transport */
+export interface NetImportAnswer {
+  readonly status: (typeof ANSWERS)[keyof typeof ANSWERS]['status']
+  /** A fixed sentence in the request's language, never upstream text */
+  readonly message: string
+  readonly data: NetImportErrorData
+  /** `score_import_jobs.error_code` of a cloud save job that failed this way */
+  readonly serverImportCode: ServerImportErrorCode
+}
+
+/** A NET import failed because of maimai NET; `answer` is what every route sends, `cause` the NET failure */
+export class NetImportFailure extends Data.TaggedError('NetImportFailure')<{
+  readonly answer: NetImportAnswer
+  readonly cause: NetImportError | NetRequestError
+}> {}
+
+const answerOf = (error: NetImportError | NetRequestError, { region, now, locale }: NetImportAnswerContext) => {
+  const messages = MESSAGES[locale ?? 'en']
+  const code = error instanceof NetImportError ? error.code : 'NET_UNREACHABLE'
+  const row = ANSWERS[code]
+  const base: NetImportErrorData = {
+    code,
+    ...(error instanceof NetImportError && error.netErrorCode ? { netErrorCode: error.netErrorCode } : {}),
+  }
+  const answer = (message: string, extra: Partial<NetImportErrorData> = {}): NetImportAnswer => ({
+    status: row.status,
+    message,
+    data: { ...base, ...extra },
+    serverImportCode: row.serverImport,
+  })
+  switch (code) {
+    case 'NET_MAINTENANCE': {
+      const window = netMaintenanceWindow(region, now)
+      if (!window) return answer(messages.maintenance)
+      const retryAfterSeconds = Math.max(1, Math.ceil((window.end.getTime() - now.getTime()) / 1000))
+      return answer(messages.maintenanceUntil.replace('{time}', japanTime(window.end)), {
+        retryAfter: window.end.toISOString(),
+        retryAfterSeconds,
+      })
+    }
+    case 'INVALID_CREDENTIALS':
+      return answer(messages.invalidCredentials)
+    case 'LOGIN_RESTRICTED':
+      return answer(messages.loginRestricted)
+    case 'AIME_CARD_UNAVAILABLE':
+      return answer(messages.aimeUnavailable)
+    default:
+      // SEGA's own error code helps support; the rest of its page is never repeated
+      return answer(
+        base.netErrorCode ? `${messages.unavailable} (ERROR CODE ${base.netErrorCode})` : messages.unavailable,
+      )
+  }
+}
+
+/** A failure of maimai NET as a {@link NetImportFailure}; any other failure is left as it is */
+export const netImportFailure = <E>(
+  error: E,
+  context: NetImportAnswerContext = { region: 'jp', now: new Date(), locale: null },
+): NetImportFailure | Exclude<E, NetImportError | NetRequestError> =>
+  error instanceof NetImportError || error instanceof NetRequestError
+    ? new NetImportFailure({ answer: answerOf(error, context), cause: error })
+    : (error as Exclude<E, NetImportError | NetRequestError>)
+
+/**
+ * `POST /io/import/maimai-net`'s rendering of a {@link NetImportFailure}: the answer as an `ORPCError` (declared with
+ * `.errors` on the contract), with `Retry-After` set on `resHeaders` when the answer knows it. The NET failure stays
+ * in `cause`, so Sentry's classification (`classifyFailure`) still sees its code and step. Any other failure is left
+ * as it is.
+ */
 export const netImportOrpcError = <E>(
   error: E,
-  { region, now, locale }: NetImportAnswerContext = { region: 'jp', now: new Date(), locale: null },
-): ORPCError<string, NetImportErrorData> | Exclude<E, NetImportError | NetRequestError> => {
-  const messages = MESSAGES[locale ?? 'en']
-  if (error instanceof NetImportError) {
-    const data: NetImportErrorData = {
-      code: error.code,
-      ...(error.netErrorCode ? { netErrorCode: error.netErrorCode } : {}),
-    }
-    const answer = (message: string, extra: Partial<NetImportErrorData> = {}) =>
-      new ORPCError(ANSWERS[error.code].code, { message, data: { ...data, ...extra }, cause: error })
-    switch (error.code) {
-      case 'NET_MAINTENANCE': {
-        const window = netMaintenanceWindow(region, now)
-        if (!window) return answer(messages.maintenance)
-        const retryAfterSeconds = Math.max(1, Math.ceil((window.end.getTime() - now.getTime()) / 1000))
-        return answer(messages.maintenanceUntil.replace('{time}', japanTime(window.end)), {
-          retryAfter: window.end.toISOString(),
-          retryAfterSeconds,
-        })
-      }
-      case 'INVALID_CREDENTIALS':
-        return answer(messages.invalidCredentials)
-      case 'LOGIN_RESTRICTED':
-        return answer(messages.loginRestricted)
-      case 'AIME_CARD_UNAVAILABLE':
-        return answer(messages.aimeUnavailable)
-      default:
-        // SEGA's own error code helps support; the rest of its page is never repeated
-        return answer(
-          error.netErrorCode ? `${messages.unavailable} (ERROR CODE ${error.netErrorCode})` : messages.unavailable,
-        )
-    }
+  resHeaders?: Headers,
+): ORPCError<string, NetImportErrorData> | Exclude<E, NetImportFailure> => {
+  if (!(error instanceof NetImportFailure)) return error as Exclude<E, NetImportFailure>
+  const { answer } = error
+  if (answer.data.retryAfterSeconds !== undefined) {
+    resHeaders?.set('Retry-After', String(answer.data.retryAfterSeconds))
   }
-  if (error instanceof NetRequestError) {
-    const data: NetImportErrorData = { code: 'NET_UNREACHABLE' }
-    return new ORPCError('BAD_GATEWAY', { message: messages.unavailable, data, cause: error })
-  }
-  return error as Exclude<E, NetImportError | NetRequestError>
+  return new ORPCError(ANSWERS[answer.data.code].orpc, {
+    message: answer.message,
+    data: answer.data,
+    cause: error.cause,
+  })
 }

@@ -70,14 +70,20 @@ directly in `src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and
 `net_fetch.playlog_detail_pages` metrics (pages attached, unreadable, no notes, not attached; why the fetching
 stopped). A rise in `unreadable` means the parser no longer reads NET's page.
 
-The route's maimai NET failures are typed (#706, gekichumai/dxrating-ios#242,
-`src/services/functions/fetch-net-records/orpc-errors.ts`, declared with `.errors` on the contract): maintenance is 503
+Every maimai NET import route (this one, the SSE and JSON functions under `/functions/fetch-net-records/`, and the
+cloud save job) runs `runNetImport` (`src/services/functions/fetch-net-records/run.ts`): it logs in, reads the pages and
+the player profile, records the telemetry and words maimai NET's failures (`answer.ts`), and the routes only render
+what it returns (#706 and #709 were one route doing what the others did not). Lint stops the NET client, profile and
+telemetry pieces from being imported anywhere else; `src/test/net-import-entry-points.test.ts` checks every route.
+The failures are typed (#706, gekichumai/dxrating-ios#242, declared with `.errors` on the contract): maintenance is 503
 `data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the Japanese server's
 daily 4:00–7:00 JST window), a refused login 400 `INVALID_CREDENTIALS` (or `LOGIN_RESTRICTED` when the international SEGA ID login says the ID is "subject to login restrictions"), no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
 anything else from maimai NET 502 (`TOKEN_ERROR`, `UNKNOWN_ERROR` with `netErrorCode`, `INTERNAL_ERROR`,
 `NET_UNREACHABLE`). `message` is a fixed sentence in the
 request's Accept-Language (`detectRequestLocale`), because iOS 0.4.0 and 0.5.0 show it as it is; it never holds
-upstream text. Other failures stay a plain 500.
+upstream text. Other failures stay a plain 500. The JSON function answers the same status and body fields, the SSE
+function the same `code` and sentence in its `error` event (`NET_UNREACHABLE` as `UNKNOWN_ERROR`, the code the web
+knows), and a cloud save job the job code of the same row.
 
 ## Environment Variables
 
@@ -361,7 +367,7 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
 
 ## NET player profile and asset vocabulary (gekichumai/meta#88)
 
-The legacy NET import (`POST /api/v1/io/import/maimai-net`, `maimai.fetchRecords`) also answers an optional
+Every NET import (`runNetImport`) also answers an optional
 `playerProfile` (name, title and its rarity, `iconUrl`, `nameplateUrl`) for JP and intl. It is read after the records
 from the home page (`fetchPlayerProfileEffect` in `src/lib/functions/client.ts`, parsers in
 `src/lib/functions/parsePlayerProfile.ts`); a JP login already ends on the home page, so JP reuses it. It is bounded
@@ -404,8 +410,8 @@ is not read: no real one is recorded, so it has no parser and `nameplateUrl` is 
   `src/services/functions/fetch-net-records/telemetry.ts`). A database error while resolving is reported to Sentry at
   warning level and the import goes on. None of it carries a name, a title or a NET file name.
 - The server-side NET import job (`POST /api/v1/saves/{id}/imports/maimai-net`, `fetchNetImport` in
-  `src/services/cloud-save/upstream-imports.ts`) reads the profile the same way after the records (same bounds, never
-  failing the job) and answers it as `playerProfile` in its SSE `done` event (`NetImportDoneEventSchema`). It is not
+  `src/services/cloud-save/upstream-imports.ts`) answers it as `playerProfile` in its SSE `done` event
+  (`NetImportDoneEventSchema`), the SSE function in its `data` event. It is not
   stored: a replayed idempotency key and `GET /imports/{id}` answer the job without it, and it is not part of the
   payload hash.
 

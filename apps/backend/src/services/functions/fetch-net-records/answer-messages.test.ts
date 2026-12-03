@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/server'
 import { describe, expect, it } from 'vitest'
 import { SUPPORTED_LOCALES } from '@gekichumai/api-contract'
 import { NetImportError, NetRequestError } from '../../../lib/functions/client'
-import { netImportOrpcError, netMaintenanceWindow } from './orpc-errors'
+import { netImportFailure, netImportOrpcError, netMaintenanceWindow } from './answer'
 
 const jst = (iso: string) => new Date(`${iso}+09:00`)
 
@@ -27,10 +27,10 @@ describe('netMaintenanceWindow', () => {
   })
 })
 
-describe('netImportOrpcError, in the request language and with the window', () => {
+describe('the answer to a NET failure, in the request language and with the window', () => {
   const now = jst('2026-11-30T05:26:00')
-  const answer = (error: unknown, context: Parameters<typeof netImportOrpcError>[1]) => {
-    const mapped = netImportOrpcError(error, context)
+  const answer = (error: unknown, context: Parameters<typeof netImportFailure>[1]) => {
+    const mapped = netImportOrpcError(netImportFailure(error, context))
     return mapped instanceof ORPCError ? mapped : null
   }
 
@@ -87,7 +87,7 @@ describe('netImportOrpcError, in the request language and with the window', () =
 
   it('leaves failures that are not about maimai NET alone', () => {
     const other = new Error('database down')
-    expect(netImportOrpcError(other, { region: 'jp', now, locale: 'en' })).toBe(other)
+    expect(netImportOrpcError(netImportFailure(other, { region: 'jp', now, locale: 'en' }))).toBe(other)
   })
 
   it('has a sentence in every language DXRating supports', () => {
