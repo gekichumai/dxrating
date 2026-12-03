@@ -123,6 +123,17 @@ export const requireSessionForEmailLink = async (ctx: GenericEndpointContext, fr
   throw APIError.from('UNAUTHORIZED', { code: SESSION_REQUIRED_ERROR, message: 'Sign in to verify this email address' })
 }
 
+/**
+ * `hooks.before` on `/send-verification-email`: a link is mailed only to the signed-in visitor's own address. Without
+ * a session Better Auth would mail any unverified account a visitor names, with no bot check in the way
+ * (auth-endpoint-policy.ts lists the route as `session`).
+ */
+export const requireSessionToSendVerification = async (ctx: GenericEndpointContext) => {
+  if (ctx.path !== '/send-verification-email') return
+  if (await getSessionFromCtx(ctx)) return
+  throw APIError.from('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized' })
+}
+
 const safeParseUrl = (value: string) => {
   try {
     return new URL(value)
@@ -267,8 +278,8 @@ export const createAuthMail = ({
         }
       : {},
     /**
-     * Better Auth hooks: the ownership check on `/verify-email` before it runs, and the sign-up verification mail after
-     * a sign-up succeeds
+     * Better Auth hooks: the session checks on `/verify-email` and `/send-verification-email` before they run, and the
+     * sign-up verification mail after a sign-up succeeds
      */
     plugin: {
       id: 'dxrating-auth-mail',
@@ -277,6 +288,10 @@ export const createAuthMail = ({
           {
             matcher: (ctx) => ctx.path === '/verify-email',
             handler: createAuthMiddleware((ctx) => requireSessionForEmailLink(ctx, frontendUrl)),
+          },
+          {
+            matcher: (ctx) => ctx.path === '/send-verification-email',
+            handler: createAuthMiddleware(requireSessionToSendVerification),
           },
         ],
         after: [
