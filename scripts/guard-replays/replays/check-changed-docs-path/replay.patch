@@ -1,0 +1,13 @@
+diff --git a/apps/backend/CLAUDE.md b/apps/backend/CLAUDE.md
+index e1a6f75593643ca89c5ad2a5146d79e5c8c3e34b..79229d0ce2e3d5db02592e7c1ee6ecb3da9e6d58 100644
+--- a/apps/backend/CLAUDE.md
++++ b/apps/backend/CLAUDE.md
+@@ -66,7 +66,7 @@ ## API Routes
+ (`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's header row is five image cells,
+ the rows are labelled by images, FAST and LATE are images followed by numbers); each page's header comment names the
+ open-source project it comes from and what was changed. Recorded error pages stay directly in
+-`src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
++`__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
+ `net_fetch.playlog_detail_pages` metrics (pages attached, unreadable, no notes, not attached; why the fetching
+ stopped). A rise in `unreadable` means the parser no longer reads NET's page.
+ 

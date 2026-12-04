@@ -1,41 +1,25 @@
 // Migration round trip: up -> every down.sql in reverse -> up.
 //
-// Each migration folder from 20261103 onward carries a hand-written down.sql
-// that the Drizzle migrator never reads. This check proves, on throwaway
-// databases next to the test database, that:
+// Each migration folder from FIRST_REVERSIBLE_MIGRATION on carries a
+// hand-written down.sql that the Drizzle migrator never reads. This check
+// proves, on throwaway databases next to the test database, that:
 //   1. applying every down.sql (newest first) restores exactly the schema and
-//      ledger of a database migrated only up to the newest folder without one;
+//      ledger of a database migrated only up to the folder before them;
 //   2. migrating again afterwards rebuilds exactly the original schema.
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Pool } from 'pg'
+import { migrationFolders, migrationsDirectory, reversibleMigrations } from './migration-folders'
 import { assertSafeTestDatabaseUrl } from './test-database-safety'
 
 const backendDirectory = path.resolve(import.meta.dirname, '../..')
-const migrationsDirectory = path.join(backendDirectory, 'drizzle')
 const migrateScript = path.join(backendDirectory, 'src/migrate.ts')
 
 export interface RoundTripReport {
   readonly reverted: readonly string[]
-}
-
-const migrationFolders = () =>
-  readdirSync(migrationsDirectory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
-
-/** Folders whose down.sql must run, newest first; every folder after the last one without down.sql. */
-export const reversibleMigrations = (folders = migrationFolders()) => {
-  const reversible: string[] = []
-  for (const folder of [...folders].reverse()) {
-    if (!existsSync(path.join(migrationsDirectory, folder, 'down.sql'))) break
-    reversible.push(folder)
-  }
-  return reversible
 }
 
 const migrate = (url: string, cwd = backendDirectory) => {
@@ -116,8 +100,7 @@ const assertEqual = (label: string, actual: unknown, expected: unknown) => {
 export const runMigrationRoundTrip = async (databaseUrl: string): Promise<RoundTripReport> => {
   assertSafeTestDatabaseUrl(databaseUrl)
   const folders = migrationFolders()
-  const reverted = reversibleMigrations(folders)
-  if (reverted.length === 0) throw new Error('No migration folder has a down.sql')
+  const reverted = reversibleMigrations()
   const baseFolders = folders.slice(0, folders.length - reverted.length)
 
   const adminUrl = new URL(databaseUrl)

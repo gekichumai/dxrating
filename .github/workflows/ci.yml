@@ -58,6 +58,12 @@ jobs:
       - name: Docs paths
         run: pnpm test:docs
 
+      - name: Completeness (migrations, hydration matrix)
+        run: pnpm test:completeness
+
+      - name: Script tests
+        run: pnpm test:scripts
+
       - name: Guard replays
         run: pnpm guard:replays
 

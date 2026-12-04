@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { planChecks, type Replay, type WorkspacePackage } from './check-changed.mts'
+
+const packages: WorkspacePackage[] = [
+  {
+    name: '@gekichumai/maimai-domain',
+    dir: 'packages/maimai-domain',
+    workspaceDeps: [],
+    vitest: true,
+    nodeTest: false,
+  },
+  {
+    name: '@gekichumai/dxrating-web',
+    dir: 'apps/web',
+    workspaceDeps: ['@gekichumai/maimai-domain'],
+    vitest: true,
+    nodeTest: false,
+  },
+  {
+    name: '@gekichumai/backend',
+    dir: 'apps/backend',
+    workspaceDeps: ['@gekichumai/maimai-domain'],
+    vitest: true,
+    nodeTest: false,
+  },
+  { name: '@gekichumai/sentry-fixes', dir: 'scripts/sentry-fixes', workspaceDeps: [], vitest: false, nodeTest: true },
+]
+
+const replays: Replay[] = [
+  { id: 'fixture-format', needs: [], touches: ['apps/backend/src/lib/functions/__fixtures__/page.html'] },
+  { id: 'hydration', needs: ['e2e'], touches: ['apps/web/src/pages/PlatesPage.tsx'] },
+  { id: 'untouched', needs: [], touches: ['apps/admin/src/app.tsx'] },
+]
+
+const plan = (changed: string[], relatedTests: string[] = []) =>
+  planChecks({ changed, existing: changed, packages, replays, relatedTests: () => relatedTests })
+const labels = (changed: string[]) => plan(changed).steps.map((step) => step.label)
+
+test('docs and completeness checks run on every change; the formatter sees every file type', () => {
+  const { steps } = plan(['AGENTS.md', 'apps/backend/src/lib/functions/__fixtures__/page.html'])
+  assert.deepEqual(
+    steps.map((step) => step.label),
+    [
+      'Format (oxfmt)',
+      'Docs paths',
+      'Completeness (migrations, hydration matrix)',
+      'Guard replays on the changed files',
+    ],
+  )
+  assert.deepEqual(steps[0].args.slice(-2), ['AGENTS.md', 'apps/backend/src/lib/functions/__fixtures__/page.html'])
+  assert.deepEqual(steps.at(-1)!.args, ['guard:replays', '--only', 'fixture-format'])
+})
+
+test('vitest related runs in each package the change reaches, through workspace dependencies', () => {
+  assert.deepEqual(labels(['packages/maimai-domain/src/rating.ts']), [
+    'Format (oxfmt)',
+    'Lint (oxlint)',
+    'Docs paths',
+    'Completeness (migrations, hydration matrix)',
+    '@gekichumai/maimai-domain: vitest related',
+    '@gekichumai/dxrating-web: vitest related',
+  ])
+})
+
+test('a change to the replay runner runs test:infra, whose glob covers its tests', () => {
+  assert.ok(labels(['scripts/guard-replays/run.ts']).includes('test:infra'))
+  assert.ok(labels(['infra/runtime-targets.test.mts']).includes('test:infra'))
+  assert.ok(!labels(['apps/web/src/router.tsx']).includes('test:infra'))
+})
+
+test('Postgres tests and replays that need a service are named, not run', () => {
+  const { steps, notRun } = plan(
+    ['apps/backend/src/router.ts', 'apps/web/src/pages/PlatesPage.tsx'],
+    ['apps/backend/src/test/private-route-binding.test.ts'],
+  )
+  assert.ok(!steps.some((step) => step.label.startsWith('@gekichumai/backend')))
+  assert.match(notRun[0], /vitest run src\/test\/private-route-binding\.test\.ts/)
+  assert.match(notRun[1], /guard replay hydration needs e2e: pnpm guard:replays --needs e2e --only hydration/)
+})
+
+test('a replay whose files have uncommitted changes is named, since the runner will not patch them', () => {
+  const { steps, notRun } = planChecks({
+    changed: ['apps/backend/src/lib/functions/__fixtures__/page.html'],
+    existing: ['apps/backend/src/lib/functions/__fixtures__/page.html'],
+    packages: [],
+    replays,
+    uncommitted: ['apps/backend/src/lib/functions/__fixtures__/page.html'],
+    relatedTests: () => [],
+  })
+  assert.ok(!steps.some((step) => step.label.startsWith('Guard replays')))
+  assert.match(
+    notRun[0],
+    /fixture-format patches .*uncommitted changes; commit, then: pnpm guard:replays --only fixture-format/,
+  )
+})
+
+test('a node:test package runs its own tests, and a replay runs when its own files change', () => {
+  assert.ok(labels(['scripts/sentry-fixes/check.ts']).includes('@gekichumai/sentry-fixes: node --test'))
+  const { steps } = plan(['scripts/guard-replays/replays/untouched/replay.json'])
+  assert.deepEqual(steps.at(-1)!.args, ['guard:replays', '--only', 'untouched'])
+})

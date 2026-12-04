@@ -1,0 +1,9 @@
+{
+  "mistake": "A new migration ships without a down.sql, and the reversible set lived in a hand-written list that a new migration also had to be added to.",
+  "history": [
+    "#711 4cc682ef (new migration 20261129210805_app_update_policies not in the REVERSIBLE list of migration-roundtrip.test.ts; CI runs 46314310649, 46314537866; fixed in 30449d2e)"
+  ],
+  "guard": "apps/backend/src/test/migration-folders.test.mts (pnpm test:completeness, no Postgres) derives the reversible set from apps/backend/drizzle and names a folder without down.sql",
+  "check": "pnpm test:completeness",
+  "expect": "apps/backend/drizzle/20261204000000_daily_puzzles has no down.sql"
+}

@@ -1,16 +1,32 @@
+# Install once per clone (worktrees share the hooks): `prek install`. It installs every type in
+# default_install_hook_types.
+default_install_hook_types = ["pre-commit", "pre-push"]
+default_stages = ["pre-commit"]
+
 [[repos]]
 repo = "local"
 
+# oxfmt decides which files it formats (.oxfmtrc.json); the flag lets a commit that has only other files through.
 [[repos.hooks]]
 id = "oxfmt"
 name = "oxfmt"
 language = "system"
-entry = "pnpm oxfmt --check"
-files = "\\.(js|jsx|ts|tsx)$"
+entry = "pnpm oxfmt --check --no-error-on-unmatched-pattern"
+types = ["file"]
 
 [[repos.hooks]]
 id = "oxlint"
 name = "oxlint"
 language = "system"
 entry = "pnpm oxlint"
-files = "\\.(js|jsx|ts|tsx)$"
+files = "\\.(js|jsx|ts|tsx|mts|cts|mjs|cjs)$"
+
+# The checks CI would run on this branch's changes (scripts/check-changed.mts).
+[[repos.hooks]]
+id = "check-changed"
+name = "check:changed"
+language = "system"
+entry = "node scripts/check-changed.mts"
+stages = ["pre-push"]
+always_run = true
+pass_filenames = false
