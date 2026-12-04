@@ -9,6 +9,7 @@ import { account, passkey, session, user as userTable } from '../db/auth-schema'
 import type { Mailer } from '../services/mailer'
 import { detectAuthLocale } from './auth-locale'
 import { renderAuthMail, type AuthMailKind } from './auth-mail-templates'
+import { scrubValue } from './credential-hygiene'
 
 /**
  * The account emails Better Auth sends (gekichumai/meta#80): a verification link after sign-up or on request, and
@@ -285,9 +286,12 @@ export const createAuthMail = ({
               try {
                 await sendSignUpVerification(ctx)
               } catch (error) {
-                // The account exists either way; the visitor can ask for another link from their account page
+                // The account exists either way; the visitor can ask for another link from their account page. Scrubbed:
+                // a Better Auth query error's message lists its parameters, the address among them
                 // oxlint-disable-next-line no-restricted-properties -- Better Auth awaits this inside Authentication.handle, which runApp joins uninterruptibly
-                await Effect.runPromise(Effect.logWarning('Could not send the sign-up verification email', error))
+                await Effect.runPromise(
+                  Effect.logWarning('Could not send the sign-up verification email', scrubValue(error)),
+                )
               }
             }),
           },

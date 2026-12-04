@@ -10,3 +10,56 @@ export type CredentialKind = 'sega' | 'secret'
  * without this mark.
  */
 export const [credentials, getCredentials] = defineMeta('credentials', (incoming: CredentialKind) => incoming)
+/**
+ * URL paths whose `:param` segment is a secret. Better Auth's mailed password reset link is
+ * `/api/auth/reset-password/<token>`, and opening it doesn't spend the token (only setting the password does), so a
+ * logged path would let anyone who reads the logs reset the account. Every log and telemetry sink reads this list: the
+ * backend's `scrubString` and request log (evlog) and the web's Sentry scrubber, so a route added here is filtered by
+ * all of them at once. `src/test/credential-routes.test.ts` in apps/backend fails on a route whose path parameter is
+ * named like a secret and is not listed here.
+ */
+export const SECRET_URL_PATHS = ['/api/auth/reset-password/:token'] as const
+
+/**
+ * Query parameters whose values are secrets: the LXNS OAuth callback's `code` and `state`, the web's password reset
+ * landing (`/account/reset-password?token=`), tokens and passwords, and `ssid`, the session hand-off token of the intl
+ * maimai NET login redirect. Read by the same sinks as {@link SECRET_URL_PATHS}.
+ */
+export const SECRET_QUERY_KEYS = [
+  'code',
+  'state',
+  'token',
+  'password',
+  'access_token',
+  'refresh_token',
+  'ssid',
+] as const
+
+/** The value a scrubber puts in place of a secret */
+export const FILTERED = '[Filtered]'
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * A secret path segment anywhere in a string (a URL, a path, a transaction name, a log line): group 1 is the fixed
+ * segment before it (`/reset-password/`), which stays; the secret runs to the next `/`, `?`, `#`, quote, angle bracket
+ * or whitespace. Global, so use it with `replace`.
+ */
+export const SECRET_PATH_SEGMENT_PATTERN = new RegExp(
+  SECRET_URL_PATHS.map((template) => {
+    const segments = template.split('/')
+    const secret = segments.findIndex((segment) => segment.startsWith(':'))
+    return `(/${escapeRegExp(segments[secret - 1] ?? '')}/)[^/?#\\s"'<>]+`
+  }).join('|'),
+  'g',
+)
+
+/** `text` with every secret path segment ({@link SECRET_URL_PATHS}) replaced by {@link FILTERED} */
+export const scrubSecretPathSegments = (text: string) =>
+  text.replace(SECRET_PATH_SEGMENT_PATTERN, (match, ...groups: unknown[]) => {
+    const prefix = groups.find((group): group is string => typeof group === 'string')
+    return prefix === undefined ? match : `${prefix}${FILTERED}`
+  })
+
+/** The paths of {@link SECRET_URL_PATHS} as request-log exclusion globs (`/api/auth/reset-password/*`) */
+export const SECRET_URL_PATH_GLOBS = SECRET_URL_PATHS.map((template) => template.replace(/\/:.*$/, '/*'))

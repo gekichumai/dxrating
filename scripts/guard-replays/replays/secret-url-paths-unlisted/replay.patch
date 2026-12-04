@@ -1,0 +1,13 @@
+diff --git a/packages/api-contract/src/credentials.ts b/packages/api-contract/src/credentials.ts
+index cbb1854dfa48185517fafb5d50f49ba415411cd1..fa12be95c9d313134f358f52798ab28ca22d0462 100644
+--- a/packages/api-contract/src/credentials.ts
++++ b/packages/api-contract/src/credentials.ts
+@@ -18,7 +18,7 @@ export const [credentials, getCredentials] = defineMeta('credentials', (incoming
+  * all of them at once. `src/test/credential-routes.test.ts` in apps/backend fails on a route whose path parameter is
+  * named like a secret and is not listed here.
+  */
+-export const SECRET_URL_PATHS = ['/api/auth/reset-password/:token'] as const
++export const SECRET_URL_PATHS = [] as const
+ 
+ /**
+  * Query parameters whose values are secrets: the LXNS OAuth callback's `code` and `state`, the web's password reset

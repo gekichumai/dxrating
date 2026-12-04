@@ -15,10 +15,10 @@ import { withCatalogIdentityErrors } from '../router'
 import { CatalogIdentityError } from '../services/catalog-identities'
 
 const connectionTimeout = () =>
-  new DatabaseError({
-    operation: 'Announcements.listPublic',
+  DatabaseError.fromFailure(
+    'Announcements.listPublic',
     // The shape drizzle-orm/effect-postgres fails with: the SqlError inside an Effect Cause
-    cause: new EffectDrizzleQueryError({
+    new EffectDrizzleQueryError({
       query: 'select "id" from "announcements"',
       params: [],
       cause: Cause.fail(
@@ -27,7 +27,7 @@ const connectionTimeout = () =>
         }),
       ),
     }),
-  })
+  )
 
 /** An oRPC handler wired the way app.ts wires it, around procedures that wait for the test to settle them */
 const makeHandler = () => {
@@ -184,12 +184,12 @@ describe('oRPC error reporting', () => {
 
   it('tags a database error reported outside oRPC, as the Hono routes and the global error handler report it', async () => {
     // app.onError and the dxdata routes report with only a requestId (DXRATING-BACKEND-2K)
-    const raw = new DatabaseError({
-      operation: 'Read published catalog',
-      cause: new SqlError({
+    const raw = DatabaseError.fromFailure(
+      'Read published catalog',
+      new SqlError({
         reason: new ConnectionError({ cause: new Error('Connection timed out'), operation: 'connect' }),
       }),
-    })
+    )
     reportFailure(raw, { tags: { requestId: 'synthetic' } })
 
     const sent = await captured()
@@ -203,9 +203,9 @@ describe('oRPC error reporting', () => {
 
   it('tags only database errors', () => {
     expect(classifyFailure(new Error('boom'))).toEqual({ report: true, tags: {} })
-    expect(classifyFailure(new DatabaseError({ operation: 'Read', cause: new Error('boom') }))).toEqual({
+    expect(classifyFailure(DatabaseError.fromFailure('Read', new Error('boom')))).toEqual({
       report: true,
-      tags: { 'db.operation': 'Read' },
+      tags: { 'db.operation': 'Read', 'db.error': 'Error' },
     })
   })
 })

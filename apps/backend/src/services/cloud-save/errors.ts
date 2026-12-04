@@ -1,4 +1,5 @@
 import { Data } from 'effect'
+import { DatabaseError } from '../../db/errors'
 
 /** The save (or job) does not exist, is deleted, or belongs to another user: all look the same (404) */
 export class CloudSaveNotFound extends Data.TaggedError('CloudSaveNotFound')<{}> {}
@@ -24,6 +25,7 @@ export class CloudSaveBusy extends Data.TaggedError('CloudSaveBusy')<{}> {}
 export function isLockNotAvailable(error: unknown): boolean {
   let current: unknown = error
   for (let depth = 0; depth < 6 && typeof current === 'object' && current !== null; depth++) {
+    if (current instanceof DatabaseError && current.sqlState === '55P03') return true
     if ((current as { code?: unknown }).code === '55P03') return true
     current = (current as { cause?: unknown }).cause
   }

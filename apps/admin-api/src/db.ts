@@ -3,11 +3,6 @@ import { Context, Data, Effect, Layer } from 'effect'
 import pg from 'pg'
 import { AdminApiConfigService } from './config'
 
-export class DatabaseError extends Data.TaggedError('DatabaseError')<{
-  readonly operation: string
-  readonly cause: unknown
-}> {}
-
 /** Anything shaped like a connection string, whatever the scheme, with its credentials */
 const CONNECTION_STRING = /\b[a-z][a-z0-9+.-]*:\/\/[^\s'"]*@[^\s'"]*/gi
 
@@ -49,6 +44,30 @@ export const describeCause = (cause: unknown, secrets: readonly string[] = []) =
   }
 }
 
+type SafeCause = ReturnType<typeof describeCause>
+
+/**
+ * A failed database operation, holding only {@link describeCause}'s safe description of the failure, never the driver's
+ * error: drizzle's message lists the query parameters, and a logged or reported raw cause printed them (#686, #687 in
+ * apps/backend). `DatabaseError.fromFailure` is the only way to make one.
+ */
+export class DatabaseError extends Data.TaggedError('DatabaseError')<{
+  readonly operation: string
+  readonly details: SafeCause
+}> {
+  private constructor(failure: { readonly operation: string; readonly details: SafeCause }) {
+    super(failure)
+  }
+
+  static fromFailure(operation: string, failure: unknown, secrets: readonly string[] = []): DatabaseError {
+    return new DatabaseError({ operation, details: describeCause(failure, secrets) })
+  }
+
+  override get message(): string {
+    return `${this.operation} failed: ${this.details.name}${this.details.code ? ` (${this.details.code})` : ''}`
+  }
+}
+
 /** The password in a connection string, so a driver message that echoes it can be redacted */
 export const passwordOf = (connectionString: string | undefined) => {
   if (!connectionString) return []
@@ -85,11 +104,12 @@ export const adminDatabaseFromPool = (
   const secrets = passwordOf(options.connectionString)
   const pingTimeoutMs = options.pingTimeoutMs ?? 5_000
   const use = <A>(operation: string, run: (db: NodePgDatabase) => Promise<A>) =>
-    Effect.tryPromise({ try: () => run(db), catch: (cause) => new DatabaseError({ operation, cause }) }).pipe(
+    Effect.tryPromise({
+      try: () => run(db),
+      catch: (cause) => DatabaseError.fromFailure(operation, cause, secrets),
+    }).pipe(
       Effect.tapError((error) =>
-        Effect.sync(() =>
-          logDatabaseEvent('db_error', { operation: error.operation, cause: describeCause(error.cause, secrets) }),
-        ),
+        Effect.sync(() => logDatabaseEvent('db_error', { operation: error.operation, cause: error.details })),
       ),
     )
   const ping = Effect.gen(function* () {
@@ -111,17 +131,14 @@ export const adminDatabaseFromPool = (
           void client.end().catch(() => undefined)
         }
       },
-      catch: (cause) => new DatabaseError({ operation: 'ping', cause }),
+      catch: (cause) => DatabaseError.fromFailure('ping', cause, secrets),
     }).pipe(
       Effect.timeoutOrElse({
         duration: pingTimeoutMs * 2,
-        orElse: () =>
-          Effect.fail(new DatabaseError({ operation: 'ping', cause: new Error(`no reply in ${pingTimeoutMs * 2}ms`) })),
+        orElse: () => Effect.fail(DatabaseError.fromFailure('ping', new Error(`no reply in ${pingTimeoutMs * 2}ms`))),
       }),
       Effect.tapError((error) =>
-        Effect.sync(() =>
-          logDatabaseEvent('db_error', { operation: error.operation, cause: describeCause(error.cause, secrets) }),
-        ),
+        Effect.sync(() => logDatabaseEvent('db_error', { operation: error.operation, cause: error.details })),
       ),
     )
     logDatabaseEvent('db_ping_ok', { ms: Date.now() - started })

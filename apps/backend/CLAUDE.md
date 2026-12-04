@@ -289,9 +289,10 @@ enabled (otherwise Better Auth behaves as before mail existed):
   `/account/reset-password?token=` in the visitor's language
   (`detectAuthLocale`, with the URL prefix). Any `callbackURL`/`redirectTo` a
   client sends is replaced. `FRONTEND_URL`'s origin is a trusted origin for this.
-  A reset token works until it is used, so it never reaches telemetry: the
-  backend scrubs the `/reset-password/<token>` path segment
-  (`credential-hygiene.ts`) and the web scrubs `?token=` (`sentryScrub.ts`).
+  A reset token works until it is used, so it never reaches telemetry: its
+  path and query key are in `SECRET_URL_PATHS` and `SECRET_QUERY_KEYS`
+  (`packages/api-contract/src/credentials.ts`), which the backend scrubber,
+  the request log and the web's Sentry scrubber all read.
 - Templates (`src/lib/auth-mail-templates.ts`): plain text and simple HTML in
   every supported language, no remote images.
 - Limits: Better Auth's defaults hold `/send-verification-email` and
@@ -324,9 +325,7 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
   are HTTPS on the default port to public addresses only, never redirected, 5 s
   and 64 KB at most; metadata and keys are cached 10 minutes (an unknown `kid`
   refetches them, at most once a minute). It fails only with a typed
-  `EvpRejected` reason, logged without the token or the address (a database
-  failure is logged by `failureTags` only, never with the query error,
-  whose message carries the parameters).
+  `EvpRejected` reason, logged without the token or the address.
 - The checks before the network only turn away replayed, stale, misdirected
   and broken tokens. They don't stop a forgery: `cnf.jwk` comes from the
   unverified EVT, so anyone can mint a token that passes them, naming a domain

@@ -1,13 +1,15 @@
 diff --git a/apps/backend/CLAUDE.md b/apps/backend/CLAUDE.md
-index 5e4c7d583e814c60c8bc6809386207eada29afc8..e1a6f75593643ca89c5ad2a5146d79e5c8c3e34b 100644
+index 215bc1650499f657e643815b5783803b865c423e..1743273fbb32ceb19d3fa279808d0bf73dadfb25 100644
 --- a/apps/backend/CLAUDE.md
 +++ b/apps/backend/CLAUDE.md
-@@ -318,7 +318,7 @@ ### Email Verification Protocol
+@@ -325,7 +325,9 @@ ### Email Verification Protocol
+   are HTTPS on the default port to public addresses only, never redirected, 5 s
    and 64 KB at most; metadata and keys are cached 10 minutes (an unknown `kid`
    refetches them, at most once a minute). It fails only with a typed
-   `EvpRejected` reason, logged without the token or the address (a database
--  failure is logged by `failureTags` only, never with the query error,
+-  `EvpRejected` reason, logged without the token or the address.
++  `EvpRejected` reason, logged without the token or the address (a database
 +  failure is logged by `databaseErrorTags` only, never with the query error,
-   whose message carries the parameters).
++  whose message carries the parameters).
  - The checks before the network only turn away replayed, stale, misdirected
    and broken tokens. They don't stop a forgery: `cnf.jwk` comes from the
+   unverified EVT, so anyone can mint a token that passes them, naming a domain
