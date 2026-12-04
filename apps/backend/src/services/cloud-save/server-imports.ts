@@ -7,7 +7,7 @@ import {
   type SongCatalog,
   type SourceAccountKind,
 } from '@gekichumai/maimai-domain'
-import { Cause, Clock, Data, Duration, Effect, Exit } from 'effect'
+import { Clock, Data, Duration, Effect, Exit } from 'effect'
 import { log } from 'evlog'
 import type { Database } from '../../db/index'
 import { reportFailure, Sentry } from '../../lib/functions/sentry'
@@ -85,6 +85,14 @@ export interface ServerImportStart {
   revision: number
 }
 
+interface ServerImportInput {
+  userId: string
+  saveId: string
+  source: ServerImportSource
+  trigger: 'user' | 'auto'
+  idempotencyKey: string
+}
+
 /**
  * Starts a server job (design §7.1): the save must be the user's (404 otherwise); a job with the same idempotency
  * key is a replay, and a key that names a job of another save or source is `CloudSaveBadRequest` (400); a running job
@@ -94,16 +102,7 @@ export interface ServerImportStart {
  * writer holds the save `FOR UPDATE` that wait is bounded by the save lock timeout and ends in `CloudSaveBusy` (429,
  * retryable), so a request never holds its pool connection (and a NET import its slot) waiting without end.
  */
-export const beginServerImport = (
-  database: DatabaseService,
-  input: {
-    userId: string
-    saveId: string
-    source: ServerImportSource
-    trigger: 'user' | 'auto'
-    idempotencyKey: string
-  },
-) =>
+const beginServerImport = (database: DatabaseService, input: ServerImportInput) =>
   saveTransaction(database, () =>
     Effect.gen(function* () {
       const save = yield* findSave(database, input.userId, input.saveId)
@@ -125,6 +124,24 @@ export const beginServerImport = (
         revision: Number(save.revision),
       } satisfies ServerImportStart
     }),
+  )
+
+/**
+ * Starts a server job ({@link beginServerImport}) that the caller's scope owns: the only way to start one. Closing the
+ * scope with anything but success (a shutdown, a client's abort, a defect) fails the job if it is still running
+ * (`interrupted`, or `internal_error`), so it never stays running, and blocking its source on the save, until the
+ * sweeper fails it 15 minutes later. The release is registered in the same uninterruptible step that commits the job
+ * row; a job that finished meanwhile is left as it is.
+ */
+export const acquireServerImport = (database: DatabaseService, input: ServerImportInput) =>
+  Effect.acquireRelease(beginServerImport(database, input), (started, exit) =>
+    started.replayed || Exit.isSuccess(exit)
+      ? Effect.void
+      : finishImportJob(database, started.job.id, {
+          status: 'failed',
+          counts: {},
+          errorCode: Exit.hasInterrupts(exit) ? 'interrupted' : 'internal_error',
+        }).pipe(Effect.ignore),
   )
 
 /**
@@ -201,9 +218,9 @@ const loadJob = (database: DatabaseService, jobId: string) =>
  * 5. One transaction merges the records (§5.3, at most 1000 rows per statement) and marks the job `succeeded`.
  *
  * All or nothing: if anything fails (the fetch, after its own retries; the catalog; the merge transaction, which
- * rolls back), the job is marked `failed` with an error code and no record is written. An interrupted job (server
- * shutdown, a caller's abort) is marked `failed` (`interrupted`) too, by an interruption finalizer, and the
- * interruption is let through.
+ * rolls back), the job is marked `failed` with an error code and no record is written. An interruption (server
+ * shutdown, a caller's abort) is let through: the scope of {@link acquireServerImport}, which started the job, fails
+ * it (`interrupted`) once the merge transaction has rolled back.
  *
  * Observability (§12.3): a span `import.job` (source, status, duration), the metric `import.skipped_unknown_sheet`,
  * and one evlog line per job with its ID, source and counts (never an account ID).
@@ -278,24 +295,23 @@ export const runServerImport = <R>(
       } satisfies ServerImportOutcome
     })
 
-  return Effect.gen(function* () {
-    const startedAt = yield* Clock.currentTimeMillis
-    const exit = yield* Effect.exit(work)
-    let outcome: ServerImportOutcome
-    if (Exit.isSuccess(exit)) {
-      outcome = { ...exit.value, errorCode: null }
-    } else if (Cause.hasInterruptsOnly(exit.cause)) {
-      // shutdown: leave no job running, then let the interruption through
-      yield* Effect.uninterruptible(fail('interrupted').pipe(Effect.ignore))
-      return yield* Effect.failCause(exit.cause)
-    } else {
-      const error = Cause.squash(exit.cause)
+  // A failure or a defect fails the job here; an interruption passes through to the job's scope
+  const failed = (error: unknown) =>
+    Effect.gen(function* () {
       const code = failureCodeOf(error)
       if (code === 'merge_failed' || code === 'internal_error') {
         yield* Effect.sync(() => reportFailure(error, { tags: { 'import.source': job.source } }))
       }
-      outcome = yield* fail(code)
-    }
+      return yield* fail(code)
+    })
+
+  return Effect.gen(function* () {
+    const startedAt = yield* Clock.currentTimeMillis
+    const outcome: ServerImportOutcome = yield* work.pipe(
+      Effect.map((completed) => ({ ...completed, errorCode: null })),
+      Effect.catch(failed),
+      Effect.catchDefect(failed),
+    )
     const durationMs = (yield* Clock.currentTimeMillis) - startedAt
     yield* Effect.annotateCurrentSpan({ 'import.status': outcome.job.status, 'import.duration_ms': durationMs })
     yield* Effect.sync(() =>
@@ -313,25 +329,8 @@ export const runServerImport = <R>(
       }),
     )
     return outcome
-  }).pipe(
-    // An interruption from outside (shutdown, a caller's abort) skips everything after `Effect.exit(work)` above.
-    // This finalizer still fails the job (`interrupted`) once `work` has unwound, which rolls back an active merge
-    // transaction first; it runs before the runtime disposes of the database and lets the interruption through.
-    Effect.onInterrupt(() => failInterruptedImport(database, job.id)),
-    Effect.withSpan('import.job', { attributes: { 'import.source': job.source } }),
-  )
+  }).pipe(Effect.withSpan('import.job', { attributes: { 'import.source': job.source } }))
 }
-
-/**
- * Fails a started job as `interrupted` if it is still running: the request was interrupted (client disconnect,
- * shutdown) after the job row was committed but before {@link runServerImport} took it over, which would otherwise
- * leave it running, and blocking its source on the save, until the sweeper fails it 15 minutes later.
- */
-export const failInterruptedImport = (database: DatabaseService, jobId: string) =>
-  finishImportJob(database, jobId, { status: 'failed', counts: {}, errorCode: 'interrupted' }).pipe(
-    Effect.ignore,
-    Effect.uninterruptible,
-  )
 
 /** The answer of a replayed job: the job as it is now and the save's revision */
 export const replayOutcome = (started: ServerImportStart): ServerImportOutcome => ({

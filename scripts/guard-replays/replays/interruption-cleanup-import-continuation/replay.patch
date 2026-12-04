@@ -1,0 +1,36 @@
+diff --git a/apps/backend/src/services/cloud-save/server-imports.ts b/apps/backend/src/services/cloud-save/server-imports.ts
+index 19a9353ae344da38fbcd00023fc7ed556b29b647..927415a0e5aa74eb1e492b22b7e10004d9a843bb 100644
+--- a/apps/backend/src/services/cloud-save/server-imports.ts
++++ b/apps/backend/src/services/cloud-save/server-imports.ts
+@@ -7,7 +7,7 @@ import {
+   type SongCatalog,
+   type SourceAccountKind,
+ } from '@gekichumai/maimai-domain'
+-import { Clock, Data, Duration, Effect, Exit } from 'effect'
++import { Cause, Clock, Data, Duration, Effect, Exit } from 'effect'
+ import { log } from 'evlog'
+ import type { Database } from '../../db/index'
+ import { reportFailure, Sentry } from '../../lib/functions/sentry'
+@@ -307,11 +307,17 @@ export const runServerImport = <R>(
+ 
+   return Effect.gen(function* () {
+     const startedAt = yield* Clock.currentTimeMillis
+-    const outcome: ServerImportOutcome = yield* work.pipe(
+-      Effect.map((completed) => ({ ...completed, errorCode: null })),
+-      Effect.catch(failed),
+-      Effect.catchDefect(failed),
+-    )
++    const exit = yield* Effect.exit(work)
++    let outcome: ServerImportOutcome
++    if (Exit.isSuccess(exit)) {
++      outcome = { ...exit.value, errorCode: null }
++    } else if (Cause.hasInterruptsOnly(exit.cause)) {
++      // shutdown: leave no job running, then let the interruption through
++      yield* Effect.uninterruptible(fail('interrupted').pipe(Effect.ignore))
++      return yield* Effect.failCause(exit.cause)
++    } else {
++      outcome = yield* failed(Cause.squash(exit.cause))
++    }
+     const durationMs = (yield* Clock.currentTimeMillis) - startedAt
+     yield* Effect.annotateCurrentSpan({ 'import.status': outcome.job.status, 'import.duration_ms': durationMs })
+     yield* Effect.sync(() =>

@@ -52,6 +52,7 @@
         ],
         "dxrating/no-nested-component": "error",
         "dxrating/no-void": "error",
+        "dxrating/webauthn-request-owner": "error",
         "typescript/no-floating-promises": [
           "error",
           {
@@ -95,9 +96,22 @@
       }
     },
     {
+      "files": ["apps/backend/src/**/*.ts", "apps/admin-api/src/**/*.ts"],
+      "rules": {
+        "dxrating/cleanup-in-finalizer": "error"
+      }
+    },
+    {
+      "files": ["apps/web/src/hooks/useConditionalPasskey.ts"],
+      "rules": {
+        "dxrating/webauthn-request-owner": "off"
+      }
+    },
+    {
       "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "dxrating/internal-href": "off",
+        "dxrating/cleanup-in-finalizer": "off",
         "dxrating/no-void": "off",
         "typescript/no-floating-promises": "off",
         "typescript/no-misused-promises": "off"

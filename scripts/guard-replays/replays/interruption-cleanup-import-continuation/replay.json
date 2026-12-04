@@ -1,0 +1,9 @@
+{
+  "mistake": "A server import job was failed as interrupted in a branch after `yield* Effect.exit(work)`, which an interrupted fiber never runs, so a shutdown left the job running and its source blocked until the sweeper failed it.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/437#discussion_r4459418717 (fixed in ff61393 with an onInterrupt finalizer; the dead branch stayed until acquireServerImport replaced both)"
+  ],
+  "guard": "dxrating/cleanup-in-finalizer (packages/oxlint-plugin/cleanup-in-finalizer.ts) reports an interruption check in a generator followed by cleanup, and names Effect.acquireRelease / acquireServerImport",
+  "check": "pnpm exec oxlint apps/backend/src/services/cloud-save/server-imports.ts",
+  "expect": "dxrating(cleanup-in-finalizer): Interruption skips this branch"
+}

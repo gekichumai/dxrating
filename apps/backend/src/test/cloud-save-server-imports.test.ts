@@ -85,15 +85,12 @@ import { CLOUD_SAVE_EXPECTED_USER_HEADER, NET_IMPORT_SSE_EVENTS } from '@gekichu
 import { cloudSaveRateLimits } from '../services/rate-limit'
 import { CloudSaveBusy } from '../services/cloud-save/errors'
 import { SAVE_LOCK_TIMEOUT_MS } from '../services/cloud-save/saves'
-import {
-  beginServerImport,
-  failInterruptedImport,
-  runServerImport,
-  type UpstreamFetch,
-} from '../services/cloud-save/server-imports'
+import { acquireServerImport, runServerImport, type UpstreamFetch } from '../services/cloud-save/server-imports'
+import { fetchDivingFishImport } from '../services/cloud-save/upstream-imports'
 import { Database } from '../db/index'
 import { appRuntime } from '../runtime'
 import { runDatabase, session, api, sheetId } from './cloud-save-helpers'
+import { interruptAfterEachStep } from './interrupt-each-step'
 import { startImportJob } from '../services/cloud-save/jobs'
 import {
   CHARTS,
@@ -1103,30 +1100,85 @@ describe('Diving-Fish server import', () => {
 describe('server import flags and provenance', () => {
   it('fails a started job that an interruption kept from running, and leaves a finished one alone', async () => {
     const user = await newUser()
-    const start = (source: 'lxns' | 'diving-fish') =>
-      runDatabase((database) =>
-        beginServerImport(database, {
-          userId: user.userId,
-          saveId: user.saveId,
-          source,
-          trigger: 'user',
-          idempotencyKey: key(),
-        }),
-      )
+    const input = (source: 'lxns' | 'diving-fish') => ({
+      userId: user.userId,
+      saveId: user.saveId,
+      source,
+      trigger: 'user' as const,
+      idempotencyKey: key(),
+    })
     // interrupted between the job row and the hand-over
-    const interrupted = await start('lxns')
-    const exit = await runDatabase((database) =>
-      Effect.exit(Effect.interrupt.pipe(Effect.onInterrupt(() => failInterruptedImport(database, interrupted.job.id)))),
+    let interruptedJob = ''
+    const exit = await appRuntime.runPromiseExit(
+      Effect.scoped(
+        Effect.flatMap(Database, (database) =>
+          acquireServerImport(database, input('lxns')).pipe(
+            Effect.tap((started) => Effect.sync(() => (interruptedJob = started.job.id))),
+            Effect.andThen(Effect.interrupt),
+          ),
+        ),
+      ),
     )
     expect(Exit.hasInterrupts(exit)).toBe(true)
-    expect(await jobRow(interrupted.job.id)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
+    expect(await jobRow(interruptedJob)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
     // the source is free again: no 409 for 15 minutes
-    expect((await start('lxns')).replayed).toBe(false)
+    expect(
+      (await runDatabase((database) => Effect.scoped(acquireServerImport(database, input('lxns'))))).replayed,
+    ).toBe(false)
 
-    const finished = await start('diving-fish')
-    await pool.query(`UPDATE score_import_jobs SET status = 'succeeded' WHERE id = $1`, [finished.job.id])
-    await runDatabase((database) => failInterruptedImport(database, finished.job.id))
-    expect(await jobRow(finished.job.id)).toMatchObject({ status: 'succeeded', error_code: null })
+    let finishedJob = ''
+    await appRuntime.runPromiseExit(
+      Effect.scoped(
+        Effect.flatMap(Database, (database) =>
+          acquireServerImport(database, input('diving-fish')).pipe(
+            Effect.tap((started) =>
+              Effect.promise(async () => {
+                finishedJob = started.job.id
+                await pool.query(`UPDATE score_import_jobs SET status = 'succeeded' WHERE id = $1`, [finishedJob])
+              }),
+            ),
+            Effect.andThen(Effect.interrupt),
+          ),
+        ),
+      ),
+    )
+    expect(await jobRow(finishedJob)).toMatchObject({ status: 'succeeded', error_code: null })
+  })
+
+  it('leaves no job running when the import is interrupted after any step', async () => {
+    const user = await newUser()
+    upstream.http = (url) =>
+      url.hostname === 'www.diving-fish.com'
+        ? Response.json({
+            nickname: 'SYNTH',
+            rating: 1,
+            username: 'synth',
+            charts: { dx: [divingFishChart(CHARTS.kiminoDxMaster, 100.5)], sd: [] },
+          })
+        : undefined
+    const steps = await interruptAfterEachStep({
+      program: (database) =>
+        acquireServerImport(database, {
+          userId: user.userId,
+          saveId: user.saveId,
+          source: 'diving-fish',
+          trigger: 'user',
+          idempotencyKey: key(),
+        }).pipe(
+          Effect.flatMap((started) =>
+            runServerImport(database, started, fetchDivingFishImport({ username: 'synth' }), { timeout: '1 minute' }),
+          ),
+        ),
+      released: async (step) => {
+        const { rows } = await pool.query(`SELECT status FROM score_import_jobs WHERE save_id = $1`, [user.saveId])
+        expect(rows.length).toBeGreaterThan(0)
+        expect(
+          rows.filter((row) => row.status === 'running'),
+          `job still running after interruption at step ${step}`,
+        ).toEqual([])
+      },
+    })
+    expect(steps).toBeGreaterThan(3)
   })
 
   it('answers busy within the lock timeout when another writer holds the save, before any upstream fetch', async () => {
@@ -1139,13 +1191,15 @@ describe('server import flags and provenance', () => {
       const startedAt = Date.now()
       const exit = await appRuntime.runPromiseExit(
         Effect.flatMap(Database, (database) =>
-          beginServerImport(database, {
-            userId: user.userId,
-            saveId: user.saveId,
-            source: 'lxns',
-            trigger: 'user',
-            idempotencyKey: key(),
-          }),
+          Effect.scoped(
+            acquireServerImport(database, {
+              userId: user.userId,
+              saveId: user.saveId,
+              source: 'lxns',
+              trigger: 'user',
+              idempotencyKey: key(),
+            }),
+          ),
         ),
       )
       const elapsed = Date.now() - startedAt
@@ -1177,15 +1231,7 @@ describe('server import flags and provenance', () => {
 
   it('fails a running job as interrupted when the runner is aborted from outside', async () => {
     const user = await newUser()
-    const started = await runDatabase((database) =>
-      beginServerImport(database, {
-        userId: user.userId,
-        saveId: user.saveId,
-        source: 'lxns',
-        trigger: 'user',
-        idempotencyKey: key(),
-      }),
-    )
+    let jobId = ''
     let signalEntered = () => {}
     const entered = new Promise<void>((resolve) => {
       signalEntered = resolve
@@ -1193,15 +1239,28 @@ describe('server import flags and provenance', () => {
     const fetch: Effect.Effect<UpstreamFetch> = Effect.sync(() => signalEntered()).pipe(Effect.andThen(Effect.never))
     const abort = new AbortController()
     const run = appRuntime.runPromiseExit(
-      Effect.flatMap(Database, (database) => runServerImport(database, started, fetch, { timeout: '1 minute' })),
+      Effect.flatMap(Database, (database) =>
+        Effect.scoped(
+          acquireServerImport(database, {
+            userId: user.userId,
+            saveId: user.saveId,
+            source: 'lxns',
+            trigger: 'user',
+            idempotencyKey: key(),
+          }).pipe(
+            Effect.tap((started) => Effect.sync(() => (jobId = started.job.id))),
+            Effect.flatMap((started) => runServerImport(database, started, fetch, { timeout: '1 minute' })),
+          ),
+        ),
+      ),
       { signal: abort.signal },
     )
     await entered
-    expect(await jobRow(started.job.id)).toMatchObject({ status: 'running' })
+    expect(await jobRow(jobId)).toMatchObject({ status: 'running' })
     abort.abort()
     const exit = await run
     expect(Exit.hasInterrupts(exit)).toBe(true)
-    expect(await jobRow(started.job.id)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
+    expect(await jobRow(jobId)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
     expect(await records(user.saveId)).toHaveLength(0)
   })
 

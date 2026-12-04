@@ -1,4 +1,4 @@
-import { audit } from './audit'
+import { audited } from './audit'
 import {
   type AnnouncementCreateInput,
   type AnnouncementUpdateInput,
@@ -154,18 +154,21 @@ export const createAnnouncement = (principal: Principal, input: AnnouncementCrea
     const columns = columnsFrom(input, yield* now)
     yield* checkWindow(columns)
     if (dryRun) {
-      yield* audit(principal, { action: 'announcements.create', dryRun: true, outcome: 'ok' })
+      yield* audited(principal, Effect.void, () => ({ action: 'announcements.create', dryRun: true, outcome: 'ok' }))
       return { dryRun: true as const, preview: preview(columns), announcement: null, edgeCache: 'skipped' as const }
     }
     const db = yield* AdminDatabase
-    const [row] = yield* db.use('create announcement', (d) =>
-      d
-        .insert(announcements)
-        .values({ ...columns, created_by: principal.actor, updated_by: principal.actor })
-        .returning(),
+    // Audited together with the commit: a request cancelled during the write or the edge purge still leaves its entry
+    const [row] = yield* audited(
+      principal,
+      db.use('create announcement', (d) =>
+        d
+          .insert(announcements)
+          .values({ ...columns, created_by: principal.actor, updated_by: principal.actor })
+          .returning(),
+      ),
+      ([created]) => ({ action: 'announcements.create', target: created!.id, outcome: 'ok' }),
     )
-    // Audited as soon as it is committed: a request cancelled during the edge purge below still leaves its entry
-    yield* audit(principal, { action: 'announcements.create', target: row!.id, outcome: 'ok' })
     const edgeCache = yield* invalidateEdge
     return { dryRun: false as const, preview: preview(columns), announcement: toAdminAnnouncement(row!), edgeCache }
   })
@@ -181,30 +184,36 @@ export const updateAnnouncement = (
     const db = yield* AdminDatabase
     const at = yield* now
     // One transaction with the row locked: two concurrent edits cannot both compute a revision from the same old row
-    const outcome = yield* db.use('update announcement', (d) =>
-      d.transaction(async (tx) => {
-        const [current] = await tx.select().from(announcements).where(eq(announcements.id, input.id)).for('update')
-        if (!current) return null
-        if (ifUpdatedAt !== undefined && current.updated_at.toISOString() !== new Date(ifUpdatedAt).toISOString()) {
-          return { conflict: true as const }
-        }
-        // An empty start means now: a live notice keeps its start, a scheduled one goes live now
-        const columns = columnsFrom(input, current.starts_at < at ? current.starts_at : at)
-        if (columns.ends_at && columns.ends_at <= columns.starts_at) return { invalidWindow: true as const }
-        const revision = needsNewRevision(columns, current) ? current.revision + 1 : current.revision
-        if (dryRun) return { columns, revision, row: null }
-        const [row] = await tx
-          .update(announcements)
-          .set({ ...columns, revision, updated_by: principal.actor, updated_at: advance(current.updated_at, at) })
-          .where(eq(announcements.id, input.id))
-          .returning()
-        return { columns, revision, row: row! }
-      }),
+    const outcome = yield* audited(
+      principal,
+      db.use('update announcement', (d) =>
+        d.transaction(async (tx) => {
+          const [current] = await tx.select().from(announcements).where(eq(announcements.id, input.id)).for('update')
+          if (!current) return null
+          if (ifUpdatedAt !== undefined && current.updated_at.toISOString() !== new Date(ifUpdatedAt).toISOString()) {
+            return { conflict: true as const }
+          }
+          // An empty start means now: a live notice keeps its start, a scheduled one goes live now
+          const columns = columnsFrom(input, current.starts_at < at ? current.starts_at : at)
+          if (columns.ends_at && columns.ends_at <= columns.starts_at) return { invalidWindow: true as const }
+          const revision = needsNewRevision(columns, current) ? current.revision + 1 : current.revision
+          if (dryRun) return { columns, revision, row: null }
+          const [row] = await tx
+            .update(announcements)
+            .set({ ...columns, revision, updated_by: principal.actor, updated_at: advance(current.updated_at, at) })
+            .where(eq(announcements.id, input.id))
+            .returning()
+          return { columns, revision, row: row! }
+        }),
+      ),
+      (result) =>
+        !result
+          ? { action: 'announcements.update', target: input.id, dryRun, outcome: 'not_found' }
+          : 'conflict' in result || 'invalidWindow' in result
+            ? undefined
+            : { action: 'announcements.update', target: input.id, dryRun, outcome: 'ok' },
     )
-    if (!outcome) {
-      yield* audit(principal, { action: 'announcements.update', target: input.id, dryRun, outcome: 'not_found' })
-      return null
-    }
+    if (!outcome) return null
     if ('conflict' in outcome) {
       return yield* new AnnouncementRejected({
         code: 'CONFLICT',
@@ -213,7 +222,6 @@ export const updateAnnouncement = (
     }
     if ('invalidWindow' in outcome) return yield* checkWindow({ starts_at: new Date(1), ends_at: new Date(0) })
     const { columns, revision, row } = outcome
-    yield* audit(principal, { action: 'announcements.update', target: input.id, dryRun, outcome: 'ok' })
     if (!row) {
       return {
         dryRun: true as const,
@@ -237,27 +245,30 @@ export const endAnnouncement = (principal: Principal, id: number) =>
   Effect.gen(function* () {
     const db = yield* AdminDatabase
     const at = yield* now
-    const outcome = yield* db.use('end announcement', (d) =>
-      d.transaction(async (tx) => {
-        const [current] = await tx.select().from(announcements).where(eq(announcements.id, id)).for('update')
-        if (!current) return null
-        if (current.ends_at && current.ends_at <= at) return { row: current, changed: false }
-        // ends_at must stay after starts_at (CHECK): a notice that has not started yet starts a moment before it ends
-        const startsAt = current.starts_at < at ? current.starts_at : new Date(at.getTime() - 1)
-        const [row] = await tx
-          .update(announcements)
-          .set({
-            starts_at: startsAt,
-            ends_at: at,
-            updated_by: principal.actor,
-            updated_at: advance(current.updated_at, at),
-          })
-          .where(eq(announcements.id, id))
-          .returning()
-        return { row: row!, changed: true }
-      }),
+    const outcome = yield* audited(
+      principal,
+      db.use('end announcement', (d) =>
+        d.transaction(async (tx) => {
+          const [current] = await tx.select().from(announcements).where(eq(announcements.id, id)).for('update')
+          if (!current) return null
+          if (current.ends_at && current.ends_at <= at) return { row: current, changed: false }
+          // ends_at must stay after starts_at (CHECK): a notice that has not started yet starts a moment before it ends
+          const startsAt = current.starts_at < at ? current.starts_at : new Date(at.getTime() - 1)
+          const [row] = await tx
+            .update(announcements)
+            .set({
+              starts_at: startsAt,
+              ends_at: at,
+              updated_by: principal.actor,
+              updated_at: advance(current.updated_at, at),
+            })
+            .where(eq(announcements.id, id))
+            .returning()
+          return { row: row!, changed: true }
+        }),
+      ),
+      (result) => ({ action: 'announcements.end', target: id, outcome: result ? 'ok' : 'not_found' }),
     )
-    yield* audit(principal, { action: 'announcements.end', target: id, outcome: outcome ? 'ok' : 'not_found' })
     if (!outcome) return null
     const edgeCache = outcome.changed ? yield* invalidateEdge : ('skipped' as const)
     return { announcement: toAdminAnnouncement(outcome.row), edgeCache }

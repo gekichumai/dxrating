@@ -502,7 +502,10 @@ Provide test services at the test entry point. Model recoverable failures with
 specific tagged errors; retain the foreign failure in `cause`. Adapt individual
 foreign operations with `Effect.tryPromise` or `Effect.try`, without generic
 Promise wrappers, `unknown` error channels, or converting defects into expected
-failures. Use `Effect.acquireRelease` and scopes for resource ownership.
+failures. Use `Effect.acquireRelease` and scopes for resource ownership: a row
+that a request takes and must give back (a running import job, a match claim) is
+released by the finalizer of its acquire, and `src/test/interrupt-each-step.ts`
+interrupts its user after each database step to prove it.
 
 Use the official oRPC `handlerGen` integration with the application service
 context. Its `effect/wrap` hook registers framework-owned fibers with the

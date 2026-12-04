@@ -7,7 +7,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { Effect } from 'effect'
+import { Effect, Exit } from 'effect'
 import { Database } from '../../db/index'
 import { netAssetVocabulary } from '../../db/schema'
 import type { NetRequestError } from '../../lib/functions/client'
@@ -67,6 +67,8 @@ export interface NetAssetResolution {
   readonly outcome: NetAssetOutcome
 }
 
+type DatabaseService = typeof Database.Service
+
 const resolution = (outcome: NetAssetOutcome, cdnPath?: string | null): NetAssetResolution =>
   cdnPath ? { url: netAssetCdnUrl(cdnPath), outcome } : { outcome }
 
@@ -110,60 +112,92 @@ export const resolveNetAssetOutcome = Effect.fn('NetAssets.resolve')(function* <
   if (!row) return resolution('error')
   if (row.cdn_path) return resolution('cached', row.cdn_path)
 
-  const claimed = yield* database.query('NetAssets.claimMatch', (db) =>
-    db
-      .update(netAssetVocabulary)
-      .set({ match_attempted_at: sql`now()` })
-      .where(
-        and(
-          eq(netAssetVocabulary.id, row.id),
-          isNull(netAssetVocabulary.cdn_path),
-          or(
-            isNull(netAssetVocabulary.match_attempted_at),
-            lt(netAssetVocabulary.match_attempted_at, sql`now() - ${MATCH_RETRY_INTERVAL}`),
-          ),
-        ),
-      )
-      .returning({ id: netAssetVocabulary.id }),
+  // The claim and its release are one step: whatever ends the match (an answer, a failure, an interruption when the
+  // import runs out of time) settles the claim, with nothing in between where an interruption could keep it
+  const settled = yield* Effect.acquireUseRelease(
+    claimMatch(database, row.id),
+    (claimed) =>
+      claimed
+        ? matchClaimed(database, row.id, asset, resolver)
+        : Effect.succeed<ClaimedMatch>({ resolution: resolution('claimed-elsewhere'), finished: true }),
+    (claimed, exit) => (claimed ? settleClaim(database, row.id, exit) : Effect.void),
   )
-  if (claimed.length === 0) return resolution('claimed-elsewhere')
+  return settled.resolution
+})
 
-  // An import that gives up mid-match (its time budget ran out) hands the attempt back, so the next import tries again
-  // at once rather than in 6 hours
-  const releaseClaim = database
-    .query('NetAssets.releaseClaim', (db) =>
+/**
+ * Claims the attempt to match a row that is not resolved yet: answers false when another import holds it or it was
+ * tried recently. Only {@link resolveNetAssetOutcome} takes a claim, together with the release in {@link settleClaim}.
+ */
+const claimMatch = (database: DatabaseService, id: string) =>
+  database
+    .query('NetAssets.claimMatch', (db) =>
       db
         .update(netAssetVocabulary)
-        .set({ match_attempted_at: null })
-        .where(and(eq(netAssetVocabulary.id, row.id), isNull(netAssetVocabulary.cdn_path))),
+        .set({ match_attempted_at: sql`now()` })
+        .where(
+          and(
+            eq(netAssetVocabulary.id, id),
+            isNull(netAssetVocabulary.cdn_path),
+            or(
+              isNull(netAssetVocabulary.match_attempted_at),
+              lt(netAssetVocabulary.match_attempted_at, sql`now() - ${MATCH_RETRY_INTERVAL}`),
+            ),
+          ),
+        )
+        .returning({ id: netAssetVocabulary.id }),
     )
-    .pipe(Effect.ignore)
-  // A match that could not finish keeps the attempt for 2 minutes only: the claim looks 6 hours old by then
-  const retrySoon = database
-    .query('NetAssets.retryMatchSoon', (db) =>
+    .pipe(Effect.map((claimed) => claimed.length > 0))
+
+/** What a claimed match answers, and whether it could finish (a match that could not is tried again soon) */
+interface ClaimedMatch {
+  readonly resolution: NetAssetResolution
+  readonly finished: boolean
+}
+
+/**
+ * Settles a claim when the match ends. A finished match keeps it: a no-candidate or no-match waits 6 hours, and a
+ * matched row is resolved. One that could not finish (an unreadable picture, a database error) keeps it for 2 minutes
+ * only: the claim then looks 6 hours old. An interrupted one (the import ran out of time, a shutdown) hands the attempt
+ * back, so the next import tries again at once.
+ */
+const settleClaim = (database: DatabaseService, id: string, exit: Exit.Exit<ClaimedMatch, unknown>) => {
+  if (Exit.isSuccess(exit) && exit.value.finished) return Effect.void
+  const interrupted = Exit.hasInterrupts(exit)
+  return database
+    .query(interrupted ? 'NetAssets.releaseClaim' : 'NetAssets.retryMatchSoon', (db) =>
       db
         .update(netAssetVocabulary)
-        .set({ match_attempted_at: sql`now() - ${MATCH_RETRY_INTERVAL} + ${MATCH_FAILURE_RETRY_DELAY}` })
-        .where(and(eq(netAssetVocabulary.id, row.id), isNull(netAssetVocabulary.cdn_path))),
+        .set({
+          match_attempted_at: interrupted ? null : sql`now() - ${MATCH_RETRY_INTERVAL} + ${MATCH_FAILURE_RETRY_DELAY}`,
+        })
+        .where(and(eq(netAssetVocabulary.id, id), isNull(netAssetVocabulary.cdn_path))),
     )
     .pipe(Effect.ignore)
+}
+
+const matchClaimed = Effect.fnUntraced(function* <R>(
+  database: DatabaseService,
+  id: string,
+  asset: NetAssetReference,
+  resolver: NetAssetResolver<R>,
+) {
   const result = yield* resolver.loadNetImage(asset).pipe(
     Effect.flatMap((image) => compareNetImage(resolver.index, asset.kind, image, resolver.loadHostedAsset)),
     Effect.catch(() => Effect.succeed({ kind: 'failed' } as const)),
-    Effect.onInterrupt(() => releaseClaim),
   )
   if (result.kind === 'failed' || result.kind === 'incomplete') {
-    yield* retrySoon
-    return resolution(result.kind === 'incomplete' && result.reason === 'timeout' ? 'timeout' : 'error')
+    const outcome = result.kind === 'incomplete' && result.reason === 'timeout' ? 'timeout' : 'error'
+    return { resolution: resolution(outcome), finished: false } satisfies ClaimedMatch
   }
-  if (result.kind !== 'matched') return resolution(result.kind)
+  if (result.kind !== 'matched') return { resolution: resolution(result.kind), finished: true } satisfies ClaimedMatch
   const { match } = result
 
   const [resolved] = yield* database.query('NetAssets.recordMatch', (db) =>
     db
       .update(netAssetVocabulary)
       .set({ cdn_path: match.path, resolved_by: 'index', resolved_at: sql`now()` })
-      .where(and(eq(netAssetVocabulary.id, row.id), isNull(netAssetVocabulary.cdn_path)))
+      .where(and(eq(netAssetVocabulary.id, id), isNull(netAssetVocabulary.cdn_path)))
       .returning({ cdn_path: netAssetVocabulary.cdn_path }),
   )
   // Someone resolved it meanwhile (the operator script): theirs stands
@@ -173,7 +207,10 @@ export const resolveNetAssetOutcome = Effect.fn('NetAssets.resolve')(function* <
       db
         .select({ cdn_path: netAssetVocabulary.cdn_path })
         .from(netAssetVocabulary)
-        .where(eq(netAssetVocabulary.id, row.id)),
+        .where(eq(netAssetVocabulary.id, id)),
     ))[0]?.cdn_path
-  return cdnPath ? resolution('matched', cdnPath) : resolution('error')
+  return {
+    resolution: cdnPath ? resolution('matched', cdnPath) : resolution('error'),
+    finished: true,
+  } satisfies ClaimedMatch
 })
