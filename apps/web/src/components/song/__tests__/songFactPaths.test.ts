@@ -39,14 +39,14 @@ describe('nameSearchPath', () => {
 
   it('opens the search, never its error, for every artist and chart designer in the catalog', () => {
     const shortened: { name: string; songId: string; query: string }[] = []
-    for (const { name, songId } of catalogNames()) {
+    const names = catalogNames()
+    // A blank artist stays text
+    for (const { name } of names.filter(({ name }) => !name.trim())) expect(nameSearchPath(name)).toBeNull()
+
+    for (const { name, songId } of names.filter(({ name }) => name.trim())) {
       const path = nameSearchPath(name)
-      // A blank artist stays text
-      if (path === null) {
-        expect(name.trim()).toBe('')
-        continue
-      }
-      const query = queryOf(path)!
+      expect(path, name).not.toBeNull()
+      const query = queryOf(path!)!
       expect(query.length, name).toBeLessThanOrEqual(SEARCH_QUERY_MAX_LENGTH)
       expect(() => validateSearchParams({ q: query }), name).not.toThrow()
       if (query !== name.trim()) shortened.push({ name, songId, query })
