@@ -280,7 +280,28 @@ describe('cloud save merge module (shared vectors, applied to the database)', ()
     expect(rows[0]).toEqual({ n: 2500, revisions: 2500 })
   })
 
-  it('short-circuits an automatic job whose payload hash matches the last success', async () => {
+  it('keys the short-circuit on the records it merges, never on the payload hash (meta#102)', async () => {
+    await insert('score_saves', { id: 'dsav_key', user_id: USER, name: 'key', region: 'jp' })
+    const auto = (records: MergeRecord[], sha: string) =>
+      importRecords(USER, 'dsav_key', 'lxns', records, { trigger: 'auto', sourceAccountId: 'friend-1', sha })
+    const accepted = [{ sheetId: sheetId(1), achievement: 1000000, comboFlag: null, syncFlag: null }]
+    const first = await auto(accepted, 'd'.repeat(64))
+    expect(first.path).toEqual({ kind: 'merge', reason: 'no-previous-job' })
+
+    // the same upstream payload, but a fixed catalog now lets one more of its scores through: the records differ, so
+    // the job merges and the score lands
+    const more = [...accepted, { sheetId: sheetId(2), achievement: 1005000, comboFlag: null, syncFlag: null }]
+    const fixed = await auto(more, 'd'.repeat(64))
+    expect(fixed.path).toEqual({ kind: 'merge', reason: 'records-changed' })
+    expect(fixed.job.counts).toMatchObject({ inserted: 1, unchanged: 1 })
+
+    // the same records under another payload hash (an unrelated field of the payload changed): nothing to merge
+    const same = await auto(more, 'e'.repeat(64))
+    expect(same.path).toEqual({ kind: 'skip', reason: 'unchanged', previousJobId: fixed.job.id })
+    expect(same.revision).toBe(fixed.revision)
+  })
+
+  it('short-circuits an automatic job whose records match the last success', async () => {
     await insert('score_saves', { id: 'dsav_hash', user_id: USER, name: 'hash', region: 'jp' })
     const records = [1, 2, 3].map((n) => ({
       sheetId: sheetId(n),

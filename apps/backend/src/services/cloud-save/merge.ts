@@ -34,7 +34,8 @@ export interface MergeResult {
 }
 
 /**
- * Merges import records into a save (§5.3), the shared engine of server jobs, client jobs (PR 6) and migration.
+ * Merges import records into a save (§5.3), the shared engine of server jobs, client jobs (PR 6) and migration. It
+ * always merges: imports call it through {@link mergeOrShortCircuit}, which owns the content short-circuit.
  *
  * Runs inside the caller's transaction, which must hold the save `FOR UPDATE` ({@link lockSave}); `job` must be a
  * job of that save. Records are decided with `decideImportMerge` in payload order (a sheet listed twice is merged
@@ -86,34 +87,80 @@ export const applyImportRecords = (
   })
 
 /**
- * The content short-circuit (§5.5): whether the latest succeeded job of the same save, source and source account
- * has the same payload hash, and the save has not changed since that job completed (its revision is still the one
- * the job recorded, `counts.saveRevision`). Any later write (a manual edit, another import) makes the full merge
- * run, as the domain rules may decide differently against the changed records. The cleanup's tombstone purge drops
- * `counts.saveRevision` from the save's jobs for the same reason. Only automatic and migration jobs
- * take it: a user-started import still merges, so it can revive records deleted since (§5.3 deletion rule 2).
- *
- * A server job resolves the upstream payload through the catalog, so the same payload can give other records once
- * the catalog changes: it learns a chart, or a fixed note count lets through a score it rejected as impossible
- * (meta#82, meta#102). It passes `recordsSha256`, the hash of the records it would merge: the short-circuit also needs
- * the previous job to have stored the same hash (`counts.recordsSha256`), otherwise the job merges and those records
- * land in the save.
+ * Why an import merged its records, or skipped the merge (the content short-circuit, §5.5). Tests assert the path,
+ * so a test of one reason cannot pass through another.
  */
-export const shouldShortCircuit = (
+export type ImportMergePath =
+  | { kind: 'skip'; reason: 'unchanged'; previousJobId: string }
+  | {
+      kind: 'merge'
+      reason:
+        | 'user-trigger' // a user-started import always merges, so it can revive records deleted since (§5.3 rule 2)
+        | 'chunk' // one chunk of a multi-chunk upload is only part of the job's records
+        | 'no-previous-job' // no earlier succeeded job of the same save, source and source account
+        // the save changed since the previous job, or that job left no revision to reuse (a replace, a deletion
+        // newer than the job, a tombstone purge since)
+        | 'save-changed'
+        | 'records-changed' // the save is unchanged, but the previous job merged other records (or stored no hash)
+    }
+
+/** What {@link mergeOrShortCircuit} did */
+export interface ImportMergeOutcome {
+  path: ImportMergePath
+  /** `fetched` is the number of records; a skip counts every record `unchanged` */
+  counts: ImportCountsDTO
+  /** The short-circuit key of these records: the finished job stores it as `counts.recordsSha256` */
+  recordsSha256: string
+}
+
+/**
+ * Merges an import's records into a save ({@link applyImportRecords}), or skips the merge when nothing could change:
+ * the one owner of the content short-circuit (§5.5).
+ *
+ * The key is the records themselves: `records` must be exactly what the merge gets, after the catalog resolved and
+ * validated them (a catalog change can let through a chart or a score it rejected: meta#82, meta#102). The merge
+ * is skipped when the latest succeeded job of the same save, source and source account stored the same records
+ * hash (`counts.recordsSha256`), and the save has not changed since that job completed (its revision is still the
+ * one the job recorded, `counts.saveRevision`). Any later write (a manual edit, another import) makes the full
+ * merge run, as the domain rules may decide differently against the changed records. The cleanup's tombstone purge
+ * drops `counts.saveRevision` from the save's jobs for the same reason. Only automatic and migration jobs, with all
+ * of their records at once (`scope: 'job'`), take it: a user-started import still merges, so it can revive records
+ * deleted since (§5.3 deletion rule 2).
+ *
+ * The job's upload payload hash (`raw_payload_sha256`) is provenance only: it is no part of the key. A skip writes
+ * nothing, so the records keep the provenance of the last job that merged them (its `importJobId`, `fetchedAt` and
+ * `rawPayloadSha256`), even when this job's payload differed: their "Fetched" date can be older than the latest fetch.
+ */
+export const mergeOrShortCircuit = (
   database: DatabaseService,
+  save: LockedSave,
   job: ImportJobRow,
-  saveRevision: number,
-  options: { recordsSha256?: string } = {},
+  records: readonly MergeRecord[],
+  scope: 'job' | 'chunk',
 ) =>
   Effect.gen(function* () {
-    if (job.trigger === 'user' || job.raw_payload_sha256 === null) return false
-    const { rows } = yield* database.raw<{
-      raw_payload_sha256: string | null
-      save_revision: string | null
-      records_sha256: string | null
-    }>(
+    const recordsSha256 = canonicalSha256(records)
+    const path = yield* shortCircuitPath(database, save, job, recordsSha256, scope)
+    const counts =
+      path.kind === 'skip'
+        ? { ...EMPTY_COUNTS, fetched: records.length, unchanged: records.length }
+        : (yield* applyImportRecords(database, save, toMergeJob(job), records)).counts
+    return { path, counts, recordsSha256 } satisfies ImportMergeOutcome
+  })
+
+const shortCircuitPath = (
+  database: DatabaseService,
+  save: LockedSave,
+  job: ImportJobRow,
+  recordsSha256: string,
+  scope: 'job' | 'chunk',
+) =>
+  Effect.gen(function* () {
+    if (job.trigger === 'user') return { kind: 'merge', reason: 'user-trigger' } satisfies ImportMergePath
+    if (scope === 'chunk') return { kind: 'merge', reason: 'chunk' } satisfies ImportMergePath
+    const { rows } = yield* database.raw<{ id: string; save_revision: string | null; records_sha256: string | null }>(
       'CloudSave.previousJobHash',
-      `SELECT raw_payload_sha256, counts->>'saveRevision' AS save_revision, counts->>'recordsSha256' AS records_sha256
+      `SELECT id, counts->>'saveRevision' AS save_revision, counts->>'recordsSha256' AS records_sha256
        FROM score_import_jobs
        WHERE save_id = $1 AND source = $2 AND source_account_id IS NOT DISTINCT FROM $3
          AND status = 'succeeded' AND id <> $4
@@ -121,14 +168,15 @@ export const shouldShortCircuit = (
       [job.save_id, job.source, job.source_account_id, job.id],
     )
     const previous = rows[0]
-    return (
-      previous !== undefined &&
-      previous.raw_payload_sha256 === job.raw_payload_sha256 &&
-      previous.save_revision !== null &&
-      previous.save_revision === String(saveRevision) &&
-      (options.recordsSha256 === undefined || previous.records_sha256 === options.recordsSha256)
-    )
-  })
+    if (previous === undefined) return { kind: 'merge', reason: 'no-previous-job' } satisfies ImportMergePath
+    if (previous.save_revision === null || previous.save_revision !== String(save.revision)) {
+      return { kind: 'merge', reason: 'save-changed' } satisfies ImportMergePath
+    }
+    if (previous.records_sha256 !== recordsSha256) {
+      return { kind: 'merge', reason: 'records-changed' } satisfies ImportMergePath
+    }
+    return { kind: 'skip', reason: 'unchanged', previousJobId: previous.id } satisfies ImportMergePath
+  }).pipe(Effect.map((path): ImportMergePath => path))
 
 /** Whether any of `sheetIds` is a tombstone deleted at or after `since` (a deletion made while a job ran) */
 export const hasDeletionSince = (database: DatabaseService, saveId: string, since: Date, sheetIds: readonly string[]) =>
@@ -143,8 +191,9 @@ export const hasDeletionSince = (database: DatabaseService, saveId: string, sinc
   )
 
 /**
- * Completes a running import job: in one transaction, locks the save, merges `records` (or short-circuits an
- * unchanged payload on an unchanged save, which writes no record, event or revision) and marks the job `succeeded` with its counts.
+ * Completes a running import job: in one transaction, locks the save, merges `records` (or short-circuits the same
+ * records on an unchanged save, which writes no record, event or revision: {@link mergeOrShortCircuit}) and marks the
+ * job `succeeded` with its counts.
  * `extraCounts` adds what the caller counted before merging (`skippedUnknownSheet`, `rejected`, and their share of
  * `fetched`).
  */
@@ -172,35 +221,29 @@ export const completeImportJob = (
       const jobRow = rows[0]
       if (!jobRow) return yield* new CloudSaveNotFound()
 
-      let counts: ImportCountsDTO
+      const merged = yield* mergeOrShortCircuit(database, save, jobRow, input.records, 'job')
+      const counts = merged.counts
       // Whether the merge's decisions hold for a later identical job: not when it kept a deletion only because the
       // deletion is newer than this job (§5.3 rule 2), since a job that starts after it decides by score instead
-      let reusable = true
-      const recordsSha256 = canonicalSha256(input.records)
-      if (yield* shouldShortCircuit(database, jobRow, save.revision, { recordsSha256 })) {
-        counts = { ...EMPTY_COUNTS, fetched: input.records.length, unchanged: input.records.length }
-      } else {
-        counts = (yield* applyImportRecords(database, save, toMergeJob(jobRow), input.records)).counts
-        if (counts.skippedDeleted > 0) {
-          reusable = !(yield* hasDeletionSince(
-            database,
-            save.id,
-            jobRow.started_at,
-            input.records.map((record) => record.sheetId),
-          ))
-        }
-      }
+      const reusable =
+        counts.skippedDeleted === 0 ||
+        !(yield* hasDeletionSince(
+          database,
+          save.id,
+          jobRow.started_at,
+          input.records.map((record) => record.sheetId),
+        ))
       for (const [key, value] of Object.entries(input.extraCounts ?? {})) {
         counts[key as keyof ImportCountsDTO] += value ?? 0
       }
       const finished = yield* finishImportJob(database, jobRow.id, {
         status: 'succeeded',
         counts,
-        // Without it, the next identical job runs the merge (see shouldShortCircuit)
+        // Without it, the next identical job runs the merge (see mergeOrShortCircuit)
         saveRevision: reusable ? save.revision : null,
-        recordsSha256,
+        recordsSha256: merged.recordsSha256,
         rejections: input.rejections,
       })
-      return { job: toImportJobDTO(finished!), revision: save.revision }
+      return { job: toImportJobDTO(finished!), revision: save.revision, path: merged.path }
     }),
   )

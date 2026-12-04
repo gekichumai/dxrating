@@ -163,7 +163,7 @@ export const replaceRecords = (
 
       yield* writer.finish()
       // No `saveRevision`: a replace keeps duplicates differently from the merge, so its result is no reason for a
-      // later identical import to skip the merge (see shouldShortCircuit)
+      // later identical import to skip the merge (see mergeOrShortCircuit)
       const finished = yield* finishImportJob(database, started.job.id, {
         status: 'succeeded',
         counts,

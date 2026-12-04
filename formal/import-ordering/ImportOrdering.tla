@@ -15,7 +15,8 @@ EXTENDS Integers, Sequences
 
 CONSTANTS
   MaxClock,
-  \* merge.ts shouldShortCircuit before 1884c52: trusted the last payload hash without the save revision.
+  \* merge.ts shouldShortCircuit (now mergeOrShortCircuit) before 1884c52: trusted the last hash without the save
+  \* revision.
   Bug_3d6f21a3,
   \* saves.ts lockSave before 0d12d685: writes were dated now(), the transaction start, not the lock time.
   Bug_0d12d685_LockTime,
@@ -28,7 +29,8 @@ CONSTANTS
   \* replace.ts replaceRecords before 0d12d685: the replace recorded saveRevision like a merge.
   Bug_0d12d685_Replace,
   \* merge.ts shouldShortCircuit from 5dd72a5f until meta#102: a server job matched the last one on its raw payload
-  \* hash (and skippedUnknownSheet), not on the records the catalog let through.
+  \* hash (and skippedUnknownSheet), not on the records the catalog let through. mergeOrShortCircuit keys on the
+  \* records alone.
   Bug_5dd72a5f
 
 None == -1
@@ -160,12 +162,11 @@ MergeRevived(r, j) == \E i \in 1..Len(Incoming(j)) : MergeSeq(r, Incoming(j), j)
 HasDeletionSince(r, since) == Tombstone(r) /\ r.deletedAt >= since
 
 (***************************************************************************)
-(* merge.ts shouldShortCircuit: the latest succeeded job of the same       *)
+(* merge.ts mergeOrShortCircuit: the latest succeeded job of the same      *)
 (* source (ORDER BY finished_at DESC, started_at DESC; a tie is any of     *)
-(* them) has the same payload hash and recorded the current save revision. *)
-(* A server job also needs the same records (counts.recordsSha256): the    *)
-(* catalog may let through what it rejected. A client upload's hash covers *)
-(* only the records it accepted, so for it the two checks are one.         *)
+(* them) stored the hash of the same records (counts.recordsSha256), the   *)
+(* ones the catalog let through, and recorded the current save revision.   *)
+(* The upload's payload hash is no part of the key.                        *)
 (***************************************************************************)
 Prior(j) == {k \in Jobs \ {j} : jobs[k].phase = "succeeded" /\ SourceOf(k) = SourceOf(j)}
 Newer(a, b) ==
@@ -176,8 +177,9 @@ PreviousChoices(j) == IF Latest(j) = {} THEN {NoJob} ELSE Latest(j)
 
 ShortCircuits(j, previous) ==
   /\ previous # NoJob
-  /\ PayloadOf(previous) = PayloadOf(j)
-  /\ Bug_5dd72a5f \/ Resolve(previous, jobs[previous].catalogOk) = Incoming(j)
+  /\ IF Bug_5dd72a5f
+     THEN PayloadOf(previous) = PayloadOf(j)
+     ELSE Resolve(previous, jobs[previous].catalogOk) = Incoming(j)
   /\ \/ Bug_3d6f21a3
      \/ jobs[previous].saveRevision # None /\ jobs[previous].saveRevision = saveRev
 

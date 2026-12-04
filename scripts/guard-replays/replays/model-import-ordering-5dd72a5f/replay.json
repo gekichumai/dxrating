@@ -4,7 +4,7 @@
     "#691 5dd72a5f (impossible-score rejections depend on the catalog; the short-circuit key did not cover them)",
     "gekichumai/meta#102"
   ],
-  "guard": "formal/import-ordering ShortCircuitSound (Bug_5dd72a5f = shouldShortCircuit ignores the records the catalog let through)",
+  "guard": "formal/import-ordering ShortCircuitSound (Bug_5dd72a5f = the short-circuit, now merge.ts mergeOrShortCircuit, keys on the payload hash instead of the records the catalog let through)",
   "check": "formal/tlc.sh formal/import-ordering/ImportOrdering.tla",
   "expect": "Invariant ShortCircuitSound is violated",
   "needs": ["tlc"]
