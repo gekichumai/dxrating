@@ -55,7 +55,7 @@ jobs:
       - name: Infra tests
         run: pnpm test:infra
 
-      - name: Docs paths
+      - name: Agent docs
         run: pnpm test:docs
 
       - name: Completeness (migrations, hydration matrix)

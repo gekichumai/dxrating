@@ -10,12 +10,27 @@
 #                              re-run a JS expression in the current agent-browser session (AGENT_BROWSER_SESSION) until its
 #                              printed value equals <expected>; exit 1 on timeout. Use instead of fixed sleeps.
 #   verify.sh down             stop only what `up` started; keep evidence
-# Everything lives under $VERIFY_ROOT/$VERIFY_RUN_ID: state.env, logs/, evidence/. Ports are picked free by the kernel.
+#   verify.sh cache-check <path>
+#                              the HTML cache check only production can run (AGENTS.md › Web SSR and Hydration): two anonymous GETs of
+#                              https://dxrating.net<path>, no cookies; passes when the second answers X-DXRating-Cache: HIT
+# Everything lives under $VERIFY_ROOT/$VERIFY_RUN_ID: state.env, logs/, evidence/. `doctor` prints both. The run id
+# defaults to the checkout's directory name plus a hash of its path, so two worktrees with the same name never share one.
+# Ports are picked free by the kernel.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+# The physical path, so one checkout reached through a symlink (/tmp vs /private/tmp) keeps one run id
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
 VERIFY_ROOT="${VERIFY_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/dxrating-verify}"
-VERIFY_RUN_ID="${VERIFY_RUN_ID:-$(basename "$REPO")}"
+if [ -z "${VERIFY_RUN_ID:-}" ]; then
+  VERIFY_RUN_ID="$(basename "$REPO")-$(printf %s "$REPO" | cksum | cut -d' ' -f1)"
+  # A run started while the default id was the bare directory name lives there; while it is up, it is this run, so
+  # `down` and `doctor` still find it
+  legacy="$VERIFY_ROOT/$(basename "$REPO")/state.env"
+  if [ ! -f "$VERIFY_ROOT/$VERIFY_RUN_ID/state.env" ] && [ -f "$legacy" ] \
+    && grep -qx -e "REPO=$REPO" -e "REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)" "$legacy"; then
+    VERIFY_RUN_ID="$(basename "$REPO")"
+  fi
+fi
 RUN_DIR="$VERIFY_ROOT/$VERIFY_RUN_ID"
 STATE="$RUN_DIR/state.env"
 
@@ -43,6 +58,7 @@ cmd_up() {
     echo "WEB_PORT=$web_port"
     echo "WEB_URL=http://127.0.0.1:$web_port"
     echo "EVIDENCE_DIR=$RUN_DIR/evidence"
+    echo "LOG_DIR=$RUN_DIR/logs"
   } > "$STATE"
 
   if [ "$backend" = 1 ]; then
@@ -92,6 +108,7 @@ cmd_up() {
 }
 
 cmd_doctor() {
+  echo "run: $VERIFY_RUN_ID  (state $RUN_DIR, evidence $RUN_DIR/evidence)"
   [ -f "$STATE" ] || { echo "NOT OK: no state at $STATE (nothing launched by this run)"; exit 1; }
   # shellcheck disable=SC1090
   . "$STATE"
@@ -140,6 +157,16 @@ cmd_open() {
   echo "page did not hydrate after 3 loads; read $RUN_DIR/logs/web.log" >&2; return 1
 }
 
+# A miss renders and stores the page; only a HIT on the second GET proves it is cached. The first may already be a HIT
+# when visitors warmed the page in that data center. GET, never HEAD: the cache skips HEAD.
+cmd_cache_check() {
+  local url="https://dxrating.net${1:?path, such as /ja/songs}" first second
+  cache_state() { curl -s -o /dev/null -D - -m 30 "$url" | tr -d '\r' | awk -F': *' 'tolower($1) == "x-dxrating-cache" { print $2 }'; }
+  first=$(cache_state); second=$(cache_state)
+  echo "first GET: ${first:-no X-DXRating-Cache}, second GET: ${second:-no X-DXRating-Cache}  ($url)"
+  [ "$second" = HIT ] || { echo "NOT OK: the second GET was not served from the HTML cache" >&2; exit 1; }
+}
+
 cmd_env() { [ -f "$STATE" ] || { echo "no state" >&2; exit 1; }; sed 's/^/export /' "$STATE"; }
 
 cmd_down() {
@@ -164,5 +191,6 @@ case "${1:-}" in
   open) shift; cmd_open "$@" ;;
   poll) shift; cmd_poll "$@" ;;
   down) cmd_down ;;
-  *) sed -n '2,6p' "$0"; exit 2 ;;
+  cache-check) shift; cmd_cache_check "$@" ;;
+  *) sed -n '2,18p' "$0"; exit 2 ;;
 esac

@@ -318,7 +318,7 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
   and 64 KB at most; metadata and keys are cached 10 minutes (an unknown `kid`
   refetches them, at most once a minute). It fails only with a typed
   `EvpRejected` reason, logged without the token or the address (a database
-  failure is logged by `databaseErrorTags` only, never with the query error,
+  failure is logged by `failureTags` only, never with the query error,
   whose message carries the parameters).
 - The checks before the network only turn away replayed, stale, misdirected
   and broken tokens. They don't stop a forgery: `cnf.jwk` comes from the

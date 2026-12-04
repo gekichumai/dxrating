@@ -20,13 +20,12 @@ Preconditions: `verify.sh up --backend` printed a backend URL; `doctor` is OK an
 - **Health.** `curl -s "$BACKEND_URL/health"` prints `{"status":"ok"}`.
 - **Public read.** `curl -s "$BACKEND_URL/api/v1/tags"` prints `{"tags":[],"tagGroups":[],"tagSongs":[]}` on a fresh database.
 - **OpenAPI.** `curl -s -o /dev/null -w '%{http_code}' "$BACKEND_URL/spec.json"` prints `200`.
-- **Web wiring.** Open `$WEB_URL/` with `$S open /`, then `grep "GET /api/v1/tags" "$HOME/.cache/dxrating-verify/$VERIFY_RUN_ID/logs/backend.log"` shows a request after the page loaded.
+- **Web wiring.** Open `$WEB_URL/` with `$S open /`, then `grep "GET /api/v1/tags" "$LOG_DIR/backend.log"` shows a request after the page loaded.
 - **Proof.** Save the curl outputs and the matching backend log lines in `$EVIDENCE_DIR/backend-api/notes.md`.
 
 ## Gotchas
 
-- Do not use `pnpm --filter @gekichumai/backend db:up`: it binds the fixed port 5432 and keeps its data in a volume shared by every checkout. `verify.sh` uses a tmpfs and a random port.
-- Migrations are not run at startup; `verify.sh` runs `src/migrate.ts`.
+- Start the database with `$S up --backend`, not `db:up` (SKILL.md › Launch says why). The backend does not run migrations at startup; `up` runs them.
 - `GET /api/v2/dxdata/community` answers 503 on the empty database, and the web shows "Song data may be out of date". Publishing a catalog is a write path outside this map.
 - Sign-up requires Turnstile and email; do not create accounts in production to get around this. Signed-in flows are unreachable here.
 - The integration tests (`pnpm --filter @gekichumai/backend test`) need their own PostgreSQL on 5432 and `.env.test`; they are not part of this skill.

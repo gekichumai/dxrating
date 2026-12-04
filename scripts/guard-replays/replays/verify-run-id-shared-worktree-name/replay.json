@@ -1,0 +1,10 @@
+{
+  "mistake": "verify.sh derives its default run id from the checkout's directory name alone, so two worktrees with the same name share one stack's state, and the docs had to warn about it instead of the script avoiding it.",
+  "history": [
+    "47d2304f (#732 documented the shared run id in the worktree-cleanup playbook rather than removing it)",
+    "595a6f26 (#720 introduced the basename default in .claude/skills/verify/scripts/verify.sh)"
+  ],
+  "guard": "pnpm test:docs runs verify.sh doctor from two worktrees named dxrating and requires different run ids",
+  "check": "pnpm test:docs",
+  "expect": "verify.sh gives a/dxrating and b/dxrating the same run id"
+}

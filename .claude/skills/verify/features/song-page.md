@@ -29,6 +29,6 @@ Preconditions: baseline from `README.md`; `S=.claude/skills/verify/scripts/verif
 ## Gotchas
 
 - Without a backend the notice "Song data may be out of date" is shown; ignore it.
-- "My score" cells show `—` because a fresh browser has no local save. The Playwright spec `e2e/layout-overflow.spec.ts` seeds one in localStorage; do not seed state by hand to make a recipe pass.
+- "My score" cells show `—` because a fresh browser has no local save. The Playwright spec `apps/web/e2e/layout-overflow.spec.ts` seeds one in localStorage; do not seed state by hand to make a recipe pass.
 - Chart pages for charts not in the selected game version/region show "Not available in any region" labels; that is data, not a failure.
 - Tab changes are client-side navigations; re-snapshot after clicking.
