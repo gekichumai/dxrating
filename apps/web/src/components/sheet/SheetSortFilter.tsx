@@ -14,7 +14,7 @@ import {
 } from '@mui/material'
 import clsx from 'clsx'
 import { MotionConfig, useReducedMotion } from 'motion/react'
-import { type FC, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
+import { type FC, type Ref, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
 import { FormProvider, useForm, useFormContext } from 'react-hook-form'
 import { useEffectOnce } from 'react-use'
 import MdiChevronDownIcon from '~icons/mdi/chevron-down'
@@ -434,7 +434,9 @@ export const SheetSortFilterTrigger: FC<{
   activeCount?: number
   variant?: 'bar' | 'compact'
   className?: string
-}> = ({ expanded, contentId, onToggle, pending = false, activeCount = 0, variant = 'bar', className }) => {
+  /** Lets the page move focus here when a control it removes (the genre chip) had it */
+  buttonRef?: Ref<HTMLButtonElement>
+}> = ({ expanded, contentId, onToggle, pending = false, activeCount = 0, variant = 'bar', className, buttonRef }) => {
   const locale = useLocale()
   const activeLabel = activeCount > 0 ? m.sheet_sortAndFilter_active({ n: activeCount }, { locale }) : null
   const activeBadge = activeLabel && (
@@ -450,6 +452,7 @@ export const SheetSortFilterTrigger: FC<{
   if (variant === 'compact') {
     return (
       <Button
+        ref={buttonRef}
         variant="outlined"
         color="inherit"
         className={clsx(
@@ -488,6 +491,7 @@ export const SheetSortFilterTrigger: FC<{
 
   return (
     <ButtonBase
+      ref={buttonRef}
       className={clsx(
         'px-4 w-full flex items-center transition-[background-color,padding] duration-300 motion-reduce:transition-[background-color]',
         expanded ? 'bg-accent-subtle py-4' : 'hover:bg-black/4 py-3',

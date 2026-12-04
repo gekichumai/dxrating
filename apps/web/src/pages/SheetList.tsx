@@ -489,7 +489,11 @@ const SheetListInnerContent: FC<{
     }).catch(reportRejection)
   }, [sortFilterOptions, genre, navigate])
 
+  // The chip's ✕ unmounts with the chip: focus goes to the filter trigger beside the search field, which stays and
+  // reads out the new filter count, instead of falling to <body> (the polite result count announces the new list)
+  const sortFilterTriggerRef = useRef<HTMLButtonElement>(null)
   const clearGenre = useCallback(() => {
+    sortFilterTriggerRef.current?.focus()
     navigate({
       to: '/',
       search: (prev: Record<string, unknown>) => ({ ...prev, genre: undefined }),
@@ -629,6 +633,7 @@ const SheetListInnerContent: FC<{
 
         <div className="flex w-full items-stretch gap-2">
           <SheetSortFilterTrigger
+            buttonRef={sortFilterTriggerRef}
             variant="compact"
             expanded={sortFilterExpanded}
             contentId={sortFilterContentId}
