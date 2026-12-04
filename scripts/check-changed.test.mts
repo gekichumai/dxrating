@@ -100,3 +100,17 @@ test('a node:test package runs its own tests, and a replay runs when its own fil
   const { steps } = plan(['scripts/guard-replays/replays/untouched/replay.json'])
   assert.deepEqual(steps.at(-1)!.args, ['guard:replays', '--only', 'untouched'])
 })
+test('the commits since the merge base are checked for stray Sentry Fixes lines', () => {
+  const { steps } = planChecks({
+    changed: ['README.md'],
+    existing: ['README.md'],
+    packages,
+    replays,
+    base: 'abc123',
+    relatedTests: () => [],
+  })
+  assert.deepEqual(steps.find((step) => step.label === 'Sentry Fixes lines in the commits')?.args, [
+    'scripts/sentry-fixes/check.ts',
+    'abc123..HEAD',
+  ])
+})

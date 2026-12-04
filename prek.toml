@@ -1,6 +1,6 @@
 # Install once per clone (worktrees share the hooks): `prek install`. It installs every type in
 # default_install_hook_types.
-default_install_hook_types = ["pre-commit", "pre-push"]
+default_install_hook_types = ["pre-commit", "commit-msg", "pre-push"]
 default_stages = ["pre-commit"]
 
 [[repos]]
@@ -20,6 +20,15 @@ name = "oxlint"
 language = "system"
 entry = "pnpm oxlint"
 files = "\\.(js|jsx|ts|tsx|mts|cts|mjs|cjs)$"
+
+# A commit message must not make Sentry resolve an issue it does not fix (scripts/sentry-fixes/check.ts).
+[[repos.hooks]]
+id = "sentry-fixes"
+name = "Sentry Fixes lines"
+language = "system"
+entry = "node scripts/sentry-fixes/check.ts --message-file"
+stages = ["commit-msg"]
+always_run = true
 
 # Refuses a push to the branch of a merged or closed PR, then runs the checks CI would run on this branch's changes
 # (scripts/check-changed.mts).

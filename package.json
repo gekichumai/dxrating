@@ -14,7 +14,8 @@
     "test:completeness": "node --test apps/backend/src/test/migration-folders.test.mts apps/web/e2e/hydration-pages.test.mts",
     "test:scripts": "node --test scripts/check-changed.test.mts scripts/check-push-target.test.mts",
     "guard:replays": "node scripts/guard-replays/run.ts",
-    "check:changed": "node scripts/check-changed.mts"
+    "check:changed": "node scripts/check-changed.mts",
+    "pr:check-body": "node scripts/sentry-fixes/check.ts --body-file"
   },
   "devDependencies": {
     "@gdp-ts/core": "0.1.0",
