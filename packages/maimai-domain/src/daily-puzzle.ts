@@ -43,8 +43,11 @@ export function isGuessableSong(song: Song): boolean {
 const masterSheets = (song: Song) =>
   song.sheets.filter((sheet) => isStandardSheet(sheet) && sheet.difficulty === DifficultyEnum.Master)
 
-/** The song's hardest MASTER chart, which the level clue compares */
-const levelSheet = (song: Song) =>
+/**
+ * The song's hardest MASTER chart, which the level clue compares by the sheet's own internal level in the document:
+ * the same for every player, whatever their region or game version (a region's catalog can rate the chart otherwise)
+ */
+export const dailyPuzzleLevelSheet = (song: Song): Song['sheets'][number] | undefined =>
   masterSheets(song).reduce<Song['sheets'][number] | undefined>(
     (hardest, sheet) => (!hardest || sheet.internalLevelValue > hardest.internalLevelValue ? sheet : hardest),
     undefined,
@@ -116,9 +119,11 @@ export interface DailyGuessFeedback {
   artist: { value: string; verdict: DailyClueVerdict }
 }
 
-const NEAR_VERSIONS = 2
-const NEAR_BPM = 15
-const NEAR_LEVEL = 0.5
+/**
+ * How far a guess can be from the answer and still be `near`, per ordered clue: versions apart, BPM, and internal level.
+ * The web's hints (what a player's verdicts imply) read the same numbers, so they never claim more than a verdict says.
+ */
+export const DAILY_NEAR_LIMITS = { version: 2, bpm: 15, level: 0.5 } as const
 
 function compareOrdered(
   guess: number | undefined,
@@ -139,21 +144,25 @@ const normalizeArtist = (artist: string) => artist.normalize('NFKC').trim().toLo
 
 /** Compares a guessed song with the answer, clue by clue. Only the guess's own values are in the result. */
 export function compareDailyGuess(guess: Song, answer: Song): DailyGuessFeedback {
-  const guessLevel = levelSheet(guess)
-  const answerLevel = levelSheet(answer)
+  const guessLevel = dailyPuzzleLevelSheet(guess)
+  const answerLevel = dailyPuzzleLevelSheet(answer)
   return {
     songId: guess.id,
     solved: guess.id === answer.id,
     genre: { value: guess.category, verdict: guess.category === answer.category ? 'match' : 'miss' },
     version: {
       value: guess.version,
-      ...compareOrdered(VERSION_ID_MAP.get(guess.version), VERSION_ID_MAP.get(answer.version), NEAR_VERSIONS),
+      ...compareOrdered(
+        VERSION_ID_MAP.get(guess.version),
+        VERSION_ID_MAP.get(answer.version),
+        DAILY_NEAR_LIMITS.version,
+      ),
     },
-    bpm: { value: guess.bpm ?? null, ...compareOrdered(guess.bpm, answer.bpm, NEAR_BPM) },
+    bpm: { value: guess.bpm ?? null, ...compareOrdered(guess.bpm, answer.bpm, DAILY_NEAR_LIMITS.bpm) },
     level: {
       value: guessLevel?.level ?? null,
       internalLevel: guessLevel?.internalLevelValue ?? null,
-      ...compareOrdered(guessLevel?.internalLevelValue, answerLevel?.internalLevelValue, NEAR_LEVEL),
+      ...compareOrdered(guessLevel?.internalLevelValue, answerLevel?.internalLevelValue, DAILY_NEAR_LIMITS.level),
     },
     artist: {
       value: guess.artist,

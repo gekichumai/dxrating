@@ -37,6 +37,7 @@ import { SHEET_LIST_FIRST_SCREEN_ROWS, SheetListContainer } from '../components/
 import { SheetListLayoutToggle } from '../components/sheet/SheetListLayoutToggle'
 import { type SheetListLayout, useSheetListLayout } from '../components/sheet/sheetListLayout'
 import { SheetRowLayoutContext } from '../components/sheet/sheetRowLayout'
+import { parseSheetFilterLink, SHEET_FILTER_LINK_KEYS } from '../components/sheet/sheetFilterLink'
 import {
   getDefaultSheetSortFilterForm,
   SheetSortFilter,
@@ -410,6 +411,25 @@ const SheetListInnerContent: FC<{
     setHydrated(true)
   })
 
+  // Filters a link set (?genre=…&versions=…): read once, handed to the filter form, then dropped from the address,
+  // so a reload or a shared URL afterwards does not apply them over what the visitor changed since
+  const [linkedFilters] = useState(() => parseSheetFilterLink(search))
+  useEffectOnce(() => {
+    if (!linkedFilters) return
+    Promise.resolve(
+      navigate({
+        to: '/',
+        search: (prev: Record<string, unknown>) => {
+          const next = { ...prev }
+          for (const key of SHEET_FILTER_LINK_KEYS) delete next[key]
+          return next
+        },
+        replace: true,
+        resetScroll: false,
+      }),
+    ).catch(reportRejection)
+  })
+
   /** Called in a transition by the search field */
   const updateQuery = useCallback(
     (nextQuery: string) => {
@@ -597,6 +617,7 @@ const SheetListInnerContent: FC<{
           expanded={sortFilterExpanded}
           contentId={sortFilterContentId}
           showDefaultTrigger={false}
+          preset={linkedFilters}
           onChange={(v) => {
             // A filter chip or sort change re-filters and re-renders the whole list (~150-250ms at 4x CPU): in a
             // transition, the control paints its new state first, and a newer change interrupts a stale render

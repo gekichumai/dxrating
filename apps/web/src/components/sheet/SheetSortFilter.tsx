@@ -33,6 +33,7 @@ import { SheetVersionFilter } from './filters/SheetVersionFilter'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { browserStorage } from '@/utils/persisted'
+import type { SheetFilterPreset } from './sheetFilterLink'
 
 export interface SortPredicate {
   descriptor: keyof FlattenedSheet
@@ -249,13 +250,23 @@ export const SheetSortFilter: FC<{
   contentId?: string
   onExpandedChange?: (expanded: boolean) => void
   showDefaultTrigger?: boolean
-}> = ({ onChange, expanded, contentId, onExpandedChange, showDefaultTrigger }) => {
+  /** Filters a link set (sheetFilterLink.ts): applied once on mount over the defaults, in place of the saved ones */
+  preset?: SheetFilterPreset | null
+}> = ({ onChange, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
   const methods = useForm<SheetSortFilterForm>({
     mode: 'onChange',
     defaultValues: getDefaultSheetSortFilterForm(),
   })
 
   useEffectOnce(() => {
+    if (preset) {
+      const defaults = getDefaultSheetSortFilterForm()
+      const linked = { ...defaults, filters: { ...defaults.filters, ...preset } }
+      methods.reset(linked)
+      onChange?.(linked)
+      return
+    }
+
     const savedValues = loadSavedSheetSortFilterForm()
 
     if (savedValues) {

@@ -8,6 +8,7 @@ import { getSheetListFirstScreenSongs, SheetList } from '@/pages/SheetList'
 import { buildSearchSeo, buildSongSheetTitle, resolveSeoLocale, type SongSheetSeoSheet } from '@/utils/seo'
 import { HomeHub } from '@/components/home/HomeHub'
 import { buildHomeRecentSongs, type HomeRecentSong } from '@/components/home/homeModules'
+import { readSheetFilterLinkSearch, type SheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import {
   buildSearchQuerySeedSheets,
   SEARCH_QUERY_MAX_LENGTH,
@@ -19,7 +20,7 @@ type SearchParams = {
   songId?: string
   type?: string
   difficulty?: string
-}
+} & SheetFilterLinkSearch
 
 type SearchLoaderData = {
   seedSheets: SearchQuerySeedSheet[]
@@ -92,6 +93,8 @@ export const validateSearchParams = (search: Record<string, unknown>): SearchPar
   songId: typeof search.songId === 'string' ? search.songId : undefined,
   type: typeof search.type === 'string' ? search.type : undefined,
   difficulty: typeof search.difficulty === 'string' ? search.difficulty : undefined,
+  // Filters a link sets (sheetFilterLink.ts); the list applies them and drops them, so the loader never sees them
+  ...readSheetFilterLinkSearch(search),
 })
 
 export const Route = createFileRoute('/')({
