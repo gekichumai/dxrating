@@ -5,13 +5,12 @@ import {
   type ImportRejectionDTO,
 } from '@gekichumai/api-contract'
 import {
-  forProvider,
   isPublicSheetId,
   scoreValidationChartOf,
+  UNKNOWN_SCORE_VALIDATION_CHART,
   validateScore,
   type ClientImportSource,
   type ImportWarning,
-  type ScoreValidationChart,
   type ScoreValidationRule,
   type SongCatalog,
 } from '@gekichumai/maimai-domain'
@@ -30,14 +29,11 @@ import {
  * (owner decision, meta#82).
  *
  * The DX rules R3, R4 and R7 run only for records from a provider whose charts have dxdata's note counts
- * (`DXDATA_NOTE_COUNT_PROVIDERS`: maimai NET, AquaDX, MuNET, Aqua SQLite; `forProvider`). The CN providers (LXNS,
+ * (`DXDATA_NOTE_COUNT_PROVIDERS`: maimai NET, AquaDX, MuNET, Aqua SQLite; `scoreValidationChartOf`). The CN providers (LXNS,
  * Diving-Fish) skip them, as their note counts often differ from dxdata's, and so does an uploaded record whose origin
  * is unknown: it may be a CN score too. An uploaded record's provider is the one it claims (`claimedSource`), else
  * the upload's source.
  */
-
-/** No catalog: only the rules that need no chart data run (saves hold no UTAGE, so the 101% cap applies) */
-const UNKNOWN_CHART: ScoreValidationChart = { isUtage: false, maxDxScore: null }
 
 /**
  * The rules an uploaded record breaks, checked against the catalog's chart for its sheet ID. Takes the item as sent,
@@ -61,11 +57,10 @@ export function validateUploadedRecord(
       dxScore: typeof item.dxScore === 'number' ? item.dxScore : null,
     },
     catalog && sheet
-      ? forProvider(
-          scoreValidationChartOf(catalog, sheet),
-          typeof item.claimedSource === 'string' ? item.claimedSource : source,
-        )
-      : UNKNOWN_CHART,
+      ? scoreValidationChartOf(catalog, sheet, {
+          provider: typeof item.claimedSource === 'string' ? item.claimedSource : source,
+        })
+      : UNKNOWN_SCORE_VALIDATION_CHART,
   )
 }
 
