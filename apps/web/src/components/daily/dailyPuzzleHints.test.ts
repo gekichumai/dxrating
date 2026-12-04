@@ -78,23 +78,27 @@ describe('dailyPuzzleHints', () => {
   it('never rules out the real answer, for any guess against any answer in the catalog', () => {
     const songs = catalogSnapshot.songs.filter((song) => song.bpm && song.category !== '宴会場')
     const pick = (seed: number) => songs[(seed * 7919) % songs.length]!
+    // What each round's hints claim that the answer contradicts; collected, so every round is asserted at once
+    const ruledOut: string[] = []
     for (let round = 0; round < 200; round++) {
       const answer = pick(round)
       const guesses = [1, 2, 3, 4, 5].map((offset) => compareDailyGuess(pick(round * 31 + offset), answer))
       const hints = dailyPuzzleHints(guesses)
       const truth = compareDailyGuess(answer, answer)
-      if (hints.versions) expect(hints.versions).toContain(truth.version.value)
-      if (hints.bpm && truth.bpm.value !== null) {
-        expect(truth.bpm.value).toBeGreaterThanOrEqual(hints.bpm.min ?? -Infinity)
-        expect(truth.bpm.value).toBeLessThanOrEqual(hints.bpm.max ?? Infinity)
+      const where = `${answer.title} (round ${round})`
+      if (hints.versions && !hints.versions.includes(truth.version.value)) ruledOut.push(`${where}: version`)
+      const bpm = truth.bpm.value
+      if (hints.bpm && bpm !== null && (bpm < (hints.bpm.min ?? -Infinity) || bpm > (hints.bpm.max ?? Infinity))) {
+        ruledOut.push(`${where}: bpm`)
       }
-      if (hints.level && truth.level.internalLevel !== null) {
-        expect(truth.level.internalLevel).toBeGreaterThanOrEqual(hints.level.min)
-        expect(truth.level.internalLevel).toBeLessThanOrEqual(hints.level.max)
+      const level = truth.level.internalLevel
+      if (hints.level && level !== null && (level < hints.level.min || level > hints.level.max)) {
+        ruledOut.push(`${where}: level`)
       }
-      if (hints.genre) expect(hints.genre).toBe(truth.genre.value)
-      if (hints.artist) expect(hints.artist).toBe(truth.artist.value)
+      if (hints.genre && hints.genre !== truth.genre.value) ruledOut.push(`${where}: genre`)
+      if (hints.artist && hints.artist !== truth.artist.value) ruledOut.push(`${where}: artist`)
     }
+    expect(ruledOut).toEqual([])
   })
 
   describe('dailyPuzzleSearchPreset', () => {
@@ -185,14 +189,10 @@ describe('dailyPuzzleHints', () => {
       expect(searchListsSong(answer, sheetFilterLinkSearch(preset), catalog)).toBe(true)
       // Where the visitor's catalog agrees with the clue, the range is the clue's own
       const generic = latest('jp')
-      if (generic.getByIdentity(listed.identity)!.internalLevelValue === raw.internalLevelValue) {
-        expect(
-          dailyPuzzleSearchPreset(hints, { version: generic.version, catalog: generic })!.internalLevelValue,
-        ).toEqual({
-          min: raw.internalLevelValue,
-          max: raw.internalLevelValue,
-        })
-      }
+      expect(generic.getByIdentity(listed.identity)!.internalLevelValue).toBe(raw.internalLevelValue)
+      expect(
+        dailyPuzzleSearchPreset(hints, { version: generic.version, catalog: generic })!.internalLevelValue,
+      ).toEqual({ min: raw.internalLevelValue, max: raw.internalLevelValue })
     })
 
     it('widens the level by the MASTER charts the visitor sees when the level chart is newer than their version', () => {
@@ -246,6 +246,8 @@ describe('dailyPuzzleHints', () => {
         return { answer, hints: dailyPuzzleHints(guesses), versionHints: dailyPuzzleHints(withoutLevel) }
       })
       let regional = 0
+      // The links that would not list the answer; collected, so every visitor and answer is asserted at once
+      const missed: string[] = []
       for (const visitor of visitors) {
         const catalog = catalogOf(visitor)
         for (const { answer, hints, versionHints } of rounds) {
@@ -253,19 +255,24 @@ describe('dailyPuzzleHints', () => {
           if (!searchListsSong(answer, {}, catalog)) continue
           const where = `${answer.title} on ${visitor.region} ${visitor.version}`
           const preset = dailyPuzzleSearchPreset(hints, { version: visitor.version, catalog })
-          if (preset) expect(searchListsSong(answer, sheetFilterLinkSearch(preset), catalog), where).toBe(true)
+          if (preset && !searchListsSong(answer, sheetFilterLinkSearch(preset), catalog)) missed.push(where)
           if (preset?.internalLevelValue && hints.level) {
             const { min, max } = preset.internalLevelValue
             if (min !== hints.level.min || max !== hints.level.max) regional++
           }
           // The version clue alone also keeps the answer, and before the catalog has loaded
-          for (const known of [versionHints, hints]) {
+          for (const [label, known] of [
+            ['level unknown', versionHints],
+            ['every clue', hints],
+          ] as const) {
             const versionsOnly = dailyPuzzleSearchPreset(known, { version: visitor.version, catalog: null })
-            if (versionsOnly)
-              expect(searchListsSong(answer, sheetFilterLinkSearch(versionsOnly), catalog), where).toBe(true)
+            if (versionsOnly && !searchListsSong(answer, sheetFilterLinkSearch(versionsOnly), catalog)) {
+              missed.push(`${where} (${label})`)
+            }
           }
         }
       }
+      expect(missed).toEqual([])
       // The catalogs differ from the clue's values for some charts, so some ranges were widened
       expect(regional).toBeGreaterThan(0)
     })
