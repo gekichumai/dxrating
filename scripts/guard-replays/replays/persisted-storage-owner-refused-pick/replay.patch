@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/utils/persisted.ts b/apps/web/src/utils/persisted.ts
-index 321aeb36..ba164a13 100644
+index 321aeb3632ede9bb9bcdb0ca521031404aa5d408..ba164a13fb99c146649f3acfb2083e38635d2b0d 100644
 --- a/apps/web/src/utils/persisted.ts
 +++ b/apps/web/src/utils/persisted.ts
 @@ -99,9 +99,7 @@ export function persisted<T, F>(

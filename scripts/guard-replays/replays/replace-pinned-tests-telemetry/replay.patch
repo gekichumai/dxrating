@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/services/functions/fetch-net-records/telemetry.ts b/apps/backend/src/services/functions/fetch-net-records/telemetry.ts
-index dcb754e8..a9aa0f54 100644
+index 8aaab79e83744d50a9b27c975c83d93799174377..2ed21c27a881d8ebaabe2b867760daeaf581ea0e 100644
 --- a/apps/backend/src/services/functions/fetch-net-records/telemetry.ts
 +++ b/apps/backend/src/services/functions/fetch-net-records/telemetry.ts
 @@ -55,7 +55,6 @@ export function recordNetFailure(region: string, route: NetRoute, error: unknown

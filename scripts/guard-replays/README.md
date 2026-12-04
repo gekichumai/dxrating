@@ -2,12 +2,12 @@
 
 Each guard in this repo (a lint rule, a type, a test, a formal model) exists because someone made a mistake that reached a PR or production. A replay reintroduces that mistake and runs the guard. The guard must fail.
 
-`pnpm guard:replays --only <id>` runs one replay. The CI gate runs the replays that need nothing, the backend integration job runs those that need `postgres`, the formal models job runs those that need `tlc`, and the web e2e job runs those that need `e2e`. A guard that stops catching its mistake fails the build.
+`pnpm guard:replays --only <id>` runs one replay. The CI gate runs the replays that need nothing, the backend integration job runs those that need `postgres`, the formal models job runs those that need `tlc`, and the web e2e job runs those that need `e2e`. A guard that stops catching its mistake fails the build. A 3-way apply needs the recorded blobs, so these jobs check out the full history (`fetch-depth: 0`, `filter: blob:none`). `scripts/guard-replays/run.test.ts` (in `pnpm test:infra`) tests the runner itself.
 
 ## Add a replay
 
-1. Reintroduce the past mistake in today's code, in the smallest form that still shows it.
-2. Save the change: `git diff --no-ext-diff > scripts/guard-replays/replays/<id>/replay.patch`, then restore the files.
+1. Reintroduce the past mistake in today's code, in the smallest form that still shows it. When the guard covers a whole directory (most lint rules), put the mistake in a new file there rather than in a file people maintain: no later edit can break that replay.
+2. Record the change: `git diff --full-index --no-ext-diff > scripts/guard-replays/replays/<id>/replay.patch`, then restore the files, and commit the patch together with the code it was recorded against. `--full-index` records the blob each file had, which lets the runner merge the patch into code that changes later; the runner refuses a patch without it. `git diff` leaves out a new file until you run `git add --intent-to-add <file>`; afterwards, `git rm --cached <file>` and delete it.
 3. Write `replays/<id>/replay.json`:
 
    | Field | Meaning |
@@ -16,12 +16,12 @@ Each guard in this repo (a lint rule, a type, a test, a formal model) exists bec
    | `history` | The PRs or commits where it happened. |
    | `guard` | The guard that catches it. |
    | `check` | The command that must fail. It runs with `sh -c` from the repo root. |
-   | `expect` | Text that the failing output must contain, so an unrelated failure does not count. |
+   | `expect` | Text that the failing output must contain, so an unrelated failure does not count. Leave out a `file:line` the message starts with: the line moves when anyone edits the file, and the runner refuses it. |
    | `needs` | Optional. Services the check needs, such as `postgres` or `tlc`. `pnpm guard:replays` runs only replays with no needs; `pnpm guard:replays --needs postgres` runs only those that need `postgres`, in the job that has it. |
 
 4. Run `pnpm guard:replays --only <id>`.
 
 ## When a replay fails
 
-- **No longer applies.** The code moved. Reintroduce the same mistake in the new code and regenerate the patch.
+- **No longer applies.** An edit next to the replayed lines does not cause this: the runner then merges the patch with `git apply --3way` against the blobs it was recorded against. It fails only when the replayed lines themselves changed or moved to another file, or git lacks the recorded blobs. Reintroduce the same mistake in today's code and record the patch again as in step 2. Don't move or reshape your own change to keep an old patch applying.
 - **The guard let the mistake through.** The guard was weakened or removed. Restore it, or explain in the PR why the mistake is now impossible some other way and delete the replay.

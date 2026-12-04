@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/recommend/RecommendPage.tsx b/apps/web/src/components/recommend/RecommendPage.tsx
-index 5ec8b9f6..b0659ebc 100644
+index 5ec8b9f6b183beb406200d838e8a8f7c6b677933..b0659ebc346b6739b6697f551ea67261eccf8be9 100644
 --- a/apps/web/src/components/recommend/RecommendPage.tsx
 +++ b/apps/web/src/components/recommend/RecommendPage.tsx
 @@ -46,7 +46,18 @@ export function computeRecommendations({

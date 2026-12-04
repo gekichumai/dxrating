@@ -1,8 +1,8 @@
 diff --git a/packages/api-contract/src/private/cloud-save.ts b/packages/api-contract/src/private/cloud-save.ts
-index 32a0377d..5f0fa678 100644
+index ee502341800f0e1c9f89acc84855978b47c92840..73a7469fb92a519202687fac62627ee88cb93378 100644
 --- a/packages/api-contract/src/private/cloud-save.ts
 +++ b/packages/api-contract/src/private/cloud-save.ts
-@@ -105,7 +105,7 @@ export const ComboFlagSchema = z.enum(['fc', 'fcp', 'ap', 'app']).nullable() sat
+@@ -113,7 +113,7 @@ export const ComboFlagSchema = z.enum(['fc', 'fcp', 'ap', 'app']).nullable() sat
  export const SyncFlagSchema = z.enum(['fs', 'fsp', 'fsd', 'fsdp', 'sync']).nullable() satisfies z.ZodType<SyncFlag>
  export const Best50BucketSchema = z.enum(['b15', 'b35']) satisfies z.ZodType<Best50Bucket>
  export const DxScoreSchema = PgInteger.min(0).max(100000)

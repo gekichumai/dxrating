@@ -1,5 +1,5 @@
 diff --git a/formal/cloud-sync/CloudSync.cfg b/formal/cloud-sync/CloudSync.cfg
-index ad513666..fd3d9af7 100644
+index ad5136666f34c256bbca3fd54a12acb107e1469a..fd3d9af77b508aa622f7e88480f212356b73f3d9 100644
 --- a/formal/cloud-sync/CloudSync.cfg
 +++ b/formal/cloud-sync/CloudSync.cfg
 @@ -8,7 +8,7 @@ CONSTANTS

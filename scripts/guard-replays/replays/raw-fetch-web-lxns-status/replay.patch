@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx b/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx
-index c1ed883d..7f9d149a 100644
+index c1ed883de2b40166abf9c0be33379a201e6a2485..7f9d149a87bf1b492198383abde6a703fd873bed 100644
 --- a/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx
 +++ b/apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx
 @@ -54,7 +54,7 @@ const LxnsImportDialogContent: FC<{

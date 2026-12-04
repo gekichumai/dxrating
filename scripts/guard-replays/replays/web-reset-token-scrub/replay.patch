@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/lib/sentryScrub.ts b/apps/web/src/lib/sentryScrub.ts
-index 7595fe90..d494e7d4 100644
+index 7595fe904cd498cde9f9d8c2f37247a62dcf7e57..d494e7d4bbc92ebc845ef5412635325e2902fd44 100644
 --- a/apps/web/src/lib/sentryScrub.ts
 +++ b/apps/web/src/lib/sentryScrub.ts
 @@ -4,7 +4,7 @@

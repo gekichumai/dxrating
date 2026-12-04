@@ -1,5 +1,5 @@
 diff --git a/formal/session-ownership/SessionOwnership.cfg b/formal/session-ownership/SessionOwnership.cfg
-index 35cae459..17e43ca0 100644
+index 92977f591e3ed59f2490a910abea8c4f8776c689..ca18a6d3464f8c0c4b06d21bf0d8a560e7e26392 100644
 --- a/formal/session-ownership/SessionOwnership.cfg
 +++ b/formal/session-ownership/SessionOwnership.cfg
 @@ -4,7 +4,7 @@ CONSTANTS

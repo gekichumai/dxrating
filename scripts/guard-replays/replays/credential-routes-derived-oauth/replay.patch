@@ -1,8 +1,8 @@
 diff --git a/apps/backend/src/lib/credential-hygiene.ts b/apps/backend/src/lib/credential-hygiene.ts
-index 93d77788..02e65aba 100644
+index 9d9f06aab2c27451936d90086a94be2dc67eb6c7..2852689f7c8f4ac9ebc8c7508a50b91b3a76a980 100644
 --- a/apps/backend/src/lib/credential-hygiene.ts
 +++ b/apps/backend/src/lib/credential-hygiene.ts
-@@ -103,8 +103,6 @@ const isCredentialInputKey = (key: string) => {
+@@ -109,8 +109,6 @@ const isCredentialInputKey = (key: string) => {
    const normalized = normalizeKey(key)
    return (
      CREDENTIAL_KEYS.has(normalized) ||

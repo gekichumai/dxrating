@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/lib/auth-mail.ts b/apps/backend/src/lib/auth-mail.ts
-index 115a7c2e..40f68392 100644
+index 977067ee06f4836cc0f87d507dfd0a0bdf6519ce..eee81c7cf9a0bfe509ad7cbd36c1b755013448c6 100644
 --- a/apps/backend/src/lib/auth-mail.ts
 +++ b/apps/backend/src/lib/auth-mail.ts
 @@ -100,7 +100,7 @@ export const withCallbackUrl = (link: string, callbackUrl: string) => {

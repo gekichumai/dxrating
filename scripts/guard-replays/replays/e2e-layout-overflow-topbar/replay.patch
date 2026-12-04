@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/layout/TopBar.tsx b/apps/web/src/components/layout/TopBar.tsx
-index e772d4c6..47d06656 100644
+index e772d4c6181cbf9b7afb9eb02c1c00cf303e821e..47d0665685f3713159442cd130f349e1975188e5 100644
 --- a/apps/web/src/components/layout/TopBar.tsx
 +++ b/apps/web/src/components/layout/TopBar.tsx
 @@ -99,13 +99,13 @@ const CommunityMenu = ({ compact = false }: { compact?: boolean }) => {

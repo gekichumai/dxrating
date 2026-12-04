@@ -1,5 +1,5 @@
 diff --git a/packages/maimai-domain/src/collapse-plays.ts b/packages/maimai-domain/src/collapse-plays.ts
-index 46081bee..3bf31c35 100644
+index 46081beef6b996b071cfbc860cb5f1d8d911a679..3bf31c35c713538692f98e882e336dee5346d820 100644
 --- a/packages/maimai-domain/src/collapse-plays.ts
 +++ b/packages/maimai-domain/src/collapse-plays.ts
 @@ -43,7 +43,7 @@ export function collapsePlays(

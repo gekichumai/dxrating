@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/services/functions/fetch-net-records/index.ts b/apps/backend/src/services/functions/fetch-net-records/index.ts
-index a7a0cc47..b4daa61c 100644
+index a128d094dec66da2bb5fbc2e9b6c1061e198712f..7e9bbad83c8b58360138d148f8b2b137e61bd4f0 100644
 --- a/apps/backend/src/services/functions/fetch-net-records/index.ts
 +++ b/apps/backend/src/services/functions/fetch-net-records/index.ts
 @@ -1,4 +1,5 @@

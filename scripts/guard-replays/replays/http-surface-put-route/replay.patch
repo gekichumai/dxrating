@@ -1,8 +1,8 @@
 diff --git a/packages/api-contract/src/private/features.ts b/packages/api-contract/src/private/features.ts
-index b5c427ec..75e6e3f4 100644
+index 6877217d97825c5d3470d734f0eba7ac535cdf7b..ce9ee90f37ea1a9d40d2cf2456fdb5e7a0c0559f 100644
 --- a/packages/api-contract/src/private/features.ts
 +++ b/packages/api-contract/src/private/features.ts
-@@ -44,7 +44,7 @@ export const featuresContract = {
+@@ -43,7 +43,7 @@ export const featuresContract = {
    optInCloudSave: oc
      .meta(
        openapi({
