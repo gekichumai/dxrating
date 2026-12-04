@@ -22,7 +22,7 @@ import { formatErrorMessage } from '../../../../utils/formatErrorMessage'
 import { WebHaptics } from 'web-haptics'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
 import { useScoreRepository } from '@/models/scores/useScoreRepository'
-import type { ImportJobDTO } from '@gekichumai/api-contract'
+import type { ImportJobDTO } from '@/lib/serverTypes'
 import {
   impossibleScoreCount,
   impossibleScoresNotice,

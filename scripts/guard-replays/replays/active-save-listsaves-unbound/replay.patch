@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/models/scores/ActiveSaveContext.tsx b/apps/web/src/models/scores/ActiveSaveContext.tsx
-index 5f6f9bfbd1fa8dffe6b92b61b8563c18489a681e..5b736e2a2f39c138b4d85d213b0a11bd66f8c762 100644
+index dec5069ebd36026b99cf509ab78ef5e699516c69..3aad34c4369ee8643ca4da8ddb32c151e4a343ca 100644
 --- a/apps/web/src/models/scores/ActiveSaveContext.tsx
 +++ b/apps/web/src/models/scores/ActiveSaveContext.tsx
 @@ -130,8 +130,8 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
@@ -7,9 +7,9 @@ index 5f6f9bfbd1fa8dffe6b92b61b8563c18489a681e..5b736e2a2f39c138b4d85d213b0a11bd
    },
    async listSaves(userId) {
 -    const { privateApiClientFor } = await import('../../lib/privateApi')
--    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves as SaveDTO[]
+-    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves
 +    const client = await loadPrivateApi()
-+    return (await client.cloudSave.saves.list()).saves as SaveDTO[]
++    return (await client.cloudSave.saves.list()).saves
    },
    async openCloudRepository(options) {
      const [{ CloudScoreRepository }, { streamNetImport }, { privateApiClientFor }, Sentry] = await Promise.all([

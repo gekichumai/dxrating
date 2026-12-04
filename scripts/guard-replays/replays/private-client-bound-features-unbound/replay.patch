@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/models/scores/ActiveSaveContext.tsx b/apps/web/src/models/scores/ActiveSaveContext.tsx
-index 5f6f9bfbd1fa8dffe6b92b61b8563c18489a681e..e82afdc6898517d87a15dc5200237ededca5f393 100644
+index dec5069ebd36026b99cf509ab78ef5e699516c69..1f15bf81636fa4a602482f2dd66c50a4b828ef84 100644
 --- a/apps/web/src/models/scores/ActiveSaveContext.tsx
 +++ b/apps/web/src/models/scores/ActiveSaveContext.tsx
 @@ -115,13 +115,13 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
@@ -13,8 +13,8 @@ index 5f6f9bfbd1fa8dffe6b92b61b8563c18489a681e..e82afdc6898517d87a15dc5200237ede
      await ensureSessionUser(userId)
      let features: UserFeatures | null
      try {
--      features = (await privateApiClientFor(userId).features.get()) as UserFeatures
-+      features = (await privateApiClient.features.get()) as UserFeatures
+-      features = await privateApiClientFor(userId).features.get()
++      features = await privateApiClient.features.get()
      } catch (error) {
        if (!isNotFound(error)) throw error
        features = null

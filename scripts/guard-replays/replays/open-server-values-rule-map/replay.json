@@ -1,0 +1,10 @@
+{
+  "mistake": "The import history looks each rule ID a rejected job carries up in a map of the rules this build knows (IMPOSSIBLE_RULE_MESSAGES[rule]), so a newer backend that adds a rule throws and takes the import history down.",
+  "history": [
+    "#692 2908b042 (IMPOSSIBLE_RULE_MESSAGES[rule] for the rules a job rejected)",
+    "#699 c49537c3 (fixed by hand at that one site: a rule this build doesn't know shows as its ID)"
+  ],
+  "guard": "The web's API clients and response types are OpenServerValues (packages/api-contract/src/open-server-values.ts): every enum in a response may be UnknownServerValue, which cannot index a map of the known values",
+  "check": "pnpm --filter @gekichumai/dxrating-web build",
+  "expect": "Type 'UnknownServerValue' cannot be used as an index type"
+}

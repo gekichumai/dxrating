@@ -1,4 +1,4 @@
-import type { PublicAnnouncement } from '@gekichumai/api-contract'
+import type { KnownServerValue, PublicAnnouncement } from '@/lib/serverTypes'
 import { IconButton } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ComponentType, type SVGProps } from 'react'
@@ -24,8 +24,14 @@ import {
 } from './announcements'
 import { browserStorage } from '@/utils/persisted'
 
+type Severity = KnownServerValue<PublicAnnouncement['severity']>
+
+/** A severity this build does not know (a newer backend added it) reads as info */
+const knownSeverity = (severity: PublicAnnouncement['severity']): Severity =>
+  severity === 'warning' || severity === 'critical' ? severity : 'info'
+
 const SEVERITY_STYLE: Record<
-  PublicAnnouncement['severity'],
+  Severity,
   { Icon: ComponentType<SVGProps<SVGSVGElement>>; iconClass: string; edgeClass: string }
 > = {
   info: { Icon: IconMdiInformationOutline, iconClass: 'text-accent', edgeClass: 'before:bg-accent' },
@@ -33,7 +39,7 @@ const SEVERITY_STYLE: Record<
   critical: { Icon: IconMdiAlertOctagonOutline, iconClass: 'text-danger', edgeClass: 'before:bg-danger' },
 }
 
-const severityLabel = (severity: PublicAnnouncement['severity'], locale: SupportedLocale) =>
+const severityLabel = (severity: Severity, locale: SupportedLocale) =>
   ({
     info: m.announcement_severity_info,
     warning: m.announcement_severity_warning,
@@ -143,7 +149,9 @@ export function usePoliteAnnouncement(
       .map((announcement) => {
         const { title, body } = localizeAnnouncement(announcement, locale, fallbacks)
         return title
-          ? [`${severityLabel(announcement.severity, locale)}: ${title.value}`, body?.value].filter(Boolean).join('. ')
+          ? [`${severityLabel(knownSeverity(announcement.severity), locale)}: ${title.value}`, body?.value]
+              .filter(Boolean)
+              .join('. ')
           : null
       })
       .filter((value): value is string => Boolean(value))
@@ -173,8 +181,9 @@ function AnnouncementCard({
   const titleId = useId()
   const { title, body, linkLabel } = localizeAnnouncement(announcement, locale, fallbacks)
   if (!title || !body) return null
-  const { Icon, iconClass, edgeClass } = SEVERITY_STYLE[announcement.severity]
-  const label = severityLabel(announcement.severity, locale)
+  const severity = knownSeverity(announcement.severity)
+  const { Icon, iconClass, edgeClass } = SEVERITY_STYLE[severity]
+  const label = severityLabel(severity, locale)
   const link = announcement.link
   const siteLink = link ? isSiteLink(link.url) : false
 

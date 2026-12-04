@@ -1,4 +1,4 @@
-import type { ImportJobDTO } from '@gekichumai/api-contract'
+import type { ImportJobDTO } from '@/lib/serverTypes'
 import type {
   Best50Bucket,
   ComboFlag,

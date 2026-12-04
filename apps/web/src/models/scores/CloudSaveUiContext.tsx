@@ -1,4 +1,4 @@
-import type { ImportJobDTO, SaveDTO } from '@gekichumai/api-contract'
+import type { ImportJobDTO, SaveDTO } from '@/lib/serverTypes'
 import type { Provenance } from '@gekichumai/maimai-domain'
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
 import type { ScoreRecord, ScoreRepositoryStatus } from './ScoreRepository'

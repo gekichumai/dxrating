@@ -2,11 +2,10 @@ import {
   canonicalJson,
   CLOUD_SAVE_MAX_IMPORT_CHUNKS,
   CLOUD_SAVE_MAX_IMPORT_RECORDS,
-  type ImportCountsDTO,
-  type ImportJobDTO,
   type ImportRecord,
   ImportRecordSchema,
 } from '@gekichumai/api-contract'
+import type { ImportCountsDTO, ImportJobDTO } from '@/lib/serverTypes'
 import {
   type ClientImportSource,
   best50HintOf,

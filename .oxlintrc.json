@@ -274,6 +274,43 @@
               {
                 "regex": "^swr(/|$)",
                 "message": "Use useQuery(orpc.<route>.queryOptions({ input })) or requestQuery from @/lib/query: the key is derived from the request."
+              },
+              {
+                "regex": "^@gekichumai/api-contract$",
+                "importNamePattern": "DTO$|^(UserFeatures|PublicAnnouncement|AnnouncementsListResponse|MaimaiNetStatus|AppUpdatePolicy|DeviceSession|NetImportPlayerProfile|NetImportDoneEvent)$",
+                "message": "Read API responses with the types of @/lib/serverTypes (apps/web/src/lib/serverTypes.ts), where every enum is open (OpenServerValue): the backend deploys and rolls back separately, so a response may hold a value this build does not know. Look one up with knownServerValue or isKnownServerValue; add the alias there if it is missing."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/lib/serverTypes.ts",
+        "apps/web/src/**/__tests__/**",
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-use",
+                "importNames": ["useLocalStorage", "useSessionStorage"],
+                "message": "Use usePersisted(persisted(key, schema, fallback)) from @/utils/persisted: react-use casts the stored JSON without checking it."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/.*\\.js$",
+                "message": "Use extensionless relative imports in TypeScript source."
+              },
+              {
+                "regex": "^swr(/|$)",
+                "message": "Use useQuery(orpc.<route>.queryOptions({ input })) or requestQuery from @/lib/query: the key is derived from the request."
               }
             ]
           }

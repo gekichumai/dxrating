@@ -91,6 +91,35 @@ describe('cloud score mapping', () => {
     expect(cloudRecordToPlayEntry(manual, IDENTITY).providerConfig).toBeUndefined()
   })
 
+  it('reads values a newer backend added as none, and never as verified', () => {
+    // What a backend with values added after this build sends; the client does not validate responses
+    const newer = recordFromDTO(
+      dto({
+        comboFlag: 'apx' as never,
+        syncFlag: 'fsx' as never,
+        best50Bucket: 'b100' as never,
+        provenance: verifiedProvenance({ source: 'new-provider' as never, importJobId: 'dimp_new' }),
+      }),
+    )
+    const read = cloudRecordToScoreRecord(newer, IDENTITY)
+    expect(read).toMatchObject({ achievement: 1005432, comboFlag: null, syncFlag: null, best50Bucket: null })
+    // A file claim of that source, as the client would have uploaded it
+    expect(read.provenance).toMatchObject({
+      source: 'dxrating-json',
+      claimedSource: 'new-provider',
+      fetchedBy: 'client',
+      verification: 'client_reported',
+    })
+    // A known source with a verification this build does not know keeps its source, not verified
+    const unknownVerification = recordFromDTO(
+      dto({ provenance: verifiedProvenance({ verification: 'notarised' as never, importJobId: 'dimp_df' }) }),
+    )
+    expect(unknownVerification.provenance).toMatchObject({
+      source: 'maimai-net-jp',
+      verification: 'client_reported',
+    })
+  })
+
   it('maps a RecordDTO to the calculator entry format', () => {
     expect(cloudRecordToPlayEntry(recordFromDTO(dto()), IDENTITY)).toEqual({
       sheetId: 'dsht_e5nsvt8k2a',

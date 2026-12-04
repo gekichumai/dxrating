@@ -79,10 +79,9 @@ const fetchNetRecords = async (
         }
 
         if (event === 'progress') {
-          const { state } = JSON.parse(message.data) as {
-            state: FetchNetRecordProgressState
-          }
-          onProgress?.(state, FETCH_STATE_PROGRESS[state])
+          // The route may report a stage this build does not know; the next known one moves the bar
+          const { state } = JSON.parse(message.data) as { state: string }
+          if (isFetchNetRecordProgressState(state)) onProgress?.(state, FETCH_STATE_PROGRESS[state])
         } else if (event === 'data') {
           const data = JSON.parse(message.data) as {
             music: MusicRecord[]

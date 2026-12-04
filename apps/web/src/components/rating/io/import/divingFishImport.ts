@@ -1,4 +1,4 @@
-import type { ImportJobDTO } from '@gekichumai/api-contract'
+import type { ImportJobDTO } from '@/lib/serverTypes'
 import { type ImportWarning, normalizeDivingFishRows, type SongCatalog } from '@gekichumai/maimai-domain'
 import { z } from 'zod'
 import { createRatingImportTracker } from '@/lib/analytics'

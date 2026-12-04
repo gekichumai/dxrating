@@ -1,4 +1,10 @@
-import type { ImportCountsDTO, ImportJobDTO, ImportRejectionDTO } from '@gekichumai/api-contract'
+import {
+  knownServerValue,
+  type ImportCountsDTO,
+  type ImportJobDTO,
+  type ImportRejectionDTO,
+  type KnownServerValue,
+} from '@/lib/serverTypes'
 import type { SongCatalogDocument } from '@gekichumai/dxdata'
 import { CircularProgress } from '@mui/material'
 import { type FC, useEffect, useMemo, useState } from 'react'
@@ -31,11 +37,11 @@ const COUNT_KEYS = [
   'rejected',
 ] as const satisfies (keyof ImportCountsDTO)[]
 
-const TRIGGER_MESSAGES = {
+const TRIGGER_MESSAGES: Record<KnownServerValue<ImportJobDTO['trigger']>, PlainMessage> = {
   user: m.ratingCalculator_cloudSave_history_trigger_user,
   auto: m.ratingCalculator_cloudSave_history_trigger_auto,
   migration: m.ratingCalculator_cloudSave_history_trigger_migration,
-} satisfies Record<ImportJobDTO['trigger'], PlainMessage>
+}
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; jobs: readonly ImportJobDTO[] }
 
@@ -114,7 +120,8 @@ export const ImportHistoryList: FC = () => {
                   : sourceName(job.source)}
               </span>
               <span className="text-xs text-fg-2">
-                {TRIGGER_MESSAGES[job.trigger]({}, { locale })}
+                {/* A trigger a newer backend added shows as itself */}
+                {knownServerValue(TRIGGER_MESSAGES, job.trigger)?.({}, { locale }) ?? String(job.trigger)}
                 {Number.isNaN(startedAt) ? '' : ` · ${format.format(new Date(startedAt))}`}
               </span>
             </div>
