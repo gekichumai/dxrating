@@ -21,12 +21,13 @@ language = "system"
 entry = "pnpm oxlint"
 files = "\\.(js|jsx|ts|tsx|mts|cts|mjs|cjs)$"
 
-# The checks CI would run on this branch's changes (scripts/check-changed.mts).
+# Refuses a push to the branch of a merged or closed PR, then runs the checks CI would run on this branch's changes
+# (scripts/check-changed.mts).
 [[repos.hooks]]
 id = "check-changed"
 name = "check:changed"
 language = "system"
-entry = "node scripts/check-changed.mts"
+entry = "node scripts/check-changed.mts --pre-push"
 stages = ["pre-push"]
 always_run = true
 pass_filenames = false

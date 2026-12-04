@@ -1,8 +1,9 @@
 // `pnpm check:changed`: the repo checks that cover the files this branch changes, run before a push instead of a CI
 // round trip later. It calls the same scripts the CI gate runs (package.json scripts, scripts/guard-replays/run.ts),
-// never copies of them. The prek pre-push hook (prek.toml) runs it. Files not yet added to git are not checked.
+// never copies of them. The prek pre-push hook (prek.toml) runs it with --pre-push, which first refuses a push to the
+// branch of a merged or closed PR (scripts/check-push-target.mts). Files not yet added to git are not checked.
 //
-// Usage: pnpm check:changed [--base <ref>]
+// Usage: pnpm check:changed [--base <ref>] [--pre-push]
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -287,8 +288,12 @@ function mergeBase(given: string | undefined) {
 
 if (import.meta.main) {
   const { values } = parseArgs({
-    options: { base: { type: 'string' } },
+    options: { base: { type: 'string' }, 'pre-push': { type: 'boolean', default: false } },
   })
+  if (values['pre-push']) {
+    const target = spawnSync(process.execPath, [join(root, 'scripts/check-push-target.mts')], { stdio: 'inherit' })
+    if (target.status !== 0) process.exit(target.status ?? 1)
+  }
   const base = mergeBase(values.base)
   // A push sends commits, so the hook plans for the files they change. The checks still read the working tree: name
   // what in it is not part of the push, since a failure or a pass there may not be the pushed code's.

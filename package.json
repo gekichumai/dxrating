@@ -12,7 +12,7 @@
     "test:infra": "node --test --test-concurrency=1 '{infra,scripts/guard-replays}/**/*.test.{js,mts,ts}'",
     "test:docs": "node --test scripts/agent-docs.test.mts",
     "test:completeness": "node --test apps/backend/src/test/migration-folders.test.mts apps/web/e2e/hydration-pages.test.mts",
-    "test:scripts": "node --test scripts/check-changed.test.mts",
+    "test:scripts": "node --test scripts/check-changed.test.mts scripts/check-push-target.test.mts",
     "guard:replays": "node scripts/guard-replays/run.ts",
     "check:changed": "node scripts/check-changed.mts"
   },
