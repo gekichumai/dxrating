@@ -2,7 +2,7 @@ import type { ServerEnum } from '@gekichumai/dxdata'
 import { DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { fireEvent, render, screen, type RenderResult } from '@testing-library/react'
 import { act } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { renderToString } from 'react-dom/server'
 import type { FlattenedSheet } from '@/songs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -113,9 +113,14 @@ vi.mock('@/components/sheet/SheetGridContainer', () => ({
 vi.mock('@/components/sheet/SheetSortFilter', async (importOriginal) => ({
   getDefaultSheetSortFilterForm: (await importOriginal<typeof import('@/components/sheet/SheetSortFilter')>())
     .getDefaultSheetSortFilterForm,
+  withGenreFilter: (await importOriginal<typeof import('@/components/sheet/SheetSortFilter')>()).withGenreFilter,
   countActiveSortFilters: () => 0,
   SheetSortFilter: () => <div data-testid="sheet-sort-filter" />,
-  SheetSortFilterTrigger: () => <button type="button">Filter Sort</button>,
+  SheetSortFilterTrigger: ({ buttonRef }: { buttonRef?: Ref<HTMLButtonElement> }) => (
+    <button ref={buttonRef} type="button">
+      Filter Sort
+    </button>
+  ),
 }))
 
 /** Below lg (phones, tablets) or from lg, which decides the default layout (happy-dom's own window is 1024px wide) */
@@ -183,6 +188,23 @@ describe('SheetList', () => {
 
     routeState.search = { q: 'test' }
     expect(renderPage()).not.toContain(intro)
+  })
+
+  it('moves focus to the filter trigger when the genre chip is cleared, instead of dropping it to <body>', () => {
+    routeState.search = { genre: '東方Project' }
+    const view = render(<SheetList />, { wrapper: Providers })
+    const clear = screen.getByRole('button', { name: m.sheet_genreFilter_clear({}, { locale: 'en' }) })
+    clear.focus()
+
+    act(() => {
+      fireEvent.click(clear)
+    })
+    view.rerender(<SheetList />)
+
+    expect(routeState.navigate).toHaveBeenCalledWith(expect.objectContaining({ replace: true }))
+    expect(routeState.search.genre).toBeUndefined()
+    expect(screen.queryByRole('button', { name: m.sheet_genreFilter_clear({}, { locale: 'en' }) })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter Sort' }))
   })
 
   it('uses the route query immediately and shows seeded results while sheets load', () => {

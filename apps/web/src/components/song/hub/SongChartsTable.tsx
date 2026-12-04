@@ -15,6 +15,8 @@ import { m } from '@/paraglide/messages'
 import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { useUserRecords } from '@/models/useUserRecords'
 import type { FlattenedSheet } from '@/songs'
+import { NameSearchLink } from '../SongFactLink'
+import { linkableDesigner } from '../songFactPaths'
 import { computeSongHubRaises } from './songHubRaise'
 
 const formatAchievement = (value: number) => `${value.toFixed(4)}%`
@@ -117,7 +119,7 @@ export const SongChartsTable: FC<{
               const record = mounted ? bySheetId.get(sheet.id) : undefined
               const raise = raises.get(sheet.id)
               const noteCounts = sheet.noteCounts
-              const designer = sheet.noteDesigner && sheet.noteDesigner !== '-' ? sheet.noteDesigner : '—'
+              const designer = linkableDesigner(sheet.noteDesigner)
               const unavailableEverywhere = sheet.serverIds.length === 0
               return (
                 <tr
@@ -162,11 +164,21 @@ export const SongChartsTable: FC<{
                       {noteCounts?.total ? (noteCounts[noteType] ?? 0).toLocaleString('en-US') : '—'}
                     </td>
                   ))}
-                  <td
-                    className="hidden sm:table-cell pl-3 pr-1 py-1.5 max-w-40 lg:max-w-none truncate"
-                    title={designer}
-                  >
-                    <span translate="no">{designer}</span>
+                  <td className="hidden sm:table-cell pl-3 pr-1 py-1.5 max-w-40 lg:max-w-none truncate">
+                    {designer ? (
+                      // Above the row's stretched link, so it opens the search for the designer, not the chart
+                      <NameSearchLink
+                        songId={songId}
+                        surface="song_hub"
+                        fact="designer"
+                        name={designer}
+                        className="relative z-1"
+                      >
+                        <span translate="no">{designer}</span>
+                      </NameSearchLink>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="px-1 py-1.5 whitespace-nowrap text-right">
                     {record ? (

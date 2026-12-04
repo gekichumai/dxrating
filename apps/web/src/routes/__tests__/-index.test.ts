@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { getCatalogDocument } from '@/catalog/catalogSource'
 import { SEARCH_QUERY_MAX_LENGTH } from '@/components/sheet/searchQuerySeed'
 import { Route, loadSearchRouteData, validateSearchParams } from '../index'
 
@@ -42,6 +43,34 @@ describe('home route (chart search)', () => {
     expect(recentSongs.length).toBeGreaterThan(0)
     expect(new Set(recentSongs.map((song) => song.songId)).size).toBe(recentSongs.length)
     expect(recentSongs[0]?.href).toMatch(/^\/songs\//)
+  })
+
+  it('takes a known genre from ?genre= and drops anything else', () => {
+    expect(validateSearchParams({ genre: 'POPS＆アニメ' }).genre).toBe('POPS＆アニメ')
+    expect(validateSearchParams({ genre: 'jazz' }).genre).toBeUndefined()
+    expect(validateSearchParams({ genre: 3 }).genre).toBeUndefined()
+  })
+
+  it('opens a genre link as the list alone, without the hub modules', async () => {
+    const { recentSongs } = await loadSearchRouteData(validateSearchParams({ genre: '東方Project' }))
+
+    expect(recentSongs).toEqual([])
+  })
+
+  it('keeps the seed rows of a search to the genre of a genre link', async () => {
+    const document = await getCatalogDocument()
+    const categoryOf = new Map(document.songs.map((song) => [song.id, song.category]))
+    const genresOf = (sheets: Array<{ songId: string }>) => new Set(sheets.map((sheet) => categoryOf.get(sheet.songId)))
+
+    // USAO has charts in several genres: unfiltered, the first rows are other genres' charts, shown under the chip
+    const { seedSheets: allGenres } = await loadSearchRouteData({ q: 'USAO' }, { withSeeds: true })
+    expect([...genresOf(allGenres)].some((genre) => genre !== '東方Project')).toBe(true)
+
+    const { seedSheets } = await loadSearchRouteData(validateSearchParams({ q: 'USAO', genre: '東方Project' }), {
+      withSeeds: true,
+    })
+    expect(seedSheets.length).toBeGreaterThan(0)
+    expect(genresOf(seedSheets)).toEqual(new Set(['東方Project']))
   })
 
   it('skips the hub modules while a query shows search results', async () => {

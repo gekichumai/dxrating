@@ -80,13 +80,26 @@ describe('song hub links (server render)', () => {
     expect(otherSongs.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('keeps the contextual links to about 20, besides the song’s own charts', async () => {
+  it('keeps the contextual links to about 20, besides the song’s own charts and its facts', async () => {
     const hrefs = hrefsOf(await renderHub('en'))
     const ownCharts = hrefs.filter((href) => href.startsWith(`/songs/${song.id}/`))
-    const contextual = hrefs.filter((href) => !href.startsWith(`/songs/${song.id}/`))
+    // The facts' searches (artist, genre, each chart's designer) are the song's own data, not related pages
+    const contextual = hrefs.filter((href) => !href.startsWith(`/songs/${song.id}/`) && !href.startsWith('/?'))
 
     expect(ownCharts.length).toBeGreaterThan(0)
     expect(contextual.length).toBeLessThanOrEqual(20)
+  })
+
+  it('links the artist, the chart designers, the genre and the version to the songs that share them', async () => {
+    const hrefs = hrefsOf(await renderHub('ja'))
+    const designers = new Set(
+      song.sheets.map((sheet) => sheet.noteDesigner?.trim()).filter((name) => name && name !== '-'),
+    )
+
+    expect(hrefs).toContain(`/ja?q=${encodeURIComponent(song.artist)}`)
+    for (const designer of designers) expect(hrefs).toContain(`/ja?q=${encodeURIComponent(designer!)}`)
+    expect(hrefs).toContain(`/ja?genre=${encodeURIComponent(song.category)}`)
+    expect(hrefs.some((href) => href.startsWith('/ja/versions/'))).toBe(true)
   })
 
   it('links in the page’s language and states the chart rating at SSS+', async () => {

@@ -14,7 +14,7 @@ import {
 } from '@mui/material'
 import clsx from 'clsx'
 import { MotionConfig, useReducedMotion } from 'motion/react'
-import { type FC, useContext, useEffect, useId, useState, useTransition } from 'react'
+import { type FC, type Ref, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
 import { FormProvider, useForm, useFormContext } from 'react-hook-form'
 import { useEffectOnce } from 'react-use'
 import MdiChevronDownIcon from '~icons/mdi/chevron-down'
@@ -74,6 +74,10 @@ export const getDefaultSheetSortFilterForm = (): SheetSortFilterForm => ({
     },
   ],
 })
+
+/** The form with its genre filter narrowed to one genre (a `/?genre=` link); without one, the form as it is */
+export const withGenreFilter = (form: SheetSortFilterForm, genre: CategoryEnum | undefined): SheetSortFilterForm =>
+  genre ? { ...form, filters: { ...form.filters, categories: [genre] } } : form
 
 const CURRENT_SCHEMA_VERSION = 1
 const SHEET_SORT_FILTER_STORAGE_KEY = 'dxrating-sheet-sort-filter'
@@ -246,41 +250,87 @@ const loadSavedSheetSortFilterForm = (): SheetSortFilterForm | null => {
 
 export const SheetSortFilter: FC<{
   onChange?: (form: SheetSortFilterForm) => void
+  /**
+   * A genre from the URL (`/?genre=`): the genre filter narrows to it, over the saved filters (or a link's `preset`),
+   * whenever it changes
+   */
+  genre?: CategoryEnum
   expanded?: boolean
   contentId?: string
   onExpandedChange?: (expanded: boolean) => void
   showDefaultTrigger?: boolean
-  /** Filters a link set (sheetFilterLink.ts): applied once on mount over the defaults, in place of the saved ones */
+  /**
+   * Filters a link set (sheetFilterLink.ts): applied once on mount over the defaults, in place of the saved ones. A
+   * `genre` is laid over them as it is over the saved filters, and clearing it comes back to them
+   */
   preset?: SheetFilterPreset | null
-}> = ({ onChange, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
+}> = ({ onChange, genre, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
   const methods = useForm<SheetSortFilterForm>({
     mode: 'onChange',
-    defaultValues: getDefaultSheetSortFilterForm(),
+    defaultValues: withGenreFilter(getDefaultSheetSortFilterForm(), genre),
   })
 
-  useEffectOnce(() => {
-    if (preset) {
-      const defaults = getDefaultSheetSortFilterForm()
-      const linked = { ...defaults, filters: { ...defaults.filters, ...preset } }
-      methods.reset(linked)
-      onChange?.(linked)
-      return
+  // The URL's genre is laid over the categories the user chose, and is never saved as their choice: while the
+  // categories are still that one genre, the saved form keeps the categories from underneath, so leaving the genre
+  // page (or a fresh mount without `genre`) brings the user's own genre filter back
+  const genreOverlay = useRef<{ genre: CategoryEnum; underneath: CategoryEnum[] } | null>(
+    genre ? { genre, underneath: getDefaultSheetSortFilterForm().filters.categories } : null,
+  )
+  const toPersisted = useCallback((form: SheetSortFilterForm): SheetSortFilterForm => {
+    const overlay = genreOverlay.current
+    if (!overlay) return form
+    const categories = form.filters?.categories ?? []
+    if (categories.length === 1 && categories[0] === overlay.genre) {
+      return { ...form, filters: { ...form.filters, categories: overlay.underneath } }
     }
+    // The categories were changed by hand: from here on they are the user's own
+    genreOverlay.current = null
+    return form
+  }, [])
 
-    const savedValues = loadSavedSheetSortFilterForm()
+  useEffectOnce(() => {
+    // The base the URL genre (if any) lies over: the filters a link set, over the defaults and in place of the saved
+    // ones (the link's list never depends on what the visitor filtered before), else the filters this tab saved
+    const defaults = getDefaultSheetSortFilterForm()
+    const base = preset ? { ...defaults, filters: { ...defaults.filters, ...preset } } : loadSavedSheetSortFilterForm()
 
-    if (savedValues) {
-      methods.reset(savedValues)
-      onChange?.(savedValues)
+    if (base) {
+      if (genreOverlay.current) {
+        genreOverlay.current = { ...genreOverlay.current, underneath: base.filters.categories }
+      }
+      const values = withGenreFilter(base, genre)
+      methods.reset(values)
+      onChange?.(values)
       return
     }
 
     onChange?.(methods.getValues())
   })
 
+  // A genre link followed while the list is open (from the chart dialog), or the genre taken off the URL
+  const appliedGenre = useRef(genre)
+  useEffect(() => {
+    const previous = appliedGenre.current
+    appliedGenre.current = genre
+    if (genre === previous) return
+    const overlay = genreOverlay.current
+    // Still showing the previous URL genre: what lies underneath is what the user chose before it
+    const underneath = overlay ? overlay.underneath : methods.getValues('filters.categories')
+    if (genre) {
+      genreOverlay.current = { genre, underneath }
+      methods.setValue('filters.categories', [genre], { shouldDirty: true })
+      return
+    }
+    // The URL's genre went away: its filter goes with it, unless the categories were changed by hand since
+    genreOverlay.current = null
+    if (overlay) {
+      methods.setValue('filters.categories', underneath, { shouldDirty: true })
+    }
+  }, [genre, methods])
+
   return (
     <FormProvider {...methods}>
-      <SheetSortFilterFormListener onChange={onChange} />
+      <SheetSortFilterFormListener onChange={onChange} toPersisted={toPersisted} />
       <SheetSortFilterFormContent
         expanded={expanded}
         contentId={contentId}
@@ -293,17 +343,26 @@ export const SheetSortFilter: FC<{
 
 const SheetSortFilterFormListener: FC<{
   onChange?: (form: SheetSortFilterForm) => void
-}> = ({ onChange }) => {
+  /**
+   * What of the form is saved for the tab: the form without a genre that only the URL applied. It runs on every change,
+   * saved or not, since it also ends the URL genre's overlay once the genres are changed by hand
+   */
+  toPersisted: (form: SheetSortFilterForm) => SheetSortFilterForm
+}> = ({ onChange, toPersisted }) => {
   const { watch } = useFormContext<SheetSortFilterForm>()
 
   useEffect(() => {
     const subscription = watch((data) => {
       if (data.filters || data.sorts) {
-        onChange?.(data as SheetSortFilterForm)
+        const form = data as SheetSortFilterForm
+        // Before and apart from the storage write: this is also what notices a genre changed by hand and drops the
+        // URL genre's overlay, which must happen even when sessionStorage is blocked and nothing is saved
+        const payload = toPersisted(form)
+        onChange?.(form)
         try {
           sortFilterStorage()?.setItem(
             SHEET_SORT_FILTER_STORAGE_KEY,
-            JSON.stringify({ version: CURRENT_SCHEMA_VERSION, payload: data, latestVersion: latestKnownVersion() }),
+            JSON.stringify({ version: CURRENT_SCHEMA_VERSION, payload, latestVersion: latestKnownVersion() }),
           )
         } catch {
           // Storage full or blocked: the choice still applies to this page
@@ -312,7 +371,7 @@ const SheetSortFilterFormListener: FC<{
     })
 
     return () => subscription.unsubscribe()
-  }, [onChange, watch])
+  }, [onChange, toPersisted, watch])
 
   return null
 }
@@ -375,7 +434,9 @@ export const SheetSortFilterTrigger: FC<{
   activeCount?: number
   variant?: 'bar' | 'compact'
   className?: string
-}> = ({ expanded, contentId, onToggle, pending = false, activeCount = 0, variant = 'bar', className }) => {
+  /** Lets the page move focus here when a control it removes (the genre chip) had it */
+  buttonRef?: Ref<HTMLButtonElement>
+}> = ({ expanded, contentId, onToggle, pending = false, activeCount = 0, variant = 'bar', className, buttonRef }) => {
   const locale = useLocale()
   const activeLabel = activeCount > 0 ? m.sheet_sortAndFilter_active({ n: activeCount }, { locale }) : null
   const activeBadge = activeLabel && (
@@ -391,6 +452,7 @@ export const SheetSortFilterTrigger: FC<{
   if (variant === 'compact') {
     return (
       <Button
+        ref={buttonRef}
         variant="outlined"
         color="inherit"
         className={clsx(
@@ -429,6 +491,7 @@ export const SheetSortFilterTrigger: FC<{
 
   return (
     <ButtonBase
+      ref={buttonRef}
       className={clsx(
         'px-4 w-full flex items-center transition-[background-color,padding] duration-300 motion-reduce:transition-[background-color]',
         expanded ? 'bg-accent-subtle py-4' : 'hover:bg-black/4 py-3',

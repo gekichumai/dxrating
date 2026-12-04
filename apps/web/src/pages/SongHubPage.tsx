@@ -1,11 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router'
-import type { FC } from 'react'
+import type { FC, ReactNode } from 'react'
 import { NotFoundContent } from '@/components/global/NotFoundContent'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetImage } from '@/components/sheet/SheetListItem'
 import { SongBackLink } from '@/components/song/SongBackLink'
 import { SongChartsTable } from '@/components/song/hub/SongChartsTable'
 import { SongHubRelated } from '@/components/song/hub/SongHubRelated'
+import { GenreLink, NameSearchLink, VersionLink } from '@/components/song/SongFactLink'
 import { useSongSheets } from './useSongSheets'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
@@ -13,7 +14,7 @@ import { m } from '@/paraglide/messages'
 const routeApi = getRouteApi('/songs_/$songId')
 
 /**
- * `/songs/<id>`: the song's facts (artist, BPM, version, aliases), every chart of it in one table, and links into the
+ * `/songs/<id>`: the song's facts (artist, genre, BPM, version, aliases), every chart of it in one table, and links into the
  * rest of the site (the rating calculator, internal level tables, version pages, plates, neighbouring songs)
  */
 export const SongHubPage: FC = () => {
@@ -27,11 +28,41 @@ export const SongHubPage: FC = () => {
   }
 
   const aliases = [...new Set(searchAcronyms)].filter((alias) => alias && alias !== song.title)
-  const facts: { key: string; label: string; value: string }[] = [
-    { key: 'artist', label: m.sheet_details_songArtist({}, { locale }), value: song.artist },
+  // The artist, genre and version lead to the songs that share them: a search, a filtered list, a version page
+  const facts: { key: string; label: string; value: ReactNode }[] = [
+    {
+      key: 'artist',
+      label: m.sheet_details_songArtist({}, { locale }),
+      value: (
+        <NameSearchLink songId={song.id} surface="song_hub" fact="artist" name={song.artist}>
+          <span lang="ja" translate="no">
+            {song.artist}
+          </span>
+        </NameSearchLink>
+      ),
+    },
+    ...(song.category
+      ? [
+          {
+            key: 'genre',
+            label: m.sheet_details_category({}, { locale }),
+            value: (
+              <GenreLink songId={song.id} surface="song_hub" genre={song.category}>
+                <span lang="ja">{song.category}</span>
+              </GenreLink>
+            ),
+          },
+        ]
+      : []),
     ...(song.bpm ? [{ key: 'bpm', label: m.sheet_details_bpm({}, { locale }), value: String(song.bpm) }] : []),
     ...(song.version
-      ? [{ key: 'version', label: m.song_hub_version({}, { locale }), value: String(song.version) }]
+      ? [
+          {
+            key: 'version',
+            label: m.song_hub_version({}, { locale }),
+            value: <VersionLink songId={song.id} surface="song_hub" version={song.version} />,
+          },
+        ]
       : []),
   ]
 

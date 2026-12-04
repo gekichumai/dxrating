@@ -329,6 +329,12 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     song_id: string
     target: 'rating' | 'constants' | 'version' | 'plate' | 'neighbour'
   }
+  /** A linked fact of a song or chart (components/song/SongFactLink.tsx): its artist, designer, genre, version or level */
+  song_fact_link_clicked: {
+    song_id: string
+    fact: 'artist' | 'designer' | 'genre' | 'version' | 'constant'
+    surface: 'song_hub' | 'chart_page' | 'sheet_dialog'
+  }
   /** The browser's answer when the app asked it to keep the site's storage (utils/persistentStorage.ts) */
   storage_persist_requested: {
     granted: boolean

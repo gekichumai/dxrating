@@ -18,7 +18,20 @@ describe('sheet filter links', () => {
       constant: '13.6-14.0',
       difficulties: 'master',
     })
-    expect(parseSheetFilterLink(validateSearchParams({ ...search }))).toEqual(preset)
+    // The genre is the list's URL genre filter, laid over the preset: it stays in the address and is not part of it
+    const { categories, ...base } = preset
+    const params = validateSearchParams({ ...search })
+    expect(params.genre).toBe(categories[0])
+    expect(parseSheetFilterLink(params)).toEqual(base)
+  })
+
+  it('makes a link that sets only a genre start from the defaults, while a bare genre keeps the saved filters', () => {
+    const search = sheetFilterLinkSearch({ categories: [CategoryEnum.Maimai] })
+    expect(search).toEqual({ genre: 'maimai', filters: 'default' })
+    expect(parseSheetFilterLink(validateSearchParams({ ...search }))).toEqual({})
+    // A song's genre links to `/?genre=…` alone: no preset, so the URL genre lies over the saved filters
+    expect(parseSheetFilterLink(validateSearchParams({ genre: 'maimai' }))).toBeNull()
+    expect(validateSearchParams({ genre: 'nope' }).genre).toBeUndefined()
   })
 
   it('marks a link that sets no filter, so the list starts from the defaults rather than the saved filters', () => {
