@@ -1,6 +1,6 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
 import type { CategoryEnum } from '@gekichumai/dxdata'
-import { type FC, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type FC, type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import IconMdiChevronDown from '~icons/mdi/chevron-down'
 import IconMdiLightbulbOnOutline from '~icons/mdi/lightbulb-on-outline'
 import IconMdiMagnify from '~icons/mdi/magnify'
@@ -34,18 +34,21 @@ const MAX_VERSION_LINKS = 6
 const MAX_TABLE_LINKS = 3
 
 /**
- * The puzzles whose panel has opened by itself in this tab, so a remount (leaving /daily and coming back, a reload)
- * does not report `trigger: auto` again for the same puzzle
+ * Whether the panel is open for today's puzzle, and whether it has already opened by itself. Kept in localStorage next
+ * to the daily state, so a reload keeps a fold and the panel opens by itself, and reports `trigger: auto`, once per
+ * puzzle. Only the latest puzzle is kept; where storage is refused, `persisted` keeps it for the page's life.
  */
-const autoShownStored = persisted('dxrating.daily.hintAutoShown', z.number(), null, { area: 'session' })
-const autoShownPuzzles = new Set<number>()
-const claimAutoShown = (puzzleNumber: number): boolean => {
-  // The set covers remounts where storage is blocked; the stored number covers a reload
-  if (autoShownPuzzles.has(puzzleNumber) || autoShownStored.get() === puzzleNumber) return false
-  autoShownPuzzles.add(puzzleNumber)
-  autoShownStored.set(puzzleNumber)
-  return true
+const panelStored = persisted(
+  'dxrating.daily.hintPanel',
+  z.object({ puzzle: z.number(), open: z.boolean(), autoOpened: z.boolean() }),
+  null,
+)
+type PanelState = { open: boolean; autoOpened: boolean }
+const readPanel = (puzzle: number): PanelState | null => {
+  const stored = panelStored.get()
+  return stored?.puzzle === puzzle ? stored : null
 }
+const writePanel = (puzzle: number, state: PanelState) => panelStored.set({ puzzle, ...state })
 
 type HintTarget = Parameters<typeof captureAnalyticsEvent<'daily_puzzle_hint_link_opened'>>[1]['target']
 
@@ -72,10 +75,12 @@ const HintRow: FC<{ label: string; children: ReactNode }> = ({ label, children }
  * the site's pages (a filtered chart search, version pages, internal level tables) where they can look it up. It
  * tells nothing the board does not (see dailyPuzzleHints.ts).
  */
-export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> = ({
-  puzzleNumber,
-  guesses,
-}) => {
+export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> = (props) => (
+  // A new puzzle starts from its own stored state, not from the previous puzzle's
+  <HintPanel key={props.puzzleNumber} {...props} />
+)
+
+const HintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> = ({ puzzleNumber, guesses }) => {
   const locale = useLocale()
   const contentId = useId()
   const hints = useMemo(() => dailyPuzzleHints(guesses), [guesses])
@@ -86,22 +91,22 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
   const guessCount = guesses.length
   const shown = guessCount >= HINT_PANEL_FROM_GUESS && hasDailyPuzzleHints(hints)
   const autoOpen = shown && guessCount >= HINT_PANEL_OPEN_FROM_GUESS
-  const [open, setOpen] = useState(autoOpen)
-  // Whether the panel has opened by itself: it does so once, so a player who folds it keeps it folded on later guesses
-  const autoOpened = useRef(autoOpen)
+  // What the player left it at; open from the first render when it is about to open by itself, so it does not flash
+  const [open, setOpen] = useState(() => {
+    const stored = readPanel(puzzleNumber)
+    return (stored?.open ?? false) || (autoOpen && !stored?.autoOpened)
+  })
 
-  // Opens by itself once the player reaches the later guesses, also when that happens on this page
+  // Opens by itself once per puzzle, when the player reaches the later guesses (on this page or before a reload). A
+  // player who folds it afterwards keeps it folded. Only an actual opening counts as `trigger: auto`: a panel the
+  // player already opened by hand was reported as `toggle`
   useEffect(() => {
-    if (!autoOpen) {
-      // A new puzzle starts below the threshold again
-      autoOpened.current = false
-      return
-    }
-    if (!autoOpened.current) {
-      autoOpened.current = true
-      setOpen(true)
-    }
-    if (!claimAutoShown(puzzleNumber)) return
+    if (!autoOpen) return
+    const stored = readPanel(puzzleNumber)
+    if (stored?.autoOpened) return
+    writePanel(puzzleNumber, { open: true, autoOpened: true })
+    setOpen(true)
+    if (stored?.open) return
     captureAnalyticsEvent('daily_puzzle_hint_shown', {
       puzzle_number: puzzleNumber,
       guess_count: guessCount,
@@ -144,6 +149,7 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
         onClick={() => {
           const next = !open
           setOpen(next)
+          writePanel(puzzleNumber, { open: next, autoOpened: readPanel(puzzleNumber)?.autoOpened ?? false })
           if (next) {
             captureAnalyticsEvent('daily_puzzle_hint_shown', {
               puzzle_number: puzzleNumber,
