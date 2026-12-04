@@ -270133,7 +270133,7 @@
             "category": "niconico＆ボーカロイド",
             "title": "チェリーポップ",
             "artist": "DECO*27",
-            "bpm": null,
+            "bpm": 192.0,
             "imageName": "3c62496c37ca8b894bdf28fab15ce2bc3e3df0bbfa96b2b4da80d4fff92491b8",
             "isNew": true,
             "isLocked": false,
@@ -270145,12 +270145,12 @@
                     "internalLevelValue": 4.0,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 191,
+                        "hold": 10,
+                        "slide": 5,
+                        "touch": 8,
+                        "break": 6,
+                        "total": 220
                     },
                     "regions": {
                         "jp": true,
@@ -270169,15 +270169,15 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "7+",
-                    "internalLevelValue": 7.6,
+                    "internalLevelValue": 7.7,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 315,
+                        "hold": 12,
+                        "slide": 5,
+                        "touch": 15,
+                        "break": 18,
+                        "total": 365
                     },
                     "regions": {
                         "jp": true,
@@ -270196,15 +270196,15 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "10+",
-                    "internalLevelValue": 10.6,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 10.8,
+                    "noteDesigner": "Luxizhel",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 377,
+                        "hold": 48,
+                        "slide": 54,
+                        "touch": 44,
+                        "break": 72,
+                        "total": 595
                     },
                     "regions": {
                         "jp": true,
@@ -270223,15 +270223,15 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13",
-                    "internalLevelValue": 13.0,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 13.2,
+                    "noteDesigner": "サファ太",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 438,
+                        "hold": 72,
+                        "slide": 93,
+                        "touch": 60,
+                        "break": 83,
+                        "total": 746
                     },
                     "regions": {
                         "jp": true,
@@ -270254,7 +270254,7 @@
             "category": "niconico＆ボーカロイド",
             "title": "モニタリング (Best Friend Remix)",
             "artist": "DECO*27",
-            "bpm": null,
+            "bpm": 132.0,
             "imageName": "989924d47d9f6e934fa89f76a4836ca66e2251c0220d39509184bdbebd69f07f",
             "isNew": true,
             "isLocked": false,
@@ -270266,12 +270266,12 @@
                     "internalLevelValue": 2.0,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 120,
+                        "hold": 10,
+                        "slide": 4,
+                        "touch": 9,
+                        "break": 7,
+                        "total": 150
                     },
                     "regions": {
                         "jp": true,
@@ -270290,15 +270290,15 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "6",
-                    "internalLevelValue": 6.0,
+                    "internalLevelValue": 6.6,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 196,
+                        "hold": 14,
+                        "slide": 8,
+                        "touch": 26,
+                        "break": 3,
+                        "total": 247
                     },
                     "regions": {
                         "jp": true,
@@ -270317,15 +270317,15 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "9+",
-                    "internalLevelValue": 9.6,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 9.7,
+                    "noteDesigner": "発光ビーバー",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 282,
+                        "hold": 28,
+                        "slide": 28,
+                        "touch": 16,
+                        "break": 14,
+                        "total": 368
                     },
                     "regions": {
                         "jp": true,
@@ -270344,15 +270344,15 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13",
-                    "internalLevelValue": 13.0,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 13.3,
+                    "noteDesigner": "けんけん法師",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 498,
+                        "hold": 24,
+                        "slide": 112,
+                        "touch": 17,
+                        "break": 35,
+                        "total": 686
                     },
                     "regions": {
                         "jp": true,
@@ -270375,7 +270375,7 @@
             "category": "niconico＆ボーカロイド",
             "title": "三不粘をエロい目で見るな",
             "artist": "山本",
-            "bpm": null,
+            "bpm": 120.0,
             "imageName": "c94424e824eb1c571b6d7c401bf0d2ec6f6130bd31b2931c0529aaa0db196422",
             "isNew": true,
             "isLocked": false,
@@ -270387,12 +270387,12 @@
                     "internalLevelValue": 2.0,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 117,
+                        "hold": 10,
+                        "slide": 4,
+                        "touch": 12,
+                        "break": 4,
+                        "total": 147
                     },
                     "regions": {
                         "jp": true,
@@ -270414,12 +270414,12 @@
                     "internalLevelValue": 6.0,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 185,
+                        "hold": 15,
+                        "slide": 6,
+                        "touch": 24,
+                        "break": 3,
+                        "total": 233
                     },
                     "regions": {
                         "jp": true,
@@ -270439,14 +270439,14 @@
                     "difficulty": "expert",
                     "level": "10",
                     "internalLevelValue": 10.0,
-                    "noteDesigner": "-",
+                    "noteDesigner": "サファ太",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 250,
+                        "hold": 66,
+                        "slide": 37,
+                        "touch": 45,
+                        "break": 38,
+                        "total": 436
                     },
                     "regions": {
                         "jp": true,
@@ -270465,15 +270465,15 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13",
-                    "internalLevelValue": 13.0,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 13.4,
+                    "noteDesigner": "はっぴー",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 483,
+                        "hold": 39,
+                        "slide": 88,
+                        "touch": 73,
+                        "break": 64,
+                        "total": 747
                     },
                     "regions": {
                         "jp": true,
@@ -270496,7 +270496,7 @@
             "category": "niconico＆ボーカロイド",
             "title": "終わってる料理番組",
             "artist": "かてらざわ",
-            "bpm": null,
+            "bpm": 152.0,
             "imageName": "3a7771156b1722af35be03d8be87d6b019186dda9de020bd8944c8282851df22",
             "isNew": true,
             "isLocked": false,
@@ -270508,12 +270508,12 @@
                     "internalLevelValue": 2.0,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 144,
+                        "hold": 10,
+                        "slide": 4,
+                        "touch": 8,
+                        "break": 6,
+                        "total": 172
                     },
                     "regions": {
                         "jp": true,
@@ -270535,12 +270535,12 @@
                     "internalLevelValue": 7.0,
                     "noteDesigner": "-",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 241,
+                        "hold": 15,
+                        "slide": 6,
+                        "touch": 25,
+                        "break": 6,
+                        "total": 293
                     },
                     "regions": {
                         "jp": true,
@@ -270559,15 +270559,15 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "10+",
-                    "internalLevelValue": 10.6,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 10.7,
+                    "noteDesigner": "けんけん法師",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 394,
+                        "hold": 73,
+                        "slide": 43,
+                        "touch": 13,
+                        "break": 14,
+                        "total": 537
                     },
                     "regions": {
                         "jp": true,
@@ -270586,15 +270586,15 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13",
-                    "internalLevelValue": 13.0,
-                    "noteDesigner": "-",
+                    "internalLevelValue": 13.3,
+                    "noteDesigner": "発光ビーバー",
                     "noteCounts": {
-                        "tap": null,
-                        "hold": null,
-                        "slide": null,
-                        "touch": null,
-                        "break": null,
-                        "total": null
+                        "tap": 419,
+                        "hold": 106,
+                        "slide": 81,
+                        "touch": 55,
+                        "break": 44,
+                        "total": 705
                     },
                     "regions": {
                         "jp": true,
@@ -270844,5 +270844,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-04T01:00:24.838754350+00:00"
+    "updateTime": "2026-12-04T16:02:54.427546622+00:00"
 }
