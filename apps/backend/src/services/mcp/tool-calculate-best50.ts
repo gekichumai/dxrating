@@ -40,7 +40,8 @@ export const calculateBest50Input = {
     .optional()
     .describe(
       'Game version to rate at, e.g. PRiSM PLUS. Its new charts (b15) are those added in it and, from CiRCLE on, in ' +
-        'the version before. Default: the newest on the server.',
+        'the version before. On intl, usa and cn, at the version the server runs now, charts from newer Japanese ' +
+        'versions that reached it late also count as new. Default: the newest on the server.',
     ),
   suggestions: z
     .number()
@@ -78,7 +79,9 @@ export const calculateBest50Output = {
   version: z.string().describe('Game version rated at, which decides the new charts (b15)'),
   rating: z.number().int().describe('The rating of the player: the total of b15 and b35'),
   b15: bucketSchema.describe(
-    'The best 15 plays on new charts: those added in the version and, from CiRCLE on, in the version before',
+    'The best 15 plays on new charts: those added in the version and, from CiRCLE on, in the version before. On ' +
+      'intl, usa and cn, at the version the server runs now, also charts from newer Japanese versions that reached ' +
+      'it late',
   ),
   b35: bucketSchema.describe('The best 35 plays on older charts'),
   suggestions: z

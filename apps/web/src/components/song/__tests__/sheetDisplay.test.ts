@@ -44,6 +44,11 @@ describe('sheet display labels', () => {
     }
   })
 
+  it('shows the raw id of a type the catalog has no name for, rather than throwing', () => {
+    expect(getSheetTypeDisplayName('future-type', 'en')).toBe('future-type')
+    expect(getSheetTypeDisplayName('future-type', 'ja')).toBe('future-type')
+  })
+
   it('keeps the badge codes the same in every locale', () => {
     expect(SHEET_TYPE_BADGE_LABELS).toEqual({ dx: 'DX', std: 'STD', utage: '宴', utage2p: '宴 2P' })
   })

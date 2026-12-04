@@ -302,7 +302,7 @@ export const importFromNETRecords = async (
             <>
               <span className="text-sm text-secondary">{m.ratingCalculator_io_import_netRecords_latestPlay()}</span>
               <span className="text-xs text-secondary">
-                {`${lastRecord.sheet.songId} [${getSheetTypeDisplayName(NET_SHEET_TYPES[lastRecord.sheet.type], getLocale())}]`}
+                {`${lastRecord.sheet.songId} [${getSheetTypeDisplayName(NET_SHEET_TYPES[lastRecord.sheet.type] ?? lastRecord.sheet.type, getLocale())}]`}
               </span>
               {lastRecordPlayedAt && (
                 <span className="text-xs text-secondary">

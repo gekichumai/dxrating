@@ -26,8 +26,9 @@ export const SHEET_TYPE_BADGE_LABELS: Record<TypeEnum, string> = {
   [TypeEnum.UTAGE2P]: '宴 2P',
 }
 
-export function getSheetTypeDisplayName(type: TypeEnum, locale: SupportedLocale) {
-  return SHEET_TYPE_NAMES[type]({}, { locale })
+/** A type the catalog has no name for (a newer dxdata, a new NET type) shows its raw id rather than throwing */
+export function getSheetTypeDisplayName(type: TypeEnum | string, locale: SupportedLocale) {
+  return SHEET_TYPE_NAMES[type as TypeEnum]?.({}, { locale }) ?? String(type)
 }
 
 /** A difficulty as the game spells it (Re:MASTER, not REMASTER); an utage chart's 【…】 label as it is */
