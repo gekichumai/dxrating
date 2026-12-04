@@ -133,6 +133,18 @@ export const requireExpectedUser = os.$context<SessionApiContext>().middleware((
   return next()
 })
 
+/**
+ * {@link requireExpectedUser} for a write that may still come without the header (a route of `UNBOUND_WRITES` in
+ * `src/test/private-route-binding.test.ts`, with its reason): a header that names another account is still answered
+ * 409 `ACCOUNT_MISMATCH`.
+ */
+export const checkExpectedUserWhenSent = os.$context<SessionApiContext>().middleware(({ context, next }) => {
+  const expected = context.reqHeaders?.get(CLOUD_SAVE_EXPECTED_USER_HEADER) ?? null
+  const failure = expectedUserFailure(expected, context.user.id, false)
+  if (failure) throw failure
+  return next()
+})
+
 /** The error for a request bound to `expected` (the header, `null` when absent) with the session `userId` */
 export function expectedUserFailure(
   expected: string | null,

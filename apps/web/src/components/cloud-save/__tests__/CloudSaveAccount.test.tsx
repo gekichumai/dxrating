@@ -151,6 +151,7 @@ function renderDialog(api: CloudMigrationApi) {
       api={api}
       storage={window.localStorage}
       onActivate={onActivate}
+      userId="user-1"
     />,
   )
   return { onActivate, onClose }
@@ -187,6 +188,8 @@ describe('CloudMigrationDialog: no cloud save yet', () => {
       name: 'Back up to cloud',
     })
     expect(api.createSave).not.toHaveBeenCalled()
+    // The saves listed are the account's that opened the dialog
+    expect(api.listSaves).toHaveBeenCalledWith('user-1')
     // Previously imported records are not verified: the user is told how to get verified ones
     expect(screen.getByText(/saved as “not verified”/)).toBeTruthy()
     fireEvent.click(backUp)
@@ -274,6 +277,7 @@ describe('CloudMigrationDialog: no cloud save yet', () => {
           api={api}
           storage={window.localStorage}
           onActivate={vi.fn()}
+          userId="user-1"
         />
       </StrictMode>,
     )
@@ -342,6 +346,7 @@ describe('CloudMigrationDialog: failures a retry cannot fix', () => {
         api={api}
         storage={window.localStorage}
         onActivate={vi.fn()}
+        userId="user-1"
       />,
     )
 
@@ -672,6 +677,8 @@ describe('"Download my data"', () => {
       expect(clicked[0]!.download).toBe('export.json')
       expect(clicked[0]!.href).toBe('blob:export')
       expect(toast.success).toHaveBeenCalled()
+      // The export is the signed-in account's, named in the request
+      expect(cloudActions.exportData).toHaveBeenCalledWith('user-1')
     } finally {
       click.mockRestore()
     }

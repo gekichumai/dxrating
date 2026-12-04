@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-// config.ts reads the environment once, at import: every private write is reachable (the opt-in phase is open and
+// config.ts reads the environment once, at import: every private route is reachable (the opt-in phase is open and
 // server imports are on), so the account binding is what answers.
 vi.hoisted(() => {
   process.env.CLOUD_SAVE_MODE = 'optin'
@@ -19,16 +19,23 @@ import { api, session, testPool } from './cloud-save-helpers'
 import { cleanDatabase, setupTestServer, teardownTestServer } from './setup'
 
 /**
- * Writes that may skip `X-DXRating-Expected-User`, each with the reason. `sessions.revoke` only deletes the caller's
- * own session rows, and the iOS Security screen calls it without the header. `dailyPuzzle.guess` is a POST only for
- * its body: it needs no session, reads no account and writes nothing.
+ * Writes that may skip `X-DXRating-Expected-User`, each with the reason; one that names another account is still
+ * refused (`checkExpectedUserWhenSent`). `sessions.revoke` only deletes the caller's own session rows, and the iOS
+ * Security screen calls it without the header.
  */
-const UNBOUND_WRITES = new Set(['sessions.revoke', 'dailyPuzzle.guess'])
+const UNBOUND_WRITES = new Set(['sessions.revoke'])
+
+/**
+ * Routes that belong to no account, so the binding has nothing to check: the daily puzzle needs no session, reads no
+ * account and writes nothing (`dailyPuzzle.guess` is a POST only for its body). Every caller gets the same answer, and
+ * the web calls them through `dailyPuzzleApiClient`, which names no account.
+ */
+const ACCOUNTLESS_ROUTES = new Set(['dailyPuzzle.today', 'dailyPuzzle.guess'])
 
 /** Bodies for the writes that check the binding in their handler, after the input is parsed */
 const VALID_INPUTS: Record<string, unknown> = { 'features.optInCloudSave': { consentVersion: '2026-11-01' } }
 
-interface PrivateWrite {
+interface PrivateRoute {
   name: string
   method: string
   path: string
@@ -39,27 +46,29 @@ const procedures = (router: AnyContractRouter, path: string[] = []): Array<[stri
     ? [[path.join('.'), router]]
     : Object.entries(router).flatMap(([key, value]) => procedures(value as AnyContractRouter, [...path, key]))
 
-const contractWrites: PrivateWrite[] = procedures(privateContractRoutes).flatMap(([name, procedure]) => {
+const contractRoutes: PrivateRoute[] = procedures(privateContractRoutes).map(([name, procedure]) => {
   const meta = getOpenAPIMeta(procedure as never)
-  const method = meta?.method ?? 'POST'
-  return method === 'GET' ? [] : [{ name, method, path: meta!.path! }]
+  return { name, method: meta?.method ?? 'POST', path: meta!.path! }
 })
 
-const privateWrites: PrivateWrite[] = [
-  ...contractWrites.filter((write) => !UNBOUND_WRITES.has(write.name)),
+/** Every private route, reads included: the contract's, and the NET import stream mounted beside it */
+const privateRoutes: PrivateRoute[] = [
+  ...contractRoutes.filter((route) => !ACCOUNTLESS_ROUTES.has(route.name)),
   { name: 'netImport', method: CLOUD_SAVE_NET_IMPORT_ROUTE.method, path: CLOUD_SAVE_NET_IMPORT_ROUTE.path },
 ]
 
-const send = (cookie: string, write: PrivateWrite, headers: Record<string, string>) =>
+const privateWrites = privateRoutes.filter((route) => route.method !== 'GET' && !UNBOUND_WRITES.has(route.name))
+
+const send = (cookie: string, route: PrivateRoute, headers: Record<string, string>) =>
   api(
     cookie,
-    write.method,
-    write.path.replace(/^\/api\/v1/, '').replace(/\{[^}]+\}/g, 'dsav_bound'),
-    write.method === 'DELETE' ? undefined : (VALID_INPUTS[write.name] ?? {}),
+    route.method,
+    route.path.replace(/^\/api\/v1/, '').replace(/\{[^}]+\}/g, 'dsav_bound'),
+    route.method === 'DELETE' || route.method === 'GET' ? undefined : (VALID_INPUTS[route.name] ?? {}),
     headers,
   )
 
-describe('account binding of every private write (§10)', () => {
+describe('account binding of every private route (§10)', () => {
   const pool = testPool()
 
   beforeAll(async () => {
@@ -72,14 +81,30 @@ describe('account binding of every private write (§10)', () => {
   })
 
   it('names only routes that exist among the writes allowed to skip the binding', () => {
-    expect(contractWrites.map((write) => write.name)).toEqual(expect.arrayContaining([...UNBOUND_WRITES]))
+    expect(contractRoutes.filter((route) => route.method !== 'GET').map((route) => route.name)).toEqual(
+      expect.arrayContaining([...UNBOUND_WRITES]),
+    )
+    expect(contractRoutes.map((route) => route.name)).toEqual(expect.arrayContaining([...ACCOUNTLESS_ROUTES]))
   })
 
+  // A read answered for another account is cached or acted on as this one's (#438 listSaves, gekichumai/meta#103
+  // features): every route, reads included, refuses a request that names another account
+  it.each(privateRoutes.map((route) => [route.name, route] as const))(
+    '%s answers 409 ACCOUNT_MISMATCH when the header names another account',
+    async (_, route) => {
+      const signedIn = await session(pool, `mismatch-${route.name}@example.com`)
+      const other = await session(pool, `other-mismatch-${route.name}@example.com`)
+
+      const mismatch = await send(signedIn.cookie, route, { [CLOUD_SAVE_EXPECTED_USER_HEADER]: other.userId })
+      expect(mismatch.status).toBe(409)
+      expect(mismatch.body).toMatchObject({ code: 'CONFLICT', data: { reason: 'ACCOUNT_MISMATCH' } })
+    },
+  )
+
   it.each(privateWrites.map((write) => [write.name, write] as const))(
-    '%s answers 400 without the header and 409 ACCOUNT_MISMATCH for another account',
+    '%s answers 400 without the header',
     async (_, write) => {
       const signedIn = await session(pool, `bound-${write.name}@example.com`)
-      const other = await session(pool, `other-${write.name}@example.com`)
 
       const missing = await send(signedIn.cookie, write, { [CLOUD_SAVE_EXPECTED_USER_HEADER]: '' })
       expect(missing.status).toBe(400)
@@ -87,24 +112,12 @@ describe('account binding of every private write (§10)', () => {
         code: 'BAD_REQUEST',
         message: expect.stringContaining(CLOUD_SAVE_EXPECTED_USER_HEADER),
       })
-
-      const mismatch = await send(signedIn.cookie, write, { [CLOUD_SAVE_EXPECTED_USER_HEADER]: other.userId })
-      expect(mismatch.status).toBe(409)
-      expect(mismatch.body).toMatchObject({ code: 'CONFLICT', data: { reason: 'ACCOUNT_MISMATCH' } })
     },
   )
 
-  // The web caches the answer under the account it asked for (gekichumai/meta#103); iOS builds that predate the
-  // header still read it without one
-  it('GET /me/features answers 409 ACCOUNT_MISMATCH for another account, and reads without the header', async () => {
+  // Reads keep answering without the header: iOS builds and cached web bundles that predate it still send some
+  it('GET /me/features reads without the header', async () => {
     const signedIn = await session(pool, 'bound-features@example.com')
-    const other = await session(pool, 'other-features@example.com')
-
-    const mismatch = await api(signedIn.cookie, 'GET', '/me/features', undefined, {
-      [CLOUD_SAVE_EXPECTED_USER_HEADER]: other.userId,
-    })
-    expect(mismatch.status).toBe(409)
-    expect(mismatch.body).toMatchObject({ code: 'CONFLICT', data: { reason: 'ACCOUNT_MISMATCH' } })
 
     const bound = await api(signedIn.cookie, 'GET', '/me/features', undefined, {
       [CLOUD_SAVE_EXPECTED_USER_HEADER]: signedIn.userId,

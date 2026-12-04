@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   createSave: vi.fn(),
   clientImport: vi.fn(),
   optInCloudSave: vi.fn(),
+  listSaves: vi.fn(async () => ({ saves: [] })),
+  getImportJob: vi.fn(async () => ({})),
+  exportData: vi.fn(async () => ({ headers: {}, body: {} })),
   boundTo: [] as string[],
 }))
 
@@ -15,11 +18,12 @@ vi.mock('../../../lib/privateApi', () => {
   const client = {
     features: { optInCloudSave: mocks.optInCloudSave },
     cloudSave: {
-      saves: { create: mocks.createSave },
-      imports: { client: mocks.clientImport },
+      saves: { create: mocks.createSave, list: mocks.listSaves },
+      imports: { client: mocks.clientImport, get: mocks.getImportJob },
+      export: mocks.exportData,
     },
   }
-  return { privateApiClient: client, privateApiClientFor: (userId: string) => (mocks.boundTo.push(userId), client) }
+  return { privateApiClientFor: (userId: string) => (mocks.boundTo.push(userId), client) }
 })
 
 const session = (id: string) => ({ data: { user: { id } } })
@@ -86,9 +90,9 @@ describe('defaultCloudSaveActions.migration', () => {
     const beforeSend = vi.fn(async () => {
       throw new MigrationCancelledError()
     })
-    await expect(defaultCloudSaveActions.optIn('v', { signal: controller.signal, beforeSend })).rejects.toBeInstanceOf(
-      MigrationCancelledError,
-    )
+    await expect(
+      defaultCloudSaveActions.optIn('v', { signal: controller.signal, beforeSend, expectedUserId: 'user-a' }),
+    ).rejects.toBeInstanceOf(MigrationCancelledError)
     expect(beforeSend).toHaveBeenCalledTimes(1)
     expect(mocks.optInCloudSave).not.toHaveBeenCalled()
   })
@@ -115,5 +119,14 @@ describe('defaultCloudSaveActions.migration', () => {
       MigrationCancelledError,
     )
     expect(mocks.boundTo).toEqual(['user-a'])
+  })
+})
+
+describe('defaultCloudSaveActions reads', () => {
+  it('names the account of every read: the saves list, an import job and the export', async () => {
+    await defaultCloudSaveActions.migration.listSaves('user-a')
+    await defaultCloudSaveActions.migration.getImportJob('dimp_job', 'user-b')
+    await defaultCloudSaveActions.exportData('user-c')
+    expect(mocks.boundTo).toEqual(['user-a', 'user-b', 'user-c'])
   })
 })

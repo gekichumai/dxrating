@@ -7,33 +7,31 @@ import { privateAppContract } from './privateContract'
 
 type Client = JsonifiedClient<RouterContractClient<typeof privateAppContract>>
 
-const createLink = (headers: Record<string, string>) =>
+/** Every request of the link names `userId` as the account it is for; this module builds no other link */
+const createLink = (userId: string) =>
   new OpenAPILink(privateAppContract, {
     origin: import.meta.env.VITE_BACKEND_URL,
     url: '/api/v1',
-    headers,
+    headers: { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
     customErrorResponseBodyDecoder: decodeLegacyErrorResponse,
     // Every private route needs the session cookie
     fetch: (r, i) => fetch(r, { ...i, credentials: 'include' }),
   })
 
-/** Client of the private routes; load it with a dynamic import, only for signed-in users */
-export const privateApiClient: Client = createORPCClient(createLink({}))
-
-export type PrivateApiClient = typeof privateApiClient
-
 const boundClients = new Map<string, Client>()
 
 /**
- * A client whose every request names `userId` as the account it is for (`X-DXRating-Expected-User`): the server
- * answers 409 `ACCOUNT_MISMATCH` instead of acting when the session became another account (§10). Cloud save writes
- * and the beta opt-in go through one, and the server refuses them without the header. The features read goes through
- * one too, so another account's features are never cached as this one's (gekichumai/meta#103).
+ * The only client of the private routes; load this module with a dynamic import, only for signed-in users. Every
+ * request names `userId` as the account it is for (`X-DXRating-Expected-User`): the server answers 409
+ * `ACCOUNT_MISMATCH` instead of acting when the session became another account (§10), so another account's saves,
+ * features or export are never read or written as this one's (gekichumai/meta#103). There is no client without an
+ * account: a private request starts from the account it is for.
  */
 export function privateApiClientFor(userId: string): Client {
+  if (!userId) throw new TypeError('privateApiClientFor needs the account the requests are for')
   const known = boundClients.get(userId)
   if (known) return known
-  const client: Client = createORPCClient(createLink({ [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId }))
+  const client: Client = createORPCClient(createLink(userId))
   boundClients.set(userId, client)
   return client
 }

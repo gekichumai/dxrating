@@ -1,6 +1,6 @@
 ---
 name: verify-session-ownership
-description: Model-check which account the web's active cloud save, cached features and stored save selection belong to when another tab signs a different account in (TLA+ model formal/session-ownership). Use when a change touches useActiveSaveDecision or defaultActiveSaveDependencies in apps/web/src/models/scores/ActiveSaveContext.tsx, getUserFeatures in userFeatures.ts, CloudScoreRepository's onStopped or dispose paths, privateApiClient / privateApiClientFor, or requireExpectedUser or the GET /me/features handler on the backend.
+description: Model-check which account the web's active cloud save, cached features and stored save selection belong to when another tab signs a different account in (TLA+ model formal/session-ownership). Use when a change touches useActiveSaveDecision or defaultActiveSaveDependencies in apps/web/src/models/scores/ActiveSaveContext.tsx, getUserFeatures in userFeatures.ts, CloudScoreRepository's onStopped or dispose paths, privateApiClientFor, or requireExpectedUser or the GET /me/features handler on the backend.
 ---
 
 # Verify session ownership

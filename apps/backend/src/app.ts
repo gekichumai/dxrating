@@ -52,6 +52,7 @@ import {
   APP_UPDATE_PLATFORMS,
   appUpdatePath,
   ARCADE_VENUES_PATH,
+  CLOUD_SAVE_EXPECTED_USER_HEADER,
   CLOUD_SAVE_NET_IMPORT_ROUTE,
   CORS_GROUP_PATHS,
   corsGroupFor,
@@ -79,6 +80,7 @@ import { FeatureFlags } from './services/feature-flags'
 import { cloudSaveRateLimits } from './services/rate-limit'
 import { exportChunks, exportHeaders, tryAcquireExportSlot } from './services/cloud-save/export'
 import { orpcErrorResponse } from './lib/orpc-error-response'
+import { expectedUserFailure } from './orpc-middleware'
 import { CLOUD_SAVE_BODY_LIMIT_BYTES, CLOUD_SAVE_LARGE_BODY_LIMIT_BYTES } from './services/cloud-save/limits'
 class HttpAdapterError extends Data.TaggedError('HttpAdapterError')<{
   readonly operation: string
@@ -857,7 +859,7 @@ for (const path of ['/api/v1/saves', '/api/v1/saves/*', '/api/v1/imports/*', '/a
 }
 
 // The cloud save export streams (§11.3): it is answered here, ahead of the oRPC handler, with the same session,
-// feature flag and rate limit rules as the `cloudSave.export` procedure.
+// feature flag, account binding and rate limit rules as the `cloudSave.export` procedure.
 // Both spellings: the oRPC router would also match `/me/export/`, and only this route streams.
 /** The `Retry-After` of an export refused because every export slot is taken */
 const EXPORT_BUSY_RETRY_AFTER_SECONDS = 5
@@ -871,6 +873,10 @@ const streamExport = (c: Context) =>
       if (!(yield* featureFlags.isEnabled('cloud_save', session.user.id))) {
         return orpcErrorResponse(new ORPCError('NOT_FOUND'))
       }
+      // `requireExpectedUser` of a read (§10): a header that names another account is refused, none still reads
+      const expected = c.req.header(CLOUD_SAVE_EXPECTED_USER_HEADER) ?? null
+      const accountFailure = expectedUserFailure(expected, session.user.id, false)
+      if (accountFailure) return orpcErrorResponse(accountFailure)
       // HEAD (which Hono answers through this GET handler, dropping the body unread) starts no export: the headers
       // describe a download made now, and no transaction, slot or daily export is used
       if (c.req.method === 'HEAD') {

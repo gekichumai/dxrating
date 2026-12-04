@@ -11,6 +11,7 @@ import { type NetImportRequest, type NetImportStreamEvent, netImportUrl, streamN
 const REQUEST: NetImportRequest = {
   saveId: 'dsav_one',
   body: { idempotencyKey: 'auto-net-dsav_one-1', trigger: 'auto', region: 'jp', id: 'sega', password: 'pw' },
+  expectedUserId: 'user-a',
 }
 
 const RESULT: ImportResultDTO = {
@@ -109,7 +110,7 @@ describe('streamNetImport', () => {
   it('names the account the import is for in X-DXRating-Expected-User', async () => {
     fetchMock.mockResolvedValue(streamResponse([sse('done', RESULT)]))
     const events: NetImportStreamEvent[] = []
-    for await (const event of streamNetImport({ ...REQUEST, expectedUserId: 'user-a' })) events.push(event)
+    for await (const event of streamNetImport(REQUEST)) events.push(event)
     expect(events).toEqual([{ type: 'done', result: RESULT }])
     const [, init] = fetchMock.mock.calls[0]!
     expect(new Headers(init?.headers).get('X-DXRating-Expected-User')).toBe('user-a')

@@ -173,6 +173,7 @@ export const CloudSaveDemoBoundary: FC<PropsWithChildren<{ url?: string }>> = ({
                   api={demo.actions.migration}
                   storage={null}
                   onActivate={() => {}}
+                  userId={activeSave.userId ?? 'demo'}
                 />
               ) : (
                 <CloudSaveConsentDialog

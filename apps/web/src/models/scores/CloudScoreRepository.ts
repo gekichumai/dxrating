@@ -92,7 +92,7 @@ import { reportRejection } from '@/lib/rejections'
  * `client_reported` and are never shown as verified.
  */
 
-/** The import routes this repository calls, the shape of `privateApiClient.cloudSave.imports` */
+/** The import routes this repository calls, the shape of `privateApiClientFor(userId).cloudSave.imports` */
 export interface CloudSaveImportsApi {
   client(input: {
     id: string
@@ -118,7 +118,7 @@ export interface CloudSaveImportsApi {
   list(input: { id: string; limit: number }): Promise<ImportJobDTO[]>
 }
 
-/** The cloud save routes this repository calls, the shape of `privateApiClient.cloudSave.records` */
+/** The cloud save routes this repository calls, the shape of `privateApiClientFor(userId).cloudSave.records` */
 export interface CloudSaveRecordsApi {
   changes(input: { id: string; since: number; limit: number; mode?: ChangesMode }): Promise<ChangesDTO>
   mutate(input: { id: string; mutations: MutationItemInput[] }): Promise<MutationsResultDTO>

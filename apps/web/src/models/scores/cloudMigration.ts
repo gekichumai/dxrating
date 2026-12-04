@@ -58,17 +58,20 @@ export interface MigrationWriteGuard {
    * `ACCOUNT_MISMATCH`, read as {@link MigrationCancelledError}) when the session became another account after
    * {@link beforeSend}, which a check in the browser cannot rule out
    */
-  expectedUserId?: string
+  expectedUserId: string
   /** Throws {@link MigrationCancelledError} when the migration was cancelled or the session is another account now */
   beforeSend(): Promise<void>
 }
 
-/** The routes the migration uses; the private API client, or a fake in tests and the demo */
+/**
+ * The routes the migration uses; the private API client, or a fake in tests and the demo. Each request names the
+ * account it is for (`userId`, or the guard's `expectedUserId`), and the server refuses it for another one (§10).
+ */
 export interface CloudMigrationApi {
-  listSaves(): Promise<readonly SaveDTO[]>
+  listSaves(userId: string): Promise<readonly SaveDTO[]>
   createSave(
     input: { name: string; region: SaveDTO['region']; clientProfileKey: string },
-    guard?: MigrationWriteGuard,
+    guard: MigrationWriteGuard,
   ): Promise<SaveDTO>
   clientImport(
     input: {
@@ -81,7 +84,7 @@ export interface CloudMigrationApi {
       chunkCount: number
       records: ImportRecord[]
     },
-    guard?: MigrationWriteGuard,
+    guard: MigrationWriteGuard,
   ): Promise<ImportResultDTO>
   replace(
     input: {
@@ -92,9 +95,9 @@ export interface CloudMigrationApi {
       /** Valid records, then `{ sheetId }` for each chart whose local entries could not be converted (`held`) */
       records: ImportRecordInput[]
     },
-    guard?: MigrationWriteGuard,
+    guard: MigrationWriteGuard,
   ): Promise<ImportResultDTO>
-  getImportJob(jobId: string): Promise<ImportJobDTO>
+  getImportJob(jobId: string, userId: string): Promise<ImportJobDTO>
   /**
    * The account the browser's session belongs to now, asked of the server (not a cached session): every write
    * request carries the current session cookie, which another tab may have switched to another account
@@ -407,10 +410,11 @@ export interface MigrationOptions {
   deviceId: string
   storage: Storage | null
   /**
-   * The account that started the migration. With {@link CloudMigrationApi.currentUserId}, every write first checks
-   * that the session is still this account, and the migration stops ({@link MigrationCancelledError}) otherwise
+   * The account that started the migration, named in every request it sends. With
+   * {@link CloudMigrationApi.currentUserId}, every write first checks that the session is still this account, and the
+   * migration stops ({@link MigrationCancelledError}) otherwise
    */
-  userId?: string
+  userId: string
   /** Aborted when the migration must stop (the dialog closed, the session changed): no request is sent after it */
   signal?: AbortSignal
   now?: () => number
@@ -491,7 +495,7 @@ export async function runCloudMigration(options: MigrationOptions): Promise<Migr
   /** Before a write: the migration still runs, and the session is still the account that started it */
   const ensureSameAccount = async () => {
     ensureActive()
-    if (options.userId === undefined || !api.currentUserId) return
+    if (!api.currentUserId) return
     const current = await api.currentUserId()
     ensureActive()
     if (current !== options.userId) throw new MigrationCancelledError()
@@ -519,7 +523,7 @@ export async function runCloudMigration(options: MigrationOptions): Promise<Migr
   const waitForJob = async (jobId: string): Promise<ImportJobDTO> => {
     const deadline = now() + JOB_WAIT_MS
     for (;;) {
-      const job = await withRetries(() => api.getImportJob(jobId))
+      const job = await withRetries(() => api.getImportJob(jobId, options.userId))
       if (job.status !== 'running') return job
       if (now() > deadline) throw new ServerImportFailedError('abandoned', job)
       await delay(options.pollIntervalMs ?? 2_000, signal)
