@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "Judul, artis, chart designer, alias, atau Music ID",
   "sheet_searchClear": "Hapus pencarian",
   "sheet_genreFilter_label": "Genre: {genre}",
-  "sheet_genreFilter_clear": "Tampilkan semua genre",
+  "sheet_genreFilter_clear": "Hapus filter genre",
   "sheet_searchSummaryStatus": "{found} dari {total} chart",
   "sheet_searchEmpty_title": "Tidak ada chart yang cocok",
   "sheet_searchEmpty_description": "Coba kata kunci yang lebih pendek atau cek ejaannya. Kalau kamu pakai filter, reset juga.",

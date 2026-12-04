@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "곡 제목, 아티스트, 채보 제작자, 별칭 또는 Music ID",
   "sheet_searchClear": "검색어 지우기",
   "sheet_genreFilter_label": "장르: {genre}",
-  "sheet_genreFilter_clear": "모든 장르 보기",
+  "sheet_genreFilter_clear": "장르 필터 해제",
   "sheet_searchSummaryStatus": "채보 {total}개 중 {found}개",
   "sheet_searchEmpty_title": "일치하는 채보가 없습니다",
   "sheet_searchEmpty_description": "검색어를 줄이거나 철자를 확인해 보세요. 필터를 설정했다면 초기화해 보세요.",

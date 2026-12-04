@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "သီချင်းအမည်၊ artist၊ chart designer၊ alias သို့မဟုတ် Music ID",
   "sheet_searchClear": "ရှာဖွေမှု ရှင်းရန်",
   "sheet_genreFilter_label": "အမျိုးအစား: {genre}",
-  "sheet_genreFilter_clear": "အမျိုးအစားအားလုံး ပြရန်",
+  "sheet_genreFilter_clear": "အမျိုးအစား စစ်ထုတ်မှုကို ဖယ်ရှားရန်",
   "sheet_searchSummaryStatus": "chart {total} ခုအနက် {found} ခု",
   "sheet_searchEmpty_title": "ကိုက်ညီသော chart မရှိပါ",
   "sheet_searchEmpty_description": "ပိုတိုသော စကားလုံးဖြင့် ရှာကြည့်ပါ သို့မဟုတ် စာလုံးပေါင်း စစ်ပါ။ Filter သတ်မှတ်ထားလျှင် ၎င်းတို့ကိုလည်း ပြန်ရှင်းပါ။",

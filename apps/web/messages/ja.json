@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "曲名、アーティスト、譜面製作者、別名、Music ID",
   "sheet_searchClear": "検索をクリア",
   "sheet_genreFilter_label": "ジャンル：{genre}",
-  "sheet_genreFilter_clear": "すべてのジャンルを表示",
+  "sheet_genreFilter_clear": "ジャンルのフィルタを解除",
   "sheet_searchSummaryStatus": "{total} 譜面中 {found} 件",
   "sheet_searchEmpty_title": "一致する譜面はありません",
   "sheet_searchEmpty_description": "検索語を短くするか、表記を確認してください。フィルターを設定している場合はリセットしてください。",

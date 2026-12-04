@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "Tên bài, nghệ sĩ, người soạn chart, tên gọi khác hoặc Music ID",
   "sheet_searchClear": "Xóa tìm kiếm",
   "sheet_genreFilter_label": "Thể loại: {genre}",
-  "sheet_genreFilter_clear": "Hiện mọi thể loại",
+  "sheet_genreFilter_clear": "Bỏ lọc thể loại",
   "sheet_searchSummaryStatus": "{found} / {total} chart",
   "sheet_searchEmpty_title": "Không có chart nào khớp",
   "sheet_searchEmpty_description": "Thử tìm ngắn hơn hoặc kiểm tra chính tả. Nếu đã đặt bộ lọc, hãy đặt lại luôn.",

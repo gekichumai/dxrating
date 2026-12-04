@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "Tajuk, artis, pereka chart, alias atau Music ID",
   "sheet_searchClear": "Kosongkan carian",
   "sheet_genreFilter_label": "Genre: {genre}",
-  "sheet_genreFilter_clear": "Tunjukkan semua genre",
+  "sheet_genreFilter_clear": "Buang tapisan genre",
   "sheet_searchSummaryStatus": "{found} daripada {total} chart",
   "sheet_searchEmpty_title": "Tiada chart yang sepadan",
   "sheet_searchEmpty_description": "Cuba carian yang lebih pendek atau semak ejaan. Jika anda menetapkan penapis, set semula juga.",

@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "Pamagat, artist, chart designer, alias o Music ID",
   "sheet_searchClear": "I-clear ang paghahanap",
   "sheet_genreFilter_label": "Genre: {genre}",
-  "sheet_genreFilter_clear": "Ipakita ang lahat ng genre",
+  "sheet_genreFilter_clear": "Alisin ang genre filter",
   "sheet_searchSummaryStatus": "{found} sa {total} chart",
   "sheet_searchEmpty_title": "Walang tugmang chart",
   "sheet_searchEmpty_description": "Subukan ang mas maikling search o tingnan ang spelling. Kung may naka-set na filter, i-reset din ang mga ito.",

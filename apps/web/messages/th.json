@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "ชื่อเพลง ศิลปิน ผู้ทำชาร์ต ชื่อเรียกอื่น หรือ Music ID",
   "sheet_searchClear": "ล้างการค้นหา",
   "sheet_genreFilter_label": "แนวเพลง: {genre}",
-  "sheet_genreFilter_clear": "แสดงทุกแนวเพลง",
+  "sheet_genreFilter_clear": "ลบตัวกรองแนวเพลง",
   "sheet_searchSummaryStatus": "{found} จาก {total} ชาร์ต",
   "sheet_searchEmpty_title": "ไม่พบชาร์ตที่ตรงกัน",
   "sheet_searchEmpty_description": "ลองค้นหาด้วยคำที่สั้นลงหรือตรวจสอบตัวสะกด ถ้าตั้งตัวกรองไว้ ลองรีเซ็ตด้วย",

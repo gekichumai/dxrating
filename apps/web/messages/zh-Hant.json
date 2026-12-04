@@ -122,7 +122,7 @@
   "sheet_searchPlaceholder": "曲名、曲師、譜師、別名或 Music ID",
   "sheet_searchClear": "清除搜尋",
   "sheet_genreFilter_label": "樂曲類型：{genre}",
-  "sheet_genreFilter_clear": "顯示所有樂曲類型",
+  "sheet_genreFilter_clear": "移除樂曲類型篩選",
   "sheet_searchSummaryStatus": "共 {total} 個譜面，找到 {found} 個",
   "sheet_searchEmpty_title": "沒有符合的譜面",
   "sheet_searchEmpty_description": "試著縮短搜尋字詞或檢查拼字。如果設定了篩選，也請將其重設。",
