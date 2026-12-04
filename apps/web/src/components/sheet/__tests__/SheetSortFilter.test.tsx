@@ -260,6 +260,67 @@ describe('a genre from the URL', () => {
   })
 })
 
+describe('a genre from the URL with a link preset', () => {
+  it('lays the genre over the preset, which replaces the saved filters, and clearing it comes back to the preset', async () => {
+    const session = new Map<string, string>()
+    Object.defineProperty(window, 'sessionStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => session.get(k) ?? null,
+        setItem: (k: string, v: string) => session.set(k, v),
+        removeItem: (k: string) => session.delete(k),
+      },
+    })
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() },
+    })
+    const { getDefaultSheetSortFilterForm } = await import('../SheetSortFilter')
+    const defaults = getDefaultSheetSortFilterForm().filters
+    const saved = getDefaultSheetSortFilterForm()
+    saved.filters.favoritesOnly = true
+    saved.filters.categories = [CategoryEnum.Maimai]
+    session.set(
+      'dxrating-sheet-sort-filter',
+      JSON.stringify({ version: 1, payload: saved, latestVersion: latestVersion() }),
+    )
+    const savedFilters = () => JSON.parse(session.get('dxrating-sheet-sort-filter')!).payload.filters
+
+    // `/?genre=東方Project&constant=13.0-13.9`: both apply, over the defaults rather than the saved filters
+    const preset = { internalLevelValue: { min: 13, max: 13.9 } }
+    const onChange = vi.fn()
+    const view = render(<SheetSortFilter onChange={onChange} preset={preset} genre={CategoryEnum.東方Project} />)
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({
+          favoritesOnly: defaults.favoritesOnly,
+          internalLevelValue: preset.internalLevelValue,
+          categories: [CategoryEnum.東方Project],
+        }),
+      }),
+    )
+    // The preset is saved as the tab's filters; the URL genre is not
+    expect(savedFilters()).toEqual(
+      expect.objectContaining({ internalLevelValue: preset.internalLevelValue, categories: defaults.categories }),
+    )
+
+    // The chip's ✕ takes the genre off the URL: the list comes back to the preset, not to the filters saved before it
+    view.rerender(<SheetSortFilter onChange={onChange} preset={preset} />)
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({
+          favoritesOnly: defaults.favoritesOnly,
+          internalLevelValue: preset.internalLevelValue,
+          categories: defaults.categories,
+        }),
+      }),
+    )
+    expect(savedFilters()).toEqual(
+      expect.objectContaining({ internalLevelValue: preset.internalLevelValue, categories: defaults.categories }),
+    )
+  })
+})
+
 describe('a genre from the URL, with sessionStorage blocked', () => {
   it('lets a genre changed by hand outlive the genre leaving the URL', () => {
     // A blocked sessionStorage (privacy settings, some in-app browsers) throws on access

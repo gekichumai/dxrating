@@ -250,13 +250,19 @@ const loadSavedSheetSortFilterForm = (): SheetSortFilterForm | null => {
 
 export const SheetSortFilter: FC<{
   onChange?: (form: SheetSortFilterForm) => void
-  /** A genre from the URL (`/?genre=`): the genre filter narrows to it, over the saved filters, whenever it changes */
+  /**
+   * A genre from the URL (`/?genre=`): the genre filter narrows to it, over the saved filters (or a link's `preset`),
+   * whenever it changes
+   */
   genre?: CategoryEnum
   expanded?: boolean
   contentId?: string
   onExpandedChange?: (expanded: boolean) => void
   showDefaultTrigger?: boolean
-  /** Filters a link set (sheetFilterLink.ts): applied once on mount over the defaults, in place of the saved ones */
+  /**
+   * Filters a link set (sheetFilterLink.ts): applied once on mount over the defaults, in place of the saved ones. A
+   * `genre` is laid over them as it is over the saved filters, and clearing it comes back to them
+   */
   preset?: SheetFilterPreset | null
 }> = ({ onChange, genre, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
   const methods = useForm<SheetSortFilterForm>({
@@ -283,22 +289,16 @@ export const SheetSortFilter: FC<{
   }, [])
 
   useEffectOnce(() => {
-    if (preset) {
-      const defaults = getDefaultSheetSortFilterForm()
-      // A URL genre is laid over the linked filters as it is over the saved ones
-      const linked = withGenreFilter({ ...defaults, filters: { ...defaults.filters, ...preset } }, genre)
-      methods.reset(linked)
-      onChange?.(linked)
-      return
-    }
+    // The base the URL genre (if any) lies over: the filters a link set, over the defaults and in place of the saved
+    // ones (the link's list never depends on what the visitor filtered before), else the filters this tab saved
+    const defaults = getDefaultSheetSortFilterForm()
+    const base = preset ? { ...defaults, filters: { ...defaults.filters, ...preset } } : loadSavedSheetSortFilterForm()
 
-    const savedValues = loadSavedSheetSortFilterForm()
-
-    if (savedValues) {
+    if (base) {
       if (genreOverlay.current) {
-        genreOverlay.current = { ...genreOverlay.current, underneath: savedValues.filters.categories }
+        genreOverlay.current = { ...genreOverlay.current, underneath: base.filters.categories }
       }
-      const values = withGenreFilter(savedValues, genre)
+      const values = withGenreFilter(base, genre)
       methods.reset(values)
       onChange?.(values)
       return

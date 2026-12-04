@@ -129,7 +129,8 @@ describe('dailyPuzzleHints', () => {
       return bySong.get(songId) ?? []
     }
     const searchListsSong = (song: Song, search: ReturnType<typeof sheetFilterLinkSearch>, catalog: SongCatalog) => {
-      const preset = parseSheetFilterLink(search) ?? {}
+      // The list shows the link's preset with the URL genre laid over it
+      const preset = { ...parseSheetFilterLink(search), ...(search.genre && { categories: [search.genre] }) }
       const visitorVersionId = VERSION_ID_MAP.get(catalog.version)!
       const versions = (preset.versions ?? Object.values(VersionEnum)).filter(
         (version) => VERSION_ID_MAP.get(version)! <= visitorVersionId,

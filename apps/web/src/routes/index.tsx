@@ -18,7 +18,10 @@ import {
 
 type SearchParams = {
   q?: string
-  /** One genre (`/?genre=POPS＆アニメ`): the list opens filtered to it, the way a song's genre links to it */
+  /**
+   * One genre (`/?genre=POPS＆アニメ`): the list opens filtered to it, the way a song's genre links to it. It stays in the
+   * address and lies over a link's preset (sheetFilterLink.ts) or else the saved filters
+   */
   genre?: CategoryEnum
   songId?: string
   type?: string
@@ -93,13 +96,13 @@ export const loadSearchRouteData = async (
 }
 
 export const validateSearchParams = (search: Record<string, unknown>): SearchParams => ({
-  // Filters a link sets (sheetFilterLink.ts); the list applies them and drops them, so the loader never sees them
-  ...readSheetFilterLinkSearch(search),
   q: searchString(search.q),
   genre: typeof search.genre === 'string' && isGenre(search.genre) ? search.genre : undefined,
   songId: typeof search.songId === 'string' ? search.songId : undefined,
   type: typeof search.type === 'string' ? search.type : undefined,
   difficulty: typeof search.difficulty === 'string' ? search.difficulty : undefined,
+  // A link's preset (sheetFilterLink.ts); the list applies it and drops it, so the loader never sees it
+  ...readSheetFilterLinkSearch(search),
 })
 
 export const Route = createFileRoute('/')({

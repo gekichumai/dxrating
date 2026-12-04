@@ -37,7 +37,7 @@ describe('DailyPuzzleHintPanel', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
-      '/?genre=maimai',
+      '/?genre=maimai&filters=default',
       '/versions/universe',
       '/versions/universe-plus',
       '/constants/13p',

@@ -419,8 +419,9 @@ const SheetListInnerContent: FC<{
     setHydrated(true)
   })
 
-  // Filters a link set (?genre=…&versions=…): read once, handed to the filter form, then dropped from the address,
-  // so a reload or a shared URL afterwards does not apply them over what the visitor changed since
+  // Filters a link set (?versions=…&constant=…, or filters=default): read once, handed to the filter form as the base
+  // under any URL genre, then dropped from the address, so a reload or a shared URL afterwards does not apply them over
+  // what the visitor changed since. The genre stays in the address, as the list's own genre filter (below)
   const [linkedFilters] = useState(() => parseSheetFilterLink(search))
   useEffectOnce(() => {
     if (!linkedFilters) return
