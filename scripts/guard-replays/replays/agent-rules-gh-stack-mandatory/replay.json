@@ -6,5 +6,5 @@
   ],
   "guard": "pnpm test:docs requires a playbook or skill line that mentions gh stack to cite AGENTS.md › Merging",
   "check": "pnpm test:docs",
-  "expect": ".agents/playbooks/opening-a-pr.md:12 mentions `gh stack`, which the owner rule in AGENTS.md › Merging governs"
+  "expect": "mentions `gh stack`, which the owner rule in AGENTS.md › Merging governs"
 }

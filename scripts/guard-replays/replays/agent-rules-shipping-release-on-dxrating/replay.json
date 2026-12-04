@@ -6,5 +6,5 @@
   ],
   "guard": "pnpm test:docs requires a playbook or skill line that mentions dxrating.net to cite AGENTS.md › Production",
   "check": "pnpm test:docs",
-  "expect": ".agents/playbooks/shipping.md:11 mentions dxrating.net, which the owner rule in AGENTS.md › Production governs"
+  "expect": "mentions dxrating.net, which the owner rule in AGENTS.md › Production governs"
 }

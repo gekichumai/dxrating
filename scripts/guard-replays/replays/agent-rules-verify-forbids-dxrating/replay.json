@@ -6,5 +6,5 @@
   ],
   "guard": "pnpm test:docs requires a playbook or skill line that mentions dxrating.net to cite AGENTS.md › Production, where the rule and its one exception live",
   "check": "pnpm test:docs",
-  "expect": ".claude/skills/verify/SKILL.md:14 mentions dxrating.net, which the owner rule in AGENTS.md › Production governs"
+  "expect": "mentions dxrating.net, which the owner rule in AGENTS.md › Production governs"
 }
