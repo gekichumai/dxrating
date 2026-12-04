@@ -1,15 +1,18 @@
-import { plateName } from '@gekichumai/maimai-domain'
+import { DAILY_PUZZLE_MAX_GUESSES, dailyPuzzleNumberAt, plateName } from '@gekichumai/maimai-domain'
 import { Link } from '@tanstack/react-router'
 import { type FC, useEffect, useId, useState } from 'react'
 import clsx from 'clsx'
 import { SheetImage } from '@/components/sheet/SheetListItem'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { captureAnalyticsEvent } from '@/lib/analytics'
+import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
+import { readDailyPuzzleState } from '@/components/daily/dailyPuzzleState'
 import { plateRegionSearch } from '@/components/plates/plateData'
 import {
-  HOME_FEATURES,
+  homeFeatures,
   HOME_RECENT_SONG_LIMIT_LG,
   HOME_RECENT_SONG_LIMIT_MOBILE,
+  type HomeFeature,
   type HomeFeatureId,
   type HomeRecentSong,
 } from './homeModules'
@@ -27,12 +30,17 @@ import IconMdiNewBox from '~icons/mdi/new-box'
 import IconMdiFire from '~icons/mdi/fire'
 import IconMdiHistory from '~icons/mdi/history'
 import IconMdiChevronDown from '~icons/mdi/chevron-down'
+import IconMdiCalendarQuestionOutline from '~icons/mdi/calendar-question-outline'
+import IconMdiCalendarCheckOutline from '~icons/mdi/calendar-check-outline'
 import type { PlainMessage } from '@/i18n/message'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 
-const FEATURE_ICONS: Record<HomeFeatureId, FC<{ className?: string; 'aria-hidden'?: 'true' }>> = {
+type FeatureIcon = FC<{ className?: string; 'aria-hidden'?: 'true' }>
+
+const FEATURE_ICONS: Record<HomeFeatureId, FeatureIcon> = {
   rating: IconMdiTrophyOutline,
+  daily: IconMdiCalendarQuestionOutline,
   plates: IconMdiCardAccountDetailsStarOutline,
   constants: IconMdiTable,
   level_progress: IconMdiChartBar,
@@ -48,6 +56,7 @@ const FEATURE_ICONS: Record<HomeFeatureId, FC<{ className?: string; 'aria-hidden
 
 const FEATURE_COPY = {
   rating: { title: m.home_features_rating_title, description: m.home_features_rating_description },
+  daily: { title: m.daily_title, description: m.home_features_daily_description },
   plates: { title: m.home_features_plates_title, description: m.home_features_plates_description },
   constants: { title: m.home_features_constants_title, description: m.home_features_constants_description },
   level_progress: {
@@ -75,6 +84,53 @@ const SectionTitle: FC<{ id: string; children: React.ReactNode }> = ({ id, child
 // Cards are whole links: the link carries the card's radius so the focus ring follows its corners
 const CARD_LINK = 'block h-full rounded-[var(--radius-lg)] text-inherit no-underline'
 const CARD_SURFACE = 'transition-[background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-white/70'
+
+/**
+ * Guesses it took to solve today's puzzle on this device, or null. Reads the clock and localStorage, so call it only
+ * where the hydrated render can't reach: the daily card appears once the puzzle's flag is on, which is never during
+ * hydration (the flag is unknown on the server and in the first client render).
+ */
+const solvedTodayIn = (): number | null => {
+  const game = readDailyPuzzleState().games[dailyPuzzleNumberAt(Date.now())]
+  const last = game?.guesses.at(-1)
+  return game?.answerSongId && last?.solved ? game.guesses.length : null
+}
+
+type FeatureCardProps = { feature: HomeFeature; Icon?: FeatureIcon; description?: string }
+
+const FeatureCard: FC<FeatureCardProps> = ({ feature, Icon = FEATURE_ICONS[feature.id], description }) => {
+  const locale = useLocale()
+  return (
+    <Link to={feature.to} onClick={() => trackClick('feature', feature.id)} className={CARD_LINK}>
+      <MaterialSurface
+        className={`flex h-full items-center gap-2 px-2.5 py-2 sm:items-start sm:gap-2.5 sm:px-3 sm:py-2.5 ${CARD_SURFACE}`}
+      >
+        <Icon aria-hidden="true" className="size-5 shrink-0 text-accent-strong" />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm font-semibold">{FEATURE_COPY[feature.id].title({}, { locale })}</span>
+          <span className="sr-only text-xs text-fg-2 text-pretty sm:not-sr-only">
+            {description ?? FEATURE_COPY[feature.id].description({}, { locale })}
+          </span>
+        </span>
+      </MaterialSurface>
+    </Link>
+  )
+}
+
+/** The daily puzzle's card; once today's puzzle is solved on this device it says in how many guesses */
+const DailyFeatureCard: FC<{ feature: HomeFeature }> = ({ feature }) => {
+  const locale = useLocale()
+  const [solvedIn] = useState(solvedTodayIn)
+  return solvedIn === null ? (
+    <FeatureCard feature={feature} />
+  ) : (
+    <FeatureCard
+      feature={feature}
+      Icon={IconMdiCalendarCheckOutline}
+      description={m.daily_solved({ guesses: solvedIn, max: DAILY_PUZZLE_MAX_GUESSES }, { locale })}
+    />
+  )
+}
 
 const QuickStats: FC = () => {
   const locale = useLocale()
@@ -140,6 +196,8 @@ export const HomeHub: FC<{ recentSongs: readonly HomeRecentSong[] }> = ({ recent
   const [recentExpanded, setRecentExpanded] = useState(false)
   const recentContentId = useId()
   const recentTitle = m.home_recent_title({}, { locale })
+  // Unknown on the server and in the first client render, so both show the B50 card; the daily card replaces it in place
+  const features = homeFeatures(useFeatureFlag(DAILY_PUZZLE_FLAG))
 
   return (
     <div className="page-stack" data-testid="home-hub">
@@ -227,26 +285,11 @@ export const HomeHub: FC<{ recentSongs: readonly HomeRecentSong[] }> = ({ recent
           the descriptions and more columns.
         */}
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {HOME_FEATURES.map((feature) => {
-            const Icon = FEATURE_ICONS[feature.id]
-            return (
-              <li key={feature.id}>
-                <Link to={feature.to} onClick={() => trackClick('feature', feature.id)} className={CARD_LINK}>
-                  <MaterialSurface
-                    className={`flex h-full items-center gap-2 px-2.5 py-2 sm:items-start sm:gap-2.5 sm:px-3 sm:py-2.5 ${CARD_SURFACE}`}
-                  >
-                    <Icon aria-hidden="true" className="size-5 shrink-0 text-accent-strong" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-sm font-semibold">{FEATURE_COPY[feature.id].title({}, { locale })}</span>
-                      <span className="sr-only text-xs text-fg-2 text-pretty sm:not-sr-only">
-                        {FEATURE_COPY[feature.id].description({}, { locale })}
-                      </span>
-                    </span>
-                  </MaterialSurface>
-                </Link>
-              </li>
-            )
-          })}
+          {features.map((feature) => (
+            <li key={feature.id}>
+              {feature.id === 'daily' ? <DailyFeatureCard feature={feature} /> : <FeatureCard feature={feature} />}
+            </li>
+          ))}
         </ul>
       </nav>
     </div>
