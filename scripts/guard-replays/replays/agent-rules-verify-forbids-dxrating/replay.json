@@ -1,0 +1,10 @@
+{
+  "mistake": "The verify skill restated the production rule in its own words, tightened it to forbid every request to dxrating.net, and so contradicted AGENTS.md, which needs dxrating.net for the HTML cache check.",
+  "history": [
+    "595a6f26 (#720 wrote 'Never point a browser or script at dxrating.net or its API' into .claude/skills/verify/SKILL.md)",
+    "366d4926 (#741 found it contradicting AGENTS.md › Web SSR and Hydration)"
+  ],
+  "guard": "pnpm test:docs requires a playbook or skill line that mentions dxrating.net to cite AGENTS.md › Production, where the rule and its one exception live",
+  "check": "pnpm test:docs",
+  "expect": "mentions dxrating.net, which the owner rule in AGENTS.md › Production governs"
+}

@@ -1,0 +1,13 @@
+diff --git a/.claude/skills/verify/SKILL.md b/.claude/skills/verify/SKILL.md
+index c1b714ccbac691760b4925af54916396d579c3a8..82a01db97b3a71689aced3eca69978aa61f3c823 100644
+--- a/.claude/skills/verify/SKILL.md
++++ b/.claude/skills/verify/SKILL.md
+@@ -11,7 +11,7 @@ # Verify DXRating by driving it
+ 
+ ## Rules that hold for every run
+ 
+-- Everything below is local. The one check on dxrating.net is `verify.sh cache-check <path>`, within what AGENTS.md › Production allows.
++- Production is read-only. Never point a browser or script at dxrating.net or its API, never sign up there, never write real data. Everything below is local.
+ - Many worktrees run dev servers here. `verify.sh` asks the kernel for free ports and records them. Never use 5173 or 3000 (someone else probably owns them), and never kill a process you did not start. `apps/web/.env` is tracked and points at `localhost:3000`; the launch overrides it so the web app never talks to another checkout's backend.
+ 
+ ## Launch

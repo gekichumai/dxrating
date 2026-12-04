@@ -1,0 +1,10 @@
+{
+  "mistake": "The Shipping playbook restated the production rule beside an instruction to check each release on dxrating.net with the verify skill, which that skill forbade.",
+  "history": [
+    "4a75025f (#721 added the line to .agents/playbooks/shipping.md, citing AGENTS.md › Deployment)",
+    "e3d3b21b (#739, after the review in gekichumai/meta#100 found the contradiction)"
+  ],
+  "guard": "pnpm test:docs requires a playbook or skill line that mentions dxrating.net to cite AGENTS.md › Production",
+  "check": "pnpm test:docs",
+  "expect": "mentions dxrating.net, which the owner rule in AGENTS.md › Production governs"
+}

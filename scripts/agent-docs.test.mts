@@ -216,6 +216,57 @@ function agentDocs(): string[] {
   return [...new Set(gitFiles(AGENT_DOCS).map((doc) => realpathSync(join(root, doc))))]
 }
 
+/** AGENTS.md's headings, each also without a trailing parenthetical: "Collaboration Rules (owner-set)" and "Collaboration Rules". */
+function agentsHeadings(agentsMd: string): string[] {
+  const headings = [...agentsMd.matchAll(/^#{2,6}\s+(.+?)\s*$/gm)].map(([, heading]) => heading)
+  return [...new Set([...headings, ...headings.map((heading) => heading.replace(/\s*\([^)]*\)$/, ''))])].sort(
+    (a, b) => b.length - a.length,
+  )
+}
+
+/** "AGENTS.md › A › B" references whose sections are no AGENTS.md heading. */
+function deadSectionReferences(markdown: string, headings: string[]): { line: number; reference: string }[] {
+  const dead: { line: number; reference: string }[] = []
+  for (const [index, text] of markdown.split('\n').entries()) {
+    for (const match of text.matchAll(/AGENTS\.md(?=\s*›)/g)) {
+      let rest = text.slice(match.index + match[0].length)
+      while (/^\s*›/.test(rest)) {
+        rest = rest.replace(/^\s*›\s*/, '')
+        const heading = headings.find(
+          (candidate) => rest.startsWith(candidate) && !/^\w/.test(rest.slice(candidate.length)),
+        )
+        if (!heading) {
+          dead.push({ line: index + 1, reference: `AGENTS.md › ${rest.split(/[.,;:()`]/)[0].trim()}` })
+          break
+        }
+        rest = rest.slice(heading.length)
+      }
+    }
+  }
+  return dead
+}
+
+// Words that only an owner rule gives meaning to in a playbook or skill, and the AGENTS.md section holding that rule.
+const OWNER_RULE_TERMS: { term: RegExp; label: string; section: string }[] = [
+  { term: /(?<![\w.-])dxrating\.net\b/, label: 'dxrating.net', section: 'Production' },
+  { term: /\bgh stack\b/, label: '`gh stack`', section: 'Merging' },
+  { term: /\bTestFlight\b/, label: 'TestFlight', section: 'Merging' },
+]
+
+/** Lines of a playbook or skill that name an owner-rule term without citing the AGENTS.md section that holds the rule. */
+function uncitedOwnerRules(markdown: string): { line: number; label: string; section: string }[] {
+  const uncited: { line: number; label: string; section: string }[] = []
+  let inFence = false
+  for (const [index, text] of markdown.split('\n').entries()) {
+    if (/^\s*(```|~~~)/.test(text)) inFence = !inFence
+    if (inFence) continue
+    for (const { term, label, section } of OWNER_RULE_TERMS) {
+      if (term.test(text) && !text.includes(`AGENTS.md › ${section}`)) uncited.push({ line: index + 1, label, section })
+    }
+  }
+  return uncited
+}
+
 test('a missing path is reported, while package specifiers, URL paths and code blocks are not', () => {
   const doc = [
     'See `apps/backend/src/app.ts`, `apps/functions/` and `src/gone.ts`.',
@@ -317,4 +368,47 @@ test('verify.sh gives two worktrees with the same directory name different run i
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
+})
+test('an AGENTS.md section reference must name a heading, and an owner-rule term must cite its section', () => {
+  const headings = agentsHeadings(
+    ['## Deployment', '## Collaboration Rules (owner-set)', '### Merging', '### Production'].join('\n'),
+  )
+  const doc = [
+    'Follow AGENTS.md › Collaboration Rules › Merging, and AGENTS.md › Deployment.',
+    'Watch the deploy (AGENTS.md › Deploy) and AGENTS.md › Collaboration Rules › Releases.',
+    'Check the release on dxrating.net with the verify skill (AGENTS.md › Deployment).',
+    'Run `verify.sh cache-check <path>` on dxrating.net (AGENTS.md › Production); assets on shama.dxrating.net are fine.',
+    'Use `gh stack` where it makes sense.',
+    '```bash',
+    'curl -s https://dxrating.net/',
+    '```',
+  ].join('\n')
+  assert.deepEqual(deadSectionReferences(doc, headings), [
+    { line: 2, reference: 'AGENTS.md › Deploy' },
+    { line: 2, reference: 'AGENTS.md › Releases' },
+  ])
+  assert.deepEqual(uncitedOwnerRules(doc), [
+    { line: 3, label: 'dxrating.net', section: 'Production' },
+    { line: 5, label: '`gh stack`', section: 'Merging' },
+  ])
+})
+
+test('playbooks and skills cite the AGENTS.md section that holds each owner rule instead of restating it', () => {
+  const headings = agentsHeadings(readFileSync(join(root, 'AGENTS.md'), 'utf8'))
+  const problems = agentDocs().flatMap((file) => {
+    const doc = relative(root, file)
+    const markdown = readFileSync(file, 'utf8')
+    const isPlaybookOrSkill = doc.startsWith('.agents/playbooks/') || doc.startsWith('.claude/skills/')
+    return [
+      ...deadSectionReferences(markdown, headings).map(
+        ({ line, reference }) =>
+          `${doc}:${line} cites ${reference}, which is no AGENTS.md heading. Cite the heading as AGENTS.md spells it.`,
+      ),
+      ...(isPlaybookOrSkill ? uncitedOwnerRules(markdown) : []).map(
+        ({ line, label, section }) =>
+          `${doc}:${line} mentions ${label}, which the owner rule in AGENTS.md › ${section} governs. Cite "AGENTS.md › ${section}" on that line and keep only commands and paths here; to change the rule, edit AGENTS.md so the copies cannot drift.`,
+      ),
+    ]
+  })
+  assert.equal(problems.length, 0, problems.join('\n'))
 })

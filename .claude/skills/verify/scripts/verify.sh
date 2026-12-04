@@ -11,7 +11,7 @@
 #                              printed value equals <expected>; exit 1 on timeout. Use instead of fixed sleeps.
 #   verify.sh down             stop only what `up` started; keep evidence
 #   verify.sh cache-check <path>
-#                              the HTML cache check only production can run (AGENTS.md › Web SSR and Hydration): two anonymous GETs of
+#                              the HTML cache check only production can run (AGENTS.md › Production): two anonymous GETs of
 #                              https://dxrating.net<path>, no cookies; passes when the second answers X-DXRating-Cache: HIT
 # Everything lives under $VERIFY_ROOT/$VERIFY_RUN_ID: state.env, logs/, evidence/. `doctor` prints both. The run id
 # defaults to the checkout's directory name plus a hash of its path, so two worktrees with the same name never share one.
