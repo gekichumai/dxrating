@@ -269119,7 +269119,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "6",
-                    "internalLevelValue": 6.0,
+                    "internalLevelValue": 6.6,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269146,7 +269146,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11+",
-                    "internalLevelValue": 11.6,
+                    "internalLevelValue": 11.9,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269173,7 +269173,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.7,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269240,7 +269240,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "7+",
-                    "internalLevelValue": 7.6,
+                    "internalLevelValue": 7.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269267,7 +269267,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "10",
-                    "internalLevelValue": 10.0,
+                    "internalLevelValue": 10.5,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269294,7 +269294,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.7,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269388,7 +269388,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11+",
-                    "internalLevelValue": 11.6,
+                    "internalLevelValue": 11.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269415,7 +269415,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.9,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269536,7 +269536,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "14",
-                    "internalLevelValue": 14.0,
+                    "internalLevelValue": 14.2,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269630,7 +269630,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11",
-                    "internalLevelValue": 11.0,
+                    "internalLevelValue": 11.5,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269657,7 +269657,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.7,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269751,7 +269751,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "10",
-                    "internalLevelValue": 10.0,
+                    "internalLevelValue": 10.5,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269778,7 +269778,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13",
-                    "internalLevelValue": 13.0,
+                    "internalLevelValue": 13.2,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269899,7 +269899,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13",
-                    "internalLevelValue": 13.0,
+                    "internalLevelValue": 13.2,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269966,7 +269966,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "7+",
-                    "internalLevelValue": 7.6,
+                    "internalLevelValue": 7.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -269993,7 +269993,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11+",
-                    "internalLevelValue": 11.6,
+                    "internalLevelValue": 11.7,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270020,7 +270020,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "14",
-                    "internalLevelValue": 14.0,
+                    "internalLevelValue": 14.3,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270844,5 +270844,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-04T16:02:54.427546622+00:00"
+    "updateTime": "2026-12-04T18:00:20.284887607+00:00"
 }
