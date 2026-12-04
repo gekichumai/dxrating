@@ -132,33 +132,76 @@ export function dailyPuzzleHints(guesses: readonly DailyGuessFeedbackDto[]): Dai
 export const hasDailyPuzzleHints = (hints: DailyPuzzleHints) =>
   Boolean(hints.genre || hints.versions || hints.bpm || hints.level || hints.artist)
 
+/** The catalog a visitor's chart list shows: the one of their game version and region */
+type VisitorCatalog = Pick<SongCatalog, 'songs' | 'sheets' | 'getByIdentity'>
+
+const sheetsBySongCache = new WeakMap<VisitorCatalog['sheets'], Map<string, VisitorCatalog['sheets'][number][]>>()
+/** A catalog's charts by song */
+const sheetsBySong = (catalog: VisitorCatalog) => {
+  let bySong = sheetsBySongCache.get(catalog.sheets)
+  if (!bySong) {
+    bySong = new Map()
+    for (const sheet of catalog.sheets) {
+      const songSheets = bySong.get(sheet.songId)
+      if (songSheets) songSheets.push(sheet)
+      else bySong.set(sheet.songId, [sheet])
+    }
+    sheetsBySongCache.set(catalog.sheets, bySong)
+  }
+  return bySong
+}
+
 /**
- * The internal level range to filter the visitor's chart list by, so that it keeps every song the level clue allows.
+ * The internal level range to filter the visitor's chart list by, so that it keeps every song the level clue allows;
+ * null when no MASTER level range can (the caller then leaves the level and difficulty filters out).
  *
  * The clue compares the sheet's own internal level in the catalog document (`dailyPuzzleLevelSheet`), the same for
  * every player, but the chart list shows the visitor's catalog, whose region and game version can rate a chart
  * otherwise (前前前世: MASTER 13.3 in the document, 13.0 on CN's PRiSM PLUS). So the range is widened to the visitor's
  * own values of every song's level chart that the clue range (and the genre, when known) allows; it is the clue range
  * itself where the visitor's catalog agrees with the document.
+ *
+ * The list also never shows a chart newer than the visitor's game version, under any filter. The level chart is the
+ * song's hardest MASTER, which can be a DX chart added later than the visitor's version (怪盗Rのテーマ: DX MASTER 13.2
+ * from CiRCLE, which CN's PRiSM PLUS does not have; its STD MASTER is 12.7). Such a song shows in the list by its
+ * other MASTER charts, so the range is widened by those instead. A song the visitor's list shows only without a
+ * MASTER chart cannot be kept by a MASTER level filter at all, and the range is null.
  */
 export function dailyPuzzleListLevelRange(
   level: Bounds,
   genre: string | null,
-  catalog: Pick<SongCatalog, 'songs' | 'getByIdentity'>,
-): Bounds {
+  visitor: { version: VersionEnum; catalog: VisitorCatalog },
+): Bounds | null {
+  const { catalog } = visitor
+  const visitorVersionId = VERSION_ID_MAP.get(visitor.version) ?? 0
+  const listed = (sheet: { version: string }) =>
+    (VERSION_ID_MAP.get(sheet.version as VersionEnum) ?? Infinity) <= visitorVersionId
   let { min, max } = level
+  const widen = (value: number) => {
+    min = Math.min(min, value)
+    max = Math.max(max, value)
+  }
   for (const song of catalog.songs) {
     if (genre && song.category !== genre) continue
     const sheet = dailyPuzzleLevelSheet(song)
     if (!sheet || sheet.internalLevelValue < level.min - 1e-9 || sheet.internalLevelValue > level.max + 1e-9) continue
-    const listed = catalog.getByIdentity({
+    const own = catalog.getByIdentity({
       songId: song.id,
       type: sheet.type,
       difficulty: sheet.difficulty,
     } as SheetIdentity)
-    if (!listed) continue
-    min = Math.min(min, listed.internalLevelValue)
-    max = Math.max(max, listed.internalLevelValue)
+    if (own && listed(own)) {
+      widen(own.internalLevelValue)
+      continue
+    }
+    const songSheets = sheetsBySong(catalog).get(song.id)?.filter(listed)
+    // Not in the visitor's list at all: no filter can show it
+    if (!songSheets?.length) continue
+    const masters = songSheets.filter(
+      (candidate) => !candidate.isTypeUtage && candidate.difficulty === DifficultyEnum.Master,
+    )
+    if (!masters.length) return null
+    for (const master of masters) widen(master.internalLevelValue)
   }
   return { min, max }
 }
@@ -167,10 +210,11 @@ export function dailyPuzzleListLevelRange(
  * The chart search with every filter the hints allow, for the panel's "search with all of this" link; null when the
  * hints allow none. BPM has no filter, so it stays in the panel's text. The search lists the visitor's catalog, so the
  * link is built against it (`catalog`, the visitor's game version and region; null until the complete catalog has
- * loaded): its result always holds the answer.
+ * loaded): its result always holds the answer, when the visitor's list holds it at all.
  *
- * - The level filter is widened to the visitor's values (`dailyPuzzleListLevelRange`). Until the catalog has loaded,
- *   those are unknown, and the link leaves the level out.
+ * - The level filter is widened to the visitor's values, and to the MASTER charts the visitor's list shows when the
+ *   level chart is newer than their game version (`dailyPuzzleListLevelRange`). Until the catalog has loaded, those
+ *   are unknown, and the link leaves the level out.
  * - The version clue is the song's version (the one it first appeared in), but the chart search filters each chart by
  *   the chart's own version, and the level clue is the hardest MASTER chart, which can be a DX chart added versions
  *   later. Both at once can leave every chart of the answer out (ネコ日和。: STD MASTER 12.6 in maimai, DX MASTER 13.7
@@ -181,13 +225,17 @@ export function dailyPuzzleListLevelRange(
  */
 export function dailyPuzzleSearchPreset(
   hints: DailyPuzzleHints,
-  visitor: { version: VersionEnum; catalog: Pick<SongCatalog, 'songs' | 'getByIdentity'> | null },
+  visitor: { version: VersionEnum; catalog: VisitorCatalog | null },
 ): SheetFilterPreset | null {
   const preset: SheetFilterPreset = {}
   if (hints.genre) preset.categories = [hints.genre as CategoryEnum]
   const visitorVersionId = VERSION_ID_MAP.get(visitor.version) ?? 0
-  if (hints.level && visitor.catalog) {
-    preset.internalLevelValue = dailyPuzzleListLevelRange(hints.level, hints.genre, visitor.catalog)
+  const levelRange =
+    hints.level && visitor.catalog
+      ? dailyPuzzleListLevelRange(hints.level, hints.genre, { version: visitor.version, catalog: visitor.catalog })
+      : null
+  if (levelRange) {
+    preset.internalLevelValue = levelRange
     // The level clue is the MASTER chart's
     preset.difficulties = [DifficultyEnum.Master]
   } else if (hints.versions?.every((version) => (VERSION_ID_MAP.get(version) ?? Infinity) <= visitorVersionId)) {

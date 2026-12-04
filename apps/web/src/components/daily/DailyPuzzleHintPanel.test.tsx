@@ -49,6 +49,19 @@ describe('DailyPuzzleHintPanel', () => {
     expect(screen.getByRole('button', { name: 'Stuck? Look it up' }).getAttribute('aria-expanded')).toBe('true')
   })
 
+  it('opens by itself once: a player who folds it keeps it folded on later guesses', () => {
+    const { rerender } = render(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(5)} />)
+    const toggle = () => screen.getByRole('button', { name: 'Stuck? Look it up' })
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    rerender(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(6)} />)
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(toggle())
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    rerender(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(7)} />)
+    rerender(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(8)} />)
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('writes a level range that reaches 15.0 or 1.0 as open at that end', () => {
     const high = { value: '14+', internalLevel: 14.8, verdict: 'near', direction: 'higher' } as const
     const { unmount } = render(

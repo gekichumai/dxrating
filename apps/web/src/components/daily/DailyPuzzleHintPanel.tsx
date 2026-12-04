@@ -1,6 +1,6 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
 import type { CategoryEnum } from '@gekichumai/dxdata'
-import { type FC, type ReactNode, useEffect, useId, useMemo, useState } from 'react'
+import { type FC, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import IconMdiChevronDown from '~icons/mdi/chevron-down'
 import IconMdiLightbulbOnOutline from '~icons/mdi/lightbulb-on-outline'
 import IconMdiMagnify from '~icons/mdi/magnify'
@@ -87,11 +87,20 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
   const shown = guessCount >= HINT_PANEL_FROM_GUESS && hasDailyPuzzleHints(hints)
   const autoOpen = shown && guessCount >= HINT_PANEL_OPEN_FROM_GUESS
   const [open, setOpen] = useState(autoOpen)
+  // Whether the panel has opened by itself: it does so once, so a player who folds it keeps it folded on later guesses
+  const autoOpened = useRef(autoOpen)
 
   // Opens by itself once the player reaches the later guesses, also when that happens on this page
   useEffect(() => {
-    if (!autoOpen) return
-    setOpen(true)
+    if (!autoOpen) {
+      // A new puzzle starts below the threshold again
+      autoOpened.current = false
+      return
+    }
+    if (!autoOpened.current) {
+      autoOpened.current = true
+      setOpen(true)
+    }
     if (!claimAutoShown(puzzleNumber)) return
     captureAnalyticsEvent('daily_puzzle_hint_shown', {
       puzzle_number: puzzleNumber,

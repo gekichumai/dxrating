@@ -109,17 +109,30 @@ describe('dailyPuzzleHints', () => {
 
     /**
      * Whether the chart search, after following the link, lists any chart of the song: the list's filters over the
-     * visitor's catalog (computeSortFilteredSheets in SheetList.tsx), versions newer than the visitor's left out
+     * visitor's catalog (computeSortFilteredSheets in SheetList.tsx). The list starts from the default filters, whose
+     * version filter holds every version, and keeps only the versions up to the visitor's: a chart newer than the
+     * visitor's game version is never listed, whatever the link sets.
      */
+    const sheetsBySong = new WeakMap<SongCatalog, Map<string, SongCatalog['sheets'][number][]>>()
+    const sheetsOf = (catalog: SongCatalog, songId: string) => {
+      let bySong = sheetsBySong.get(catalog)
+      if (!bySong) {
+        bySong = new Map()
+        for (const sheet of catalog.sheets) bySong.set(sheet.songId, [...(bySong.get(sheet.songId) ?? []), sheet])
+        sheetsBySong.set(catalog, bySong)
+      }
+      return bySong.get(songId) ?? []
+    }
     const searchListsSong = (song: Song, search: ReturnType<typeof sheetFilterLinkSearch>, catalog: SongCatalog) => {
       const preset = parseSheetFilterLink(search) ?? {}
       const visitorVersionId = VERSION_ID_MAP.get(catalog.version)!
-      const versions = preset.versions?.filter((version) => VERSION_ID_MAP.get(version)! <= visitorVersionId)
-      return catalog.sheets.some(
+      const versions = (preset.versions ?? Object.values(VersionEnum)).filter(
+        (version) => VERSION_ID_MAP.get(version)! <= visitorVersionId,
+      )
+      return sheetsOf(catalog, song.id).some(
         (sheet) =>
-          sheet.songId === song.id &&
           (!preset.categories || preset.categories.includes(song.category)) &&
-          (!versions || versions.includes(sheet.version as VersionEnum)) &&
+          versions.includes(sheet.version as VersionEnum) &&
           (!preset.internalLevelValue ||
             (sheet.internalLevelValue >= preset.internalLevelValue.min &&
               sheet.internalLevelValue <= preset.internalLevelValue.max)) &&
@@ -182,6 +195,20 @@ describe('dailyPuzzleHints', () => {
       }
     })
 
+    it('widens the level by the MASTER charts the visitor sees when the level chart is newer than their version', () => {
+      // The level chart is DX MASTER 13.2 from CiRCLE, which CN's PRiSM PLUS does not list; its STD MASTER is there
+      const answer = songNamed('怪盗Rのテーマ')
+      const raw = dailyPuzzleLevelSheet(answer)!
+      expect(raw.version).toBe(VersionEnum.CiRCLE)
+      const hints = dailyPuzzleHints([exactLevel(answer)])
+      for (const catalog of [latest('cn'), catalogOf({ region: 'jp', version: VersionEnum.PRiSMPLUS })]) {
+        expect(VERSION_ID_MAP.get(catalog.version)!).toBeLessThan(VERSION_ID_MAP.get(raw.version as VersionEnum)!)
+        const preset = dailyPuzzleSearchPreset(hints, { version: catalog.version, catalog })!
+        expect(preset.internalLevelValue!.min).toBeLessThan(raw.internalLevelValue)
+        expect(searchListsSong(answer, sheetFilterLinkSearch(preset), catalog), catalog.version).toBe(true)
+      }
+    })
+
     it('leaves the level out until the catalog has loaded', () => {
       const answer = songNamed('前前前世')
       const hints = dailyPuzzleHints([exactLevel(answer)])
@@ -222,6 +249,8 @@ describe('dailyPuzzleHints', () => {
       for (const visitor of visitors) {
         const catalog = catalogOf(visitor)
         for (const { answer, hints, versionHints } of rounds) {
+          // An answer newer than the visitor's game version is in no list of theirs, whatever the link
+          if (!searchListsSong(answer, {}, catalog)) continue
           const where = `${answer.title} on ${visitor.region} ${visitor.version}`
           const preset = dailyPuzzleSearchPreset(hints, { version: visitor.version, catalog })
           if (preset) expect(searchListsSong(answer, sheetFilterLinkSearch(preset), catalog), where).toBe(true)
