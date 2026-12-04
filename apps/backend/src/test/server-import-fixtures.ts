@@ -127,11 +127,13 @@ const formOf = (init: RequestInit | undefined) => new URLSearchParams(String(ini
 
 /**
  * A fake maimai NET for both regions. Wrong credentials: JP redirects the login to its error page; intl redirects
- * to the Aime login page, which shows an error that echoes the SEGA ID and password (adversarial: nothing may
- * repeat it).
+ * to the Aime login page, which shows an error that echoes the SEGA ID and password it was sent (adversarial:
+ * nothing may repeat it).
  */
 export function createFakeNet(options: FakeNetOptions) {
   const calls: string[] = []
+  /** What the last intl login sent, as the Aime login page echoes it */
+  let rejected = { id: '', password: '' }
   const records = options.records ?? []
   const page = (url: URL) => {
     const diff = Number(url.searchParams.get('diff'))
@@ -165,13 +167,15 @@ export function createFakeNet(options: FakeNetOptions) {
     if (href === URLS.INTL.LOGIN_PAGE) return html('')
     if (href === URLS.INTL.LOGIN_ENDPOINT) {
       const form = formOf(init)
-      return form.get('sid') === options.id && form.get('password') === options.password
-        ? redirect('https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic')
-        : redirect('https://lng-tgk-aime-gw.am-all.net/common_auth/login?site_id=maimaidxex&error=1')
+      if (form.get('sid') === options.id && form.get('password') === options.password) {
+        return redirect('https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic')
+      }
+      rejected = { id: form.get('sid') ?? '', password: form.get('password') ?? '' }
+      return redirect('https://lng-tgk-aime-gw.am-all.net/common_auth/login?site_id=maimaidxex&error=1')
     }
     if (href.startsWith('https://lng-tgk-aime-gw.am-all.net/common_auth/login')) {
       return html(
-        `<div id="error">The SEGA ID ${escapeHtml(options.id)} or the password ${escapeHtml(options.password)} is incorrect.</div>`,
+        `<div id="error">The SEGA ID ${escapeHtml(rejected.id)} or the password ${escapeHtml(rejected.password)} is incorrect.</div>`,
       )
     }
     if (href === 'https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic') return html('<div>home</div>')

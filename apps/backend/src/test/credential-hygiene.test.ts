@@ -137,19 +137,21 @@ describe('credential hygiene of the maimai NET routes', () => {
       expect(response.events.at(-1)).toMatchObject({ event: 'error', data: { code } })
     }
 
-    // The legacy routes, unchanged in behavior: SSE v1, JSON v0 and the oRPC procedure
-    for (const [credentials, failDifficulty] of [
-      [LOGIN_ERROR, undefined],
-      [PAGE_FAILURE, 3],
+    // The legacy routes: SSE v1, JSON v0 and the oRPC procedure, each with maimai NET's answer (runNetImport)
+    for (const [credentials, failDifficulty, status] of [
+      [LOGIN_ERROR, undefined, 400],
+      [PAGE_FAILURE, 3, 502],
     ] as const) {
       upstream.net = fakeNet(failDifficulty).fetch
       const v1 = await post(`/functions/fetch-net-records/v1/${credentials.region}`, credentials)
       expect(v1.status).toBe(200)
       expect(v1.text).toContain('event: error')
       upstream.net = fakeNet(failDifficulty).fetch
-      expect((await post('/functions/fetch-net-records/v0', credentials)).status).toBe(500)
+      const v0 = await post('/functions/fetch-net-records/v0', credentials)
+      expect(v0.status).toBe(status)
       upstream.net = fakeNet(failDifficulty).fetch
-      expect((await post('/api/v1/io/import/maimai-net', credentials)).status).toBeGreaterThanOrEqual(400)
+      const api = await post('/api/v1/io/import/maimai-net', credentials)
+      expect(api.status).toBe(status)
     }
 
     // An MCP exchange, so PostHog has something to send
@@ -191,8 +193,8 @@ describe('credential hygiene of the maimai NET routes', () => {
         expect(text.includes(PASSWORD), `${channel} carries the password: ${text.slice(0, 300)}`).toBe(false)
       }
     }
-    // the intl error page did echo the credentials: the legacy error message was scrubbed, not merely clean
-    expect(responses.some((text) => text.includes('[Filtered]'))).toBe(true)
+    // the intl error page did echo the credentials: the failure log's upstream message was scrubbed, not merely clean
+    expect(envelopes.some((text) => text.includes('[Filtered]'))).toBe(true)
   })
 
   it('filters the credentials of a chunked body (no Content-Length) on the legacy JSON routes', async () => {
@@ -223,10 +225,10 @@ describe('credential hygiene of the maimai NET routes', () => {
     const consoleBefore = consoleLines.length
     upstream.net = net()
     const v0 = await chunked('/functions/fetch-net-records/v0', loginError)
-    expect(v0.status).toBe(500)
+    expect(v0.status).toBe(400)
     upstream.net = net()
     const orpc = await chunked('/api/v1/io/import/maimai-net', loginError)
-    expect(orpc.status).toBeGreaterThanOrEqual(400)
+    expect(orpc.status).toBe(400)
     await Sentry.flush(5000)
     const sent = envelopes.slice(before)
     const logged = consoleLines.slice(consoleBefore)

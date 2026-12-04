@@ -1,0 +1,11 @@
+{
+  "mistake": "One NET import route lets maimai NET's failure through unanswered, so maintenance reaches the client as a bare 500 while the other routes send NET_MAINTENANCE.",
+  "history": [
+    "#706 85c64470 (POST /io/import/maimai-net answered maintenance and a refused login with 500 while the SSE route sent the code; gekichumai/dxrating-ios#242)",
+    "#712 e599db47 (the same route again: maintenance as a typed 503, not a bare 500)"
+  ],
+  "guard": "src/test/net-import-entry-points.test.ts runs the recorded maintenance page, a refused login and a player block through every NET import route",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/net-import-entry-points.test.ts",
+  "expect": "(oRPC) > answers maimai NET's maintenance page with NET_MAINTENANCE",
+  "needs": ["postgres"]
+}

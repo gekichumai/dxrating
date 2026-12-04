@@ -21,6 +21,8 @@ vi.mock('../lib/functions/client', async (original) => {
         loginEffect: () => Effect.Effect<void, NetImportError | NetRequestError>
         fetchRecentRecordsEffect: () => Effect.Effect<unknown[]>
         fetchMusicRecordsEffect: () => Effect.Effect<unknown[]>
+        fetchPlayerProfileEffect: () => Effect.Effect<object>
+        fetchImageEffect: () => Effect.Effect<Uint8Array>
       }) => Effect.Effect<unknown, NetImportError | NetRequestError>,
       progress?: (state: string) => void | Promise<void>,
     ) =>
@@ -37,6 +39,9 @@ vi.mock('../lib/functions/client', async (original) => {
           }),
         fetchRecentRecordsEffect: () => Effect.succeed([{ id: 'recent-record' }]),
         fetchMusicRecordsEffect: () => Effect.succeed([{ id: 'music-record' }]),
+        // a home page without a player block: no profile
+        fetchPlayerProfileEffect: () => Effect.succeed({}),
+        fetchImageEffect: () => Effect.succeed(new Uint8Array()),
       }),
   }
 })
@@ -99,11 +104,17 @@ describe('NET import HTTP compatibility', () => {
     const events = await readEvents(await app.request('/v1', { method: 'POST' }))
     expect(events).toEqual([
       { event: 'progress', data: { state: 'auth:in-progress' } },
-      { event: 'error', data: { code: 'AIME_CARD_UNAVAILABLE', error: 'Aime card unavailable' } },
+      {
+        event: 'error',
+        data: {
+          code: 'AIME_CARD_UNAVAILABLE',
+          error: 'Signed in to maimai NET, but found no Aime card to use. Check the Aime registered on maimai NET.',
+        },
+      },
     ])
   })
 
-  it('preserves an upstream failure message with the unknown error code', async () => {
+  it('answers an unreachable maimai NET with the unknown error code and a fixed sentence, never its text', async () => {
     login.mockReturnValue(
       Effect.fail(
         new NetRequestError({ operation: 'request maimai NET', cause: new Error('upstream connection reset') }),
@@ -112,7 +123,10 @@ describe('NET import HTTP compatibility', () => {
     const events = await readEvents(await app.request('/v1', { method: 'POST' }))
     expect(events.at(-1)).toEqual({
       event: 'error',
-      data: { code: 'UNKNOWN_ERROR', error: 'upstream connection reset' },
+      data: {
+        code: 'UNKNOWN_ERROR',
+        error: 'maimai NET could not be read. Try again later. The scores you already imported are safe.',
+      },
     })
   })
 

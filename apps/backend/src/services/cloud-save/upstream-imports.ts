@@ -8,33 +8,16 @@ import {
 import { Cause, Effect } from 'effect'
 import { HttpBody } from 'effect/http'
 import { z } from 'zod'
-import {
-  NetImportError,
-  NetRequestError,
-  withMaimaiNETClient,
-  type AuthParams,
-  type StateUpdateCallback,
-} from '../../lib/functions/client'
+import type { AuthParams, StateUpdateCallback } from '../../lib/functions/client'
 import { HttpClient } from '../http-client'
 import type { Named } from '@gdp-ts/core'
 import type { ViewerIs } from '../../proofs/viewer-is'
-import { recordPlayerProfile } from '../functions/fetch-net-records/telemetry'
+import { NetImportFailure } from '../functions/fetch-net-records/answer'
+import { runNetImport } from '../functions/fetch-net-records/run'
 import { fetchPlayerWithScores, LxnsError } from '../lxns/viewer'
-import { playerProfileWithReportEffect } from '../net-assets/player-profile'
-import { ServerImportFailure, type ServerImportErrorCode, type UpstreamFetch } from './server-imports'
+import { ServerImportFailure, type UpstreamFetch } from './server-imports'
 
 // --- maimai NET ---
-
-const NET_ERROR_CODES: Record<string, ServerImportErrorCode> = {
-  INVALID_CREDENTIALS: 'invalid_credentials',
-  // A job's codes stay the set cloud save clients already know (meta#17 is review-gated): a lockout is a refused login
-  LOGIN_RESTRICTED: 'invalid_credentials',
-  NET_MAINTENANCE: 'net_maintenance',
-  AIME_CARD_UNAVAILABLE: 'aime_card_unavailable',
-  TOKEN_ERROR: 'token_error',
-  UNKNOWN_ERROR: 'upstream_error',
-  INTERNAL_ERROR: 'upstream_error',
-}
 
 /**
  * The source account of a NET import when the friend code page cannot be read: `sha256('<region>:<SEGA ID>')`
@@ -44,49 +27,31 @@ export const segaIdHash = (region: 'jp' | 'intl', segaId: string) =>
   createHash('sha256').update(`${region}:${segaId}`).digest('hex')
 
 /**
- * Fetches a maimai NET import (design §6.2, §7.1): logs in, reads the friend code page, then every difficulty page of
- * the music records. Pages are strict (anything but a 200 fails) and retried by the #368 retry; one that still
- * fails fails the whole fetch, so the job writes nothing. Recent plays are not fetched: no record comes from them.
- * The SEGA ID and password are used for the login of this fetch only.
+ * Fetches a maimai NET import (design §6.2, §7.1) with `runNetImport`'s server plan: logs in, reads the friend code
+ * page, then every difficulty page of the music records. Pages are strict (anything but a 200 fails) and retried by
+ * the #368 retry; one that still fails fails the whole fetch, so the job writes nothing. Recent plays are not fetched:
+ * no record comes from them. The SEGA ID and password are used for the login of this fetch only.
  *
- * After the records, the player profile (name, title, icon; meta#88) is read the way the legacy NET import reads it
- * (`playerProfileWithReportEffect`: bounded to 10 s, best effort, never failing the fetch), so a device that imports
- * through the server can show the player's maimai NET icon too (gekichumai/dxrating-ios#245). It is answered with the
- * job, never stored, and never part of the payload hash.
+ * Like every NET import, it reads the player profile after the records (meta#88), so a device that imports through
+ * the server can show the player's maimai NET icon too (gekichumai/dxrating-ios#245). It is answered with the job,
+ * never stored, and never part of the payload hash. A failure of maimai NET fails the job with the code of its answer
+ * (answer.ts).
  */
 export const fetchNetImport = (region: 'jp' | 'intl', auth: AuthParams, onProgress?: StateUpdateCallback) =>
-  withMaimaiNETClient(
-    region,
-    (client) =>
-      Effect.gen(function* () {
-        yield* client.loginEffect(auth)
-        const friendCode = yield* client.fetchFriendCodeEffect()
-        const music = yield* client.fetchMusicRecordsEffect()
-        // After the records, so it can never disturb them; bounded, and it never fails (meta#88)
-        const { profile, report } = yield* playerProfileWithReportEffect({
-          pages: client.fetchPlayerProfileEffect(),
-          fetchImageEffect: client.fetchImageEffect,
-        })
-        yield* Effect.sync(() => recordPlayerProfile(region, 'server_import', report))
-        return { music, friendCode, profile }
-      }),
-    onProgress,
-    { strictPages: true },
-  ).pipe(
-    Effect.mapError((error) =>
-      error instanceof NetImportError
-        ? new ServerImportFailure({ code: NET_ERROR_CODES[error.code] ?? 'upstream_error' })
-        : error instanceof NetRequestError
-          ? new ServerImportFailure({ code: 'upstream_error' })
-          : new ServerImportFailure({ code: 'internal_error' }),
+  runNetImport(region, auth, { kind: 'server' }, { onProgress }).pipe(
+    Effect.mapError(
+      (error) =>
+        new ServerImportFailure({
+          code: error instanceof NetImportFailure ? error.answer.serverImportCode : 'internal_error',
+        }),
     ),
     Effect.map(
-      ({ music, friendCode, profile }): UpstreamFetch => ({
-        payload: music,
-        normalize: (catalog) => normalizeMaimaiNetRecords(catalog, music),
+      ({ musicRecords, friendCode, playerProfile }): UpstreamFetch => ({
+        payload: musicRecords,
+        normalize: (catalog) => normalizeMaimaiNetRecords(catalog, musicRecords),
         sourceAccountId: friendCode ?? segaIdHash(region, auth.id),
         sourceAccountKind: friendCode ? 'friend_code' : 'segaid_hash',
-        ...(profile ? { playerProfile: profile } : {}),
+        ...(playerProfile ? { playerProfile } : {}),
       }),
     ),
   )

@@ -2,10 +2,10 @@ import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
 import { describe, expect, it } from 'vitest'
 import { NetImportError, NetRequestError } from '../../../lib/functions/client'
 import { classifyFailure } from '../../../lib/functions/sentry'
-import { netImportOrpcError } from './orpc-errors'
+import { netImportFailure, netImportOrpcError } from './answer'
 
 const answer = (error: unknown) => {
-  const mapped = netImportOrpcError(error)
+  const mapped = netImportOrpcError(netImportFailure(error))
   if (!(mapped instanceof ORPCError)) throw new Error('expected an ORPCError')
   return mapped
 }
@@ -102,6 +102,6 @@ describe('what POST /io/import/maimai-net answers when maimai NET fails', () => 
 
   it('leaves any other failure as it is', () => {
     const other = new Error('database is down')
-    expect(netImportOrpcError(other)).toBe(other)
+    expect(netImportOrpcError(netImportFailure(other))).toBe(other)
   })
 })

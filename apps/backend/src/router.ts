@@ -425,18 +425,10 @@ const aliasesHandler = {
   ),
 }
 
-import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
-import { netImportOrpcError } from './services/functions/fetch-net-records/orpc-errors'
-import { holdCredentials } from './lib/credential-hygiene'
-import { attachPlaylogDetailsEffect } from './services/functions/fetch-net-records/playlog-details'
-import {
-  recordNetFailure,
-  recordNetSuccess,
-  recordPlayerProfile,
-  recordPlaylogDetails,
-} from './services/functions/fetch-net-records/telemetry'
+import { netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
+import { netImportOrpcError } from './services/functions/fetch-net-records/answer'
+import { runNetImport } from './services/functions/fetch-net-records/run'
 import { detectRequestLocale } from './lib/auth-locale'
-import { playerProfileWithReportEffect } from './services/net-assets/player-profile'
 import * as lxnsService from './services/lxns/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
@@ -902,68 +894,20 @@ const maimaiHandler = {
   fetchRecords: os.maimai.fetchRecords.handler(
     handlerGen(function* ({ input, context }) {
       const { id, password, region, playlogDetails } = input
-      const startedAt = yield* Clock.currentTimeMillis
-      // Filtered from telemetry while the request runs, whatever the body's framing (design §7.2)
-      const records = yield* Effect.acquireUseRelease(
-        Effect.sync(() => holdCredentials([id, password])),
-        () =>
-          withMaimaiNETClient(region, (client) =>
-            Effect.gen(function* () {
-              yield* client.loginEffect({ id, password })
-              // meta#90: with `playlogDetails`, each new play's detail page follows the recent page (best effort)
-              const recent = playlogDetails
-                ? client.fetchRecentPlaysEffect().pipe(
-                    Effect.flatMap((plays) =>
-                      attachPlaylogDetailsEffect(client, plays, {
-                        after: playlogDetails.after ? new Date(playlogDetails.after) : null,
-                      }),
-                    ),
-                    Effect.tap((outcome) => Effect.sync(() => recordPlaylogDetails(region, 'api', outcome))),
-                    Effect.map((outcome) => outcome.records),
-                  )
-                : client.fetchRecentRecordsEffect()
-              const [recentRecords, musicRecords] = yield* Effect.all([recent, client.fetchMusicRecordsEffect()], {
-                concurrency: 'unbounded',
-              })
-              // After the records, so it can never disturb them; bounded, and it never fails (meta#88)
-              const { profile: playerProfile, report } = yield* playerProfileWithReportEffect({
-                pages: client.fetchPlayerProfileEffect(),
-                fetchImageEffect: client.fetchImageEffect,
-              })
-              yield* Effect.sync(() => recordPlayerProfile(region, 'api', report))
-              return { recentRecords, musicRecords, ...(playerProfile ? { playerProfile } : {}) }
-            }),
-          ).pipe(
-            Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error))),
-            // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502
-            // otherwise, with a sentence in the request's language (gekichumai/dxrating-ios#242)
-            Effect.catch((error) =>
-              Effect.gen(function* () {
-                const now = new Date(yield* Clock.currentTimeMillis)
-                const answer = netImportOrpcError(error, {
-                  region,
-                  now,
-                  locale: detectRequestLocale(context.reqHeaders),
-                })
-                const retryAfterSeconds = answer instanceof ORPCError ? answer.data?.retryAfterSeconds : undefined
-                if (retryAfterSeconds !== undefined) {
-                  context.resHeaders?.set('Retry-After', String(retryAfterSeconds))
-                }
-                return yield* Effect.fail(answer)
-              }),
-            ),
-          ),
-        (release) => Effect.sync(release),
-      )
-      const finishedAt = yield* Clock.currentTimeMillis
-      yield* Effect.sync(() =>
-        recordNetSuccess(region, 'api', {
-          durationMs: finishedAt - startedAt,
-          recent: records.recentRecords.length,
-          music: records.musicRecords.length,
-        }),
-      )
-      return records
+      // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise,
+      // with a sentence in the request's language (gekichumai/dxrating-ios#242)
+      return yield* runNetImport(
+        region,
+        { id, password },
+        {
+          kind: 'records',
+          route: 'api',
+          ...(playlogDetails
+            ? { playlogDetails: { after: playlogDetails.after ? new Date(playlogDetails.after) : null } }
+            : {}),
+        },
+        { locale: detectRequestLocale(context.reqHeaders) },
+      ).pipe(Effect.mapError((error) => netImportOrpcError(error, context.resHeaders)))
     }),
   ),
 }

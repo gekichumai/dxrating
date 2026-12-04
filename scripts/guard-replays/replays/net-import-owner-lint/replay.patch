@@ -1,0 +1,42 @@
+diff --git a/apps/backend/src/router.ts b/apps/backend/src/router.ts
+index 8cb834f74cdedd977aa4a167cccbd4dd0487ff6e..6804f2e3c58be24d58189f5269b07ea8ed69eecf 100644
+--- a/apps/backend/src/router.ts
++++ b/apps/backend/src/router.ts
+@@ -423,7 +423,7 @@ const aliasesHandler = {
+   ),
+ }
+ 
+-import { netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
++import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
+ import { netImportOrpcError } from './services/functions/fetch-net-records/answer'
+ import { runNetImport } from './services/functions/fetch-net-records/run'
+ import { detectRequestLocale } from './lib/auth-locale'
+@@ -892,20 +892,14 @@ const maimaiHandler = {
+   fetchRecords: os.maimai.fetchRecords.handler(
+     handlerGen(function* ({ input, context }) {
+       const { id, password, region, playlogDetails } = input
+-      // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise,
+-      // with a sentence in the request's language (gekichumai/dxrating-ios#242)
+-      return yield* runNetImport(
+-        region,
+-        { id, password },
+-        {
+-          kind: 'records',
+-          route: 'api',
+-          ...(playlogDetails
+-            ? { playlogDetails: { after: playlogDetails.after ? new Date(playlogDetails.after) : null } }
+-            : {}),
+-        },
+-        { locale: detectRequestLocale(context.reqHeaders) },
+-      ).pipe(Effect.mapError((error) => netImportOrpcError(error, context.resHeaders)))
++      return yield* withMaimaiNETClient(region, (client) =>
++        Effect.gen(function* () {
++          yield* client.loginEffect({ id, password })
++          const recentRecords = yield* client.fetchRecentRecordsEffect()
++          const musicRecords = yield* client.fetchMusicRecordsEffect()
++          return { recentRecords, musicRecords }
++        }),
++      )
+     }),
+   ),
+ }

@@ -1,0 +1,13 @@
+diff --git a/apps/backend/src/router.ts b/apps/backend/src/router.ts
+index 8cb834f74cdedd977aa4a167cccbd4dd0487ff6e..e7f3157d0481d65452b8d28fc8b191d753d6208e 100644
+--- a/apps/backend/src/router.ts
++++ b/apps/backend/src/router.ts
+@@ -905,7 +905,7 @@ const maimaiHandler = {
+             : {}),
+         },
+         { locale: detectRequestLocale(context.reqHeaders) },
+-      ).pipe(Effect.mapError((error) => netImportOrpcError(error, context.resHeaders)))
++      )
+     }),
+   ),
+ }
