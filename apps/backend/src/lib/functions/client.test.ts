@@ -7,11 +7,11 @@ import {
   MAIMAI_NET_INTERMEDIATE_CERTIFICATES,
   MaimaiNETIntlClient,
   NetImportError,
-  parseFriendCode,
   type NetImportErrorCode,
   type NetPage,
 } from './client'
 import { DOMParser } from 'xmldom-qsa'
+import { parseFriendCode } from './parseFriendCode'
 import { URLS } from './URLS'
 
 class StubIntlClient extends MaimaiNETIntlClient {
@@ -90,7 +90,8 @@ describe('maimai NET TLS certificates', () => {
     expect(intermediate.verify(issuer.publicKey)).toBe(true)
   })
 })
-// Synthetic pages: the real friend code page must be checked on JP and intl accounts by the owner (design §16.4)
+// Edge cases on small pages; the recorded 中国 page is read in net-pages.test.ts. No 日本 or International friend code
+// page is recorded yet (design §16.4)
 describe('friend code page', () => {
   const parse = (html: string) =>
     parseFriendCode(new DOMParser({ errorHandler: () => {} }).parseFromString(html, 'text/html'))
