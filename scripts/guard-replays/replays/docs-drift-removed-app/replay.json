@@ -5,5 +5,5 @@
   ],
   "guard": "pnpm test:docs checks that every repo path named in AGENTS.md and CLAUDE.md exists",
   "check": "pnpm test:docs",
-  "expect": "AGENTS.md:13 names `apps/functions/`"
+  "expect": "names `apps/functions/`"
 }

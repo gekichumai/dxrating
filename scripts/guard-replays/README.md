@@ -16,7 +16,7 @@ Each guard in this repo (a lint rule, a type, a test, a formal model) exists bec
    | `history` | The PRs or commits where it happened. |
    | `guard` | The guard that catches it. |
    | `check` | The command that must fail. It runs with `sh -c` from the repo root. |
-   | `expect` | Text that the failing output must contain, so an unrelated failure does not count. |
+   | `expect` | Text that the failing output must contain, so an unrelated failure does not count. Leave out a `file:line` the message starts with: the line moves when anyone edits the file, and the runner refuses it. |
    | `needs` | Optional. Services the check needs, such as `postgres` or `tlc`. `pnpm guard:replays` runs only replays with no needs; `pnpm guard:replays --needs postgres` runs only those that need `postgres`, in the job that has it. |
 
 4. Run `pnpm guard:replays --only <id>`.

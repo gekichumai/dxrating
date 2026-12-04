@@ -105,3 +105,19 @@ test('a patch recorded without --full-index is refused', () => {
     writeFileSync(join(tree, patch), full)
   }
 })
+
+// #758 moved apps/backend/CLAUDE.md:321 to :328, and a replay that expected the old line failed for no reason of its own
+test('an expect that names a file line is refused', () => {
+  commitFile(original)
+  const path = join(tree, harness, 'replays', ID, 'replay.json')
+  const recorded = readFileSync(path, 'utf8')
+  const json = JSON.parse(recorded) as { expect: string }
+  writeFileSync(path, JSON.stringify({ ...json, expect: `apps/backend/Dockerfile:12 ${json.expect}` }))
+  try {
+    const { status, output } = replay()
+    assert.equal(status, 1, output)
+    assert.match(output, /"expect" names a line \(apps\/backend\/Dockerfile:12\)/)
+  } finally {
+    writeFileSync(path, recorded)
+  }
+})

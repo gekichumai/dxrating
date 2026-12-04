@@ -49,6 +49,12 @@ function loadReplay(id: string): Replay {
   if (!Array.isArray(replay.history) || replay.history.length === 0) {
     throw new Error(`${id}/replay.json: "history" must name the PR or commit that made this mistake`)
   }
+  const line = /[\w.-]*[./][\w./-]*:\d+/.exec(replay.expect)
+  if (line) {
+    throw new Error(
+      `${id}/replay.json: "expect" names a line (${line[0]}), which moves whenever someone edits that file. Match the message after it.`,
+    )
+  }
   return replay
 }
 
