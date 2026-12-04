@@ -44,6 +44,18 @@ describe('home route (chart search)', () => {
     expect(recentSongs[0]?.href).toMatch(/^\/songs\//)
   })
 
+  it('takes a known genre from ?genre= and drops anything else', () => {
+    expect(validateSearchParams({ genre: 'POPS＆アニメ' }).genre).toBe('POPS＆アニメ')
+    expect(validateSearchParams({ genre: 'jazz' }).genre).toBeUndefined()
+    expect(validateSearchParams({ genre: 3 }).genre).toBeUndefined()
+  })
+
+  it('opens a genre link as the list alone, without the hub modules', async () => {
+    const { recentSongs } = await loadSearchRouteData(validateSearchParams({ genre: '東方Project' }))
+
+    expect(recentSongs).toEqual([])
+  })
+
   it('skips the hub modules while a query shows search results', async () => {
     const { recentSongs } = await loadSearchRouteData({ q: '螺旋' })
 

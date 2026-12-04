@@ -11,6 +11,7 @@ import MdiImageRemove from '~icons/mdi/image-remove'
 import type { FlattenedSheet } from '../../songs'
 import { MaterialSurface } from '../global/MaterialSurface'
 import { AddSheetAltNameButton } from '../sheet/AddSheetAltNameButton'
+import { GenreLink, NameSearchLink } from './SongFactLink'
 import { SheetAltNames } from '../sheet/SheetAltNames'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useServerAliases } from '@/models/useServerAliases'
@@ -125,8 +126,18 @@ export const SongHeader: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
               </IconButton>
             </Tooltip>
           </div>
-          <div className="text-sm text-fg-1 break-words">{song.artist}</div>
-          <div className="text-sm text-fg-2">{song.category}</div>
+          <div className="text-sm text-fg-1 break-words">
+            <NameSearchLink songId={song.songId} surface="chart_page" fact="artist" name={song.artist}>
+              <span lang="ja" translate="no">
+                {song.artist}
+              </span>
+            </NameSearchLink>
+          </div>
+          <div className="text-sm text-fg-2">
+            <GenreLink songId={song.songId} surface="chart_page" genre={song.category}>
+              <span lang="ja">{song.category}</span>
+            </GenreLink>
+          </div>
           <div className="w-full flex flex-col pt-1">
             {song.searchAcronyms.length > 0 ? (
               <SheetAltNames altNames={song.searchAcronyms} />

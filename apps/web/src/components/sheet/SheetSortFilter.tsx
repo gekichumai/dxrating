@@ -14,7 +14,7 @@ import {
 } from '@mui/material'
 import clsx from 'clsx'
 import { MotionConfig, useReducedMotion } from 'motion/react'
-import { type FC, useContext, useEffect, useId, useState, useTransition } from 'react'
+import { type FC, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
 import { FormProvider, useForm, useFormContext } from 'react-hook-form'
 import { useEffectOnce } from 'react-use'
 import MdiChevronDownIcon from '~icons/mdi/chevron-down'
@@ -74,6 +74,10 @@ export const getDefaultSheetSortFilterForm = (): SheetSortFilterForm => ({
     },
   ],
 })
+
+/** The form with its genre filter narrowed to one genre (a `/?genre=` link); without one, the form as it is */
+export const withGenreFilter = (form: SheetSortFilterForm, genre: CategoryEnum | undefined): SheetSortFilterForm =>
+  genre ? { ...form, filters: { ...form.filters, categories: [genre] } } : form
 
 const CURRENT_SCHEMA_VERSION = 1
 const SHEET_SORT_FILTER_STORAGE_KEY = 'dxrating-sheet-sort-filter'
@@ -246,22 +250,25 @@ const loadSavedSheetSortFilterForm = (): SheetSortFilterForm | null => {
 
 export const SheetSortFilter: FC<{
   onChange?: (form: SheetSortFilterForm) => void
+  /** A genre from the URL (`/?genre=`): the genre filter narrows to it, over the saved filters, whenever it changes */
+  genre?: CategoryEnum
   expanded?: boolean
   contentId?: string
   onExpandedChange?: (expanded: boolean) => void
   showDefaultTrigger?: boolean
   /** Filters a link set (sheetFilterLink.ts): applied once on mount over the defaults, in place of the saved ones */
   preset?: SheetFilterPreset | null
-}> = ({ onChange, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
+}> = ({ onChange, genre, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
   const methods = useForm<SheetSortFilterForm>({
     mode: 'onChange',
-    defaultValues: getDefaultSheetSortFilterForm(),
+    defaultValues: withGenreFilter(getDefaultSheetSortFilterForm(), genre),
   })
 
   useEffectOnce(() => {
     if (preset) {
       const defaults = getDefaultSheetSortFilterForm()
-      const linked = { ...defaults, filters: { ...defaults.filters, ...preset } }
+      // A URL genre is laid over the linked filters as it is over the saved ones
+      const linked = withGenreFilter({ ...defaults, filters: { ...defaults.filters, ...preset } }, genre)
       methods.reset(linked)
       onChange?.(linked)
       return
@@ -270,13 +277,31 @@ export const SheetSortFilter: FC<{
     const savedValues = loadSavedSheetSortFilterForm()
 
     if (savedValues) {
-      methods.reset(savedValues)
-      onChange?.(savedValues)
+      const values = withGenreFilter(savedValues, genre)
+      methods.reset(values)
+      onChange?.(values)
       return
     }
 
     onChange?.(methods.getValues())
   })
+
+  // A genre link followed while the list is open (from the chart dialog), or the genre taken off the URL
+  const appliedGenre = useRef(genre)
+  useEffect(() => {
+    const previous = appliedGenre.current
+    appliedGenre.current = genre
+    if (genre === previous) return
+    if (genre) {
+      methods.setValue('filters.categories', [genre], { shouldDirty: true })
+      return
+    }
+    // The URL's genre went away: its filter goes with it, unless the categories were changed by hand since
+    const categories = methods.getValues('filters.categories')
+    if (previous && categories.length === 1 && categories[0] === previous) {
+      methods.setValue('filters.categories', getDefaultSheetSortFilterForm().filters.categories, { shouldDirty: true })
+    }
+  }, [genre, methods])
 
   return (
     <FormProvider {...methods}>

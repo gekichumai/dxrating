@@ -44,6 +44,7 @@ import {
   SheetSortFilterTrigger,
   countActiveSortFilters,
   type SheetSortFilterForm,
+  withGenreFilter,
 } from '../components/sheet/SheetSortFilter'
 import { SheetDetailsContextProvider } from '../models/context/SheetDetailsContext'
 import { captureAnalyticsEvent } from '../lib/analytics'
@@ -216,8 +217,12 @@ export const getSheetListFirstScreen = (
  * The songs of the default list's first rows, for the home page's catalog slice. Ranked within the slice they come out
  * in the same order: the slice holds every song of those rows, in catalog order.
  */
-export const getSheetListFirstScreenSongs = (document: SongCatalogDocument): Song[] => {
-  const songIds = new Set(getSheetListFirstScreen(document).map((row) => row.songId))
+export const getSheetListFirstScreenSongs = (document: SongCatalogDocument, genre?: CategoryEnum): Song[] => {
+  const songIds = new Set(
+    getSheetListFirstScreen(document, undefined, withGenreFilter(getDefaultSheetSortFilterForm(), genre)).map(
+      (row) => row.songId,
+    ),
+  )
   return document.songs.filter((song) => songIds.has(song.id))
 }
 
@@ -361,7 +366,10 @@ const SheetListInnerContent: FC<{
   const locale = useLocale()
   const { data: sheets, isLoading } = useSheets()
   const version = useAppContextDXDataVersion()
-  const [sortFilterOptions, setSortFilterOptions] = useState<SheetSortFilterForm>(getDefaultSheetSortFilterForm)
+  // A `/?genre=` link renders filtered from the first (server) render on
+  const [sortFilterOptions, setSortFilterOptions] = useState<SheetSortFilterForm>(() =>
+    withGenreFilter(getDefaultSheetSortFilterForm(), search.genre),
+  )
   const [sortFilterExpanded, setSortFilterExpanded] = useState(false)
   const [sortFilterPending, startSortFilterTransition] = useTransition()
   const [hydrated, setHydrated] = useState(false)
@@ -464,6 +472,31 @@ const SheetListInnerContent: FC<{
     },
     [navigate],
   )
+
+  // The URL's genre stays while the genre filter shows exactly it: changed by hand in the filters, it leaves the URL
+  const genre = search.genre
+  const seenSortFilterOptions = useRef(sortFilterOptions)
+  useEffect(() => {
+    if (seenSortFilterOptions.current === sortFilterOptions) return
+    seenSortFilterOptions.current = sortFilterOptions
+    const { categories } = sortFilterOptions.filters
+    if (!genre || (categories.length === 1 && categories[0] === genre)) return
+    navigate({
+      to: '/',
+      search: (prev: Record<string, unknown>) => ({ ...prev, genre: undefined }),
+      replace: true,
+      resetScroll: false,
+    }).catch(reportRejection)
+  }, [sortFilterOptions, genre, navigate])
+
+  const clearGenre = useCallback(() => {
+    navigate({
+      to: '/',
+      search: (prev: Record<string, unknown>) => ({ ...prev, genre: undefined }),
+      replace: true,
+      resetScroll: false,
+    }).catch(reportRejection)
+  }, [navigate])
 
   const toggleSortFilter = useCallback(() => {
     startSortFilterTransition(() => {
@@ -614,6 +647,7 @@ const SheetListInnerContent: FC<{
         </div>
 
         <SheetSortFilter
+          genre={genre}
           expanded={sortFilterExpanded}
           contentId={sortFilterContentId}
           showDefaultTrigger={false}
@@ -625,11 +659,21 @@ const SheetListInnerContent: FC<{
           }}
         />
 
-        {!resultsQuery && hub}
+        {/* A genre link opens the list itself: the hub and the introduction give way, as they do to a search */}
+        {genre && (
+          <div className="glass-thin self-start inline-flex items-center gap-1 py-0.5 pl-3 pr-0.5 text-sm text-fg-1">
+            <span>{m.sheet_genreFilter_label({ genre }, { locale })}</span>
+            <IconButton size="small" onClick={clearGenre} aria-label={m.sheet_genreFilter_clear({}, { locale })}>
+              <IconMdiClose aria-hidden="true" className="h-4 w-4" />
+            </IconButton>
+          </div>
+        )}
+
+        {!resultsQuery && !genre && hub}
 
         {/* What the page is, in words: the hub above is links and covers, which say little to a first-time visitor
             or a crawler. Hidden while a query runs, like the hub; the query comes from the URL, so SSR matches. */}
-        {!resultsQuery && (
+        {!resultsQuery && !genre && (
           <p className="m-0 max-w-[72ch] self-start px-1 text-sm leading-relaxed text-fg-2 text-pretty">
             {m.root_pages_search_introduction({}, { locale })}
           </p>
