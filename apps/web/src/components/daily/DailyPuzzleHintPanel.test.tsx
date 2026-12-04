@@ -1,6 +1,7 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { attachAnalyticsClient, resetAnalyticsForTests } from '@/lib/analytics'
 import { DailyPuzzleHintPanel } from './DailyPuzzleHintPanel'
 
 const guess = (index: number, overrides: Partial<DailyGuessFeedbackDto> = {}): DailyGuessFeedbackDto => ({
@@ -46,5 +47,40 @@ describe('DailyPuzzleHintPanel', () => {
   it('opens by itself from the sixth guess', () => {
     render(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(6)} />)
     expect(screen.getByRole('button', { name: 'Stuck? Look it up' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('writes a level range that reaches 15.0 or 1.0 as open at that end', () => {
+    const high = { value: '14+', internalLevel: 14.8, verdict: 'near', direction: 'higher' } as const
+    const { unmount } = render(
+      <DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(6).map((entry) => ({ ...entry, level: high }))} />,
+    )
+    expect(screen.getByText('14.9 or more')).toBeTruthy()
+    unmount()
+    const low = { value: '2', internalLevel: 2, verdict: 'miss', direction: 'lower' } as const
+    render(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(6).map((entry) => ({ ...entry, level: low }))} />)
+    expect(screen.getByText('1.4 or less')).toBeTruthy()
+  })
+
+  describe('analytics', () => {
+    afterEach(() => resetAnalyticsForTests())
+
+    it('reports opening by itself once per puzzle, not again on a remount', () => {
+      // PostHog is the boundary: a fake client records what the panel sends
+      // Drop what earlier tests queued before a client loaded
+      resetAnalyticsForTests()
+      const capture = vi.fn()
+      attachAnalyticsClient({ capture, get_property: vi.fn(), identify: vi.fn(), register: vi.fn(), reset: vi.fn() })
+      const autoShown = () =>
+        capture.mock.calls.filter(
+          ([event, properties]) => event === 'daily_puzzle_hint_shown' && properties.trigger === 'auto',
+        )
+      render(<DailyPuzzleHintPanel puzzleNumber={9} guesses={guesses(6)} />)
+      cleanup()
+      render(<DailyPuzzleHintPanel puzzleNumber={9} guesses={guesses(7)} />)
+      expect(autoShown()).toHaveLength(1)
+      cleanup()
+      render(<DailyPuzzleHintPanel puzzleNumber={10} guesses={guesses(6)} />)
+      expect(autoShown()).toHaveLength(2)
+    })
   })
 })

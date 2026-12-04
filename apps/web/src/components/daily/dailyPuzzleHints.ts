@@ -6,7 +6,12 @@ import {
   VERSION_SORT_ORDER,
   type VersionEnum,
 } from '@gekichumai/dxdata'
-import { DAILY_NEAR_LIMITS } from '@gekichumai/maimai-domain'
+import {
+  DAILY_NEAR_LIMITS,
+  dailyPuzzleLevelSheet,
+  type SheetIdentity,
+  type SongCatalog,
+} from '@gekichumai/maimai-domain'
 import { CONSTANT_TABLE_LEVELS, type ConstantTableLevel } from '@/components/chartDiscovery/constantTables'
 import type { SheetFilterPreset } from '@/components/sheet/sheetFilterLink'
 
@@ -62,8 +67,9 @@ const intersect = (ranges: (Bounds | null)[]): Bounds | null => {
   return result && result.min <= result.max ? result : null
 }
 
-const LEVEL_FLOOR = 1
-const LEVEL_CEILING = 15
+/** The lowest and highest internal levels: a level range that reaches one is open at that end */
+export const LEVEL_FLOOR = 1
+export const LEVEL_CEILING = 15
 
 /** The level label (13, 13+) of an internal level: x.6 to x.9 are "+" */
 const levelLabelOf = (internalLevel: number) => {
@@ -125,24 +131,66 @@ export function dailyPuzzleHints(guesses: readonly DailyGuessFeedbackDto[]): Dai
 /** Whether the hints know anything at all */
 export const hasDailyPuzzleHints = (hints: DailyPuzzleHints) =>
   Boolean(hints.genre || hints.versions || hints.bpm || hints.level || hints.artist)
+
+/**
+ * The internal level range to filter the visitor's chart list by, so that it keeps every song the level clue allows.
+ *
+ * The clue compares the sheet's own internal level in the catalog document (`dailyPuzzleLevelSheet`), the same for
+ * every player, but the chart list shows the visitor's catalog, whose region and game version can rate a chart
+ * otherwise (前前前世: MASTER 13.3 in the document, 13.0 on CN's PRiSM PLUS). So the range is widened to the visitor's
+ * own values of every song's level chart that the clue range (and the genre, when known) allows; it is the clue range
+ * itself where the visitor's catalog agrees with the document.
+ */
+export function dailyPuzzleListLevelRange(
+  level: Bounds,
+  genre: string | null,
+  catalog: Pick<SongCatalog, 'songs' | 'getByIdentity'>,
+): Bounds {
+  let { min, max } = level
+  for (const song of catalog.songs) {
+    if (genre && song.category !== genre) continue
+    const sheet = dailyPuzzleLevelSheet(song)
+    if (!sheet || sheet.internalLevelValue < level.min - 1e-9 || sheet.internalLevelValue > level.max + 1e-9) continue
+    const listed = catalog.getByIdentity({
+      songId: song.id,
+      type: sheet.type,
+      difficulty: sheet.difficulty,
+    } as SheetIdentity)
+    if (!listed) continue
+    min = Math.min(min, listed.internalLevelValue)
+    max = Math.max(max, listed.internalLevelValue)
+  }
+  return { min, max }
+}
+
 /**
  * The chart search with every filter the hints allow, for the panel's "search with all of this" link; null when the
- * hints allow none. BPM has no filter, so it stays in the panel's text.
+ * hints allow none. BPM has no filter, so it stays in the panel's text. The search lists the visitor's catalog, so the
+ * link is built against it (`catalog`, the visitor's game version and region; null until the complete catalog has
+ * loaded): its result always holds the answer.
  *
- * The version clue is the song's version (the one it first appeared in), but the chart search filters each chart by
- * the chart's own version, and the level clue is the hardest MASTER chart, which can be a DX chart added versions
- * later. Both at once can leave every chart of the answer out (ネコ日和。: STD MASTER 12.6 in maimai, DX MASTER 13.7 in
- * PRiSM PLUS), so with a level filter the link leaves the versions out: the level clue narrows more, and the version
- * row links its own pages.
+ * - The level filter is widened to the visitor's values (`dailyPuzzleListLevelRange`). Until the catalog has loaded,
+ *   those are unknown, and the link leaves the level out.
+ * - The version clue is the song's version (the one it first appeared in), but the chart search filters each chart by
+ *   the chart's own version, and the level clue is the hardest MASTER chart, which can be a DX chart added versions
+ *   later. Both at once can leave every chart of the answer out (ネコ日和。: STD MASTER 12.6 in maimai, DX MASTER 13.7
+ *   in PRiSM PLUS), so with a level filter the link leaves the versions out: the level clue narrows more, and the
+ *   version row links its own pages.
+ * - The search drops versions newer than the visitor's game version from a version filter, which would drop the
+ *   answer when it is from one of them; the link then leaves the versions out too.
  */
-export function dailyPuzzleSearchPreset(hints: DailyPuzzleHints): SheetFilterPreset | null {
+export function dailyPuzzleSearchPreset(
+  hints: DailyPuzzleHints,
+  visitor: { version: VersionEnum; catalog: Pick<SongCatalog, 'songs' | 'getByIdentity'> | null },
+): SheetFilterPreset | null {
   const preset: SheetFilterPreset = {}
   if (hints.genre) preset.categories = [hints.genre as CategoryEnum]
-  if (hints.level) {
-    preset.internalLevelValue = { min: hints.level.min, max: hints.level.max }
+  const visitorVersionId = VERSION_ID_MAP.get(visitor.version) ?? 0
+  if (hints.level && visitor.catalog) {
+    preset.internalLevelValue = dailyPuzzleListLevelRange(hints.level, hints.genre, visitor.catalog)
     // The level clue is the MASTER chart's
     preset.difficulties = [DifficultyEnum.Master]
-  } else if (hints.versions) {
+  } else if (hints.versions?.every((version) => (VERSION_ID_MAP.get(version) ?? Infinity) <= visitorVersionId)) {
     preset.versions = hints.versions
   }
   return Object.keys(preset).length ? preset : null

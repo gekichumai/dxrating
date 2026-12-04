@@ -1,8 +1,19 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { compareDailyGuess, isDailyAnswerCandidate } from '@gekichumai/maimai-domain'
+import { VERSION_ID_MAP, VersionEnum } from '@gekichumai/dxdata'
+import {
+  compareDailyGuess,
+  dailyPuzzleLevelSheet,
+  getSongCatalog,
+  isDailyAnswerCandidate,
+  LATEST_REGION_VERSIONS,
+  type Region,
+  type SheetIdentity,
+  type SongCatalog,
+} from '@gekichumai/maimai-domain'
 import { describe, expect, it } from 'vitest'
 import { parseSheetFilterLink, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
+import { DXVersionToDXDataVersionEnumMap } from '@/models/context/AppContext'
 import { sheetMatchesDifficultyFilter } from '@/pages/sheetDifficultyFilter'
 import { dailyPuzzleHints, dailyPuzzleSearchPreset, hasDailyPuzzleHints } from './dailyPuzzleHints'
 
@@ -88,13 +99,27 @@ describe('dailyPuzzleHints', () => {
 
   describe('dailyPuzzleSearchPreset', () => {
     type Song = (typeof catalogSnapshot.songs)[number]
-    /** Whether the chart search, after following the link, lists any chart of the song: the list's filters (SheetList.tsx) */
-    const searchListsSong = (song: Song, search: ReturnType<typeof sheetFilterLinkSearch>) => {
+    /** Every game version and region a visitor can pick: the catalogs the chart list can show */
+    const visitors = (['jp', 'intl', 'cn', '_generic'] as const).flatMap((region) =>
+      Object.values(DXVersionToDXDataVersionEnumMap).map((version) => ({ region, version })),
+    )
+    const catalogOf = (visitor: { region: Region; version: VersionEnum }) =>
+      getSongCatalog(catalogSnapshot, visitor.version, visitor.region)
+    const latest = (region: 'jp' | 'intl' | 'cn') => catalogOf({ region, version: LATEST_REGION_VERSIONS[region] })
+
+    /**
+     * Whether the chart search, after following the link, lists any chart of the song: the list's filters over the
+     * visitor's catalog (computeSortFilteredSheets in SheetList.tsx), versions newer than the visitor's left out
+     */
+    const searchListsSong = (song: Song, search: ReturnType<typeof sheetFilterLinkSearch>, catalog: SongCatalog) => {
       const preset = parseSheetFilterLink(search) ?? {}
-      return song.sheets.some(
+      const visitorVersionId = VERSION_ID_MAP.get(catalog.version)!
+      const versions = preset.versions?.filter((version) => VERSION_ID_MAP.get(version)! <= visitorVersionId)
+      return catalog.sheets.some(
         (sheet) =>
+          sheet.songId === song.id &&
           (!preset.categories || preset.categories.includes(song.category)) &&
-          (!preset.versions || (sheet.version !== undefined && preset.versions.includes(sheet.version))) &&
+          (!versions || versions.includes(sheet.version as VersionEnum)) &&
           (!preset.internalLevelValue ||
             (sheet.internalLevelValue >= preset.internalLevelValue.min &&
               sheet.internalLevelValue <= preset.internalLevelValue.max)) &&
@@ -102,6 +127,16 @@ describe('dailyPuzzleHints', () => {
       )
     }
     const songNamed = (title: string) => catalogSnapshot.songs.find((song) => song.title === title)!
+    const exactLevel = (song: Song) =>
+      feedback({
+        genre: { value: song.category, verdict: 'match' },
+        level: {
+          value: '13',
+          internalLevel: dailyPuzzleLevelSheet(song)!.internalLevelValue,
+          verdict: 'match',
+          direction: null,
+        },
+      })
 
     it('leaves the versions out when the level is known: the level chart can be from a later version', () => {
       const answer = songNamed('ネコ日和。')
@@ -113,37 +148,97 @@ describe('dailyPuzzleHints', () => {
         }),
       ])
       expect(hints.versions).toEqual([answer.version])
-      const search = sheetFilterLinkSearch(dailyPuzzleSearchPreset(hints)!)
+      const catalog = latest('jp')
+      const search = sheetFilterLinkSearch(dailyPuzzleSearchPreset(hints, { version: catalog.version, catalog })!)
       expect(search).toEqual({ genre: answer.category, constant: '13.7-13.7', difficulties: 'master' })
-      expect(searchListsSong(answer, search)).toBe(true)
+      expect(searchListsSong(answer, search, catalog)).toBe(true)
     })
 
-    it('filters by version when nothing is known about the level', () => {
+    it("widens the level to the visitor's own values: a chart CN rates otherwise stays in the list", () => {
+      const answer = songNamed('前前前世')
+      const raw = dailyPuzzleLevelSheet(answer)!
+      const catalog = latest('cn')
+      const listed = catalog.getByIdentity({
+        songId: answer.id,
+        type: raw.type,
+        difficulty: raw.difficulty,
+      } as SheetIdentity)!
+      // The clue's value and CN's differ for this chart
+      expect(listed.internalLevelValue).not.toBe(raw.internalLevelValue)
+      const hints = dailyPuzzleHints([exactLevel(answer)])
+      const preset = dailyPuzzleSearchPreset(hints, { version: catalog.version, catalog })!
+      expect(preset.internalLevelValue!.min).toBeLessThanOrEqual(listed.internalLevelValue)
+      expect(preset.internalLevelValue!.max).toBeGreaterThanOrEqual(raw.internalLevelValue)
+      expect(searchListsSong(answer, sheetFilterLinkSearch(preset), catalog)).toBe(true)
+      // Where the visitor's catalog agrees with the clue, the range is the clue's own
+      const generic = latest('jp')
+      if (generic.getByIdentity(listed.identity)!.internalLevelValue === raw.internalLevelValue) {
+        expect(
+          dailyPuzzleSearchPreset(hints, { version: generic.version, catalog: generic })!.internalLevelValue,
+        ).toEqual({
+          min: raw.internalLevelValue,
+          max: raw.internalLevelValue,
+        })
+      }
+    })
+
+    it('leaves the level out until the catalog has loaded', () => {
+      const answer = songNamed('前前前世')
+      const hints = dailyPuzzleHints([exactLevel(answer)])
+      expect(dailyPuzzleSearchPreset(hints, { version: VersionEnum.PRiSMPLUS, catalog: null })).toEqual({
+        categories: [answer.category],
+      })
+    })
+
+    it("filters by version when nothing is known about the level, unless a version is newer than the visitor's", () => {
       const hints = dailyPuzzleHints([
         feedback({ version: { value: 'Splash PLUS', verdict: 'near', direction: 'higher' } }),
       ])
-      expect(sheetFilterLinkSearch(dailyPuzzleSearchPreset(hints)!)).toEqual({ versions: 'universe,universe-plus' })
+      expect(
+        sheetFilterLinkSearch(dailyPuzzleSearchPreset(hints, { version: VersionEnum.MAGiCAL, catalog: null })!),
+      ).toEqual({ versions: 'universe,universe-plus' })
+      const newest = dailyPuzzleHints([
+        feedback({ version: { value: VersionEnum.CiRCLE, verdict: 'near', direction: 'higher' } }),
+      ])
+      expect(newest.versions).toContain(VersionEnum.MAGiCAL)
+      expect(dailyPuzzleSearchPreset(newest, { version: VersionEnum.CiRCLEPLUS, catalog: null })).toBeNull()
     })
 
-    it('always lists the answer, for any guesses against every answer candidate in the catalog', () => {
+    it("always lists the answer, for any guesses against every answer candidate, in every visitor's catalog", () => {
       const songs = catalogSnapshot.songs.filter((song) => song.bpm && song.category !== '宴会場')
       const answers = catalogSnapshot.songs.filter((song) => isDailyAnswerCandidate(song, '2099-01-01'))
       expect(answers.length).toBeGreaterThan(1000)
       const pick = (seed: number) => songs[(seed * 7919) % songs.length]!
-      answers.forEach((answer, index) => {
+      const rounds = answers.map((answer, index) => {
         // A guess with the answer's level and one with its version, so both clues are known together
         const guesses = [
           ...[1, 2, 3].map((offset) => compareDailyGuess(pick(index * 31 + offset), answer)),
           compareDailyGuess(answer, answer),
         ]
-        const preset = dailyPuzzleSearchPreset(dailyPuzzleHints(guesses))
-        if (!preset) return
-        expect(searchListsSong(answer, sheetFilterLinkSearch(preset)), answer.title).toBe(true)
-        // The version clue alone also keeps the answer
         const withoutLevel = guesses.map((guess) => ({ ...guess, level: { ...guess.level, internalLevel: null } }))
-        const versionsOnly = dailyPuzzleSearchPreset(dailyPuzzleHints(withoutLevel))
-        if (versionsOnly) expect(searchListsSong(answer, sheetFilterLinkSearch(versionsOnly)), answer.title).toBe(true)
+        return { answer, hints: dailyPuzzleHints(guesses), versionHints: dailyPuzzleHints(withoutLevel) }
       })
+      let regional = 0
+      for (const visitor of visitors) {
+        const catalog = catalogOf(visitor)
+        for (const { answer, hints, versionHints } of rounds) {
+          const where = `${answer.title} on ${visitor.region} ${visitor.version}`
+          const preset = dailyPuzzleSearchPreset(hints, { version: visitor.version, catalog })
+          if (preset) expect(searchListsSong(answer, sheetFilterLinkSearch(preset), catalog), where).toBe(true)
+          if (preset?.internalLevelValue && hints.level) {
+            const { min, max } = preset.internalLevelValue
+            if (min !== hints.level.min || max !== hints.level.max) regional++
+          }
+          // The version clue alone also keeps the answer, and before the catalog has loaded
+          for (const known of [versionHints, hints]) {
+            const versionsOnly = dailyPuzzleSearchPreset(known, { version: visitor.version, catalog: null })
+            if (versionsOnly)
+              expect(searchListsSong(answer, sheetFilterLinkSearch(versionsOnly), catalog), where).toBe(true)
+          }
+        }
+      }
+      // The catalogs differ from the clue's values for some charts, so some ranges were widened
+      expect(regional).toBeGreaterThan(0)
     })
   })
 })

@@ -43,8 +43,11 @@ export function isGuessableSong(song: Song): boolean {
 const masterSheets = (song: Song) =>
   song.sheets.filter((sheet) => isStandardSheet(sheet) && sheet.difficulty === DifficultyEnum.Master)
 
-/** The song's hardest MASTER chart, which the level clue compares */
-const levelSheet = (song: Song) =>
+/**
+ * The song's hardest MASTER chart, which the level clue compares by the sheet's own internal level in the document:
+ * the same for every player, whatever their region or game version (a region's catalog can rate the chart otherwise)
+ */
+export const dailyPuzzleLevelSheet = (song: Song): Song['sheets'][number] | undefined =>
   masterSheets(song).reduce<Song['sheets'][number] | undefined>(
     (hardest, sheet) => (!hardest || sheet.internalLevelValue > hardest.internalLevelValue ? sheet : hardest),
     undefined,
@@ -141,8 +144,8 @@ const normalizeArtist = (artist: string) => artist.normalize('NFKC').trim().toLo
 
 /** Compares a guessed song with the answer, clue by clue. Only the guess's own values are in the result. */
 export function compareDailyGuess(guess: Song, answer: Song): DailyGuessFeedback {
-  const guessLevel = levelSheet(guess)
-  const answerLevel = levelSheet(answer)
+  const guessLevel = dailyPuzzleLevelSheet(guess)
+  const answerLevel = dailyPuzzleLevelSheet(answer)
   return {
     songId: guess.id,
     solved: guess.id === answer.id,

@@ -1,6 +1,6 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
 import type { CategoryEnum } from '@gekichumai/dxdata'
-import { type FC, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type FC, type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import IconMdiChevronDown from '~icons/mdi/chevron-down'
 import IconMdiLightbulbOnOutline from '~icons/mdi/lightbulb-on-outline'
 import IconMdiMagnify from '~icons/mdi/magnify'
@@ -9,10 +9,20 @@ import { versionPagePath } from '@/components/chartDiscovery/versionPages'
 import { InternalLink } from '@/components/global/InternalLink'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { type SheetFilterLinkSearch, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
+import { z } from 'zod'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
-import { dailyPuzzleHints, dailyPuzzleSearchPreset, hasDailyPuzzleHints } from './dailyPuzzleHints'
+import { persisted } from '@/utils/persisted'
+import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
+import { useAppContextDXDataVersion } from '@/models/context/useAppContext'
+import {
+  dailyPuzzleHints,
+  dailyPuzzleSearchPreset,
+  hasDailyPuzzleHints,
+  LEVEL_CEILING,
+  LEVEL_FLOOR,
+} from './dailyPuzzleHints'
 
 /** The panel appears after this many guesses without the answer… */
 export const HINT_PANEL_FROM_GUESS = 3
@@ -22,6 +32,20 @@ export const HINT_PANEL_OPEN_FROM_GUESS = 6
 const MAX_VERSION_LINKS = 6
 /** More internal level tables than this and the row shows just the range */
 const MAX_TABLE_LINKS = 3
+
+/**
+ * The puzzles whose panel has opened by itself in this tab, so a remount (leaving /daily and coming back, a reload)
+ * does not report `trigger: auto` again for the same puzzle
+ */
+const autoShownStored = persisted('dxrating.daily.hintAutoShown', z.number(), null, { area: 'session' })
+const autoShownPuzzles = new Set<number>()
+const claimAutoShown = (puzzleNumber: number): boolean => {
+  // The set covers remounts where storage is blocked; the stored number covers a reload
+  if (autoShownPuzzles.has(puzzleNumber) || autoShownStored.get() === puzzleNumber) return false
+  autoShownPuzzles.add(puzzleNumber)
+  autoShownStored.set(puzzleNumber)
+  return true
+}
 
 type HintTarget = Parameters<typeof captureAnalyticsEvent<'daily_puzzle_hint_link_opened'>>[1]['target']
 
@@ -55,18 +79,20 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
   const locale = useLocale()
   const contentId = useId()
   const hints = useMemo(() => dailyPuzzleHints(guesses), [guesses])
+  const version = useAppContextDXDataVersion()
+  const catalog = useCompleteSongCatalog()
+  // The "search with all of this" link, built against the visitor's own catalog (game version and region)
+  const allPreset = useMemo(() => dailyPuzzleSearchPreset(hints, { version, catalog }), [hints, version, catalog])
   const guessCount = guesses.length
   const shown = guessCount >= HINT_PANEL_FROM_GUESS && hasDailyPuzzleHints(hints)
   const autoOpen = shown && guessCount >= HINT_PANEL_OPEN_FROM_GUESS
   const [open, setOpen] = useState(autoOpen)
 
   // Opens by itself once the player reaches the later guesses, also when that happens on this page
-  const reportedAuto = useRef(false)
   useEffect(() => {
     if (!autoOpen) return
     setOpen(true)
-    if (reportedAuto.current) return
-    reportedAuto.current = true
+    if (!claimAutoShown(puzzleNumber)) return
     captureAnalyticsEvent('daily_puzzle_hint_shown', {
       puzzle_number: puzzleNumber,
       guess_count: guessCount,
@@ -90,7 +116,14 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
     if (min !== null) return m.daily_hint_atLeast({ min: format(min) }, { locale })
     return m.daily_hint_atMost({ max: format(max ?? 0) }, { locale })
   }
-  const allPreset = dailyPuzzleSearchPreset(hints)
+  // A level range that reaches the lowest or highest internal level is open at that end: "13.0 or less"
+  const levelText = hints.level
+    ? range(
+        hints.level.min <= LEVEL_FLOOR && hints.level.max > hints.level.min ? null : hints.level.min,
+        hints.level.max >= LEVEL_CEILING && hints.level.max > hints.level.min ? null : hints.level.max,
+        (value) => value.toFixed(1),
+      )
+    : null
   const versions = hints.versions
 
   return (
@@ -166,9 +199,7 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
           )}
           {hints.level && (
             <HintRow label={m.daily_hint_level({}, { locale })}>
-              <span className="font-semibold num">
-                {range(hints.level.min, hints.level.max, (value) => value.toFixed(1))}
-              </span>
+              <span className="font-semibold num">{levelText}</span>
               {hints.level.tables.length <= MAX_TABLE_LINKS &&
                 hints.level.tables.map((level) => (
                   <InternalLink
