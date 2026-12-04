@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { parseArgs } from 'node:util'
+import { parseArgs, stripVTControlCharacters } from 'node:util'
 
 interface Replay {
   mistake: string
@@ -221,6 +221,9 @@ for (const id of ids) {
   } finally {
     restoreOrExit()
   }
+  // CI colours test output (vitest puts escape codes around the " > " between a suite and a test name), so an
+  // `expect` that spans them never matches there. Match against the plain text.
+  result.output = stripVTControlCharacters(result.output)
   if (result.status === 0) {
     failures.push(
       `${id}: the guard let the mistake through. \`${replay.check}\` passed with ${replay.history.join(', ')} reintroduced.`,
