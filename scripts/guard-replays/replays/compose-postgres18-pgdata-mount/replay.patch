@@ -1,0 +1,13 @@
+diff --git a/apps/backend/docker-compose.yml b/apps/backend/docker-compose.yml
+index 7e80f8ddfffce4cfe8831f00d2ba4609be9c2ca1..c360905505356acc3027ff81e98613d628ac8b08 100644
+--- a/apps/backend/docker-compose.yml
++++ b/apps/backend/docker-compose.yml
+@@ -8,7 +8,7 @@ services:
+     ports:
+       - '5432:5432'
+     volumes:
+-      - pgdata:/var/lib/postgresql
++      - pgdata:/var/lib/postgresql/data
+     healthcheck:
+       test: ['CMD-SHELL', 'pg_isready -U postgres']
+       interval: 2s
