@@ -158,7 +158,7 @@ Each rule names what fails when it is broken; the replays in `scripts/guard-repl
 | No horizontal overflow at 320 to 1024 px; SSR matches the first client render on every page | `apps/web/e2e/layout-overflow.spec.ts`; `apps/web/e2e/hydration-matrix.spec.ts` with pages from `apps/web/e2e/hydration-pages.ts` | e2e-*, hydration-matrix-route-list |
 | Agent docs name only paths, code names and `pnpm` commands that exist; a playbook or skill cites the AGENTS.md section of an owner rule | `scripts/agent-docs.test.mts` (`pnpm test:docs`) | docs-*, agent-rules-*, verify-run-id-shared-worktree-name |
 | Runner labels are GitHub-hosted; postgres 18 mounts `/var/lib/postgresql`; a Coolify deploy waits for the deployed commit | `infra/runtime-targets.test.mts` | runner-label-boat, compose-postgres18-pgdata-mount, deploy-waits-for-commit |
-| The CI gate runs format and every package's tests; replays survive edits near their hunk | `.github/workflows/ci.yml`; `scripts/guard-replays/run.ts` | format-gate, package-tests-gate |
+| The CI gate runs format and every package's tests; replays survive edits near their hunk and match their guard's message, never a `file:line` | `.github/workflows/ci.yml`; `scripts/guard-replays/run.ts` | format-gate, package-tests-gate |
 | Run the checks that cover a change before pushing it | `pnpm check:changed` (prek pre-push hook) | check-changed-* |
 | Never push to the branch of a merged or closed PR | `scripts/check-push-target.mts` (prek pre-push) | push-target-merged-pr |
 | Search merged and open PRs before starting a fix | review only | |
