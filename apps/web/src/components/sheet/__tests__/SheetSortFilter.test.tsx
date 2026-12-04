@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { act, useState } from 'react'
 import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { VERSION_SORT_ORDER } from '@gekichumai/dxdata'
+import { CategoryEnum, VERSION_SORT_ORDER } from '@gekichumai/dxdata'
 import { SheetSortFilter, SheetSortFilterTrigger } from '../SheetSortFilter'
 
 vi.mock('@hookform/devtools', () => ({
@@ -180,6 +180,83 @@ describe('sort and filter persistence', () => {
       expect.objectContaining({ filters: expect.objectContaining({ favoritesOnly: true }) }),
     )
     expect(removeLocal).toHaveBeenCalledWith('dxrating-sheet-sort-filter')
+  })
+})
+
+describe('a genre from the URL', () => {
+  const useSessionStorage = () => {
+    const session = new Map<string, string>()
+    Object.defineProperty(window, 'sessionStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => session.get(k) ?? null,
+        setItem: (k: string, v: string) => session.set(k, v),
+        removeItem: (k: string) => session.delete(k),
+      },
+    })
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() },
+    })
+    return session
+  }
+  const savedCategories = (session: Map<string, string>) =>
+    JSON.parse(session.get('dxrating-sheet-sort-filter')!).payload.filters.categories
+
+  it("is laid over the saved filters but never saved as the user's own genre choice", async () => {
+    const session = useSessionStorage()
+    const { getDefaultSheetSortFilterForm } = await import('../SheetSortFilter')
+    const saved = getDefaultSheetSortFilterForm()
+    saved.filters.favoritesOnly = true
+    saved.filters.categories = [CategoryEnum.Maimai, CategoryEnum.ゲームバラエティ]
+    session.set(
+      'dxrating-sheet-sort-filter',
+      JSON.stringify({ version: 1, payload: saved, latestVersion: latestVersion() }),
+    )
+
+    const onGenrePage = vi.fn()
+    const genrePage = render(<SheetSortFilter genre={CategoryEnum.東方Project} onChange={onGenrePage} />)
+    expect(onGenrePage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ favoritesOnly: true, categories: [CategoryEnum.東方Project] }),
+      }),
+    )
+    expect(savedCategories(session)).toEqual([CategoryEnum.Maimai, CategoryEnum.ゲームバラエティ])
+    genrePage.unmount()
+
+    const onHome = vi.fn()
+    render(<SheetSortFilter onChange={onHome} />)
+    expect(onHome).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({
+          favoritesOnly: true,
+          categories: [CategoryEnum.Maimai, CategoryEnum.ゲームバラエティ],
+        }),
+      }),
+    )
+  })
+
+  it('brings the categories underneath back when the genre leaves the URL', async () => {
+    const session = useSessionStorage()
+    const { getDefaultSheetSortFilterForm } = await import('../SheetSortFilter')
+    const defaults = getDefaultSheetSortFilterForm().filters.categories
+
+    const onChange = vi.fn()
+    const view = render(<SheetSortFilter onChange={onChange} />)
+    view.rerender(<SheetSortFilter onChange={onChange} genre={CategoryEnum.東方Project} />)
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ categories: [CategoryEnum.東方Project] }) }),
+    )
+    expect(savedCategories(session)).toEqual(defaults)
+
+    view.rerender(<SheetSortFilter onChange={onChange} genre={CategoryEnum.Maimai} />)
+    expect(savedCategories(session)).toEqual(defaults)
+
+    view.rerender(<SheetSortFilter onChange={onChange} />)
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ categories: defaults }) }),
+    )
+    expect(savedCategories(session)).toEqual(defaults)
   })
 })
 

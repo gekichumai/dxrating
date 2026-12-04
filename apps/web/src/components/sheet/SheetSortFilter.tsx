@@ -14,7 +14,7 @@ import {
 } from '@mui/material'
 import clsx from 'clsx'
 import { MotionConfig, useReducedMotion } from 'motion/react'
-import { type FC, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
+import { type FC, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
 import { FormProvider, useForm, useFormContext } from 'react-hook-form'
 import { useEffectOnce } from 'react-use'
 import MdiChevronDownIcon from '~icons/mdi/chevron-down'
@@ -264,6 +264,24 @@ export const SheetSortFilter: FC<{
     defaultValues: withGenreFilter(getDefaultSheetSortFilterForm(), genre),
   })
 
+  // The URL's genre is laid over the categories the user chose, and is never saved as their choice: while the
+  // categories are still that one genre, the saved form keeps the categories from underneath, so leaving the genre
+  // page (or a fresh mount without `genre`) brings the user's own genre filter back
+  const genreOverlay = useRef<{ genre: CategoryEnum; underneath: CategoryEnum[] } | null>(
+    genre ? { genre, underneath: getDefaultSheetSortFilterForm().filters.categories } : null,
+  )
+  const toPersisted = useCallback((form: SheetSortFilterForm): SheetSortFilterForm => {
+    const overlay = genreOverlay.current
+    if (!overlay) return form
+    const categories = form.filters?.categories ?? []
+    if (categories.length === 1 && categories[0] === overlay.genre) {
+      return { ...form, filters: { ...form.filters, categories: overlay.underneath } }
+    }
+    // The categories were changed by hand: from here on they are the user's own
+    genreOverlay.current = null
+    return form
+  }, [])
+
   useEffectOnce(() => {
     if (preset) {
       const defaults = getDefaultSheetSortFilterForm()
@@ -277,6 +295,9 @@ export const SheetSortFilter: FC<{
     const savedValues = loadSavedSheetSortFilterForm()
 
     if (savedValues) {
+      if (genreOverlay.current) {
+        genreOverlay.current = { ...genreOverlay.current, underneath: savedValues.filters.categories }
+      }
       const values = withGenreFilter(savedValues, genre)
       methods.reset(values)
       onChange?.(values)
@@ -292,20 +313,24 @@ export const SheetSortFilter: FC<{
     const previous = appliedGenre.current
     appliedGenre.current = genre
     if (genre === previous) return
+    const overlay = genreOverlay.current
+    // Still showing the previous URL genre: what lies underneath is what the user chose before it
+    const underneath = overlay ? overlay.underneath : methods.getValues('filters.categories')
     if (genre) {
+      genreOverlay.current = { genre, underneath }
       methods.setValue('filters.categories', [genre], { shouldDirty: true })
       return
     }
     // The URL's genre went away: its filter goes with it, unless the categories were changed by hand since
-    const categories = methods.getValues('filters.categories')
-    if (previous && categories.length === 1 && categories[0] === previous) {
-      methods.setValue('filters.categories', getDefaultSheetSortFilterForm().filters.categories, { shouldDirty: true })
+    genreOverlay.current = null
+    if (overlay) {
+      methods.setValue('filters.categories', underneath, { shouldDirty: true })
     }
   }, [genre, methods])
 
   return (
     <FormProvider {...methods}>
-      <SheetSortFilterFormListener onChange={onChange} />
+      <SheetSortFilterFormListener onChange={onChange} toPersisted={toPersisted} />
       <SheetSortFilterFormContent
         expanded={expanded}
         contentId={contentId}
@@ -318,7 +343,9 @@ export const SheetSortFilter: FC<{
 
 const SheetSortFilterFormListener: FC<{
   onChange?: (form: SheetSortFilterForm) => void
-}> = ({ onChange }) => {
+  /** What of the form is saved for the tab: the form without a genre that only the URL applied */
+  toPersisted: (form: SheetSortFilterForm) => SheetSortFilterForm
+}> = ({ onChange, toPersisted }) => {
   const { watch } = useFormContext<SheetSortFilterForm>()
 
   useEffect(() => {
@@ -328,7 +355,11 @@ const SheetSortFilterFormListener: FC<{
         try {
           sortFilterStorage()?.setItem(
             SHEET_SORT_FILTER_STORAGE_KEY,
-            JSON.stringify({ version: CURRENT_SCHEMA_VERSION, payload: data, latestVersion: latestKnownVersion() }),
+            JSON.stringify({
+              version: CURRENT_SCHEMA_VERSION,
+              payload: toPersisted(data as SheetSortFilterForm),
+              latestVersion: latestKnownVersion(),
+            }),
           )
         } catch {
           // Storage full or blocked: the choice still applies to this page
@@ -337,7 +368,7 @@ const SheetSortFilterFormListener: FC<{
     })
 
     return () => subscription.unsubscribe()
-  }, [onChange, watch])
+  }, [onChange, toPersisted, watch])
 
   return null
 }
