@@ -1,0 +1,10 @@
+{
+  "mistake": "A test drops its throwaway database WITH (FORCE) right after Pool.end(), which returns before the connection has closed; the drop kills it mid-close and the FATAL 57P01 it sends is an uncaught exception that fails the backend run although every test passed.",
+  "history": [
+    "fd322555 (#434 wrote the design-DDL test in apps/backend/src/test/cloud-save-schema.test.ts with design.end() then DROP DATABASE ... WITH (FORCE))",
+    "Backend CI runs 42495695036, 42501570864, 45190672397, 45190777097 and 47248075937 (#763): 'Vitest caught 1 unhandled error ... terminating connection due to administrator command', originated in cloud-save-schema.test.ts"
+  ],
+  "guard": "oxlint rule test-boundaries/scratch-database, with the one owner of throwaway databases in apps/backend/src/test/scratch-database.ts",
+  "check": "pnpm exec oxlint apps/backend/src/test/cloud-save-schema.test.ts",
+  "expect": "test-boundaries(scratch-database)"
+}

@@ -102,8 +102,8 @@ describe('netImportOrpcError, in the request language and with the window', () =
         const inside = answer(error, { region: 'jp', now, locale })
         expect(inside?.message, `${locale} ${error.code}`).toMatch(/\S/)
         expect(inside?.message).not.toContain('{time}')
-        if (error.code === 'NET_MAINTENANCE') expect(inside?.message).toContain('7:00')
       }
+      expect(answer(new NetImportError('NET_MAINTENANCE'), { region: 'jp', now, locale })?.message).toContain('7:00')
     }
   })
 })

@@ -6,14 +6,13 @@
 //   1. applying every down.sql (newest first) restores exactly the schema and
 //      ledger of a database migrated only up to the folder before them;
 //   2. migrating again afterwards rebuilds exactly the original schema.
-import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { Pool } from 'pg'
+import type { Pool } from 'pg'
 import { migrationFolders, migrationsDirectory, reversibleMigrations } from './migration-folders'
-import { assertSafeTestDatabaseUrl } from './test-database-safety'
+import { withScratchDatabases } from './scratch-database'
 
 const backendDirectory = path.resolve(import.meta.dirname, '../..')
 const migrateScript = path.join(backendDirectory, 'src/migrate.ts')
@@ -98,34 +97,17 @@ const assertEqual = (label: string, actual: unknown, expected: unknown) => {
 }
 
 export const runMigrationRoundTrip = async (databaseUrl: string): Promise<RoundTripReport> => {
-  assertSafeTestDatabaseUrl(databaseUrl)
   const folders = migrationFolders()
   const reverted = reversibleMigrations()
   const baseFolders = folders.slice(0, folders.length - reverted.length)
 
-  const adminUrl = new URL(databaseUrl)
-  adminUrl.pathname = '/postgres'
-  const admin = new Pool({ connectionString: adminUrl.toString(), max: 1 })
-  const created: string[] = []
-  const pools: Pool[] = []
-  const fixture = async (kind: string) => {
-    const name = `dxrating_roundtrip_${kind}_${randomUUID().replaceAll('-', '')}`
-    await admin.query(`CREATE DATABASE "${name}"`)
-    created.push(name)
-    const url = new URL(databaseUrl)
-    url.pathname = `/${name}`
-    const pool = new Pool({ connectionString: url.toString(), max: 1 })
-    pools.push(pool)
-    return { url: url.toString(), pool }
-  }
-
-  try {
-    const base = await fixture('base')
+  return withScratchDatabases(databaseUrl, 'dxrating_roundtrip', async (create) => {
+    const base = await create('base')
     migrateWith(base.url, baseFolders)
     const baseSchema = await describeSchema(base.pool)
     const baseLedger = await ledgerNames(base.pool)
 
-    const subject = await fixture('subject')
+    const subject = await create('subject')
     migrate(subject.url)
     const upSchema = await describeSchema(subject.pool)
     const upLedger = await ledgerNames(subject.pool)
@@ -141,9 +123,5 @@ export const runMigrationRoundTrip = async (databaseUrl: string): Promise<RoundT
     assertEqual('Schema after migrating again', await describeSchema(subject.pool), upSchema)
     assertEqual('Ledger after migrating again', await ledgerNames(subject.pool), upLedger)
     return { reverted }
-  } finally {
-    await Promise.all(pools.map((pool) => pool.end()))
-    for (const name of created) await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
-    await admin.end()
-  }
+  })
 }

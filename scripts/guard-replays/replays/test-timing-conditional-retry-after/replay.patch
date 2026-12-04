@@ -1,0 +1,16 @@
+diff --git a/apps/backend/src/test/net-import-errors-http.test.ts b/apps/backend/src/test/net-import-errors-http.test.ts
+index 53f711982292be0846e05e14d90cb9ae82cfc94c..6f1e0265ef896df2398d20ff678ec1dd53f82e58 100644
+--- a/apps/backend/src/test/net-import-errors-http.test.ts
++++ b/apps/backend/src/test/net-import-errors-http.test.ts
+@@ -73,8 +73,9 @@ describe('NET import failures', () => {
+       expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
+       expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
+       expect(result.text).not.toMatch(/internal server error/i)
+-      expect(result.body.data.retryAfter).toBeUndefined()
+-      expect(result.headers.get('retry-after')).toBeNull()
++      if (result.body.data.retryAfter) {
++        expect(result.headers.get('retry-after')).toBe(String(result.body.data.retryAfterSeconds))
++      }
+     } finally {
+       vi.useRealTimers()
+     }

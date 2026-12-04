@@ -62,16 +62,21 @@ describe('NET import failures', () => {
     ['the emergency maintenance page (503)', () => html(emergencyPage, 503)],
     ['a redirect to the maintenance page', () => redirect('https://maimaidx.jp/maimai-mobile/maintenance/')],
   ])('answers 503 NET_MAINTENANCE for %s', async (_, answer) => {
-    downNet(answer)
-    const result = await importNet('jp')
-    expect(result.status).toBe(503)
-    expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
-    expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
-    expect(result.text).not.toMatch(/internal server error/i)
-    // the end is only known inside the daily window (orpc-errors-messages.test.ts, and the pinned-clock case below),
-    // and then also sent as Retry-After
-    if (result.body.data.retryAfter) {
-      expect(result.headers.get('retry-after')).toBe(String(result.body.data.retryAfterSeconds))
+    // 12:00 JST, outside the daily window: the end is unknown, so no retryAfter and no Retry-After (the pinned-clock
+    // case below covers the window). Only Date is faked, so I/O still runs.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T03:00:00.000Z'))
+    try {
+      downNet(answer)
+      const result = await importNet('jp')
+      expect(result.status).toBe(503)
+      expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
+      expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
+      expect(result.text).not.toMatch(/internal server error/i)
+      expect(result.body.data.retryAfter).toBeUndefined()
+      expect(result.headers.get('retry-after')).toBeNull()
+    } finally {
+      vi.useRealTimers()
     }
   })
 
