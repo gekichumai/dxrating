@@ -10,6 +10,8 @@ on:
       - 'packages/**'
       # The retired catalog file the dxdata daemon still pushes; the backend no longer reads it
       - '!packages/dxdata/dxdata.json'
+      # The rule table the daemon pushes with it; only admin-api's tests read it
+      - '!packages/dxdata/dxdata.field-rules.json'
       - '.dockerignore'
       - '.github/workflows/backend.yml'
       - '.github/workflows/dxdata-producer-contract.yml'
@@ -22,6 +24,8 @@ on:
       - 'packages/**'
       # The retired catalog file the dxdata daemon still pushes; the backend no longer reads it
       - '!packages/dxdata/dxdata.json'
+      # The rule table the daemon pushes with it; only admin-api's tests read it
+      - '!packages/dxdata/dxdata.field-rules.json'
       - '.dockerignore'
       - '.github/workflows/backend.yml'
       - '.github/workflows/dxdata-producer-contract.yml'

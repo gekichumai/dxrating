@@ -44,7 +44,7 @@ test('docs and completeness checks run on every change; the formatter sees every
     [
       'Format (oxfmt)',
       'Docs paths',
-      'Completeness (migrations, hydration matrix)',
+      'Completeness (migrations, hydration matrix, published tables)',
       'Guard replays on the changed files',
     ],
   )
@@ -57,7 +57,7 @@ test('vitest related runs in each package the change reaches, through workspace 
     'Format (oxfmt)',
     'Lint (oxlint)',
     'Docs paths',
-    'Completeness (migrations, hydration matrix)',
+    'Completeness (migrations, hydration matrix, published tables)',
     '@gekichumai/maimai-domain: vitest related',
     '@gekichumai/dxrating-web: vitest related',
   ])

@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest'
 import type { Json } from './diff'
 import { annotate, type FieldRule, leaves, legacyPath, resolveSources, ruleMatches } from './provenance'
 
-// The producer's rule table, extracted from dxdata-assembly-line `src/output/provenance.rs` (`field_rules`, master
-// 14ddf97). Real rules, so the matcher and leaf paths are checked against what the producer writes.
+// The producer's rule table. The assembly line publishes it in the same commit as dxdata.json
+// (scripts/publish-dxrating.sh in gekichumai/dxdata-assembly-line), so the two always agree. Real rules, so the
+// matcher and leaf paths are checked against what the producer writes.
 const rules = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, 'fixtures/producer-field-rules.json'), 'utf8'),
+  readFileSync(path.resolve(import.meta.dirname, '../../../../packages/dxdata/dxdata.field-rules.json'), 'utf8'),
 ) as FieldRule[]
 
 describe('rule-level provenance', () => {
@@ -35,6 +36,8 @@ describe('rule-level provenance', () => {
     ])
   })
 
+  // The producer refuses to publish a field without a rule, so this checks that leaves() and ruleMatches() read
+  // the catalog the way the producer's coverage check does.
   it('finds a producer rule for every field of the real catalog, as the producer’s coverage check requires', () => {
     const catalog = JSON.parse(
       readFileSync(path.resolve(import.meta.dirname, '../../../../packages/dxdata/dxdata.json'), 'utf8'),
