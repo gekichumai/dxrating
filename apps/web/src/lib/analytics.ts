@@ -340,6 +340,14 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
   daily_puzzle_finished: { puzzle_number: number; solved: boolean; guess_count: number; streak: number }
   daily_puzzle_shared: { puzzle_number: number; outcome: 'shared' | 'copied' | 'failed' }
   daily_puzzle_answer_opened: { puzzle_number: number }
+  /** The hint panel (what the player's guesses imply, with links to look the song up) opened, by hand or by itself */
+  daily_puzzle_hint_shown: { puzzle_number: number; guess_count: number; trigger: 'toggle' | 'auto' }
+  /** A link in the hint panel opened: a filtered chart search, a version page, an internal level table */
+  daily_puzzle_hint_link_opened: {
+    puzzle_number: number
+    guess_count: number
+    target: 'genre' | 'version' | 'versions' | 'constants' | 'artist' | 'search'
+  }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties

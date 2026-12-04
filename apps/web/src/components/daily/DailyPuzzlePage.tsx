@@ -9,6 +9,7 @@ import IconMdiArrowDown from '~icons/mdi/arrow-down'
 import IconMdiArrowUp from '~icons/mdi/arrow-up'
 import IconMdiInformationOutline from '~icons/mdi/information-outline'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
+import { DailyPuzzleHintPanel } from './DailyPuzzleHintPanel'
 import { ScorePageFrame, ScorePageHeader } from '@/components/scores/ScorePage'
 import { songHubPath } from '@/components/sheet/sheetLinks'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -137,6 +138,7 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday }> = ({ today }) => {
         </MaterialSurface>
       )}
 
+      {!over && <DailyPuzzleHintPanel puzzleNumber={today.number} guesses={game.guesses} />}
       {game.guesses.length > 0 && <GuessBoard guesses={game.guesses} />}
       <p className="m-0 text-xs leading-normal text-fg-2 text-pretty">{m.daily_legend({}, { locale })}</p>
     </div>

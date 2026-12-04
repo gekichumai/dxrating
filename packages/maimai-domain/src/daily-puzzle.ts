@@ -116,9 +116,11 @@ export interface DailyGuessFeedback {
   artist: { value: string; verdict: DailyClueVerdict }
 }
 
-const NEAR_VERSIONS = 2
-const NEAR_BPM = 15
-const NEAR_LEVEL = 0.5
+/**
+ * How far a guess can be from the answer and still be `near`, per ordered clue: versions apart, BPM, and internal level.
+ * The web's hints (what a player's verdicts imply) read the same numbers, so they never claim more than a verdict says.
+ */
+export const DAILY_NEAR_LIMITS = { version: 2, bpm: 15, level: 0.5 } as const
 
 function compareOrdered(
   guess: number | undefined,
@@ -147,13 +149,17 @@ export function compareDailyGuess(guess: Song, answer: Song): DailyGuessFeedback
     genre: { value: guess.category, verdict: guess.category === answer.category ? 'match' : 'miss' },
     version: {
       value: guess.version,
-      ...compareOrdered(VERSION_ID_MAP.get(guess.version), VERSION_ID_MAP.get(answer.version), NEAR_VERSIONS),
+      ...compareOrdered(
+        VERSION_ID_MAP.get(guess.version),
+        VERSION_ID_MAP.get(answer.version),
+        DAILY_NEAR_LIMITS.version,
+      ),
     },
-    bpm: { value: guess.bpm ?? null, ...compareOrdered(guess.bpm, answer.bpm, NEAR_BPM) },
+    bpm: { value: guess.bpm ?? null, ...compareOrdered(guess.bpm, answer.bpm, DAILY_NEAR_LIMITS.bpm) },
     level: {
       value: guessLevel?.level ?? null,
       internalLevel: guessLevel?.internalLevelValue ?? null,
-      ...compareOrdered(guessLevel?.internalLevelValue, answerLevel?.internalLevelValue, NEAR_LEVEL),
+      ...compareOrdered(guessLevel?.internalLevelValue, answerLevel?.internalLevelValue, DAILY_NEAR_LIMITS.level),
     },
     artist: {
       value: guess.artist,
