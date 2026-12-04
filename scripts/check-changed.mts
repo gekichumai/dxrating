@@ -97,7 +97,11 @@ export function planChecks(input: {
   }
   // Both read the whole repo in about a second, and a rename anywhere can break them.
   steps.push({ label: 'Docs paths', command: 'pnpm', args: ['test:docs'] })
-  steps.push({ label: 'Completeness (migrations, hydration matrix)', command: 'pnpm', args: ['test:completeness'] })
+  steps.push({
+    label: 'Completeness (migrations, hydration matrix, published tables)',
+    command: 'pnpm',
+    args: ['test:completeness'],
+  })
 
   for (const suite of ROOT_SUITES) {
     if (changed.some((file) => suite.when.test(file))) {

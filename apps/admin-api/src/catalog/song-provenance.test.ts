@@ -15,8 +15,9 @@ import { ANNOUNCEMENT_READER, CATALOG_READER, makeCatalogTestApp } from './test-
 const url = process.env.ADMIN_API_TEST_DATABASE_URL
 const suite = url ? describe : describe.skip
 
+// The rule table the assembly line publishes with dxdata.json, so the manifest carries the producer's real rules.
 const fieldRules = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, 'fixtures/producer-field-rules.json'), 'utf8'),
+  readFileSync(path.resolve(import.meta.dirname, '../../../../packages/dxdata/dxdata.field-rules.json'), 'utf8'),
 )
 
 // The published song-catalog v1 shape; the manifest (like the producer's) is keyed by legacy song IDs

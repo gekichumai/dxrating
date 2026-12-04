@@ -59,7 +59,7 @@ jobs:
       - name: Agent docs
         run: pnpm test:docs
 
-      - name: Completeness (migrations, hydration matrix)
+      - name: Completeness (migrations, hydration matrix, published tables)
         run: pnpm test:completeness
 
       - name: Script tests
