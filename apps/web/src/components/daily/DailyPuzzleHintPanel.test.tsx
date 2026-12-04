@@ -47,6 +47,17 @@ describe('DailyPuzzleHintPanel', () => {
     expect(screen.getByText('175–189')).toBeTruthy()
   })
 
+  it('links the artist search with the default filters, whatever this tab filtered the list to before', () => {
+    const matched = guesses(3).map((entry) => ({
+      ...entry,
+      artist: { value: 'Demo artist', verdict: 'match' as const },
+    }))
+    render(<DailyPuzzleHintPanel puzzleNumber={4} guesses={matched} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Stuck? Look it up' }))
+    const artistLink = screen.getByRole('link', { name: 'Songs by this artist' })
+    expect(artistLink.getAttribute('href')).toBe('/?q=Demo%20artist&filters=default')
+  })
+
   it('opens by itself from the sixth guess', () => {
     render(<DailyPuzzleHintPanel puzzleNumber={4} guesses={guesses(6)} />)
     expect(screen.getByRole('button', { name: 'Stuck? Look it up' }).getAttribute('aria-expanded')).toBe('true')

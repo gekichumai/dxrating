@@ -5,7 +5,9 @@ import type { SheetSortFilterForm } from './SheetSortFilter'
  * Filters a link can set on the chart search (the home page), so another page can send a visitor to a filtered list:
  * `/?genre=maimai&versions=festival,festival-plus&constant=13.6-13.9&difficulties=master`. The list applies them once,
  * on top of the default filters, and drops them from the address; after that they are ordinary filters the visitor can
- * change. Values a link gets wrong are ignored, one parameter at a time.
+ * change. Values a link gets wrong are ignored, one parameter at a time. A link that sets no filter carries
+ * `filters=default` (`/?q=<artist>&filters=default`), so the list still starts from the defaults rather than from the
+ * filters this tab saved earlier: a link's list never depends on what the visitor filtered before.
  */
 export interface SheetFilterLinkSearch {
   /** A genre (category) as the catalog spells it */
@@ -16,13 +18,17 @@ export interface SheetFilterLinkSearch {
   constant?: string
   /** Difficulties, comma-separated */
   difficulties?: string
+  /** `default`: the link sets no filter, and the list starts from the defaults, not from the saved filters */
+  filters?: string
 }
 
 export type SheetFilterPreset = Partial<
   Pick<SheetSortFilterForm['filters'], 'categories' | 'versions' | 'internalLevelValue' | 'difficulties'>
 >
 
-export const SHEET_FILTER_LINK_KEYS = ['genre', 'versions', 'constant', 'difficulties'] as const
+export const SHEET_FILTER_LINK_KEYS = ['genre', 'versions', 'constant', 'difficulties', 'filters'] as const
+
+const DEFAULT_FILTERS = 'default'
 
 const MAX_LENGTH = 512
 const VERSION_BY_SLUG = new Map([...VERSION_SLUG_MAP].map(([version, slug]) => [slug, version as VersionEnum]))
@@ -43,13 +49,14 @@ export function sheetFilterLinkSearch(preset: SheetFilterPreset): SheetFilterLin
     search.constant = `${preset.internalLevelValue.min.toFixed(1)}-${preset.internalLevelValue.max.toFixed(1)}`
   }
   if (preset.difficulties?.length) search.difficulties = preset.difficulties.join(',')
+  if (!Object.keys(search).length) search.filters = DEFAULT_FILTERS
   return search
 }
 
 const list = (value: unknown) =>
   typeof value === 'string' && value.length <= MAX_LENGTH ? value.split(',').map((item) => item.trim()) : []
 
-/** The filters a link sets, or null when it sets none */
+/** The filters a link sets (none, `{}`, for `filters=default`), or null when it is not a filter link */
 export function parseSheetFilterLink(
   search: Partial<Record<keyof SheetFilterLinkSearch, unknown>>,
 ): SheetFilterPreset | null {
@@ -67,7 +74,7 @@ export function parseSheetFilterLink(
   }
   const difficulties = list(search.difficulties).filter((difficulty) => DIFFICULTIES.has(difficulty))
   if (difficulties.length) preset.difficulties = difficulties as DifficultyEnum[]
-  return Object.keys(preset).length ? preset : null
+  return Object.keys(preset).length || search.filters === DEFAULT_FILTERS ? preset : null
 }
 
 /** Search parameters as a link sets them, read leniently: anything else is left for the route to ignore */

@@ -21,6 +21,14 @@ describe('sheet filter links', () => {
     expect(parseSheetFilterLink(validateSearchParams({ ...search }))).toEqual(preset)
   })
 
+  it('marks a link that sets no filter, so the list starts from the defaults rather than the saved filters', () => {
+    const search = sheetFilterLinkSearch({})
+    expect(search).toEqual({ filters: 'default' })
+    expect(parseSheetFilterLink(validateSearchParams({ q: 'Demo artist', ...search }))).toEqual({})
+    // The marker is only added when nothing else is set
+    expect(sheetFilterLinkSearch({ difficulties: [DifficultyEnum.Master] })).toEqual({ difficulties: 'master' })
+  })
+
   it('ignores values a link gets wrong, one parameter at a time', () => {
     expect(
       parseSheetFilterLink({ genre: 'nope', versions: 'festival,nope', constant: '14-13', difficulties: 'x' }),

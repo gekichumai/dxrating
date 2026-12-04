@@ -52,7 +52,7 @@ const writePanel = (puzzle: number, state: PanelState) => panelStored.set({ puzz
 
 type HintTarget = Parameters<typeof captureAnalyticsEvent<'daily_puzzle_hint_link_opened'>>[1]['target']
 
-const searchHref = (search: SheetFilterLinkSearch | { q: string }) => {
+const searchHref = (search: SheetFilterLinkSearch & { q?: string }) => {
   const query = (Object.entries(search) as [string, string | undefined][])
     .filter((entry): entry is [string, string] => !!entry[1])
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
@@ -239,7 +239,13 @@ const HintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> 
               <span lang="ja" className="font-semibold break-words">
                 {hints.artist}
               </span>
-              <InternalLink href={searchHref({ q: hints.artist })} onClick={track('artist')} className={CHIP_CLASS}>
+              {/* No filter of its own, but the list starts from the defaults (`filters=default`): filters this tab saved
+                  earlier (Re:MASTER only, 14+) would leave the answer's charts out of the artist's list */}
+              <InternalLink
+                href={searchHref({ q: hints.artist, ...sheetFilterLinkSearch({}) })}
+                onClick={track('artist')}
+                className={CHIP_CLASS}
+              >
                 <IconMdiMagnify aria-hidden className="size-3.5" />
                 {m.daily_hint_artistLink({}, { locale })}
               </InternalLink>
