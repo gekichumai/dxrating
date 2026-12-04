@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX, by {artist}. {facts}. Levels, internal levels, note counts and chart designers of every chart on DXRating.",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX, by {artist}. Levels, internal levels, note counts and chart designers of every chart on DXRating.",
+  "song_seo_ogImageAlt": "{title} by {artist} - {sheetLabel} chart on DXRating",
+  "song_seo_hubOgImageAlt": "{title} by {artist} - every chart's level on DXRating",
   "song_hub_version": "Version",
   "song_hub_aliases": "Aliases",
   "song_hub_ratingLine": "SSS+ (100.5%) on {sheet} ({constant}) gives a chart rating of {rating}.",

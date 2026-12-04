@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX, oleh {artist}. {facts}. Level, level internal (konstanta), jumlah note, dan chart designer semua chart di DXRating.",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX, oleh {artist}. Level, level internal (konstanta), jumlah note, dan chart designer semua chart di DXRating.",
+  "song_seo_ogImageAlt": "{title} oleh {artist} - chart {sheetLabel} di DXRating",
+  "song_seo_hubOgImageAlt": "{title} oleh {artist} - level semua chart di DXRating",
   "song_hub_version": "Versi",
   "song_hub_aliases": "Alias",
   "song_hub_ratingLine": "SSS+ (100.5%) di {sheet} (level internal {constant}) memberi chart rating {rating}.",

@@ -75,7 +75,7 @@ export function resolveSheets(catalog: McpCatalog, query: SheetQuery): ResolvedS
         error:
           `Unknown difficulty ${JSON.stringify(query.difficulty)}: basic, advanced, expert, master or remaster` +
           (song.sheets.some((sheet) => !(sheet.difficulty in DIFFICULTY_NAMES))
-            ? ', or the label of an utage chart.'
+            ? ', or the label of an UTAGE chart.'
             : '.'),
       }
     }

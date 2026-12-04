@@ -1,6 +1,7 @@
 import { coverUrl } from '@gekichumai/dxdata'
 import { drawRoundedImage, loadCanvasImage, roundedRectPath, type ShareImageSpec } from '@/utils/shareImage/shareImage'
 import { drawShareFooter, loadShareLogo, SHARE_FOOTER_HEIGHT, type ShareLink } from '@/utils/shareImage/shareFooter'
+import { SHEET_TYPE_BADGE_LABELS } from '@/components/song/sheetDisplay'
 import type { ToplistRow } from './toplistData'
 
 /** The share image shows at most a top 50, like the B50 */
@@ -27,7 +28,7 @@ const DIFFICULTY_LABELS: Record<string, string> = {
 export function toplistCardDetail(row: Pick<ToplistRow, 'sheet' | 'best'>): string {
   const comboLabel = row.best.comboFlag ? COMBO_LABELS[row.best.comboFlag] : undefined
   const difficulty = DIFFICULTY_LABELS[row.sheet.difficulty] ?? row.sheet.difficulty.toUpperCase()
-  return [row.sheet.type.toUpperCase(), difficulty, row.sheet.internalLevelValue.toFixed(1), comboLabel]
+  return [SHEET_TYPE_BADGE_LABELS[row.sheet.type], difficulty, row.sheet.internalLevelValue.toFixed(1), comboLabel]
     .filter(Boolean)
     .join(' ')
 }

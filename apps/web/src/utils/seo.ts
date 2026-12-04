@@ -12,7 +12,12 @@ import { DEFAULT_LOCALE, localizePath, toSupportedLocale } from '@/setup/locale'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
 import { buildSheetPath, buildSheetTolerancePath, songHubPath } from '@/components/sheet/sheetLinks'
-import { getSheetPageTitle, getSheetTitleLabel, getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
+import {
+  getDifficultyTitle,
+  getSheetPageTitle,
+  getSheetTitleLabel,
+  getSheetTypeDisplayName,
+} from '@/components/song/sheetDisplay'
 import {
   buildChartOgImageAlt,
   buildChartOgImageUrl,
@@ -382,12 +387,10 @@ export function buildSongSheetSeo(
     difficulty: sheet.difficulty,
     locale,
   })
-  const socialImageAlt = buildChartOgImageAlt({
-    title: song.title,
-    artist: song.artist,
-    type: sheet.type,
-    difficulty: sheet.difficulty,
-  })
+  const socialImageAlt = buildChartOgImageAlt(
+    { title: song.title, artist: song.artist, type: sheet.type, difficulty: sheet.difficulty },
+    locale,
+  )
   const url = siteUrl(buildSheetPath({ songId: song.id, type: sheet.type, difficulty: sheet.difficulty }), locale)
 
   return {
@@ -474,7 +477,7 @@ export function buildSongHubSeo(song: SongHubSeoSong, locale: SupportedLocale) {
   const description = buildSongHubDescription(song, locale)
   const image = coverUrl(song.id)
   const socialImage = buildSongOgImageUrl({ songId: song.id, locale })
-  const socialImageAlt = buildSongOgImageAlt({ title: song.title, artist: song.artist })
+  const socialImageAlt = buildSongOgImageAlt({ title: song.title, artist: song.artist }, locale)
   const url = songHubUrl(song.id, locale)
   const websiteId = 'https://dxrating.net/#website'
   const pageId = `${url}#webpage`
@@ -584,7 +587,7 @@ export function buildSongSheetStructuredData(
   const seo = buildSongSheetSeo(song, sheet, locale)
   const sheetLabel = getSheetTitleLabel(sheet, locale)
   const typeLabel = getSheetTypeDisplayName(sheet.type, locale)
-  const difficultyLabel = String(sheet.difficulty).toUpperCase()
+  const difficultyLabel = getDifficultyTitle(sheet.difficulty)
   const chartUrl = seo.url
   const websiteId = 'https://dxrating.net/#website'
   const breadcrumbId = `${chartUrl}#breadcrumb`

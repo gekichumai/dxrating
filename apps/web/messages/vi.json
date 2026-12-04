@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX, của {artist}. {facts}. Level, hằng số, số note và người soạn của mọi chart trên DXRating.",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX, của {artist}. Level, hằng số, số note và người soạn của mọi chart trên DXRating.",
+  "song_seo_ogImageAlt": "{title} của {artist} - chart {sheetLabel} trên DXRating",
+  "song_seo_hubOgImageAlt": "{title} của {artist} - level của mọi chart trên DXRating",
   "song_hub_version": "Phiên bản",
   "song_hub_aliases": "Tên gọi khác",
   "song_hub_ratingLine": "Đạt SSS+ (100.5%) ở {sheet} (hằng số {constant}) được chart rating {rating}.",

@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX 채보 상수 · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX ({artist}). {facts}. 전체 채보의 레벨, 채보 상수, 노트 수와 채보 제작자를 DXRating에서 확인하세요.",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX ({artist}). 전체 채보의 레벨, 채보 상수, 노트 수와 채보 제작자를 DXRating에서 확인하세요.",
+  "song_seo_ogImageAlt": "{artist}의 {title} - DXRating의 {sheetLabel} 채보",
+  "song_seo_hubOgImageAlt": "{artist}의 {title} - DXRating의 전체 채보 레벨",
   "song_hub_version": "버전",
   "song_hub_aliases": "별칭",
   "song_hub_ratingLine": "{sheet}(상수 {constant}): SSS+(100.5%) 달성 시 단일 채보 레이팅 {rating}",

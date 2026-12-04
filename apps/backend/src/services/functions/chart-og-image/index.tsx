@@ -53,13 +53,6 @@ const UTAGE_DIFFICULTY_COLORS = {
   textColor: '#ffffff',
 } satisfies Pick<DifficultyDisplay, 'color' | 'textColor'>
 
-const TYPE_DISPLAY: Record<TypeEnum, string> = {
-  [TypeEnum.DX]: 'DX',
-  [TypeEnum.STD]: 'Standard',
-  [TypeEnum.UTAGE]: 'Utage',
-  [TypeEnum.UTAGE2P]: 'Utage',
-}
-
 type ChartOgNoteCounts = Record<'tap' | 'hold' | 'slide' | 'touch' | 'break' | 'total', number | null>
 
 export type ChartOgImageData = {
@@ -71,7 +64,6 @@ export type ChartOgImageData = {
   coverUrl: string
   detailUrl: string
   type: TypeEnum
-  typeLabel: string
   difficulty: SheetDifficulty
   difficultyLabel: string
   difficultyColor: string
@@ -134,7 +126,6 @@ export function resolveChartOgImageData(
     coverUrl: coverUrl(song.id),
     detailUrl: buildChartOgDetailUrl(song.id, sheet.type, sheet.difficulty),
     type: sheet.type,
-    typeLabel: TYPE_DISPLAY[sheet.type],
     difficulty: sheetDifficulty,
     difficultyLabel: difficultyDisplay.title,
     difficultyColor: difficultyDisplay.color,

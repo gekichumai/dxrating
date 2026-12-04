@@ -23,7 +23,7 @@ import {
 import { CompletionBadges } from '@/components/completion/CompletionBadges'
 import { CompletionToolbar } from '@/components/completion/CompletionToolbar'
 import { useCompletionOverlay } from '@/components/completion/useCompletionOverlay'
-import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
+import { getSheetTitleLabel, SHEET_TYPE_BADGE_LABELS } from '@/components/song/sheetDisplay'
 import { DIFFICULTIES } from '@/models/difficulties'
 import type { SupportedLocale } from '@/setup/locale'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -210,8 +210,6 @@ function useConstantTableView() {
   return [view, setView] as const
 }
 
-const TYPE_SHORT: Partial<Record<ConstantChart['type'], string>> = { dx: 'DX', std: 'STD' }
-
 const ConstantTile: FC<{
   chart: ConstantChart
   overlay: ReturnType<typeof useCompletionOverlay>
@@ -251,7 +249,7 @@ const ConstantTile: FC<{
           <span aria-hidden className="absolute left-1 top-1 flex gap-0.5 text-[0.625rem] font-bold leading-none">
             {/* Short in every locale: a tile is too narrow for でらっくす / スタンダード */}
             <span className="rounded-[var(--radius-xs)] bg-[rgb(0_0_0/0.7)] px-1 py-0.5 text-white">
-              {TYPE_SHORT[chart.type] ?? chart.type}
+              {SHEET_TYPE_BADGE_LABELS[chart.type]}
             </span>
             <span
               className="rounded-[var(--radius-xs)] px-1 py-0.5 text-white"

@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX၊ {artist}။ {facts}။ chart အားလုံး၏ level၊ internal level (constant)၊ note အရေအတွက်နှင့် chart designer ကို DXRating တွင်။",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX၊ {artist}။ chart အားလုံး၏ level၊ internal level (constant)၊ note အရေအတွက်နှင့် chart designer ကို DXRating တွင်။",
+  "song_seo_ogImageAlt": "{artist} ၏ {title} - DXRating တွင် {sheetLabel} chart",
+  "song_seo_hubOgImageAlt": "{artist} ၏ {title} - DXRating တွင် chart အားလုံး၏ level",
   "song_hub_version": "Version",
   "song_hub_aliases": "Alias များ",
   "song_hub_ratingLine": "{sheet} (internal level {constant}) တွင် SSS+ (100.5%) ရလျှင် chart rating {rating} ရပါသည်။",

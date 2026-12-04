@@ -53,7 +53,7 @@ const PlaylogDetailSchema = z
       tap: JudgementRowSchema,
       hold: JudgementRowSchema,
       slide: JudgementRowSchema,
-      touch: JudgementRowSchema.nullable().describe('null on STD charts, which have no TOUCH notes'),
+      touch: JudgementRowSchema.nullable().describe('null on Standard charts, which have no TOUCH notes'),
       break: JudgementRowSchema,
     }),
     fast: z.number().int().nullable(),

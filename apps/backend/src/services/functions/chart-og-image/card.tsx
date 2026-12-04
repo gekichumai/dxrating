@@ -90,7 +90,7 @@ const TYPE_BADGES: Record<TypeEnum, TypeBadgeDisplay> = {
     lettering: { color: CHART_TYPE_COLORS.std.ink },
   },
   [TypeEnum.UTAGE]: { label: '宴', ...UTAGE_BADGE },
-  [TypeEnum.UTAGE2P]: { label: '宴 BUDDY', ...UTAGE_BADGE },
+  [TypeEnum.UTAGE2P]: { label: '宴 2P', ...UTAGE_BADGE },
 }
 
 /** "13.4", always with one decimal: the number players compare */

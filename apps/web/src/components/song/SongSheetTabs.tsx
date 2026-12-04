@@ -15,10 +15,10 @@ import {
 import { DIFFICULTIES } from '../../models/difficulties'
 import { DIFFICULTY_ORDER, getHighestDifficulty } from '../../models/constants'
 import { useLocale } from '@/i18n/LocaleProvider'
-import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
 import { LinkBehavior } from '@/components/global/InternalLink'
 import { afterNextPaint } from '@/utils/afterNextPaint'
+import { getSheetTypeDisplayName, SHEET_TYPE_BADGE_LABELS } from './sheetDisplay'
 
 export interface SongSheetTabsProps {
   sheets: Sheet[]
@@ -49,20 +49,9 @@ const activateOnSpace = (event: KeyboardEvent<HTMLElement>) => {
   event.currentTarget.click()
 }
 
-// DX and STD read as the game's own short codes; the utage kinds have no short code, so they keep their name
-const TYPE_SHORT_LABELS: Partial<Record<TypeEnum, string>> = {
-  [TypeEnum.STD]: 'STD',
-  [TypeEnum.DX]: 'DX',
-}
-
-const TYPE_LABELS = {
-  [TypeEnum.DX]: m.song_type_dx,
-  [TypeEnum.STD]: m.song_type_std,
-  [TypeEnum.UTAGE]: m.song_type_utage,
-  [TypeEnum.UTAGE2P]: m.song_type_utage2p,
-} satisfies Record<TypeEnum, PlainMessage>
-
-const typeShortLabel = (type: TypeEnum, label: string) => TYPE_SHORT_LABELS[type] ?? label
+// DX and STD read as the game's own short codes, the badge labels; the utage kinds keep their full name
+const typeShortLabel = (type: TypeEnum, label: string) =>
+  type === TypeEnum.DX || type === TypeEnum.STD ? SHEET_TYPE_BADGE_LABELS[type] : label
 
 /**
  * A type's short label in its chart-type colour (tokens.css --chart-type-*): DX takes the multicolour lettering of the
@@ -161,7 +150,7 @@ export const SongSheetTabs: FC<SongSheetTabsProps> = ({
             }}
           >
             {availableTypes.map((type) => {
-              const label = TYPE_LABELS[type]({}, { locale })
+              const label = getSheetTypeDisplayName(type, locale)
               const selected = type === tabsType
               return (
                 <Tab
@@ -194,12 +183,12 @@ export const SongSheetTabs: FC<SongSheetTabsProps> = ({
               'glass-inset h-[38px] px-3 inline-flex items-center text-xs font-semibold tracking-wide text-fg-2',
               TYPE_CONTROL_CORNER_CLASS,
             )}
-            title={TYPE_LABELS[availableTypes[0]]({}, { locale })}
+            title={getSheetTypeDisplayName(availableTypes[0], locale)}
           >
             <span aria-hidden="true">
-              <TypeShortLabel type={availableTypes[0]} label={TYPE_LABELS[availableTypes[0]]({}, { locale })} />
+              <TypeShortLabel type={availableTypes[0]} label={getSheetTypeDisplayName(availableTypes[0], locale)} />
             </span>
-            <span className="sr-only">{TYPE_LABELS[availableTypes[0]]({}, { locale })}</span>
+            <span className="sr-only">{getSheetTypeDisplayName(availableTypes[0], locale)}</span>
           </span>
         )
       )}

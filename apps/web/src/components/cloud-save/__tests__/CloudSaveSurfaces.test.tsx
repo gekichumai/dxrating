@@ -15,6 +15,7 @@ import { SyncIssuesList } from '../SyncIssuesList'
 import { SyncStatusIndicator } from '../SyncStatusIndicator'
 import { CloudImportConfirmDialog } from '../CloudImportConfirmDialog'
 import { m } from '@/paraglide/messages'
+import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
 
 const catalog = getSongCatalog(catalogSnapshot, VersionEnum.PRiSMPLUS)
 
@@ -116,7 +117,9 @@ describe('SyncIssuesList', () => {
     const chart = title.nextElementSibling!
     expect(chart.className).toContain('shrink-0')
     expect(chart.className).not.toContain('truncate')
-    expect(chart.textContent).toBe(`· ${sheet.type.toUpperCase()} ${sheet.difficulty.toUpperCase()}`)
+    // The type by its full name and the difficulty as the game spells it, never raw ids
+    expect(chart.textContent).toBe(`· ${getSheetTitleLabel(sheet, 'en')}`)
+    expect(chart.textContent).not.toMatch(/\b(STD|std|REMASTER)\b/)
   })
 
   it('applies an intent again or dismisses it', () => {

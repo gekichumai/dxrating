@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX โดย {artist} {facts} เลเวล เลเวลภายใน (ค่าคงที่) จำนวนโน้ต และผู้ทำชาร์ตของทุกชาร์ตบน DXRating",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX โดย {artist} เลเวล เลเวลภายใน (ค่าคงที่) จำนวนโน้ต และผู้ทำชาร์ตของทุกชาร์ตบน DXRating",
+  "song_seo_ogImageAlt": "{title} โดย {artist} - ชาร์ต {sheetLabel} บน DXRating",
+  "song_seo_hubOgImageAlt": "{title} โดย {artist} - เลเวลของทุกชาร์ตบน DXRating",
   "song_hub_version": "เวอร์ชัน",
   "song_hub_aliases": "ชื่อเรียกอื่น",
   "song_hub_ratingLine": "ได้ SSS+ (100.5%) ใน {sheet} (เลเวลภายใน {constant}) จะได้เรตติ้งชาร์ต {rating}",

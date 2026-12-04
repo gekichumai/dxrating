@@ -139,7 +139,7 @@ describe('calculate_best50', () => {
     })
   })
 
-  it('takes the version of the new 15', async () => {
+  it('takes the version that decides the new charts (b15)', async () => {
     const content = structured(
       await call('calculate_best50', {
         scores: [{ song: HIBANA_MASTER, achievement: 1_000_000 }],

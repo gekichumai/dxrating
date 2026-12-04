@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX 譜面定數 · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX（{artist}）。{facts}。在 DXRating 查看全部譜面的等級、譜面定數、音符數與譜師。",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX（{artist}）。在 DXRating 查看全部譜面的等級、譜面定數、音符數與譜師。",
+  "song_seo_ogImageAlt": "{title} / {artist} - {sheetLabel} 譜面 - DXRating",
+  "song_seo_hubOgImageAlt": "{title} / {artist} - 全部譜面的等級 - DXRating",
   "song_hub_version": "版本",
   "song_hub_aliases": "別名",
   "song_hub_ratingLine": "{sheet}（定數 {constant}）達成 SSS+（100.5%）可得單曲 Rating {rating}。",

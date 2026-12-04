@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX, ni {artist}. {facts}. Level, internal level (constant), bilang ng note at chart designer ng bawat chart sa DXRating.",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX, ni {artist}. Level, internal level (constant), bilang ng note at chart designer ng bawat chart sa DXRating.",
+  "song_seo_ogImageAlt": "{title} ni {artist} - {sheetLabel} chart sa DXRating",
+  "song_seo_hubOgImageAlt": "{title} ni {artist} - level ng bawat chart sa DXRating",
   "song_hub_version": "Version",
   "song_hub_aliases": "Mga alias",
   "song_hub_ratingLine": "Ang SSS+ (100.5%) sa {sheet} (internal level {constant}) ay nagbibigay ng chart rating na {rating}.",

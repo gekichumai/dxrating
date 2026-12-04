@@ -279,6 +279,8 @@
   "song_seo_hubTitle": "{title} – maimai DX 舞萌 谱面定数 · {artist} | DXRating",
   "song_seo_hubDescription": "{title} – maimai DX 舞萌（{artist}）。{facts}。在 DXRating 查看全部谱面的等级、谱面定数、音符数与谱师。",
   "song_seo_hubDescriptionBasic": "{title} – maimai DX 舞萌（{artist}）。在 DXRating 查看全部谱面的等级、谱面定数、音符数与谱师。",
+  "song_seo_ogImageAlt": "{title} / {artist} - {sheetLabel} 谱面 - DXRating",
+  "song_seo_hubOgImageAlt": "{title} / {artist} - 全部谱面的等级 - DXRating",
   "song_hub_version": "版本",
   "song_hub_aliases": "别名",
   "song_hub_ratingLine": "{sheet}（定数 {constant}）达成 SSS+（100.5%）可得单曲 Rating {rating}。",
