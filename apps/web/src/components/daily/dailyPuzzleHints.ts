@@ -1,7 +1,14 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
-import { VERSION_ID_MAP, VERSION_SORT_ORDER, type VersionEnum } from '@gekichumai/dxdata'
+import {
+  type CategoryEnum,
+  DifficultyEnum,
+  VERSION_ID_MAP,
+  VERSION_SORT_ORDER,
+  type VersionEnum,
+} from '@gekichumai/dxdata'
 import { DAILY_NEAR_LIMITS } from '@gekichumai/maimai-domain'
 import { CONSTANT_TABLE_LEVELS, type ConstantTableLevel } from '@/components/chartDiscovery/constantTables'
+import type { SheetFilterPreset } from '@/components/sheet/sheetFilterLink'
 
 /**
  * What a player's own guesses already say about the answer, for the daily puzzle's hint panel (gekichumai/meta#99).
@@ -118,3 +125,25 @@ export function dailyPuzzleHints(guesses: readonly DailyGuessFeedbackDto[]): Dai
 /** Whether the hints know anything at all */
 export const hasDailyPuzzleHints = (hints: DailyPuzzleHints) =>
   Boolean(hints.genre || hints.versions || hints.bpm || hints.level || hints.artist)
+/**
+ * The chart search with every filter the hints allow, for the panel's "search with all of this" link; null when the
+ * hints allow none. BPM has no filter, so it stays in the panel's text.
+ *
+ * The version clue is the song's version (the one it first appeared in), but the chart search filters each chart by
+ * the chart's own version, and the level clue is the hardest MASTER chart, which can be a DX chart added versions
+ * later. Both at once can leave every chart of the answer out (ネコ日和。: STD MASTER 12.6 in maimai, DX MASTER 13.7 in
+ * PRiSM PLUS), so with a level filter the link leaves the versions out: the level clue narrows more, and the version
+ * row links its own pages.
+ */
+export function dailyPuzzleSearchPreset(hints: DailyPuzzleHints): SheetFilterPreset | null {
+  const preset: SheetFilterPreset = {}
+  if (hints.genre) preset.categories = [hints.genre as CategoryEnum]
+  if (hints.level) {
+    preset.internalLevelValue = { min: hints.level.min, max: hints.level.max }
+    // The level clue is the MASTER chart's
+    preset.difficulties = [DifficultyEnum.Master]
+  } else if (hints.versions) {
+    preset.versions = hints.versions
+  }
+  return Object.keys(preset).length ? preset : null
+}

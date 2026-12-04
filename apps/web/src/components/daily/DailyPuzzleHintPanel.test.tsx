@@ -38,7 +38,7 @@ describe('DailyPuzzleHintPanel', () => {
       '/versions/universe-plus',
       '/constants/13p',
       '/constants/13',
-      '/?genre=maimai&versions=universe%2Cuniverse-plus&constant=13.4-13.8&difficulties=master',
+      '/?genre=maimai&constant=13.4-13.8&difficulties=master',
     ])
     expect(screen.getByText('175–189')).toBeTruthy()
   })

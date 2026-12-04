@@ -1,5 +1,5 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
-import { DifficultyEnum, type CategoryEnum } from '@gekichumai/dxdata'
+import type { CategoryEnum } from '@gekichumai/dxdata'
 import { type FC, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import IconMdiChevronDown from '~icons/mdi/chevron-down'
 import IconMdiLightbulbOnOutline from '~icons/mdi/lightbulb-on-outline'
@@ -8,15 +8,11 @@ import { constantTablePath } from '@/components/chartDiscovery/constantTables'
 import { versionPagePath } from '@/components/chartDiscovery/versionPages'
 import { InternalLink } from '@/components/global/InternalLink'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
-import {
-  type SheetFilterLinkSearch,
-  type SheetFilterPreset,
-  sheetFilterLinkSearch,
-} from '@/components/sheet/sheetFilterLink'
+import { type SheetFilterLinkSearch, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
-import { type DailyPuzzleHints, dailyPuzzleHints, hasDailyPuzzleHints } from './dailyPuzzleHints'
+import { dailyPuzzleHints, dailyPuzzleSearchPreset, hasDailyPuzzleHints } from './dailyPuzzleHints'
 
 /** The panel appears after this many guesses without the answer… */
 export const HINT_PANEL_FROM_GUESS = 3
@@ -35,19 +31,6 @@ const searchHref = (search: SheetFilterLinkSearch | { q: string }) => {
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&')
   return `/?${query}`
-}
-
-/** The chart search with every filter the hints allow; BPM has no filter, so it stays in the text */
-const searchAllPreset = (hints: DailyPuzzleHints): SheetFilterPreset | null => {
-  const preset: SheetFilterPreset = {}
-  if (hints.genre) preset.categories = [hints.genre as CategoryEnum]
-  if (hints.versions) preset.versions = hints.versions
-  if (hints.level) {
-    preset.internalLevelValue = { min: hints.level.min, max: hints.level.max }
-    // The level clue is the MASTER chart's
-    preset.difficulties = [DifficultyEnum.Master]
-  }
-  return Object.keys(preset).length ? preset : null
 }
 
 const CHIP_CLASS =
@@ -107,7 +90,7 @@ export const DailyPuzzleHintPanel: FC<{ puzzleNumber: number; guesses: DailyGues
     if (min !== null) return m.daily_hint_atLeast({ min: format(min) }, { locale })
     return m.daily_hint_atMost({ max: format(max ?? 0) }, { locale })
   }
-  const allPreset = searchAllPreset(hints)
+  const allPreset = dailyPuzzleSearchPreset(hints)
   const versions = hints.versions
 
   return (
