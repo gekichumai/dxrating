@@ -49,8 +49,8 @@ describe('SongSheetTabs', () => {
     const dx = screen.getByRole('tab', { name: 'DX' })
     expect(dx.textContent).toContain('DX')
     expect(dx.getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tab', { name: 'Standard' }).textContent).toContain('STD')
-    expect(screen.getByRole('tab', { name: 'Utage' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Standard' }).textContent).toContain('Standard')
+    expect(screen.getByRole('tab', { name: m.song_type_utage({}, { locale: 'en' }) })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Buddy' })).toBeTruthy()
   })
 

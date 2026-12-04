@@ -3,6 +3,7 @@ import { Button } from '@mui/material'
 import clsx from 'clsx'
 import { type FC, useMemo } from 'react'
 import { useSongCatalog } from '@/catalog/CatalogContext'
+import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
 import { useCloudSaveStatus, useCloudSaveUi } from '@/models/scores/CloudSaveUiContext'
 import type { SyncIssue } from '@/models/scores/ScoreRepository'
 import { m } from '@/paraglide/messages'
@@ -79,7 +80,7 @@ const SyncIssueItem: FC<{ issue: SyncIssue; onReapply: () => void; onDismiss: ()
             <span className="min-w-0 truncate" title={sheet.title}>
               {sheet.title}
             </span>{' '}
-            <span className="shrink-0 whitespace-nowrap">{`· ${sheet.type.toUpperCase()} ${sheet.difficulty.toUpperCase()}`}</span>
+            <span className="shrink-0 whitespace-nowrap">{`· ${getSheetTitleLabel(sheet, locale)}`}</span>
           </>
         ) : (
           <span className="min-w-0 truncate">{issue.sheetId}</span>

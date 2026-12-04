@@ -78,7 +78,12 @@ export const getSheetOutput = {
     bpm: z.number().nullable(),
     category: z.string(),
     version: z.string().describe('Game version the song was added in'),
-    isNew: z.boolean().describe('Whether the song is of the current version, whose charts count in the new 15 (b15)'),
+    isNew: z
+      .boolean()
+      .describe(
+        'Whether the song is of the current version. Not the b15 test on its own: from CiRCLE on, charts added in ' +
+          'the version before are new charts (b15) too.',
+      ),
     isLocked: z.boolean(),
     aliases: z.array(z.string()).describe('Community aliases and nicknames'),
     searchAcronyms: z.array(z.string()),

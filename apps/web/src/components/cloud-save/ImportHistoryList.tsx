@@ -21,7 +21,7 @@ import {
   jobImpossibleScoreCount,
 } from '@/components/rating/io/import/cloudImport'
 import { useCatalogDocument } from '@/catalog/CatalogContext'
-import { DIFFICULTIES } from '@/models/difficulties'
+import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
 import type { Locale } from '@/paraglide/runtime'
 
 /** The counts shown for a job, in this order; zeros are left out */
@@ -138,20 +138,24 @@ export const ImportHistoryList: FC = () => {
   )
 }
 
-const chartNamesCache = new WeakMap<SongCatalogDocument, Map<string, string>>()
+const chartNamesCache = new WeakMap<SongCatalogDocument, Map<Locale, Map<string, string>>>()
 
-/** "Title · DX MASTER" by public sheet ID, built once per catalog document */
-function chartNamesOf(document: SongCatalogDocument): Map<string, string> {
-  let names = chartNamesCache.get(document)
+/** "Title · Standard MASTER" (the type by its name in the locale) by public sheet ID, built once per document and locale */
+function chartNamesOf(document: SongCatalogDocument, locale: Locale): Map<string, string> {
+  let byLocale = chartNamesCache.get(document)
+  if (!byLocale) {
+    byLocale = new Map()
+    chartNamesCache.set(document, byLocale)
+  }
+  let names = byLocale.get(locale)
   if (!names) {
     names = new Map()
     for (const song of document.songs) {
       for (const sheet of song.sheets) {
-        const difficulty = DIFFICULTIES[sheet.difficulty]?.title ?? sheet.difficulty
-        names.set(sheet.id, `${song.title} · ${sheet.type.toUpperCase()} ${difficulty}`)
+        names.set(sheet.id, `${song.title} · ${getSheetTitleLabel(sheet, locale)}`)
       }
     }
-    chartNamesCache.set(document, names)
+    byLocale.set(locale, names)
   }
   return names
 }
@@ -167,7 +171,7 @@ const JobRejections: FC<{ rejections: readonly ImportRejectionDTO[]; total: numb
   locale,
 }) => {
   const document = useCatalogDocument()
-  const names = useMemo(() => chartNamesOf(document), [document])
+  const names = useMemo(() => chartNamesOf(document, locale), [document, locale])
   return (
     <details className="text-xs text-fg-2">
       <summary className="cursor-pointer">

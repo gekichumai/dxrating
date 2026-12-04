@@ -3,7 +3,7 @@ import { BackToHomeLink } from '@/components/global/BackToHomeLink'
 import type { RecentChartLink } from '@/components/chartDiscovery/recentCharts'
 import { SheetListItemContentView, SheetListItemSummary } from '@/components/sheet/SheetListItem'
 import { SHEET_ROW_INSET, SheetRowLayoutContext } from '@/components/sheet/sheetRowLayout'
-import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
+import { getDifficultyTitle, getSheetTitleLabel, getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import type { SupportedLocale } from '@/setup/locale'
@@ -148,11 +148,11 @@ const RecentChartRow: FC<{ chart: RecentChartLink; position: number; locale: Sup
           {chart.releaseDate && <meta itemProp="datePublished" content={chart.releaseDate} />}
           <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
             <meta itemProp="name" content="Chart type" />
-            <meta itemProp="value" content={chart.type} />
+            <meta itemProp="value" content={getSheetTypeDisplayName(chart.type, locale)} />
           </span>
           <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
             <meta itemProp="name" content="Difficulty" />
-            <meta itemProp="value" content={chart.difficulty} />
+            <meta itemProp="value" content={getDifficultyTitle(chart.difficulty)} />
           </span>
           <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
             <meta itemProp="name" content="Level" />

@@ -311,7 +311,6 @@ describe('chart OG image data resolution', () => {
       songId: utageSong.id,
       title: '[習]ウミユリ海底譚',
       type: 'utage',
-      typeLabel: 'Utage',
       noteDesigner: null,
     })
   })

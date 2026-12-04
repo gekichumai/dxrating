@@ -1,4 +1,4 @@
-import type { VersionEnum } from '@gekichumai/dxdata'
+import { TypeEnum, type VersionEnum } from '@gekichumai/dxdata'
 import { normalizeMaimaiNetRecords, type SongCatalog } from '@gekichumai/maimai-domain'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import * as Sentry from '@/lib/telemetry'
@@ -38,11 +38,15 @@ import {
 } from './cloudImport'
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { SessionRecap } from '@/components/rating/session/SessionRecap'
+import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import type { SessionRecapInput } from '@/components/rating/session/recapModel'
 import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
 import { netAutoImportFailures } from './netImportStorage'
 
 const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
+
+/** maimai NET's names of the chart types */
+const NET_SHEET_TYPES = { standard: TypeEnum.STD, dx: TypeEnum.DX, utage: TypeEnum.UTAGE } as const
 
 const ERROR_CODE_DETAIL_MESSAGES: Partial<Record<NetImportErrorCode, PlainMessage>> = {
   NET_MAINTENANCE: m.ratingCalculator_io_import_netRecords_errors_maintenanceDetail,
@@ -297,7 +301,7 @@ export const importFromNETRecords = async (
             <>
               <span className="text-sm text-secondary">{m.ratingCalculator_io_import_netRecords_latestPlay()}</span>
               <span className="text-xs text-secondary">
-                {lastRecord.sheet.songId} [{lastRecord.sheet.type}]
+                {`${lastRecord.sheet.songId} [${getSheetTypeDisplayName(NET_SHEET_TYPES[lastRecord.sheet.type] ?? lastRecord.sheet.type, getLocale())}]`}
               </span>
               {lastRecordPlayedAt && (
                 <span className="text-xs text-secondary">

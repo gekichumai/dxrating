@@ -258,7 +258,9 @@ const en: GuideText = {
     list_recent_songs: 'Songs and charts released recently, by date: new songs, and new charts of older songs',
     calculate_rating:
       'The rating of an achievement on a chart, the achievement a rating needs, the rating of each rank',
-    calculate_best50: 'A rating from pasted scores: the new 15 and old 35, and the scores worth improving',
+    calculate_best50:
+      'A rating from pasted scores: the best 15 on new charts (B15) and 35 on old charts (B35), and the scores worth ' +
+      'improving',
   },
   data: {
     id: 'data',
@@ -271,8 +273,9 @@ const en: GuideText = {
             'yours or uses jp.',
           'Achievements are integers in 1/10000 of a percent, in what the tools take and return: 100.7543% is ' +
             '`1007543`. Your assistant converts them for you.',
-          'Ratings follow the game: Best 50 is the 15 best charts of the current version plus the 35 best of older ' +
-            "ones. AP and AP+ add 1 to a chart's rating.",
+          'Ratings follow the game. Your rating is the sum of the chart ratings of your 50 best plays (Best 50): your ' +
+            'best 15 on new charts (B15) and your best 35 on older charts (B35). New charts are the ones added in the ' +
+            "current version and, from CiRCLE on, the previous version too. AP and AP+ add 1 to a chart's rating.",
           'Free to use. Credit is appreciated: `Data from DXRating (dxrating.net)`. The server asks assistants to ' +
             'include it. Song titles, artwork and charts belong to SEGA and their rights holders.',
         ],
@@ -384,7 +387,7 @@ const ja: GuideText = {
   lead: [
     'maimai DX を AI アシスタントに。このサーバーを接続すると、Claude、ChatGPT、Cursor、VS Code、Cherry Studio などの AI ' +
       'アプリが DXRating（dxrating.net）の楽曲と譜面を曲名・別名で探し、日本・インターナショナル・USA・中国版の譜面定数を調べ、' +
-      'レーティングやベスト枠（Best 50）を計算できます。',
+      'レーティングや B50 を計算できます。',
     'MCP（Model Context Protocol）は、AI アプリが外部のツールにつながるための標準の仕組みです。',
   ],
   pitch: 'maimai DX の楽曲・譜面定数・レーティングを、Claude、ChatGPT、Cursor などの AI アプリから。',
@@ -519,7 +522,7 @@ const ja: GuideText = {
     get_sheet: '楽曲と譜面の詳細：現在と過去のバージョンの譜面定数、ノーツ数、譜面作者、サーバー、タグ',
     list_recent_songs: '最近追加された楽曲と譜面を日付ごとに：新曲と、既存曲の新譜面',
     calculate_rating: '譜面と達成率からレート、目標レートに必要な達成率、各ランクのレート',
-    calculate_best50: '貼り付けたスコアからレート：新曲枠 15 と旧曲枠 35、伸ばすべき譜面',
+    calculate_best50: '貼り付けたスコアから Rating：新曲枠（B15）と旧曲枠（B35）、伸ばすべき譜面',
   },
   data: {
     id: 'data',
@@ -530,7 +533,9 @@ const ja: GuideText = {
           '楽曲・譜面・別名・タグは DXRating（dxrating.net）のもので、ゲームのアップデートごとに更新されます。譜面定数はサーバー' +
             'によって違うことがあります：jp（日本）、intl（インターナショナル）、usa、cn。アシスタントがどれか聞くか、jp を使います。',
           'ツールが受け取り返す達成率は 1/10000 % 単位の整数です：100.7543% は `1007543`。変換はアシスタントがします。',
-          'レートはゲームと同じ計算です：ベスト枠は現行バージョンの上位 15 譜面と、それ以前の上位 35 譜面。AP と AP+ は 1 加算されます。',
+          'Rating はゲームと同じ計算で、ベストスコア 50 件（B50）の単曲レートの合計です：新曲枠（B15）の上位 15 件と、旧曲枠（B35）の' +
+            '上位 35 件。新曲枠は現行バージョンで追加された譜面で、CiRCLE 以降は 1 つ前のバージョンで追加された譜面も含みます。AP と AP+ は' +
+            '単曲レートに 1 加算されます。',
           '自由に使えます。クレジット `Data from DXRating (dxrating.net)` を付けてもらえると嬉しいです。サーバーはアシスタントに' +
             'これを付けるよう伝えています。楽曲名・ジャケット・譜面の権利は SEGA と各権利者にあります。',
         ],
@@ -546,7 +551,7 @@ const ja: GuideText = {
           'IP アドレスごとに 1 分あたり {limit} リクエスト。質問 1 つで通常 1〜4 リクエストです。',
           '超えると「Too many requests. Retry in N seconds.」と返します。その秒数待ってから再試行してください。',
           'Claude.ai と ChatGPT は各社のサーバーから接続するため、利用者どうしで制限を共有することがあります。',
-          'ベスト枠の計算は 1 回につきスコア 300 件までです。',
+          'B50 の計算は 1 回につきスコア 300 件までです。',
         ],
       },
     ],
@@ -776,7 +781,8 @@ const zhHans: GuideText = {
           '歌曲、谱面、别名和标签来自 DXRating（dxrating.net），随游戏更新而更新。定数可能因服务器而不同：jp（日服）、intl（国际服）、' +
             'usa（美服）和 cn（国服）。助手会问你玩哪个服，否则用 jp。',
           '工具收发的达成率是以 1/10000 % 为单位的整数：100.7543% 就是 `1007543`。助手会帮你换算。',
-          'Rating 按游戏规则算：B50 是当前版本最好的 15 张谱面加上旧版本最好的 35 张。AP 和 AP+ 每张谱面加 1。',
+          'Rating 按游戏规则算：它是你最好的 50 个成绩（B50）的单曲 Rating 之和，即新曲最好的 15 个成绩（B15）加上旧曲最好的 35 个' +
+            '成绩（B35）。新曲指当前版本加入的谱面；从 CiRCLE 起，上一个版本加入的谱面也算新曲。AP 和 AP+ 每张谱面加 1。',
           '可以自由使用，欢迎注明 `Data from DXRating (dxrating.net)`。服务器会提醒助手附上这一行。' +
             '曲名、封面和谱面的权利属于 SEGA 及各权利方。',
         ],
@@ -792,7 +798,7 @@ const zhHans: GuideText = {
           '每个 IP 地址每分钟 {limit} 次请求。一个问题通常需要 1 到 4 次请求。',
           '超过限制时服务器会回复「Too many requests. Retry in N seconds.」，等这么多秒后再试。',
           'Claude.ai 和 ChatGPT 从各自公司的服务器连接，所以它们的用户可能共用一个限额。',
-          'B50 每次最多算 300 条成绩。',
+          'B50 每次最多算 300 个成绩。',
         ],
       },
     ],
@@ -1015,7 +1021,8 @@ const zhHant: GuideText = {
           '歌曲、譜面、別名和標籤來自 DXRating（dxrating.net），隨遊戲更新而更新。定數可能因伺服器而不同：jp（日版）、intl（國際版）、' +
             'usa（美版）和 cn（國服）。助理會問你玩哪個版本，否則用 jp。',
           '工具收發的達成率是以 1/10000 % 為單位的整數：100.7543% 就是 `1007543`。助理會幫你換算。',
-          'Rating 依遊戲規則計算：B50 是目前版本最好的 15 張譜面加上舊版本最好的 35 張。AP 和 AP+ 每張譜面加 1。',
+          'Rating 依遊戲規則計算：它是你最佳的 50 筆成績（B50）的單曲 Rating 總和，也就是新曲最佳的 15 筆成績（B15）加上舊曲最佳的 35 筆' +
+            '成績（B35）。新曲指目前版本加入的譜面；從 CiRCLE 起，上一個版本加入的譜面也算新曲。AP 和 AP+ 每張譜面加 1。',
           '可以自由使用，歡迎註明 `Data from DXRating (dxrating.net)`。伺服器會提醒助理附上這一行。' +
             '曲名、封面和譜面的權利屬於 SEGA 及各權利方。',
         ],

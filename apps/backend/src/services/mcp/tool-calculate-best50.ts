@@ -38,7 +38,11 @@ export const calculateBest50Input = {
     .string()
     .max(40)
     .optional()
-    .describe('Game version whose new charts make the new 15 (b15): PRiSM PLUS. Default: the newest on the server.'),
+    .describe(
+      'Game version to rate at, e.g. PRiSM PLUS. Its new charts (b15) are those added in it and, from CiRCLE on, in ' +
+        'the version before. On intl, usa and cn, at the version the server runs now, charts from newer Japanese ' +
+        'versions that reached it late also count as new. Default: the newest on the server.',
+    ),
   suggestions: z
     .number()
     .int()
@@ -72,10 +76,14 @@ const bucketSchema = z.object({
 
 export const calculateBest50Output = {
   server: z.string(),
-  version: z.string().describe('Game version of the new 15'),
+  version: z.string().describe('Game version rated at, which decides the new charts (b15)'),
   rating: z.number().int().describe('The rating of the player: the total of b15 and b35'),
-  b15: bucketSchema.describe('Best 15 of the charts of the current version (and, since CiRCLE, the version before)'),
-  b35: bucketSchema.describe('Best 35 of the older charts'),
+  b15: bucketSchema.describe(
+    'The best 15 plays on new charts: those added in the version and, from CiRCLE on, in the version before. On ' +
+      'intl, usa and cn, at the version the server runs now, also charts from newer Japanese versions that reached ' +
+      'it late',
+  ),
+  b35: bucketSchema.describe('The best 35 plays on older charts'),
   suggestions: z
     .array(
       entrySchema.pick({ sheetId: true, title: true, type: true, difficulty: true, internalLevel: true }).extend({
@@ -97,9 +105,9 @@ export const calculateBest50Tool = {
   config: {
     title: 'Calculate Best 50 rating',
     description:
-      "A maimai DX player's rating from their scores: the new 15 (b15) and old 35 (b35), with each chart's rating, " +
-      'and the scores whose next rank would raise the rating most. Achievements are integers in 1/10000 of a ' +
-      'percent: 100.7543% is 1007543.',
+      "A maimai DX player's rating from their scores: the best 15 plays on new charts (b15) and the best 35 on old " +
+      "charts (b35), with each chart's rating, and the scores whose next rank would raise the rating most. " +
+      'Achievements are integers in 1/10000 of a percent: 100.7543% is 1007543.',
     inputSchema: calculateBest50Input,
     outputSchema: calculateBest50Output,
   },
@@ -143,7 +151,7 @@ export function runCalculateBest50(
       return skip(
         sheets.length > 1
           ? `Several charts: ${sheets.map((s) => `${s.type} ${s.difficulty}`).join(', ')}. Give type and difficulty.`
-          : 'Utage charts do not count in ratings.',
+          : 'UTAGE charts do not count in ratings.',
       )
     }
     const [sheet] = sheets

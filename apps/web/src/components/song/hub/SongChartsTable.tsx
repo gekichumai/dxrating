@@ -7,6 +7,7 @@ import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
 import { FixedWidthText } from '@/components/global/FixedWidthText'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetDifficulty } from '@/components/sheet/SheetListItem'
+import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { PlainMessage } from '@/i18n/message'
 import { captureAnalyticsEvent } from '@/lib/analytics'
@@ -33,13 +34,6 @@ const NOTE_TYPE_LABELS = {
   touch: m.sheet_details_notesStatistics_touch,
   break: m.sheet_details_notesStatistics_break,
 } satisfies Record<(typeof NOTE_TYPES)[number], PlainMessage>
-
-const TYPE_LABELS = {
-  [TypeEnum.DX]: m.song_type_dx,
-  [TypeEnum.STD]: m.song_type_std,
-  [TypeEnum.UTAGE]: m.song_type_utage,
-  [TypeEnum.UTAGE2P]: m.song_type_utage2p,
-} satisfies Record<TypeEnum, PlainMessage>
 
 // DX and STD in their chart-type colours (tokens.css --chart-type-*), as on the song page's type tabs; utage keeps fg-2.
 // The DX gradient goes on the word itself, so it spans "DX" and not the width of the column's longest type name.
@@ -76,7 +70,7 @@ export const SongChartsTable: FC<{
   }, [mounted, entries, sheets, completeCatalog, version, region])
 
   const hasRecords = mounted && sheets.some((sheet) => bySheetId.has(sheet.id))
-  const typeLabels = [...new Set(sheets.map((sheet) => TYPE_LABELS[sheet.type]({}, { locale })))]
+  const typeLabels = [...new Set(sheets.map((sheet) => getSheetTypeDisplayName(sheet.type, locale)))]
 
   const reportedSongId = useRef<string | null>(null)
   useEffect(() => {
@@ -142,7 +136,7 @@ export const SongChartsTable: FC<{
                     >
                       {/* As wide as the longest type name in this table, so every difficulty pill starts at the same x */}
                       <FixedWidthText
-                        text={TYPE_LABELS[sheet.type]({}, { locale })}
+                        text={getSheetTypeDisplayName(sheet.type, locale)}
                         sizers={typeLabels}
                         className={clsx('shrink-0 text-xs', TYPE_LABEL_CLASSES[sheet.type].label)}
                         textClassName={TYPE_LABEL_CLASSES[sheet.type].text}
