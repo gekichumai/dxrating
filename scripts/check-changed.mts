@@ -344,9 +344,17 @@ if (import.meta.main) {
   })
   console.log(`check:changed: ${changed.length} file(s) differ from ${base.slice(0, 8)} (merge base with main).`)
   const failed: string[] = []
+  // A hook runs with GIT_DIR (and in a worktree GIT_WORK_TREE and the like) set. A test that runs git from its own
+  // directory, as request-headers.test.ts does to read the merge base, would then get that directory as the
+  // top level: the checks find the repository from their working directory, as CI's do
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX'].includes(key),
+    ),
+  )
   for (const step of plan.steps) {
     console.log(`\n▶ ${step.label}`)
-    const result = spawnSync(step.command, step.args, { cwd: root, stdio: 'inherit' })
+    const result = spawnSync(step.command, step.args, { cwd: root, stdio: 'inherit', env })
     if (result.status !== 0) failed.push(step.label)
   }
   if (plan.notRun.length > 0) {
