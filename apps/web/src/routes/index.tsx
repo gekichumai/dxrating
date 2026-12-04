@@ -77,7 +77,7 @@ export const loadSearchRouteData = async (
   const dialogSheet = findDialogSheet(document, search)
   if (search.q)
     return {
-      seedSheets: withSeeds ? buildSearchQuerySeedSheets(search.q, document) : [],
+      seedSheets: withSeeds ? buildSearchQuerySeedSheets(search.q, document, { genre: search.genre }) : [],
       catalogSongs: [],
       recentSongs: [],
       dialogSheet,

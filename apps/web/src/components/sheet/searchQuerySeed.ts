@@ -1,4 +1,4 @@
-import { VersionEnum, type SongCatalogDocument } from '@gekichumai/dxdata'
+import { VersionEnum, type CategoryEnum, type SongCatalogDocument } from '@gekichumai/dxdata'
 import { getSongCatalog } from '@gekichumai/maimai-domain'
 import { createSheetsSearchEngine, getFlattenedSheets, type FlattenedSheet } from '@/songs'
 import { buildSheetPath } from './sheetLinks'
@@ -62,12 +62,21 @@ const getSearchEngine = (document: SongCatalogDocument, version: VersionEnum) =>
 export const buildSearchQuerySeedSheets = (
   query: string,
   document: SongCatalogDocument,
-  version: VersionEnum = VersionEnum.MAGiCAL,
+  {
+    version = VersionEnum.MAGiCAL,
+    genre,
+  }: {
+    version?: VersionEnum
+    /** The list's genre filter (`?genre=`): the seed rows stand in for its results, so they keep to that genre too */
+    genre?: CategoryEnum
+  } = {},
 ): SearchQuerySeedSheet[] => {
   if (query.length > SEARCH_QUERY_MAX_LENGTH) {
     throw new RangeError(`Search query must not exceed ${SEARCH_QUERY_MAX_LENGTH} characters`)
   }
   if (!query.trim()) return []
 
-  return getSearchEngine(document, version)(query).slice(0, SEARCH_QUERY_SEED_LIMIT).map(toSearchQuerySeedSheet)
+  const results = getSearchEngine(document, version)(query)
+  const inGenre = genre ? results.filter((sheet) => sheet.category === genre) : results
+  return inGenre.slice(0, SEARCH_QUERY_SEED_LIMIT).map(toSearchQuerySeedSheet)
 }
