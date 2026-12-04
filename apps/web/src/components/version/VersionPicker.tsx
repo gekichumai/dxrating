@@ -238,7 +238,7 @@ const VersionTimelineRow: FC<{
 
 /**
  * Every version on one vertical timeline, newest at the top: the でらっくす era, then the classic era, each under a
- * heading that stays in view and carries its years (and, choosing several, how many of its versions are chosen).
+ * heading that carries its years (and, choosing several, how many of its versions are chosen).
  * Up is newer and down is older everywhere, as on the daily puzzle's ↑ and ↓.
  */
 const VersionTimeline: FC<{
@@ -283,7 +283,7 @@ const VersionTimeline: FC<{
           >
             <div
               id={headingId}
-              className="sticky top-0 z-1 -mx-1 flex items-baseline gap-2 rounded-[var(--radius-md)] bg-surface/80 px-2 py-1.5 backdrop-blur-md"
+              className="flex items-baseline gap-2 border-b border-b-solid border-[var(--glass-border)] px-1 pb-1.5"
             >
               <span className="text-sm font-semibold text-fg-1">{ERA_LABELS[era]({}, { locale })}</span>
               <span className="text-xs text-fg-2 num">{ERA_RANGES[era]({}, { locale })}</span>
