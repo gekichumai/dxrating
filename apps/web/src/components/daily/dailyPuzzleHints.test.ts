@@ -86,7 +86,8 @@ describe('dailyPuzzleHints', () => {
       const hints = dailyPuzzleHints(guesses)
       const truth = compareDailyGuess(answer, answer)
       const where = `${answer.title} (round ${round})`
-      if (hints.versions && !hints.versions.includes(truth.version.value)) ruledOut.push(`${where}: version`)
+      if (hints.versions && !(hints.versions as string[]).includes(truth.version.value))
+        ruledOut.push(`${where}: version`)
       const bpm = truth.bpm.value
       if (hints.bpm && bpm !== null && (bpm < (hints.bpm.min ?? -Infinity) || bpm > (hints.bpm.max ?? Infinity))) {
         ruledOut.push(`${where}: bpm`)
