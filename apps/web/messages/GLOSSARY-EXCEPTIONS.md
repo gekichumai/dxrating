@@ -9,7 +9,7 @@ glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 119 hits (ag
 
 ## en
 - chart.constant | chart constant | root_pages_search_introduction, constants_index_seoDescription, ratingExplainer_formula_body | Parenthetical gloss "internal level (chart constant)" for search and first definition. The UI label "Chart constant tables" became "Internal level tables".
-- chart.chart | sheet | song_seo_description, song_seo_title, song_seo_titleNoConstant, song_seo_descriptionBasic, plates_seoDescription, plates_intro, tools_tolerance_sheetSeoTitle, tools_tolerance_sheetSeoDescription | Only inside placeholders ({sheetLabel}, {sheets}); visible text says "chart".
+- chart.chart | sheet | song_seo_description, song_seo_title, song_seo_titleNoConstant, song_seo_descriptionBasic, plates_seoDescription, plates_intro, tools_tolerance_sheetSeoTitle, tools_tolerance_sheetSeoDescription, song_seo_ogImageAlt, song_hub_ratingLine | Only inside placeholders ({sheetLabel}, {sheets}, {sheet}); visible text says "chart".
 - chart.chart | sheet | developers_policy_idsDescription | API identifier name ("sheet IDs (dsht_…)") in the developer docs.
 - chart.chart | sheet | share_image_shareFailed | "share sheet" means the OS share UI, not a chart.
 
@@ -37,8 +37,8 @@ glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 119 hits (ag
 
 ## Chart type, U·TA·GE and the B50 frames (meta#106)
 No exception is left for these concepts. What the catalogs say now:
-- Chart type in text is the full name in every locale (Standard / DX; ja スタンダード / でらっくす; zh 标准 / 標準; ko 스탠다드). STD / DX appear only on badges, which take their labels from code (SHEET_TYPE_BADGE_LABELS), not from the catalogs. ja でらっくす also names the DX era in versions_era_dx; that is the game's own era name, not a badge.
-- U·TA·GE is UTAGE in en, ko and SEA, 宴 in ja and zh (ko no longer says 宴会場, which is a song genre). The NET import's UTAGE stage says 宴譜面 / 宴谱面 / UTAGE 채보.
+- Chart type in text is the full name in every locale (Standard / DX; ja スタンダード / でらっくす; zh 标准 / 標準; ko 스탠다드). STD / DX appear only on badges, which take their labels from code (SHEET_TYPE_BADGE_LABELS), not from the catalogs; the chart page's type tabs are not badges and show the full name. ja でらっくす also names the DX era in versions_era_dx; that is the game's own era name, not a badge.
+- U·TA·GE is UTAGE in en, ko and SEA, 宴 in ja and zh (ko no longer says 宴会場, which is a song genre). The NET import's UTAGE stage says 宴譜面 (ja, zh-Hant) / 宴谱面 (zh-Hans) / UTAGE 채보 (ko) / UTAGE (en and SEA).
 - The chart-type label is chart type / 譜面タイプ / 谱面类型 / 譜面類型 / 채보 종류 (random_filters_type and random_description too). Genre has its own word: zh-Hans 类别, zh-Hant 類別, my သီချင်းအမျိုးအစား, ja ジャンル.
 - B15 / B35 / B50 count plays (成绩 / 成績 / スコア / 기록), and the frames are new / old charts (新曲 / 旧曲 / 舊曲, 新曲枠 / 旧曲枠, 신곡 / 구곡). ratingExplainer_intro and ratingExplainer_faq_a4 state the CiRCLE rule; ratingCalculator_empty_description and ratingExplainer_faq_a1 say new / older charts without the version detail. sheet_filterCurrentVersion (not used by any component) no longer calls a one-version filter "B15".
 - en, id and ms open the CiRCLE sentence with "A chart is new if …" instead of "New charts are …", because "New charts" / "Chart baru" / "Chart baharu" at the start of a sentence trip the chart.latest avoid list (see Glossary objections).

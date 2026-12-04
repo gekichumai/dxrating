@@ -1057,7 +1057,7 @@
   "ratingExplainer_faq_q3": "How do I add my scores?",
   "ratingExplainer_faq_a3": "Import them from maimai DX NET or LXNS, or add charts by hand from the search. Scores stay in your browser unless you sign in.",
   "ratingExplainer_faq_q4": "Why is my in-game rating different?",
-  "ratingExplainer_faq_a4": "Check that the selected version and server match the game. A chart counts as new (B15) in the version it was added in and, from CiRCLE on, in the next version too. Internal levels can also change between versions.",
+  "ratingExplainer_faq_a4": "Check that the selected version and server match the game. The new charts (B15) are the ones added in that version and, from CiRCLE on, in the version before it too. Internal levels can also change between versions.",
   "ratingExplainer_singleChart_hint": "Only need the rating of one chart, or the achievement a target rating needs?",
   "ratingExplainer_singleChart_link": "Single-chart rating calculator",
   "versions_title": "maimai DX {version} New Songs and Charts",

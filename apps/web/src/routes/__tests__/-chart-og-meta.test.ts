@@ -46,7 +46,7 @@ describe('chart OG metadata helpers', () => {
   it('describes the chart image for social previews, in the page language', () => {
     const chart = { title: 'Song Title', artist: 'Composer', type: TypeEnum.STD, difficulty: DifficultyEnum.Expert }
     expect(buildChartOgImageAlt(chart, 'en')).toBe('Song Title by Composer - Standard EXPERT chart on DXRating')
-    expect(buildChartOgImageAlt(chart, 'ja')).toBe('Song Title / Composer - スタンダード EXPERT の譜面 - DXRating')
+    expect(buildChartOgImageAlt(chart, 'ja')).toBe('Song Title / Composer - スタンダード EXPERT 譜面 - DXRating')
     expect(buildChartOgImageAlt(chart, 'zh-Hans')).toBe('Song Title / Composer - 标准 EXPERT 谱面 - DXRating')
     expect(buildSongOgImageAlt({ title: 'Song Title', artist: 'Composer' }, 'en')).toBe(
       "Song Title by Composer - every chart's level on DXRating",

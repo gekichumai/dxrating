@@ -1057,7 +1057,7 @@
   "ratingExplainer_faq_q3": "ကျွန်ုပ်၏ score များကို ဘယ်လို ထည့်ရမလဲ?",
   "ratingExplainer_faq_a3": "maimai DX NET သို့မဟုတ် LXNS မှ တင်သွင်းပါ၊ သို့မဟုတ် ရှာဖွေမှုမှ chart များကို ကိုယ်တိုင် ထည့်ပါ။ အကောင့်မဝင်ထားလျှင် score များသည် သင့် browser ထဲတွင်သာ ရှိနေမည်။",
   "ratingExplainer_faq_q4": "ဂိမ်းထဲက rating နဲ့ ဘာလို့ မတူတာလဲ?",
-  "ratingExplainer_faq_a4": "ရွေးထားသော version နှင့် server သည် ဂိမ်းနှင့် ကိုက်ညီမှု ရှိမရှိ စစ်ဆေးပါ။ Chart တစ်ခုကို ၎င်းထည့်သွင်းခဲ့သော version တွင် chart အသစ် (B15) အဖြစ် ထည့်တွက်ပြီး CiRCLE မှစ၍ နောက် version တွင်လည်း ထည့်တွက်သည်။ Internal level များလည်း version အလိုက် ပြောင်းလဲနိုင်သည်။",
+  "ratingExplainer_faq_a4": "ရွေးထားသော version နှင့် server သည် ဂိမ်းနှင့် ကိုက်ညီမှု ရှိမရှိ စစ်ဆေးပါ။ Chart အသစ် (B15) ဆိုသည်မှာ ထို version တွင် ထည့်သွင်းထားသော chart များဖြစ်ပြီး CiRCLE မှစ၍ ယခင် version တွင် ထည့်သွင်းထားသော chart များလည်း ပါဝင်သည်။ Internal level များလည်း version အလိုက် ပြောင်းလဲနိုင်သည်။",
   "ratingExplainer_singleChart_hint": "Chart တစ်ခု၏ rating သို့မဟုတ် ပစ်မှတ် rating အတွက် လိုအပ်သော achievement ကိုသာ သိချင်ပါသလား?",
   "ratingExplainer_singleChart_link": "Chart တစ်ခုချင်း rating တွက်စက်",
   "versions_title": "maimai DX {version} သီချင်းနှင့် chart အသစ်များ",

@@ -18,7 +18,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { LinkBehavior } from '@/components/global/InternalLink'
 import { afterNextPaint } from '@/utils/afterNextPaint'
-import { getSheetTypeDisplayName, SHEET_TYPE_BADGE_LABELS } from './sheetDisplay'
+import { getSheetTypeDisplayName } from './sheetDisplay'
 
 export interface SongSheetTabsProps {
   sheets: Sheet[]
@@ -49,21 +49,18 @@ const activateOnSpace = (event: KeyboardEvent<HTMLElement>) => {
   event.currentTarget.click()
 }
 
-// DX and STD read as the game's own short codes, the badge labels; the utage kinds keep their full name
-const typeShortLabel = (type: TypeEnum, label: string) =>
-  type === TypeEnum.DX || type === TypeEnum.STD ? SHEET_TYPE_BADGE_LABELS[type] : label
-
 /**
- * A type's short label in its chart-type colour (tokens.css --chart-type-*): DX takes the multicolour lettering of the
- * game's でらっくす plate, as on iOS, and STD the blue of its plate. The utage kinds keep the text colour.
+ * A type's full name in its chart-type colour (tokens.css --chart-type-*): DX takes the multicolour lettering of the
+ * game's でらっくす plate, as on iOS, and Standard the blue of its plate. The utage kinds keep the text colour. The
+ * control is a tab bar, not a badge, so it names each type in full (the glossary's chart.type).
  */
-const TypeShortLabel: FC<{ type: TypeEnum; label: string }> = ({ type, label }) =>
+const TypeLabel: FC<{ type: TypeEnum; label: string }> = ({ type, label }) =>
   type === TypeEnum.DX ? (
-    <span className="dx-lettering font-bold">{typeShortLabel(type, label)}</span>
+    <span className="dx-lettering font-bold">{label}</span>
   ) : type === TypeEnum.STD ? (
-    <span className="text-chart-std-text font-bold">{typeShortLabel(type, label)}</span>
+    <span className="text-chart-std-text font-bold">{label}</span>
   ) : (
-    <>{typeShortLabel(type, label)}</>
+    <>{label}</>
   )
 
 /*
@@ -162,7 +159,7 @@ export const SongSheetTabs: FC<SongSheetTabsProps> = ({
                   onKeyDown={activateOnSpace}
                   aria-label={label}
                   title={label}
-                  label={<TypeShortLabel type={type} label={label} />}
+                  label={<TypeLabel type={type} label={label} />}
                   classes={{
                     root: clsx(
                       '!rounded-[calc(var(--radius-md)-3px)] z-1 !py-0 !px-3 !min-w-12 !min-h-8 !h-8 !text-xs !tracking-wide !normal-case',
@@ -176,19 +173,15 @@ export const SongSheetTabs: FC<SongSheetTabsProps> = ({
         </div>
       ) : (
         availableTypes[0] && (
-          // One chart type: nothing to switch, so a plain badge says which one it is
+          // One chart type: nothing to switch, so a plain label says which one it is, by its full name as the tabs do
           // It takes the segmented control's place and size (38px, as tall as its track), so the corner reads the same
           <span
             className={clsx(
               'glass-inset h-[38px] px-3 inline-flex items-center text-xs font-semibold tracking-wide text-fg-2',
               TYPE_CONTROL_CORNER_CLASS,
             )}
-            title={getSheetTypeDisplayName(availableTypes[0], locale)}
           >
-            <span aria-hidden="true">
-              <TypeShortLabel type={availableTypes[0]} label={getSheetTypeDisplayName(availableTypes[0], locale)} />
-            </span>
-            <span className="sr-only">{getSheetTypeDisplayName(availableTypes[0], locale)}</span>
+            <TypeLabel type={availableTypes[0]} label={getSheetTypeDisplayName(availableTypes[0], locale)} />
           </span>
         )
       )}

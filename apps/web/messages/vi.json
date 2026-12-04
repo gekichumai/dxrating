@@ -59,7 +59,7 @@
   "settings_versionUpdate_later": "Để sau",
   "settings_versionAndRegion_regional": "Phiên bản mới nhất ở từng khu vực",
   "sheet_sort_remove": "Xóa quy tắc sắp xếp {index}",
-  "sheet_filterCurrentVersion": "Chỉ hiện chart được thêm trong {version}",
+  "sheet_filterCurrentVersion": "Chỉ hiện chart được thêm vào {version}",
   "sheet_searchSummary": "{found} / {total} chart ({elapsed}ms)",
   "sheet_chartDiscovery_recent_title": "Chart mới nhất",
   "sheet_chartDiscovery_recent_description": [
@@ -1057,7 +1057,7 @@
   "ratingExplainer_faq_q3": "Làm sao để thêm điểm?",
   "ratingExplainer_faq_a3": "Nhập từ maimai DX NET hoặc LXNS, hoặc tự thêm chart từ ô tìm kiếm. Điểm chỉ lưu trong trình duyệt trừ khi bạn đăng nhập.",
   "ratingExplainer_faq_q4": "Sao rating trong game của tôi lại khác?",
-  "ratingExplainer_faq_a4": "Hãy kiểm tra phiên bản và server đã chọn có khớp với game không. Một chart được tính là chart mới (B15) trong phiên bản nó được thêm vào và, từ CiRCLE trở đi, cả trong phiên bản kế tiếp. Hằng số cũng có thể thay đổi giữa các phiên bản.",
+  "ratingExplainer_faq_a4": "Hãy kiểm tra phiên bản và server đã chọn có khớp với game không. Chart mới (B15) là các chart được thêm ở phiên bản đó và, từ CiRCLE trở đi, cả ở phiên bản trước đó. Hằng số cũng có thể thay đổi giữa các phiên bản.",
   "ratingExplainer_singleChart_hint": "Chỉ cần rating của một chart, hoặc achievement cần để đạt rating mục tiêu?",
   "ratingExplainer_singleChart_link": "Tính rating một chart",
   "versions_title": "Bài hát và chart mới trong maimai DX {version}",

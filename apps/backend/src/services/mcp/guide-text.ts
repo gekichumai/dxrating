@@ -273,7 +273,7 @@ const en: GuideText = {
             'yours or uses jp.',
           'Achievements are integers in 1/10000 of a percent, in what the tools take and return: 100.7543% is ' +
             '`1007543`. Your assistant converts them for you.',
-          'Ratings follow the game: your rating is the sum of the chart ratings of your 50 best plays (Best 50), your ' +
+          'Ratings follow the game. Your rating is the sum of the chart ratings of your 50 best plays (Best 50): your ' +
             'best 15 on new charts (B15) and your best 35 on older charts (B35). New charts are the ones added in the ' +
             "current version and, from CiRCLE on, the previous version too. AP and AP+ add 1 to a chart's rating.",
           'Free to use. Credit is appreciated: `Data from DXRating (dxrating.net)`. The server asks assistants to ' +
@@ -534,7 +534,7 @@ const ja: GuideText = {
             'によって違うことがあります：jp（日本）、intl（インターナショナル）、usa、cn。アシスタントがどれか聞くか、jp を使います。',
           'ツールが受け取り返す達成率は 1/10000 % 単位の整数です：100.7543% は `1007543`。変換はアシスタントがします。',
           'レートはゲームと同じ計算で、ベストスコア 50 件（B50）の単曲レートの合計です：新曲枠（B15）の上位 15 件と、旧曲枠（B35）の' +
-            '上位 35 件。新曲枠の対象は現行バージョンで追加された譜面で、CiRCLE からは 1 つ前のバージョンの譜面も含みます。AP と AP+ は' +
+            '上位 35 件。新曲枠は現行バージョンで追加された譜面で、CiRCLE 以降は 1 つ前のバージョンで追加された譜面も含みます。AP と AP+ は' +
             '単曲レートに 1 加算されます。',
           '自由に使えます。クレジット `Data from DXRating (dxrating.net)` を付けてもらえると嬉しいです。サーバーはアシスタントに' +
             'これを付けるよう伝えています。楽曲名・ジャケット・譜面の権利は SEGA と各権利者にあります。',

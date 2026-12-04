@@ -1057,7 +1057,7 @@
   "ratingExplainer_faq_q3": "Bagaimana cara menambahkan skorku?",
   "ratingExplainer_faq_a3": "Impor dari maimai DX NET atau LXNS, atau tambahkan chart secara manual dari pencarian. Skor tetap tersimpan di browser kecuali kamu masuk.",
   "ratingExplainer_faq_q4": "Kenapa rating di game berbeda?",
-  "ratingExplainer_faq_a4": "Pastikan versi dan server yang dipilih sesuai dengan game. Sebuah chart dihitung sebagai chart baru (B15) di versi saat chart itu ditambahkan dan, sejak CiRCLE, juga di versi berikutnya. Level internal juga bisa berubah antarversi.",
+  "ratingExplainer_faq_a4": "Pastikan versi dan server yang dipilih sesuai dengan game. Sebuah chart terhitung baru (B15) jika ditambahkan di versi itu atau, sejak CiRCLE, di versi sebelumnya. Level internal juga bisa berubah antarversi.",
   "ratingExplainer_singleChart_hint": "Cuma butuh rating satu chart, atau achievement yang dibutuhkan untuk target rating?",
   "ratingExplainer_singleChart_link": "Kalkulator rating satu chart",
   "versions_title": "Lagu dan Chart Baru maimai DX {version}",

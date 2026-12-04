@@ -1057,7 +1057,7 @@
   "ratingExplainer_faq_q3": "Paano ko idadagdag ang aking mga score?",
   "ratingExplainer_faq_a3": "I-import ang mga ito mula sa maimai DX NET o LXNS, o magdagdag ng chart nang mano-mano mula sa search. Nananatili sa iyong browser ang mga score maliban kung mag-sign in ka.",
   "ratingExplainer_faq_q4": "Bakit iba ang rating ko sa game?",
-  "ratingExplainer_faq_a4": "Tiyaking tugma sa game ang napiling version at server. Binibilang na bagong chart (B15) ang isang chart sa version kung saan ito idinagdag at, mula CiRCLE, pati sa susunod na version. Puwede ring magbago ang mga internal level sa pagitan ng mga version.",
+  "ratingExplainer_faq_a4": "Tiyaking tugma sa game ang napiling version at server. Ang mga bagong chart (B15) ay ang mga idinagdag sa version na iyon at, mula CiRCLE, pati ang mga idinagdag sa version bago nito. Puwede ring magbago ang mga internal level sa pagitan ng mga version.",
   "ratingExplainer_singleChart_hint": "Kailangan mo lang ba ang rating ng isang chart, o ang achievement na kailangan para sa target na rating?",
   "ratingExplainer_singleChart_link": "Single-chart rating calculator",
   "versions_title": "Mga Bagong Kanta at Chart sa maimai DX {version}",
