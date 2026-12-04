@@ -36,8 +36,36 @@ const PNPM_BUILTINS = new Set(
   ),
 )
 
+// The check must answer here as it does in CI's clean checkout. A file that exists only on this machine does not count,
+// and neither does an ignore rule from the developer's global excludes or .git/info/exclude: only the repo's own
+// .gitignore files decide, read through an empty git directory.
+const tracked = new Set(
+  execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean)
+    .flatMap((file) => file.split('/').map((_, index, parts) => parts.slice(0, index + 1).join('/'))),
+)
+const ignoreRulesOnly = mkdtempSync(join(tmpdir(), 'agent-docs-git-'))
+execFileSync('git', ['init', '-q', '--bare', ignoreRulesOnly])
+process.on('exit', () => rmSync(ignoreRulesOnly, { recursive: true, force: true }))
 const isIgnored = (path: string) =>
-  spawnSync('git', ['check-ignore', '-q', '--no-index', '--', path], { cwd: root }).status === 0
+  spawnSync(
+    'git',
+    [
+      '--git-dir',
+      ignoreRulesOnly,
+      '--work-tree',
+      root,
+      '-c',
+      'core.excludesFile=/dev/null',
+      'check-ignore',
+      '-q',
+      '--no-index',
+      '--',
+      path,
+    ],
+    { cwd: root },
+  ).status === 0
 
 const gitFiles = (pathspecs: string[]) =>
   execFileSync('git', ['ls-files', '-z', '--', ...pathspecs], { cwd: root, encoding: 'utf8' })
@@ -67,13 +95,16 @@ function codeSpans(markdown: string): { inline: Span[]; fenced: Span[] } {
 
 function missingPaths(markdown: string, docDir: string): { line: number; path: string }[] {
   const bases = [docDir, root]
-  const topLevel = new Set(bases.flatMap((base) => readdirSync(base)))
+  const inRepo = (base: string, span: string) => relative(root, join(base, span)).replace(/\/$/, '')
   const missing: { line: number; path: string }[] = []
   for (const { line, span } of codeSpans(markdown).inline) {
     if (!span.includes('/') || !PATH_SHAPE.test(span)) continue
-    const named = topLevel.has(span.split('/')[0]) || span.endsWith('/') || FILE_EXTENSION.test(span)
+    const named =
+      bases.some((base) => tracked.has(inRepo(base, span.split('/')[0]))) ||
+      span.endsWith('/') ||
+      FILE_EXTENSION.test(span)
     if (!named) continue
-    const found = bases.some((base) => existsSync(join(base, span)) || isIgnored(relative(root, join(base, span))))
+    const found = bases.some((base) => tracked.has(inRepo(base, span)) || isIgnored(inRepo(base, span)))
     if (!found) missing.push({ line, path: span })
   }
   return missing
