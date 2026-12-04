@@ -343,7 +343,10 @@ export const SheetSortFilter: FC<{
 
 const SheetSortFilterFormListener: FC<{
   onChange?: (form: SheetSortFilterForm) => void
-  /** What of the form is saved for the tab: the form without a genre that only the URL applied */
+  /**
+   * What of the form is saved for the tab: the form without a genre that only the URL applied. It runs on every change,
+   * saved or not, since it also ends the URL genre's overlay once the genres are changed by hand
+   */
   toPersisted: (form: SheetSortFilterForm) => SheetSortFilterForm
 }> = ({ onChange, toPersisted }) => {
   const { watch } = useFormContext<SheetSortFilterForm>()
@@ -351,15 +354,15 @@ const SheetSortFilterFormListener: FC<{
   useEffect(() => {
     const subscription = watch((data) => {
       if (data.filters || data.sorts) {
-        onChange?.(data as SheetSortFilterForm)
+        const form = data as SheetSortFilterForm
+        // Before and apart from the storage write: this is also what notices a genre changed by hand and drops the
+        // URL genre's overlay, which must happen even when sessionStorage is blocked and nothing is saved
+        const payload = toPersisted(form)
+        onChange?.(form)
         try {
           sortFilterStorage()?.setItem(
             SHEET_SORT_FILTER_STORAGE_KEY,
-            JSON.stringify({
-              version: CURRENT_SCHEMA_VERSION,
-              payload: toPersisted(data as SheetSortFilterForm),
-              latestVersion: latestKnownVersion(),
-            }),
+            JSON.stringify({ version: CURRENT_SCHEMA_VERSION, payload, latestVersion: latestKnownVersion() }),
           )
         } catch {
           // Storage full or blocked: the choice still applies to this page

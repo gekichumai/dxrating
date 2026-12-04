@@ -42,8 +42,10 @@ export const NameSearchLink: FC<FactProps & { name: string; fact: 'artist' | 'de
   ...props
 }) => {
   const locale = useLocale()
+  const href = nameSearchPath(name)
+  if (!href) return <span className={props.className}>{children ?? name}</span>
   return (
-    <FactLink {...props} fact={fact} href={nameSearchPath(name)} title={m.song_factLink_search({ name }, { locale })}>
+    <FactLink {...props} fact={fact} href={href} title={m.song_factLink_search({ name }, { locale })}>
       {children ?? name}
     </FactLink>
   )

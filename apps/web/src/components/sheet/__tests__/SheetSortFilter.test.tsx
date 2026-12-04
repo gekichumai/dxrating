@@ -260,6 +260,40 @@ describe('a genre from the URL', () => {
   })
 })
 
+describe('a genre from the URL, with sessionStorage blocked', () => {
+  it('lets a genre changed by hand outlive the genre leaving the URL', () => {
+    // A blocked sessionStorage (privacy settings, some in-app browsers) throws on access
+    Object.defineProperty(window, 'sessionStorage', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: { getItem: vi.fn(() => null), setItem: vi.fn(), removeItem: vi.fn() },
+    })
+
+    const onChange = vi.fn()
+    const client = new QueryClient()
+    const view = render(<SheetSortFilter onChange={onChange} genre={CategoryEnum.東方Project} expanded />, {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    })
+    const maimai = screen.getAllByRole('button', { pressed: false }).find((b) => b.textContent === CategoryEnum.Maimai)!
+    fireEvent.keyDown(maimai, { key: 'Enter' })
+    const handPicked = [CategoryEnum.東方Project, CategoryEnum.Maimai]
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ categories: handPicked }) }),
+    )
+
+    // Changing the genre by hand takes `genre` off the URL; the hand-picked genres stay
+    view.rerender(<SheetSortFilter onChange={onChange} expanded />)
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: expect.objectContaining({ categories: handPicked }) }),
+    )
+  })
+})
+
 describe('sort and filter persistence across game versions', () => {
   it("drops a tab's saved filters from a build that knew an older latest version", async () => {
     const session = new Map<string, string>()
