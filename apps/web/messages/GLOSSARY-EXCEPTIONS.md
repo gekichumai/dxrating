@@ -1,7 +1,7 @@
 # Web catalog alignment: remaining glossary exceptions
 
 Scope: apps/web/messages/*.json.
-glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 67 hits after alignment (against the current glossary). The checker's flatten step skips plural variants, so a separate check that includes them was also run. Every remaining hit is listed below with its reason. Format: concept | term | keys | reason.
+glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 119 hits (against the glossary as of gekichumai/meta#106): 64 are account.nickname (see Out of scope) and 55 are the exceptions below. The checker's flatten step skips plural variants, so a separate check that includes them was also run. Every remaining hit is listed below with its reason. Format: concept | term | keys | reason.
 
 ## Cross-locale
 - song_seo_title | {level} missing in ja, ko, zh-Hans, zh-Hant | song_seo_title | Left unchanged on purpose. apps/web/src/utils/seo.ts renders it as the chart page <title>; #406 chose CJK titles that show only the internal level (譜面定数14.7), and apps/web/src/i18n/__tests__/messages.test.ts records this in DROPPED_ON_PURPOSE. To add it anyway, use e.g. ja "{title} {sheetLabel} Lv.{level} 譜面定数{constant} | …", and drop the DROPPED_ON_PURPOSE entry.
@@ -28,7 +28,6 @@ glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 67 hits afte
 - rating.b15 | 新谱 | same 8 keys (zh-Hans) | Substring of the canonical 最新谱面.
 - rating.b15 | 新版本 | settings_versionUpdate_title, settings_versionAndRegion_regional, developers_policy_versions, developers_policy_versionsDescription | New app, game or API version, not B15.
 - rating.b15 / rating.b35 | b15 / b35 | ratingCalculator_statistics_histogramLabel | The placeholders {b15} / {b35}.
-- rating.b35 | 旧版本 / 舊版本 | ratingCalculator_empty_description, ratingExplainer_intro (zh-Hans), ratingExplainer_faq_a1 | Defines B35 as the best 35 from older game versions, paired with 当前版本; game-version sense.
 - chart.constant | 谱面定数 / 譜面定數 | rule applied to both: the full form appears only in SEO keys (*seoTitle, *seoDescription, song_seo_*), the same 12 keys in each locale; every UI string uses 定数 / 定數. seo.test.ts:212 (zh-Hans hubTitle 谱面定数) still holds.
 
 ## vi, id, th, ms, fil, my
@@ -36,10 +35,22 @@ glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 67 hits afte
 - th: rating.total is เรตติ้ง throughout. The only Latin "Rating" left is in root_seo_keywords (search phrases); the rest is the brand DXRating. Chart rating is written เรตติ้งชาร์ตเดี่ยว ("single-chart rating"), which mirrors en "Single-chart rating" and starts with the canonical เรตติ้งชาร์ต.
 - ms, fil, my: "(chart constant)" / "(constant)" glosses in SEO and explainer copy mirror en (see en).
 
+## Chart type, U·TA·GE and the B50 frames (meta#106)
+No exception is left for these concepts. What the catalogs say now:
+- Chart type in text is the full name in every locale (Standard / DX; ja スタンダード / でらっくす; zh 标准 / 標準; ko 스탠다드). STD / DX appear only on badges, which take their labels from code (SHEET_TYPE_BADGE_LABELS), not from the catalogs. ja でらっくす also names the DX era in versions_era_dx; that is the game's own era name, not a badge.
+- U·TA·GE is UTAGE in en, ko and SEA, 宴 in ja and zh (ko no longer says 宴会場, which is a song genre). The NET import's UTAGE stage says 宴譜面 / 宴谱面 / UTAGE 채보.
+- The chart-type label is chart type / 譜面タイプ / 谱面类型 / 譜面類型 / 채보 종류 (random_filters_type and random_description too). Genre has its own word: zh-Hans 类别, zh-Hant 類別, my သီချင်းအမျိုးအစား, ja ジャンル.
+- B15 / B35 / B50 count plays (成绩 / 成績 / スコア / 기록), and the frames are new / old charts (新曲 / 旧曲 / 舊曲, 新曲枠 / 旧曲枠, 신곡 / 구곡). ratingExplainer_intro and ratingExplainer_faq_a4 state the CiRCLE rule; ratingCalculator_empty_description and ratingExplainer_faq_a1 say new / older charts without the version detail. sheet_filterCurrentVersion (not used by any component) no longer calls a one-version filter "B15".
+- en, id and ms open the CiRCLE sentence with "A chart is new if …" instead of "New charts are …", because "New charts" / "Chart baru" / "Chart baharu" at the start of a sentence trip the chart.latest avoid list (see Glossary objections).
+
+## Out of scope
+- account.nickname | display name / 表示名 / 显示名称 / 顯示名稱 / 표시 이름 and the SEA equivalents | auth_updateDisplayName_*, auth_userProfile_displayName, auth_userProfile_displayNameRequired (64 hits across 11 locales) | The glossary added this concept for iOS (dxrating-ios#143); the web rename is tracked in gekichumai/dxrating#702 and is not part of meta#106.
+- The "new" wording outside the B50 frames (versions_*, versions_newChartOnly, Discover's new songs) is tracked in gekichumai/meta#107.
+
 ## Same-as-base review (values identical to en)
 Translated: id 4 (breadcrumb label ×2, Deprecation, Grid), fil 5 (theme light/dark/system, about_author, completion_shareTitle), my 11 (artist, chart designer ×2, diving-fish username, logo alts ×3, coefficient, community, generic region, security key), vi/th/ms 0.
 The rest are justified:
-- game terms the glossary keeps in Latin (Rating, Achievement, DX Score, Chart, Level, Internal level, Rank, Combo, Sync, Standard, Utage, Buddy, TAP/HOLD…, FC/AP…, International)
+- game terms the glossary keeps in Latin (Rating, Achievement, DX Score, Chart, Level, Internal level, Rank, Combo, Sync, Standard, UTAGE, Buddy, TAP/HOLD…, FC/AP…, International)
 - proper nouns and brands (Google, LXNS, Diving-Fish, AquaDX, maimai NET, domains)
 - placeholder-only or numeric values
 - loanwords each catalog already uses in its own sentences: fil Taglish Account, Password, Favorite, available, Privacy Policy, Region, Cloud save; my Cloud save, Build, Commit, Passkey

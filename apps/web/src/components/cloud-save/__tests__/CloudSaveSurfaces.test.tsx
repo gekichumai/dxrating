@@ -313,7 +313,7 @@ describe('ImportHistoryList', () => {
     expect(net.textContent).toContain('2 rejected')
     expect(within(net).getByText('2 impossible scores left out')).toBeTruthy()
     expect(net.textContent).toContain('AP+ below 101%')
-    expect(net.textContent).toContain("DX score above the chart's maximum")
+    expect(net.textContent).toContain("DX Score above the chart's maximum")
     // The whole list is there: no "first N" line
     expect(net.textContent).not.toContain('Only the first')
     // Jobs without rejections show no list
