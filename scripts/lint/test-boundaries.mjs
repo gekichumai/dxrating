@@ -159,11 +159,44 @@ const noConditionalExpect = {
   },
 }
 
+// The one owner of throwaway databases in backend tests, and the setup that creates the shared test database once
+const DATABASE_OWNERS = ['apps/backend/src/test/scratch-database.ts', 'apps/backend/src/test/setup.ts']
+const DATABASE_DDL = /\b(?:CREATE|DROP)\s+DATABASE\b/i
+
+const scratchDatabase = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'A test creates and drops a throwaway database only through withScratchDatabases().' },
+    schema: [],
+  },
+  create(context) {
+    const filename = context.filename.replaceAll('\\', '/')
+    if (DATABASE_OWNERS.some((owner) => filename.endsWith(owner))) return {}
+    const check = (node, text) => {
+      if (!DATABASE_DDL.test(text)) return
+      context.report({
+        node,
+        message:
+          'Create a throwaway database with withScratchDatabases() from apps/backend/src/test/scratch-database.ts, which also drops it. Pool.end() returns before its connections close, so a DROP DATABASE ... WITH (FORCE) after it kills one mid-close, and its uncaught FATAL 57P01 fails the whole backend run although every test passed (cloud-save-schema.test.ts, five Backend CI runs to 2026-12-04).',
+      })
+    }
+    return {
+      Literal(node) {
+        if (typeof node.value === 'string') check(node, node.value)
+      },
+      TemplateLiteral(node) {
+        check(node, node.quasis.map((quasi) => quasi.value.cooked ?? '').join('${}'))
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'test-boundaries' },
   rules: {
     'no-own-module-mock': noOwnModuleMock,
     'shared-test-double': sharedTestDouble,
     'no-conditional-expect': noConditionalExpect,
+    'scratch-database': scratchDatabase,
   },
 }

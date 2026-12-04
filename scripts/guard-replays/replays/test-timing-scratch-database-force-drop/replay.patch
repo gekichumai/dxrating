@@ -1,0 +1,43 @@
+diff --git a/apps/backend/src/test/cloud-save-schema.test.ts b/apps/backend/src/test/cloud-save-schema.test.ts
+index 3725f7ede47bc1ca77ee8fdc60ba470dc734b501..4f471a75bea02e1548b854ed75f03c4517e595ae 100644
+--- a/apps/backend/src/test/cloud-save-schema.test.ts
++++ b/apps/backend/src/test/cloud-save-schema.test.ts
+@@ -6,7 +6,6 @@ import { isPublicSheetId } from '@gekichumai/maimai-domain'
+ import pg from 'pg'
+ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+ import { describeSchema } from './migration-roundtrip'
+-import { withScratchDatabases } from './scratch-database'
+ import { cleanDatabase, setupTestServer, teardownTestServer } from './setup'
+ 
+ const CLOUD_SAVE_TABLES = [
+@@ -111,8 +110,15 @@ describe('cloud save schema', () => {
+   })
+ 
+   it('builds exactly the tables of the design DDL', async () => {
+-    await withScratchDatabases(process.env.DATABASE_URL!, 'dxrating_design_ddl', async (create) => {
+-      const { pool: design } = await create('design')
++    const adminUrl = new URL(process.env.DATABASE_URL!)
++    adminUrl.pathname = '/postgres'
++    const admin = new pg.Pool({ connectionString: adminUrl.toString(), max: 1 })
++    const name = `dxrating_design_ddl_${randomUUID().replaceAll('-', '')}`
++    await admin.query(`CREATE DATABASE "${name}"`)
++    const designUrl = new URL(process.env.DATABASE_URL!)
++    designUrl.pathname = `/${name}`
++    const design = new pg.Pool({ connectionString: designUrl.toString(), max: 1 })
++    try {
+       await design.query('CREATE TABLE "user" (id text PRIMARY KEY)')
+       await design.query(readFileSync(path.join(import.meta.dirname, 'fixtures/cloud-save-design.sql'), 'utf8'))
+ 
+@@ -131,7 +137,11 @@ describe('cloud save schema', () => {
+       const actual = normalize(await describeSchema(pool))
+       expect(expected.columns.length).toBeGreaterThan(90)
+       expect(actual).toEqual(expected)
+-    })
++    } finally {
++      await design.end()
++      await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
++      await admin.end()
++    }
+   })
+ 
+   it('accepts real catalog sheet IDs', async () => {

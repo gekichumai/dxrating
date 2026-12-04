@@ -990,7 +990,8 @@
       "rules": {
         "test-boundaries/no-own-module-mock": "error",
         "test-boundaries/shared-test-double": "error",
-        "test-boundaries/no-conditional-expect": "error"
+        "test-boundaries/no-conditional-expect": "error",
+        "test-boundaries/scratch-database": "error"
       }
     },
     {
