@@ -55,11 +55,21 @@ export function formatCalendarDate(date: string, locale: string) {
 }
 const monthFormatters = new Map<string, Intl.DateTimeFormat>()
 
-/** A date-only value (YYYY-MM-DD) as the locale's year and short month ("Sep 2026", "2026年9月"), read in UTC */
+/**
+ * A date-only value (YYYY-MM-DD) as the locale's year and short month ("Sep 2026", "2026年9月"), read in UTC.
+ * Always the Gregorian calendar with Latin digits, so the year matches the version timeline's era headings
+ * ("2012–2018") in every locale: Thai would otherwise default to the Buddhist era and Burmese to Burmese digits.
+ */
 export function formatCalendarMonth(date: string, locale: string) {
   let formatter = monthFormatters.get(locale)
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', timeZone: RELEASE_DATE_TIME_ZONE })
+    formatter = new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'short',
+      timeZone: RELEASE_DATE_TIME_ZONE,
+      calendar: 'gregory',
+      numberingSystem: 'latn',
+    })
     monthFormatters.set(locale, formatter)
   }
   return formatter.format(new Date(sheetReleaseDateTimestamp(date)))
