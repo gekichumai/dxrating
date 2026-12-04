@@ -14,6 +14,7 @@ import { revokeOAuthGrants } from './lib/oauth-revocation'
 import { passkeySignUp, requireFreshSessionToAddPasskey } from './lib/passkey-sign-up'
 import { localizeAuthError } from './lib/auth-error-localization'
 import { setPassword } from './lib/set-password'
+import { TURNSTILE_PATHS } from './lib/auth-endpoint-policy'
 import { emailVerificationHooks, emailVerificationUserFields } from './lib/email-verification-record'
 import { createAuthMail } from './lib/auth-mail'
 import { Mailer } from './services/mailer'
@@ -274,6 +275,8 @@ export const createAuth = (
             captcha({
               provider: 'cloudflare-turnstile',
               secretKey: config.auth.turnstile.secretKey,
+              // The routes auth-endpoint-policy.ts marks `turnstile`, not the plugin's default list
+              endpoints: [...TURNSTILE_PATHS],
             }),
           ]
         : []),

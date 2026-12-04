@@ -266,7 +266,8 @@ enabled (otherwise Better Auth behaves as before mail existed):
   `sendOnSignUp`. It reads the account after the whole request ran and mails
   only an address that is still unverified, so a sign-up that proved its
   address another way (the Email Verification Protocol) gets no mail. A
-  signed-in, unverified account asks for another with `/send-verification-email`.
+  signed-in, unverified account asks for another with `/send-verification-email`,
+  which refuses a request without a session (`requireSessionToSendVerification`).
   `/verify-email` sets `email_verified`; the `update.after` hook above records
   `email_link` (an older link used later changes nothing). A link works only in
   a browser signed in to the account it was made for (`hooks.before`,
