@@ -1,5 +1,6 @@
 import type { RuleTester } from 'oxlint/plugins-dev'
 import { derivedQueryKeys } from './derived-query-keys.ts'
+import { internalHref } from './internal-href.ts'
 import { noVoid } from './no-void.ts'
 import { settingsFromConfig, singleEnvLoader } from './single-env-loader.ts'
 
@@ -70,5 +71,6 @@ export default {
     'no-void': noVoid,
     'single-env-loader': singleEnvLoader,
     'settings-from-config': settingsFromConfig,
+    'internal-href': internalHref,
   },
 }

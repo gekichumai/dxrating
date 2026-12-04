@@ -69,8 +69,9 @@ export const useFollowSiteRegion = ({
 
     const target = plateRegionToFollow({ siteRegion, current: region, onLoad: !switched, explicit, available })
     if (!target) return
-    // Keeps the URL's other parameters, such as ?locale=. Always a replace: following the header is not a step of
-    // its own, so Back leaves Plates instead of landing on a URL that shows another region than the header
+    // Keeps the URL's other parameters and its language prefix (the router's rewrite reads /ja/ off the href). Always
+    // a replace: following the header is not a step of its own, so Back leaves Plates instead of landing on a URL that
+    // shows another region than the header
     const url = new URL(window.location.href)
     url.searchParams.set('region', target)
     router.navigate({ href: `${url.pathname}${url.search}${url.hash}`, replace: true })

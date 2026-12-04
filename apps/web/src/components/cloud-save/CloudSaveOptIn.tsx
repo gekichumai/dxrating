@@ -12,22 +12,15 @@ import { m } from '@/paraglide/messages'
 import { useLocale } from '@/i18n/LocaleProvider'
 import './cloud-save.css'
 import { asyncHandler } from '@/lib/rejections'
+import { InternalLink } from '@/components/global/InternalLink'
 
 /** The privacy policy, in a new tab so the consent stays open; its text comes from the translation */
-const PrivacyPolicyLink: FC<{ children?: ReactNode }> = ({ children }) => {
-  // In the consent's language: a `?locale=` the page was opened with sets no cookie, so the new tab would not know it
-  const locale = useLocale()
-  return (
-    <a
-      href={`/privacy-policy?locale=${encodeURIComponent(locale)}#privacy-cloud`}
-      target="_blank"
-      rel="noopener"
-      className="link"
-    >
-      {children}
-    </a>
-  )
-}
+const PrivacyPolicyLink: FC<{ children?: ReactNode }> = ({ children }) => (
+  // InternalLink renders the href with the consent's language prefix (/ja/privacy-policy), so the new tab opens in it
+  <InternalLink href="/privacy-policy#privacy-cloud" target="_blank" rel="noopener" className="link">
+    {children}
+  </InternalLink>
+)
 
 /**
  * The consent text of the cloud save beta (§11.2): what is stored, for how long, that SEGA passwords never are, and

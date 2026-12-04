@@ -1,6 +1,6 @@
 import { type DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import type { VersionedSheet } from '@gekichumai/maimai-domain'
-import { Link, useSearch } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { type FC, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
@@ -57,7 +57,6 @@ export const SongChartsTable: FC<{
   activeSheetId?: string
 }> = ({ songId, sheets, activeSheetId }) => {
   const locale = useLocale()
-  // Chart links stay on the hub URL's language variant (each `?locale=` variant is its own canonical page)
   // Rating hints need every scored chart: the route slice holds only this song, so wait for the complete catalog
   const completeCatalog = useCompleteSongCatalog()
   const { region } = useAppContext()

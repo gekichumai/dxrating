@@ -1,0 +1,11 @@
+{
+  "mistake": "An internal link is a raw <a href=\"/…\">, so a /ja/ visitor's link opens the unprefixed page and loses the language.",
+  "history": [
+    "0c5a2c7e (wrote the raw <a href=\"/terms-of-service\"> in the sign-in form's terms notice)",
+    "#682 9d9956bc (moved it unchanged after #595 had made the path prefix the language)",
+    "#440 r4503861986 (the cloud save consent's privacy link, a raw <a> that dropped the language, patched with a hand-built ?locale=)"
+  ],
+  "guard": "dxrating/internal-href (packages/oxlint-plugin) at error for apps/web/src",
+  "check": "pnpm exec oxlint apps/web/src/components/auth/LoginForm.tsx",
+  "expect": "dxrating(internal-href): Raw <a href=\"/…\"> drops the language prefix"
+}
