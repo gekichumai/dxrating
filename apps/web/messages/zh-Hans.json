@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "清空",
   "versions_picker_done": "完成",
   "versions_picker_selectedCount": "已选 {count} / {total}",
+  "versions_picker_newest": "最新",
+  "versions_picker_order": "越新的版本越靠上。日期为日服上线时间。",
   "share_image_button": "分享图片",
   "share_image_failed": "无法生成图片，请重试。",
   "share_image_viewerTitle": "分享图片",

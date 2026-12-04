@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "クリア",
   "versions_picker_done": "完了",
   "versions_picker_selectedCount": "{total} 件中 {count} 件を選択",
+  "versions_picker_newest": "最新",
+  "versions_picker_order": "新しいバージョンほど上にあります。日付は日本での稼働開始時期です。",
   "share_image_button": "画像で共有",
   "share_image_failed": "画像を作成できませんでした。もう一度お試しください。",
   "share_image_viewerTitle": "共有画像",

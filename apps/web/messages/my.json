@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "ရှင်းရန်",
   "versions_picker_done": "ပြီးပြီ",
   "versions_picker_selectedCount": "{total} ခုအနက် {count} ခု ရွေးထားသည်",
+  "versions_picker_newest": "နောက်ဆုံး",
+  "versions_picker_order": "နောက်ဆုံး version သည် အပေါ်ဆုံးတွင် ရှိပါသည်။ ရက်စွဲသည် ဂျပန်တွင် version ထွက်ရှိခဲ့သည့် အချိန် ဖြစ်ပါသည်။",
   "share_image_button": "ပုံ မျှဝေရန်",
   "share_image_failed": "ပုံ ဖန်တီး၍ မရပါ။ ထပ်စမ်းကြည့်ပါ။",
   "share_image_viewerTitle": "ပုံ မျှဝေရန်",

@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "清除",
   "versions_picker_done": "完成",
   "versions_picker_selectedCount": "已選 {count} / {total}",
+  "versions_picker_newest": "最新",
+  "versions_picker_order": "越新的版本越靠上。日期為日服上線時間。",
   "share_image_button": "分享圖片",
   "share_image_failed": "無法產生圖片，請再試一次。",
   "share_image_viewerTitle": "分享圖片",
