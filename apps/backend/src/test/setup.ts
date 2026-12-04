@@ -10,11 +10,16 @@ import { Database, pool as appPool } from '../db/index'
 import * as authSchema from '../db/auth-schema'
 import * as schema from '../db/schema'
 import { appRuntime, shutdownApp } from '../runtime'
+import { config } from '../config'
+import { assertSafeTestDatabaseUrl } from './test-database-safety'
 import pg from 'pg'
 import { is } from 'drizzle-orm'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { PgTable } from 'drizzle-orm/pg-core'
 import { Effect } from 'effect'
+
+// env.ts checked process.env; this checks what the app under test connects to, whatever the env files say.
+assertSafeTestDatabaseUrl(config.databaseUrl)
 
 const TEST_PORT = Number(process.env.PORT || 3001)
 const BASE_URL = `http://localhost:${TEST_PORT}`

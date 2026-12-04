@@ -1,5 +1,6 @@
 import { MCP_PATH, MCP_SERVER_CARD_PATH } from '@gekichumai/api-contract'
 import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server'
+import { currentEnvironment } from '../../config'
 import { ICONS } from './output'
 import { SERVER_DESCRIPTION, SERVER_NAME, SERVER_TITLE, serverVersion } from './server'
 
@@ -58,7 +59,7 @@ export const SERVER_CARD_CONTENT_TYPE = 'application/mcp-server-card+json'
  * The server card of the build build. Its name and version are those of serverInfo, which clients reconcile it with;
  * the rest says what server.json says. The server is stateless, so it serves every protocol version of the SDK, of both eras.
  */
-export function mcpServerCard(build = process.env.VERSION) {
+export function mcpServerCard(build = currentEnvironment().VERSION) {
   return {
     $schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
     name: SERVER_NAME,

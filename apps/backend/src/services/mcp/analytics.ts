@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { Context, Effect, Layer } from 'effect'
+import { currentEnvironment, type Environment } from '../../config'
 import { classifyUserAgent } from '../api-usage'
 import { boundedToolName, classifyMcpClient, truncateBytes } from './telemetry'
 import { scrubAnalyticsEvent } from '../../lib/credential-hygiene'
@@ -457,7 +458,7 @@ const numberEnv = (value: string | undefined, fallback: number) => {
  * - MCP_ANALYTICS_SECRET: the secret of the daily distinct_id salt; default a random one per process
  * - MCP_ANALYTICS_SAMPLE_RATE: 0..1, default 1; MCP_ANALYTICS_DAILY_CAP: events per UTC day, default 0 (no cap)
  */
-export function mcpAnalyticsFromEnv(env: NodeJS.ProcessEnv = process.env): McpAnalytics {
+export function mcpAnalyticsFromEnv(env: Environment = currentEnvironment()): McpAnalytics {
   const production = env.NODE_ENV === 'production'
   const configured = env.MCP_POSTHOG_KEY?.trim()
   const apiKey = configured === 'off' ? undefined : configured || (production ? POSTHOG_PUBLIC_PROJECT_KEY : undefined)

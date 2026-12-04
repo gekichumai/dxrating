@@ -1,13 +1,14 @@
 diff --git a/apps/backend/src/config.ts b/apps/backend/src/config.ts
-index a6494314ca53950b6ecd575572779a6c936fa746..68b5232c1f3d6b9122e59cb105b979daa226e8dd 100644
+index e97d00e823b8abf63488ac7056d63d21edc86e87..fc8a913ce1e6766b5933b17c3d990e73a1911249 100644
 --- a/apps/backend/src/config.ts
 +++ b/apps/backend/src/config.ts
-@@ -6,7 +6,7 @@ import { Context, Layer } from 'effect'
- dotenv.config()
- dotenv.config({
-   path: path.resolve(process.cwd(), '.env.local'),
--  override: process.env.NODE_ENV !== 'test',
-+  override: true,
+@@ -20,8 +20,8 @@ const readEnvironmentFiles = (processEnv: Environment, cwd: string): Environment
+ }
+ 
+ const mergeEnvironment = (files: EnvironmentFiles, processEnv: Environment): Environment => ({
+-  ...files.local,
+   ...Object.fromEntries(Object.entries(processEnv).filter(([, value]) => value !== undefined)),
++  ...files.local,
+   ...files.vault,
  })
- const vaultSecretPath = process.env.VAULT_SECRET_PATH
- if (vaultSecretPath) {
+ 

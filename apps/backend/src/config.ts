@@ -1,20 +1,52 @@
+import { existsSync, readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import * as dotenv from 'dotenv'
 import { z } from 'zod'
 import { Context, Layer } from 'effect'
 
-dotenv.config()
-dotenv.config({
-  path: path.resolve(process.cwd(), '.env.local'),
-  override: process.env.NODE_ENV !== 'test',
-})
-const vaultSecretPath = process.env.VAULT_SECRET_PATH
-if (vaultSecretPath) {
-  dotenv.config({
-    path: path.resolve(vaultSecretPath),
-    override: true,
-  })
+export type Environment = Readonly<Record<string, string | undefined>>
+
+const readEnvFile = (file: string): Environment => (existsSync(file) ? dotenv.parse(readFileSync(file)) : {})
+
+type EnvironmentFiles = { readonly local: Environment; readonly vault: Environment }
+
+const readEnvironmentFiles = (processEnv: Environment, cwd: string): EnvironmentFiles => {
+  const local = { ...readEnvFile(path.resolve(cwd, '.env')), ...readEnvFile(path.resolve(cwd, '.env.local')) }
+  const vaultSecretPath = processEnv.VAULT_SECRET_PATH ?? local.VAULT_SECRET_PATH
+  if (!vaultSecretPath) return { local, vault: {} }
+  const vaultFile = path.resolve(cwd, vaultSecretPath)
+  if (!existsSync(vaultFile)) throw new Error(`VAULT_SECRET_PATH names ${vaultFile}, which does not exist`)
+  return { local, vault: readEnvFile(vaultFile) }
 }
+
+const mergeEnvironment = (files: EnvironmentFiles, processEnv: Environment): Environment => ({
+  ...files.local,
+  ...Object.fromEntries(Object.entries(processEnv).filter(([, value]) => value !== undefined)),
+  ...files.vault,
+})
+
+/**
+ * The backend's only env loader (gekichumai/dxrating#713). Precedence, lowest first:
+ *
+ * 1. `.env` in the working directory
+ * 2. `.env.local` in the working directory
+ * 3. the process environment, so a variable set on the command line always beats a file
+ * 4. the file named by `VAULT_SECRET_PATH`, the one explicit override
+ *
+ * It never writes to process.env, under any NODE_ENV: read settings from `config`, and a variable outside the schema
+ * from `currentEnvironment()`, never from process.env.
+ */
+export const resolveEnvironment = (processEnv: Environment = process.env, cwd = process.cwd()): Environment =>
+  mergeEnvironment(readEnvironmentFiles(processEnv, cwd), processEnv)
+
+const startupFiles = readEnvironmentFiles(process.env, process.cwd())
+
+/**
+ * The environment as it is now, with the precedence of `resolveEnvironment()`: the env files as read at startup under
+ * the live process environment. For a variable outside the schema (build metadata, ASSETS_*, MCP_*, SENTRY_*) that
+ * a test or the image may set; a setting in the schema comes from `config`.
+ */
+export const currentEnvironment = (): Environment => mergeEnvironment(startupFiles, process.env)
 
 const emptyStringToUndefined = (value: unknown) => (value === '' ? undefined : value)
 const optionalString = z.preprocess(emptyStringToUndefined, z.string().optional())
@@ -113,7 +145,7 @@ export const deriveCrossSubDomainCookieDomain = ({
   return frontendHost
 }
 
-const env = envSchema.parse(process.env)
+const env = envSchema.parse(currentEnvironment())
 
 export const config = {
   nodeEnv: env.NODE_ENV,

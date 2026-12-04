@@ -1,0 +1,13 @@
+diff --git a/apps/backend/src/services/functions/oneshot-renderer/assetFetcher.ts b/apps/backend/src/services/functions/oneshot-renderer/assetFetcher.ts
+index c4b85c308db9019642514f25a3e2dbf3c2f275fb..32207d57243404bb924540edef75d5c18d066f18 100644
+--- a/apps/backend/src/services/functions/oneshot-renderer/assetFetcher.ts
++++ b/apps/backend/src/services/functions/oneshot-renderer/assetFetcher.ts
+@@ -19,7 +19,7 @@ export class RendererAssetError extends Data.TaggedError('RendererAssetError')<{
+ export const getAssetSourceKey = () => {
+   const environment = currentEnvironment()
+   return JSON.stringify({
+-    baseDir: environment.ASSETS_BASE_DIR,
++    baseDir: process.env.ASSETS_BASE_DIR,
+     cacheDir: environment.ASSETS_LOCAL_CACHE_DIR || path.join(os.tmpdir(), 'dxrating-assets'),
+     remoteUrl: environment.ASSETS_REMOTE_URL || 'https://shama.dxrating.net',
+   })

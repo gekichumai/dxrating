@@ -81,6 +81,13 @@ upstream text. Other failures stay a plain 500.
 
 ## Environment Variables
 
+`src/config.ts` is the only loader, and it never writes to `process.env`. Precedence, lowest first: `.env`,
+`.env.local`, the process environment, the `VAULT_SECRET_PATH` file. A variable set on the command line beats
+`.env.local` under any `NODE_ENV`. Read a setting in the schema from `config`, and any other variable (`ASSETS_*`,
+`MCP_*`, `SENTRY_*`, build metadata) from `currentEnvironment()`, which applies the same precedence; a variable that
+lives only in a file is not in `process.env`, and oxlint `dxrating/settings-from-config` rejects `process.env` in
+`src/` outside `config.ts` and tests.
+
 Required:
 
 - `DATABASE_URL` — PostgreSQL connection string
@@ -97,7 +104,7 @@ Optional:
 - `SENTRY_DSN`, `SENTRY_RELEASE` — Sentry config
 - `ASSETS_LOCAL_CACHE_DIR` — Local disk cache directory for oneshot renderer assets
 - `ASSETS_REMOTE_URL` — Remote asset server URL (default: `https://shama.dxrating.net`)
-- `VAULT_SECRET_PATH` — Optional vault secrets file
+- `VAULT_SECRET_PATH` — Optional secrets file; the one file that beats the process environment
 - `MCP_ANALYTICS_SECRET` — HMAC secret of the daily-rotating MCP analytics distinct_id (random per process if unset)
 - `MCP_POSTHOG_KEY`, `MCP_POSTHOG_HOST`, `MCP_ANALYTICS_SAMPLE_RATE`, `MCP_ANALYTICS_DAILY_CAP` — MCP PostHog events (see `src/services/mcp/analytics.ts`)
 - `CLOUD_SAVE_MODE` — `off` (default) | `allowlist` | `optin` | `on`; see "Feature flags" below
@@ -375,7 +382,7 @@ real account first, so `nameplateUrl` is never sent today.
   `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after uploading a new export.
 - The backend holds no bucket credentials. An operator resolves the rest locally with rclone:
   `DATABASE_URL=… pnpm net-assets:backfill [--dry-run] [--no-upload] [--export <dir>]`
-  (`scripts/net-assets/backfill.ts`). It matches each unresolved name again and publishes the matched asset (else the
+  (`scripts/net-assets/backfill.ts`). It prints the host and database it reads first. It matches each unresolved name again and publishes the matched asset (else the
   NET image) as `assetbundle/net-<kind>/<id>.png`, then promotes rows an import resolved to a game asset the same way,
   so answered URLs end up under our own id with no game number. Uploads use `rclone copyto --ignore-existing` to
   `<remote>:dxrating-assets` only, and a row moves only once the CDN serves the same bytes. `--no-upload` writes

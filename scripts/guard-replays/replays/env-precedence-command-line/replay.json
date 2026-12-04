@@ -1,0 +1,10 @@
+{
+  "mistake": "config.ts lets .env.local beat the process environment outside tests, so `DATABASE_URL=… pnpm net-assets:backfill` silently reads the local database.",
+  "history": [
+    "gekichumai/dxrating#713 (the backfill documented in #704 ran against the local database)",
+    "#269 8a350624 (the fix that kept override: process.env.NODE_ENV !== 'test')"
+  ],
+  "guard": "config.test.ts: an explicit DATABASE_URL beats .env.local under NODE_ENV development, production and test",
+  "check": "cd apps/backend && DATABASE_URL=postgres://postgres:postgres@localhost:5432/dxrating_test pnpm exec vitest run src/test/config.test.ts",
+  "expect": "lets an explicit DATABASE_URL beat .env.local under NODE_ENV=production"
+}

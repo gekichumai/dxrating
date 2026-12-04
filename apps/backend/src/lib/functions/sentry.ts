@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node'
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
 import { Cause } from 'effect'
 import { isSqlError } from 'effect/sql/SqlError'
+import { config, currentEnvironment } from '../../config'
 import { DatabaseError } from '../../db/errors'
 import { isExpectedRequestEnd } from '../../request-runner'
 import { NetImportError, type NetImportErrorCode } from './client'
@@ -244,21 +245,20 @@ export function buildSentryOptions(
 
 // Initialize Sentry configuration
 export function initSentry() {
-  const environment = process.env.NODE_ENV || 'development'
+  const environment = config.nodeEnv
 
   if (environment !== 'production') {
     console.log(`Sentry disabled in ${environment} environment`)
     return
   }
 
+  const settings = currentEnvironment()
   const dsn =
-    process.env.SENTRY_DSN ||
+    settings.SENTRY_DSN ||
     'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
   const release =
-    process.env.SENTRY_RELEASE ||
-    (process.env.GIT_COMMIT && process.env.GIT_COMMIT !== 'unknown'
-      ? `dxrating-backend@${process.env.GIT_COMMIT}`
-      : undefined)
+    settings.SENTRY_RELEASE ||
+    (settings.GIT_COMMIT && settings.GIT_COMMIT !== 'unknown' ? `dxrating-backend@${settings.GIT_COMMIT}` : undefined)
 
   Sentry.init(buildSentryOptions(environment, { dsn, release }))
 
