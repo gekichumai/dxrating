@@ -71,6 +71,7 @@ import type { Rating } from '../utils/rating'
 import type { NextRatingTarget } from '@gekichumai/maimai-domain'
 import { COMPLETION_TARGET_LABELS } from '@/components/completion/completion'
 import { switchFocusRing } from '../components/rating/focusRing'
+import { DailyPuzzleRatingEntry } from '@/components/daily/DailyPuzzleRatingEntry'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import type { LocalizedString } from '@/paraglide/runtime'
@@ -263,6 +264,7 @@ export const RatingCalculator = () => {
             <CloudMigrationPrompt />
           </section>
           <ImportUndoBanner />
+          <DailyPuzzleRatingEntry />
         </div>
       </div>
 

@@ -7,8 +7,8 @@ import { DAILY_PUZZLE_STORAGE_KEY } from '@/components/daily/dailyPuzzleState'
 import { HomeHub } from '../HomeHub'
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
-    <a href={to} {...props}>
+  Link: ({ to, search, children, ...props }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
+    <a href={search ? `${to}?${new URLSearchParams(search).toString()}` : to} {...props}>
       {children}
     </a>
   ),
@@ -67,7 +67,8 @@ describe('HomeHub', () => {
     render(<HomeHub recentSongs={recentSongs} />)
     const cards = screen.getAllByRole('listitem').map((item) => item.querySelector('a')?.getAttribute('href'))
 
-    expect(cards).toContain('/daily')
+    // The link says it came from home; the puzzle reports that with its view and drops it from the address
+    expect(cards).toContain('/daily?from=home')
     expect(cards).not.toContain('/rating')
     expect(screen.getByRole('link', { name: /Daily song puzzle/ })).toBeTruthy()
     expect(screen.getByText('A new song to guess every day')).toBeTruthy()

@@ -101,7 +101,12 @@ type FeatureCardProps = { feature: HomeFeature; Icon?: FeatureIcon; description?
 const FeatureCard: FC<FeatureCardProps> = ({ feature, Icon = FEATURE_ICONS[feature.id], description }) => {
   const locale = useLocale()
   return (
-    <Link to={feature.to} onClick={() => trackClick('feature', feature.id)} className={CARD_LINK}>
+    <Link
+      to={feature.to}
+      search={feature.from ? { from: feature.from } : undefined}
+      onClick={() => trackClick('feature', feature.id)}
+      className={CARD_LINK}
+    >
       <MaterialSurface
         className={`flex h-full items-center gap-2 px-2.5 py-2 sm:items-start sm:gap-2.5 sm:px-3 sm:py-2.5 ${CARD_SURFACE}`}
       >
