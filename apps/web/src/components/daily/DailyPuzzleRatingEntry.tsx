@@ -6,7 +6,7 @@ import IconMdiCalendarQuestionOutline from '~icons/mdi/calendar-question-outline
 import IconMdiChevronRight from '~icons/mdi/chevron-right'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { useLocale } from '@/i18n/LocaleProvider'
-import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
+import { DAILY_PUZZLE_FLAG, useFeatureFlagAtMount } from '@/lib/featureFlags'
 import { m } from '@/paraglide/messages'
 import { readDailyPuzzleState } from './dailyPuzzleState'
 
@@ -19,11 +19,12 @@ const solvedTodayIn = (): number | null => {
 /**
  * Today's puzzle on /rating (gekichumai/meta#99): one row under the records' tools while the puzzle's flag is on,
  * linking with `?from=rating`. The calculator renders in the browser only, so reading this device's game never meets
- * hydration. It is the last block of its column, so appearing once the flag loads moves nothing above it.
+ * hydration. Whether it shows is decided once, at mount: on phones the records table follows the tools column, and a
+ * row appearing when the flag loads would push the table and its switches down under the reader's finger.
  */
 export const DailyPuzzleRatingEntry: FC = () => {
   const locale = useLocale()
-  const enabled = useFeatureFlag(DAILY_PUZZLE_FLAG) === true
+  const enabled = useFeatureFlagAtMount(DAILY_PUZZLE_FLAG)
   const [solvedIn] = useState(solvedTodayIn)
   if (!enabled) return null
   const Icon = solvedIn === null ? IconMdiCalendarQuestionOutline : IconMdiCalendarCheckOutline
