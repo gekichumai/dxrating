@@ -3,7 +3,7 @@ import { coverUrl } from '@gekichumai/dxdata'
 import { Autocomplete, Button, CircularProgress, ClickAwayListener, TextField, Tooltip } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
-import { type CSSProperties, type FC, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type FC, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import IconMdiArrowDown from '~icons/mdi/arrow-down'
 import IconMdiArrowUp from '~icons/mdi/arrow-up'
@@ -34,10 +34,14 @@ import {
   withGuess,
   writeDailyPuzzleState,
 } from './dailyPuzzleState'
+import { claimDailyPuzzleView } from './dailyPuzzleView'
 
 /** The daily puzzle routes are private (an experiment, not part of the public contract); load their client on demand */
 const loadDailyPuzzleApi = () => import('@/lib/dailyPuzzleApi').then((module) => module.dailyPuzzleApiClient)
-const todayQuery = requestQuery('dailyPuzzle.today', {}, async () => (await loadDailyPuzzleApi()).dailyPuzzle.today())
+/** Today's puzzle, as the server answers it */
+export const dailyPuzzleTodayQuery = requestQuery('dailyPuzzle.today', {}, async () =>
+  (await loadDailyPuzzleApi()).dailyPuzzle.today(),
+)
 
 type Clue = keyof Pick<DailyGuessFeedbackDto, 'genre' | 'version' | 'bpm' | 'level' | 'artist'>
 const CLUES: Clue[] = ['genre', 'version', 'bpm', 'level', 'artist']
@@ -51,7 +55,7 @@ const VERDICT_STYLE: Record<'match' | 'near' | 'miss', CSSProperties> = {
 export const DailyPuzzlePage: FC = () => {
   const locale = useLocale()
   const enabled = useFeatureFlag(DAILY_PUZZLE_FLAG)
-  const today = useQuery({ ...todayQuery, enabled: enabled === true })
+  const today = useQuery({ ...dailyPuzzleTodayQuery, enabled: enabled === true })
   // Read once, on the first render: the page then drops `from` from the address, so a copied address carries none
   const [entry] = useState(() => readDailyPuzzleEntry(window.location.search))
   const router = useRouter()
@@ -93,10 +97,10 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday; entry: DailyPuzzleEntry }> 
   const over = game.answerSongId !== null
   const streak = currentStreak(state.streak, today.number)
 
-  const viewed = useRef(false)
+  // Once per puzzle per tab (dailyPuzzleView.ts): Back from a hint link mounts the page again, on an address that has
+  // lost its `?from=`, and a guess re-runs this effect
   useEffect(() => {
-    if (viewed.current) return
-    viewed.current = true
+    if (!claimDailyPuzzleView(today.number)) return
     const status = over ? (game.guesses.at(-1)?.solved ? 'solved' : 'failed') : game.guesses.length ? 'playing' : 'new'
     captureAnalyticsEvent('daily_puzzle_viewed', { puzzle_number: today.number, status, entry })
   }, [over, game.guesses, today.number, entry])
