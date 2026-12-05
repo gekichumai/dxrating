@@ -209,7 +209,12 @@ export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog
       )}
 
       {dailyPuzzle && (
-        <Link to="/daily" onClick={() => trackLink('daily_puzzle')} className={`flex items-center gap-2.5 ${LINK_ROW}`}>
+        <Link
+          to="/daily"
+          search={{ from: 'recap' }}
+          onClick={() => trackLink('daily_puzzle')}
+          className={`flex items-center gap-2.5 ${LINK_ROW}`}
+        >
           <span className="flex size-8 shrink-0 items-center justify-center">
             <IconMdiCalendarQuestionOutline aria-hidden="true" className="size-5 text-accent-strong" />
           </span>
