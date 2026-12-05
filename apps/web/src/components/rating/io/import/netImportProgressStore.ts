@@ -6,7 +6,7 @@ export interface NetImportProgress {
   progress: number
   stage: FetchNetRecordProgressState
   message?: ReactNode
-  /** Open the floating panel on this result (a manual import's recap) */
+  /** Open the floating panel on this result: a manual import's recap, or an automatic one's with news */
   reveal?: boolean
 }
 

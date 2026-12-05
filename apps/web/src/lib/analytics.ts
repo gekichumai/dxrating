@@ -212,6 +212,11 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
   session_recap_viewed: {
     source: RatingImportSource
     trigger: 'automatic' | 'manual'
+    /**
+     * `import`: the import opened its panel on the recap (every manual import; an automatic one with a new best or a
+     * higher rating). `visitor`: the visitor opened the panel themselves
+     */
+    opened_by: 'import' | 'visitor'
     rating_after: number
     /** The B50 total's change; absent on the first import into an empty save */
     rating_delta?: number
@@ -220,6 +225,10 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     /** Plays in the latest session at the arcade; absent without maimai NET's recent plays */
     session_play_count?: number
     has_next_target: boolean
+  }
+  /** A link in the import recap: its next target chart, or the daily song puzzle (with its flag on) */
+  session_recap_link_clicked: {
+    target: 'next_target' | 'daily_puzzle'
   }
   rating_import_succeeded: {
     source: RatingImportSource

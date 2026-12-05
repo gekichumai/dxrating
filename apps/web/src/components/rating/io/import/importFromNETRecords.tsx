@@ -39,7 +39,8 @@ import {
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { SessionRecap } from '@/components/rating/session/SessionRecap'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
-import type { SessionRecapInput } from '@/components/rating/session/recapModel'
+import { recapHasNews, recapRevealsItself, type SessionRecapInput } from '@/components/rating/session/recapModel'
+import { DXVersionToDXDataVersionEnumMap, readStoredAppContext } from '@/models/context/AppContext'
 import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
 import { netAutoImportFailures } from './netImportStorage'
 
@@ -274,6 +275,20 @@ export const importFromNETRecords = async (
       recapInput = { previousEntries: plan.previousEntries, nextEntries: plan.nextEntries, recent: data.recent }
     }
 
+    // The visitor asked for a manual import and waits on it; an automatic one opens the panel only when it has news
+    const recap = recapInput
+    const reveal =
+      recap !== null &&
+      recapRevealsItself(trigger, () => {
+        // The version and region the recap is read against: the visitor's choice, as the rating calculator shows it
+        const { version, region } = readStoredAppContext()
+        return recapHasNews({
+          input: recap,
+          catalog,
+          version: DXVersionToDXDataVersionEnumMap[version],
+          region,
+        })
+      })
     const lastRecord = data.recent.at(0)
     const lastRecordPlayedAt = lastRecord?.play.timestamp ? new Date(lastRecord.play.timestamp).toLocaleString() : null
     haptics.trigger('success')
@@ -294,6 +309,7 @@ export const importFromNETRecords = async (
             source="maimai_net"
             catalog={catalog}
             trigger={trigger}
+            revealed={reveal}
             now={Date.now()}
           />
         ) : (
@@ -314,8 +330,7 @@ export const importFromNETRecords = async (
           )
         )}
       </div>,
-      // The visitor asked for this import and waits on it: open the panel on its recap
-      { reveal: recapInput !== null && trigger === 'manual' },
+      { reveal },
     )
 
     netImportLastSuccess.set(Date.now())

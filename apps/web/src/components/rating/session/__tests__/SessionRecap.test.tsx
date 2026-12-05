@@ -1,9 +1,10 @@
 import { DifficultyEnum, type ServerEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import type { SongCatalog, VersionedSheet } from '@gekichumai/maimai-domain'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
+import { attachFeatureFlagClient, resetFeatureFlagsForTests } from '@/lib/featureFlags'
 import { SessionRecap } from '../SessionRecap'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -65,7 +66,22 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetAnalyticsForTests()
+  resetFeatureFlagsForTests()
+  vi.unstubAllGlobals()
 })
+
+/** The page is on dxrating.net, where experiments follow their PostHog flag; `enabled` undefined: flags not loaded */
+const onProductionWithDailyPuzzle = (enabled: boolean | undefined) => {
+  vi.stubGlobal('location', new URL('https://dxrating.net/rating'))
+  if (enabled === undefined) return
+  attachFeatureFlagClient({
+    isFeatureEnabled: () => enabled,
+    onFeatureFlags: (loaded: () => void) => {
+      loaded()
+      return () => {}
+    },
+  } as never)
+}
 
 describe('SessionRecap', () => {
   it('shows the rating change, the new bests, the session and a next target', () => {
@@ -76,6 +92,7 @@ describe('SessionRecap', () => {
         source="maimai_net"
         catalog={catalog}
         trigger="manual"
+        revealed
         now={NOW}
       />,
     )
@@ -87,13 +104,27 @@ describe('SessionRecap', () => {
     expect(within(recap).getByText('+1.0000')).toBeTruthy()
     expect(within(recap).getByText('Next target')).toBeTruthy()
     expect(recapEvents()).toEqual([
-      expect.objectContaining({ source: 'maimai_net', trigger: 'manual', new_best_count: 2, session_play_count: 2 }),
+      expect.objectContaining({
+        source: 'maimai_net',
+        trigger: 'manual',
+        opened_by: 'import',
+        new_best_count: 2,
+        session_play_count: 2,
+      }),
     ])
   })
 
   it('renders without recent plays and leaves the session out', () => {
     render(
-      <SessionRecap id="without-recent" input={input} source="json" catalog={catalog} trigger="manual" now={NOW} />,
+      <SessionRecap
+        id="without-recent"
+        input={input}
+        source="json"
+        catalog={catalog}
+        trigger="manual"
+        revealed
+        now={NOW}
+      />,
     )
     const recap = screen.getByRole('region', { name: 'Since your last import' })
     expect(within(recap).queryByText('Last session')).toBeNull()
@@ -103,10 +134,74 @@ describe('SessionRecap', () => {
   })
 
   it('reports a recap once, however often it is shown', () => {
-    const props = { id: 'shown-twice', input, source: 'maimai_net', catalog, trigger: 'automatic', now: NOW } as const
+    const props = {
+      id: 'shown-twice',
+      input,
+      source: 'maimai_net',
+      catalog,
+      trigger: 'automatic',
+      revealed: false,
+      now: NOW,
+    } as const
     const { unmount } = render(<SessionRecap {...props} />)
     unmount()
     render(<SessionRecap {...props} />)
-    expect(recapEvents()).toHaveLength(1)
+    expect(recapEvents()).toEqual([expect.objectContaining({ trigger: 'automatic', opened_by: 'visitor' })])
+  })
+
+  it('says when an automatic import opened its panel on the recap', () => {
+    render(
+      <SessionRecap
+        id="auto-revealed"
+        input={input}
+        source="maimai_net"
+        catalog={catalog}
+        trigger="automatic"
+        revealed
+        now={NOW}
+      />,
+    )
+    expect(recapEvents()).toEqual([expect.objectContaining({ trigger: 'automatic', opened_by: 'import' })])
+  })
+
+  const renderRecap = (id: string) =>
+    render(
+      <SessionRecap
+        id={id}
+        input={input}
+        source="maimai_net"
+        catalog={catalog}
+        trigger="automatic"
+        revealed
+        now={NOW}
+      />,
+    )
+  const linkClicks = () =>
+    capture.mock.calls.filter(([event]) => event === 'session_recap_link_clicked').map(([, properties]) => properties)
+
+  it("links to today's puzzle when its flag is on, and reports the click", () => {
+    onProductionWithDailyPuzzle(true)
+    renderRecap('daily-on')
+    const link = screen.getByRole('link', { name: /Daily song puzzle/ })
+    expect(link.getAttribute('href')).toBe('/daily')
+    fireEvent.click(link)
+    expect(linkClicks()).toEqual([{ target: 'daily_puzzle' }])
+  })
+
+  it('leaves the puzzle out while its flag is off or unknown', () => {
+    onProductionWithDailyPuzzle(undefined)
+    renderRecap('daily-unknown')
+    expect(screen.queryByRole('link', { name: /Daily song puzzle/ })).toBeNull()
+    cleanup()
+    onProductionWithDailyPuzzle(false)
+    renderRecap('daily-off')
+    expect(screen.queryByRole('link', { name: /Daily song puzzle/ })).toBeNull()
+  })
+
+  it('reports a click on the next target', () => {
+    renderRecap('next-target')
+    const recap = screen.getByRole('region', { name: 'Since your last import' })
+    fireEvent.click(within(recap).getAllByRole('link')[0]!)
+    expect(linkClicks()).toEqual([{ target: 'next_target' }])
   })
 })
