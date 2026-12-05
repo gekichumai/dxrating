@@ -6,11 +6,14 @@ import { buildSheetPath } from '@/components/sheet/sheetLinks'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { type AnalyticsEventProperties, captureAnalyticsEvent, type RatingImportSource } from '@/lib/analytics'
+import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
 import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { DIFFICULTIES } from '@/models/difficulties'
 import { m } from '@/paraglide/messages'
 import { difficultyInkClassName, difficultyInkStyle } from '@/utils/difficultyInk'
 import { buildSessionRecap, type SessionRecap as Recap, type SessionRecapInput } from './recapModel'
+import IconMdiCalendarQuestionOutline from '~icons/mdi/calendar-question-outline'
+import IconMdiChevronRight from '~icons/mdi/chevron-right'
 
 /** Recaps already reported, so a recap that is shown again (the panel closed and reopened) counts once */
 const reported = new Set<string>()
@@ -74,27 +77,37 @@ export interface SessionRecapProps {
   /** The complete catalog the import used */
   catalog: SongCatalog
   trigger: 'manual' | 'automatic'
+  /** The import opened its panel on the recap; false when the visitor opened the panel themselves */
+  revealed: boolean
   /** The time the recap is read against ("today"); the import's end */
   now: number
 }
+
+const LINK_ROW =
+  '-mx-1.5 rounded-[var(--radius-md)] px-1.5 py-1 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4 dark:hover:bg-white/6'
+
+const trackLink = (target: AnalyticsEventProperties['session_recap_link_clicked']['target']) =>
+  captureAnalyticsEvent('session_recap_link_clicked', { target })
 
 /**
  * "Since your last import": the rating before and after, the new bests, the latest session's plays and one chart to
  * try next. Everything is computed before the first paint from data the import already has, so it renders at its
  * final size.
  */
-export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog, trigger, now }) => {
+export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog, trigger, revealed, now }) => {
   const locale = useLocale()
   const version = useAppContextDXDataVersion()
   const { region } = useAppContext()
   const titleId = useId()
   const recap = useMemo(() => buildSessionRecap({ input, catalog, version, region }), [input, catalog, version, region])
+  // The recap mounts after an import has finished, never during hydration, so the flag has had its chance to load
+  const dailyPuzzle = useFeatureFlag(DAILY_PUZZLE_FLAG) === true
 
   useEffect(() => {
     if (reported.has(id)) return
     reported.add(id)
-    captureAnalyticsEvent('session_recap_viewed', recapEventProperties(recap, source, trigger))
-  }, [id, recap, source, trigger])
+    captureAnalyticsEvent('session_recap_viewed', recapEventProperties(recap, source, trigger, revealed))
+  }, [id, recap, source, trigger, revealed])
 
   const delta = recap.ratingBefore === null ? null : recap.ratingAfter - recap.ratingBefore
   const moreBests = recap.newBestCount - recap.newBests.length
@@ -171,7 +184,8 @@ export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog
           <h4 className="m-0 text-xs font-semibold text-fg-2">{m.sessionRecap_nextTarget({}, { locale })}</h4>
           <Link
             to={buildSheetPath(recap.nextTarget.sheet)}
-            className="-mx-1.5 rounded-[var(--radius-md)] px-1.5 py-1 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4 dark:hover:bg-white/6"
+            onClick={() => trackLink('next_target')}
+            className={LINK_ROW}
           >
             <ChartRow
               sheet={recap.nextTarget.sheet}
@@ -193,6 +207,19 @@ export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog
           </Link>
         </div>
       )}
+
+      {dailyPuzzle && (
+        <Link to="/daily" onClick={() => trackLink('daily_puzzle')} className={`flex items-center gap-2.5 ${LINK_ROW}`}>
+          <span className="flex size-8 shrink-0 items-center justify-center">
+            <IconMdiCalendarQuestionOutline aria-hidden="true" className="size-5 text-accent-strong" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold">{m.daily_title({}, { locale })}</span>
+            <span className="text-xs text-fg-2">{m.home_features_daily_description({}, { locale })}</span>
+          </span>
+          <IconMdiChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-2" />
+        </Link>
+      )}
     </section>
   )
 }
@@ -201,10 +228,12 @@ export function recapEventProperties(
   recap: Recap,
   source: RatingImportSource,
   trigger: 'manual' | 'automatic',
+  revealed: boolean,
 ): AnalyticsEventProperties['session_recap_viewed'] {
   return {
     source,
     trigger,
+    opened_by: revealed ? 'import' : 'visitor',
     rating_after: recap.ratingAfter,
     ...(recap.ratingBefore !== null && { rating_delta: recap.ratingAfter - recap.ratingBefore }),
     new_best_count: recap.newBestCount,

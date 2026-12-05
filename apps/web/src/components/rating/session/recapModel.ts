@@ -108,6 +108,46 @@ export function pickNextTarget(recommendations: readonly RatingRecommendation[])
   )
 }
 
+/** The save had no scores before the import: every chart is new, so none is counted as a new best */
+const isFirstImport = (previousEntries: readonly PlayEntry[]) =>
+  !previousEntries.some((entry) => Number.isFinite(entry.achievementRate))
+
+/**
+ * Whether the recap has news: a new best, or a higher B50 total. The first import into an empty save has neither. It
+ * reads the save before and after only (no recommendations), so the import can decide cheaply whether to show the
+ * recap by itself
+ */
+export function recapHasNews({
+  input,
+  catalog,
+  version,
+  region,
+}: {
+  input: Pick<SessionRecapInput, 'previousEntries' | 'nextEntries'>
+  catalog: SongCatalog
+  version: VersionEnum
+  region: Region
+}): boolean {
+  const { previousEntries, nextEntries } = input
+  if (isFirstImport(previousEntries)) return false
+  const newBest = diffEntries(previousEntries, nextEntries).changes.some(
+    (change) => change.after !== null && isNewBest(change.before, change.after),
+  )
+  if (newBest) return true
+  return (
+    ratingOf(nextEntries, catalog, version, region).statistics.b50Sum >
+    ratingOf(previousEntries, catalog, version, region).statistics.b50Sum
+  )
+}
+
+/**
+ * Whether the import opens its panel on the recap. The visitor waits on an import they asked for, so a manual one
+ * always does; an automatic one runs on page open while they read something else, so it does only when there is news
+ */
+export function recapRevealsItself(trigger: 'manual' | 'automatic', hasNews: () => boolean): boolean {
+  return trigger === 'manual' || hasNews()
+}
+
 export function buildSessionRecap({
   input,
   catalog,
@@ -121,7 +161,7 @@ export function buildSessionRecap({
 }): SessionRecap {
   const { previousEntries, nextEntries, recent } = input
   const after = ratingOf(nextEntries, catalog, version, region)
-  const firstImport = !previousEntries.some((entry) => Number.isFinite(entry.achievementRate))
+  const firstImport = isFirstImport(previousEntries)
 
   const newBests: NewBest[] = []
   let newBestCount = 0

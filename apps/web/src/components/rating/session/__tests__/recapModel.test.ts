@@ -1,12 +1,14 @@
 import { DifficultyEnum, type ServerEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import type { RatingRecommendation, SongCatalog, VersionedSheet } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
 import {
   buildSessionRecap,
   isNewBest,
   latestSession,
   pickNextTarget,
+  recapHasNews,
+  recapRevealsItself,
   RECENT_PLAY_LIMIT,
   SESSION_GAP_MS,
 } from '../recapModel'
@@ -141,5 +143,37 @@ describe('next target', () => {
   it('falls back to the largest gain, and to nothing', () => {
     expect(pickNextTarget([item('x', null, 97, 9), item('y', 90, 97, 6)])?.sheet.id).toBe('x')
     expect(pickNextTarget([])).toBeNull()
+  })
+})
+describe('whether a recap has news, and opens by itself', () => {
+  const hasNews = (previousEntries: PlayEntry[], nextEntries: PlayEntry[]) =>
+    recapHasNews({ input: { previousEntries, nextEntries }, catalog, version: VersionEnum.CiRCLEPLUS, region: 'jp' })
+
+  it('has news with a new best: a chart raised or added', () => {
+    expect(hasNews([play('a', 99.5)], [play('a', 100.5)])).toBe(true)
+    expect(hasNews([play('a', 99.5)], [play('a', 99.5), play('b', 90)])).toBe(true)
+    // A lamp is a best too, though the rating stays where it was
+    expect(hasNews([play('a', 99.5)], [{ ...play('a', 99.5), comboFlag: 'fc' }])).toBe(true)
+  })
+
+  it('has news when the rating went up without a new best', () => {
+    // A higher achievement on a lower lamp is no best (`isNewBest`), but the B50 total rises
+    expect(hasNews([{ ...play('a', 99.5), comboFlag: 'fc' }], [{ ...play('a', 100.5), comboFlag: null }])).toBe(true)
+  })
+
+  it('has no news when nothing changed, a score went down, or on the first import', () => {
+    const entries = [play('a', 100), play('b', 99)]
+    expect(hasNews(entries, [...entries])).toBe(false)
+    expect(hasNews([play('a', 100.5)], [play('a', 99)])).toBe(false)
+    expect(hasNews([], [play('a', 100.5)])).toBe(false)
+  })
+
+  it("opens a manual import's recap always, and an automatic one's only with news", () => {
+    const news = vi.fn(() => false)
+    expect(recapRevealsItself('manual', news)).toBe(true)
+    // A manual import does not pay for the check
+    expect(news).not.toHaveBeenCalled()
+    expect(recapRevealsItself('automatic', news)).toBe(false)
+    expect(recapRevealsItself('automatic', () => true)).toBe(true)
   })
 })
