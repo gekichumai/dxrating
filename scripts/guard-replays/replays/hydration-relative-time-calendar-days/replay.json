@@ -1,0 +1,7 @@
+{
+  "mistake": "The header's build line counts calendar days in the time zone it renders in (date-fns intlFormatDistance), so the Worker's UTC render says \"3 hr. ago\" and a browser past its local midnight hydrates \"yesterday\".",
+  "history": ["v1.7.213 on 2026-12-06 00:01 JST: React #418 on every page in Asia/Tokyo browsers (gekichumai/meta#99)"],
+  "guard": "apps/web/src/utils/__tests__/useTime.test.tsx renders in UTC and hydrates in Asia/Tokyo, Asia/Shanghai and America/Los_Angeles",
+  "check": "cd apps/web && pnpm exec vitest run src/utils/__tests__/useTime.test.tsx",
+  "expect": "Hydration failed because the server rendered text didn't match the client"
+}
