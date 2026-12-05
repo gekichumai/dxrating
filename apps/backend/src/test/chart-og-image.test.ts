@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { Effect } from 'effect'
+import { Effect, Fiber } from 'effect'
 import { Hono, type Handler } from 'hono'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,12 @@ import { app } from '../app'
 import type { PublishedSong } from '../services/mcp/catalog'
 import { publishedCatalog, UMIYURI, UMIYURI_UTAGE } from '../services/mcp/test-fixture'
 import {
+  ChartOgBusyError,
   formatInternalLevelLabelParts,
+  makeOgRenderGate,
+  OG_RENDER_BUSY_RETRY_AFTER_SECONDS,
+  OG_RENDER_CONCURRENCY,
+  OG_RENDER_MAX_WAITING,
   renderChartOgImageOutputEffect,
   type ChartOgSongLookup,
   type RenderChartOgImage,
@@ -42,6 +47,10 @@ vi.mock('../services/functions/oneshot-renderer/assetFetcher', async (original) 
   }
 })
 
+// Renders the stand-in renderer started, and what its renders wait on before they finish (resolved unless a test holds
+// them)
+const nativeRenderer = vi.hoisted(() => ({ started: 0, hold: Promise.resolve() }))
+
 // Stands in for the native renderer, which cannot load the stub fonts: a solid PNG whose colour follows the card's
 // props, so the same inputs give the same image and another language gives another one.
 vi.mock('@takumi-rs/image-response', async () => {
@@ -49,11 +58,14 @@ vi.mock('@takumi-rs/image-response', async () => {
   const { default: sharp } = await import('sharp')
   return {
     ImageResponse: class {
-      readonly ready = Promise.resolve()
+      readonly ready: Promise<void>
       constructor(
         private readonly element: { props: unknown },
         private readonly options: { width: number; height: number },
-      ) {}
+      ) {
+        nativeRenderer.started++
+        this.ready = nativeRenderer.hold
+      }
       async arrayBuffer() {
         const [r, g, b] = createHash('sha256').update(JSON.stringify(this.element.props)).digest()
         const png = await sharp({
@@ -192,6 +204,42 @@ describe('chart OG image endpoint', () => {
     expect(res.status).toBe(404)
   })
 
+  it('answers 429 with Retry-After once every render slot and waiting place is taken, and serves the rest', async () => {
+    let release!: () => void
+    nativeRenderer.hold = new Promise((resolve) => (release = resolve))
+    nativeRenderer.started = 0
+    const capacity = OG_RENDER_CONCURRENCY + OG_RENDER_MAX_WAITING
+    const settled: Response[] = []
+    const requests = Array.from({ length: capacity + 3 }, (_, index) =>
+      Promise.resolve(
+        app.request(
+          `/api/v1/songs/${song.id}/${sheet.type}/${sheet.difficulty}/og-image?locale=${index % 2 ? 'ja' : 'en'}`,
+        ),
+      ).then((res) => {
+        settled.push(res)
+        return res
+      }),
+    )
+    try {
+      // Only refused requests answer while the renders are held
+      await vi.waitFor(() => expect(settled).toHaveLength(3))
+      expect(nativeRenderer.started).toBe(OG_RENDER_CONCURRENCY)
+      for (const refused of settled) {
+        expect(refused.status).toBe(429)
+        expect(refused.headers.get('retry-after')).toBe(String(OG_RENDER_BUSY_RETRY_AFTER_SECONDS))
+        expect(refused.headers.get('cache-control')).toBeNull()
+      }
+    } finally {
+      release()
+      nativeRenderer.hold = Promise.resolve()
+    }
+
+    const responses = await Promise.all(requests)
+    expect(responses.filter((res) => res.status === 200)).toHaveLength(capacity)
+    expect(nativeRenderer.started).toBe(capacity)
+    expect((await app.request(`/api/v1/songs/${song.id}/og-image`)).status).toBe(200)
+  })
+
   it('keeps the internal chart image endpoint out of the OpenAPI spec', async () => {
     const res = await app.request('/spec.json')
     const spec = await res.json()
@@ -295,6 +343,70 @@ describe('chart OG image handler', () => {
     expect(missingSheet.status).toBe(404)
     expect(missingSong.status).toBe(404)
     expect(renderImage).not.toHaveBeenCalled()
+  })
+})
+
+describe('OG render gate', () => {
+  const heldRender = () => {
+    let release!: () => void
+    const hold = new Promise<void>((resolve) => (release = resolve))
+    const state = { running: 0, peak: 0 }
+    const render = Effect.promise(async () => {
+      state.running++
+      state.peak = Math.max(state.peak, state.running)
+      await hold
+      state.running--
+      return 'rendered'
+    })
+    return { render, release, state }
+  }
+  const settle = (effect: Effect.Effect<string, ChartOgBusyError>, settled: unknown[]) =>
+    Effect.runPromise(effect.pipe(Effect.catchTag('ChartOgBusyError', (error) => Effect.succeed(error)))).then(
+      (result) => {
+        settled.push(result)
+        return result
+      },
+    )
+
+  it('runs `concurrency` renders at once, lets `maxWaiting` wait, refuses the rest at once, then has room again', async () => {
+    const gate = makeOgRenderGate(2, 1)
+    const { render, release, state } = heldRender()
+    const settled: unknown[] = []
+    const runs = Array.from({ length: 5 }, () => settle(gate(render), settled))
+
+    await vi.waitFor(() => expect(settled).toHaveLength(2))
+    expect(settled.every((result) => result instanceof ChartOgBusyError)).toBe(true)
+    expect(state.running).toBe(2)
+    release()
+
+    expect((await Promise.all(runs)).filter((result) => result === 'rendered')).toHaveLength(3)
+    expect(state.peak).toBe(2)
+    const again = heldRender()
+    const afterwards: unknown[] = []
+    const next = Array.from({ length: 4 }, () => settle(gate(again.render), afterwards))
+    await vi.waitFor(() => expect(afterwards).toHaveLength(1))
+    again.release()
+    expect((await Promise.all(next)).filter((result) => result === 'rendered')).toHaveLength(3)
+  })
+
+  it('gives the place of a waiting request back when the request is interrupted', async () => {
+    const gate = makeOgRenderGate(1, 1)
+    const { render, release, state } = heldRender()
+    const running = Effect.runFork(gate(render))
+    await vi.waitFor(() => expect(state.running).toBe(1))
+    const waiting = Effect.runFork(gate(render))
+    // Full: one running, one waiting
+    expect(await settle(gate(render), [])).toBeInstanceOf(ChartOgBusyError)
+    await Effect.runPromise(Fiber.interrupt(waiting))
+
+    const settled: unknown[] = []
+    const runs = [settle(gate(render), settled), settle(gate(render), settled)]
+    await vi.waitFor(() => expect(settled).toHaveLength(1))
+    expect(settled[0]).toBeInstanceOf(ChartOgBusyError)
+    release()
+
+    expect(await Effect.runPromise(Fiber.join(running))).toBe('rendered')
+    expect((await Promise.all(runs)).filter((result) => result === 'rendered')).toHaveLength(1)
   })
 })
 
