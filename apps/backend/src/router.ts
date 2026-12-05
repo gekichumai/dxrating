@@ -28,6 +28,7 @@ import { eq, and, desc, asc, exists, gte, ilike, inArray, isNull, lte, notExists
 import { Authentication, type BackendAuth } from './auth'
 import { AppConfig } from './config'
 import {
+  OG_RENDER_BUSY_RETRY_AFTER_SECONDS,
   renderChartOgImageOutputEffect,
   renderSongOgImageOutputEffect,
 } from './services/functions/chart-og-image/index'
@@ -862,11 +863,26 @@ const ogImageSongLookup = Effect.gen(function* () {
     })
 })
 
+/** A render refused because the renderer is busy (makeOgRenderGate): 429 with `Retry-After`, which crawlers follow */
+const ogRendererBusy = (resHeaders: Headers | undefined) => () =>
+  Effect.sync(() => resHeaders?.set('Retry-After', String(OG_RENDER_BUSY_RETRY_AFTER_SECONDS))).pipe(
+    Effect.andThen(
+      Effect.fail(
+        new ORPCError('TOO_MANY_REQUESTS', {
+          message: `The image renderer is busy. Retry in ${OG_RENDER_BUSY_RETRY_AFTER_SECONDS} seconds.`,
+          data: { retryAfterSeconds: OG_RENDER_BUSY_RETRY_AFTER_SECONDS },
+        }),
+      ),
+    ),
+  )
+
 const chartOgImageHandler = {
   render: os.chartOgImage.render.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
       const lookupSong = yield* ogImageSongLookup
-      const output = yield* renderChartOgImageOutputEffect(input, lookupSong)
+      const output = yield* renderChartOgImageOutputEffect(input, lookupSong).pipe(
+        Effect.catchTag('ChartOgBusyError', ogRendererBusy(context.resHeaders)),
+      )
       if (!output) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Chart not found' }))
       }
@@ -878,9 +894,11 @@ const chartOgImageHandler = {
 
 const songOgImageHandler = {
   render: os.songOgImage.render.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
       const lookupSong = yield* ogImageSongLookup
-      const output = yield* renderSongOgImageOutputEffect(input, lookupSong)
+      const output = yield* renderSongOgImageOutputEffect(input, lookupSong).pipe(
+        Effect.catchTag('ChartOgBusyError', ogRendererBusy(context.resHeaders)),
+      )
       if (!output) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Song not found' }))
       }
