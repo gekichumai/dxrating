@@ -8,8 +8,8 @@ import { attachFeatureFlagClient, resetFeatureFlagsForTests } from '@/lib/featur
 import { SessionRecap } from '../SessionRecap'
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
-    <a href={to} {...props}>
+  Link: ({ to, search, children, ...props }: { to: string; search?: Record<string, string>; children: ReactNode }) => (
+    <a href={search ? `${to}?${new URLSearchParams(search).toString()}` : to} {...props}>
       {children}
     </a>
   ),
@@ -179,11 +179,11 @@ describe('SessionRecap', () => {
   const linkClicks = () =>
     capture.mock.calls.filter(([event]) => event === 'session_recap_link_clicked').map(([, properties]) => properties)
 
-  it("links to today's puzzle when its flag is on, and reports the click", () => {
+  it("links to today's puzzle when its flag is on, saying it came from the recap, and reports the click", () => {
     onProductionWithDailyPuzzle(true)
     renderRecap('daily-on')
     const link = screen.getByRole('link', { name: /Daily song puzzle/ })
-    expect(link.getAttribute('href')).toBe('/daily')
+    expect(link.getAttribute('href')).toBe('/daily?from=recap')
     fireEvent.click(link)
     expect(linkClicks()).toEqual([{ target: 'daily_puzzle' }])
   })
