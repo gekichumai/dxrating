@@ -3,15 +3,22 @@
 How many people use DXRating on a day, counted per surface: the web app, the iOS app and the MCP server. Judge growth
 work by this number, never by PostHog's raw daily persons.
 
+The daily growth review in gekichumai/meta (`docs/research/growth-daily-review.md`, meta#99) reads this number every
+day and runs the same queries.
+
 ## Why raw persons mislead
 
 From 2026-11-20 to 2026-12-02, raw daily web persons swung between 668 and 2,097. Most of the swing is automated
 traffic: desktop Chrome sessions with one `$pageview`, no referrer and no other event, in two fleets that take turns (one
 with `$screen_width` equal to `$viewport_width`, one at 1920x1080 with `en-US`). The fleets spoof their user agent,
 change their screen size and rotate residential IPs, so a fingerprint rule breaks every time they change. A rule based
-on what a visitor does caught both fleets without change: over the same days it stays between 438 and 617.
+on what a visitor does caught both of those fleets without change: over the same days it stays between 438 and 617.
 
 A scraper that switches off would look like a 60% loss in raw persons and changes human DAU by nothing.
+
+Behaviour rules leak too (see [Where the v1 rule leaks](#where-the-v1-rule-leaks)), and a fleet that imitates input
+passes any of them. So the web count also excludes the known fleets by fingerprint, and the
+[daily fingerprint check](#daily-fingerprint-check) looks for new ones.
 
 ## Definitions
 
@@ -19,12 +26,28 @@ All three count person-days in the project time zone (Asia/Singapore), PostHog p
 
 | Surface | Events | A person-day counts when |
 |---|---|---|
-| Web | `$lib = 'web'` and `$host = 'dxrating.net'` | the person has 2 or more `$pageview`s that day, or any event whose name does not start with `$`, or any event from a `Mobile` or `Tablet` `$device_type` |
+| Web | `$lib = 'web'` and `$host = 'dxrating.net'` | the web rule below holds (v1 for the headline, v2 reported beside it), and the person-day matches no fleet exclusion clause |
 | iOS | `$lib = 'posthog-ios'` and `deployment = 'production'` | any event. TestFlight (`deployment = 'preview'`) is reported beside it, not added. Simulator and debug builds send `development` and are left out. |
 | MCP | `event = 'mcp_tool_called'` | the caller called a tool that day. The MCP server's other events are mostly probes from directories and crawlers. |
 
-Human DAU is the sum of the three. A person who uses two surfaces on one day counts twice; the overlap is a handful at
-most, because the iOS app and the MCP server never identify their users.
+Human DAU is the sum of the three: **web v1 without the Linux fleet + iOS production + MCP callers**. A person who uses
+two surfaces on one day counts twice; the overlap is a handful at most, because the iOS app and the MCP server never
+identify their users.
+
+### Web rules
+
+| Rule | A web person-day counts when | Status |
+|---|---|---|
+| v1 | 2 or more `$pageview`s, or any event whose name does not start with `$`, or any event from a `Mobile` or `Tablet` `$device_type` | The headline |
+| v2 | `engaged`, or 2 or more `$pageview`s, or a custom event that fires only after input (any event not starting with `$`, except `engaged` and the [events that fire with no input](#events-that-fire-with-no-input)). No `Mobile` or `Tablet` clause. | Reported beside v1 |
+
+Both rules then drop the person-days that match a fleet exclusion clause in [Known fleets](#known-fleets).
+
+v1 stays the headline until v2 has a baseline. `engaged` shipped on 2026-12-04, so v2 has no comparable days before
+then; its first 7-day mean covers the full days 12-04 to 12-10. On 2026-12-18, if v2's day-to-day spread over 12-04 to
+12-17 is clearly lower than v1's (fleet excluded on both), v2 becomes the headline by a PR to this file. v2 read 13%
+below v1 without the fleet on 12-04 and 23% below on the partial 12-05, so a switch moves the headline down without any
+change in people; compare each rule only with itself.
 
 ### The `engaged` event
 
@@ -33,86 +56,171 @@ The web app captures `engaged` once per page load, on the first `pointerdown`, `
 `scroll`, because the router's scroll restoration and anchor jumps fire `scroll` with nobody there. Touch scrolling
 starts with `touchstart`, keyboard scrolling with `keydown` and scrollbar dragging with `pointerdown`.
 
-`engaged` doesn't start with `$`, so the web rule above counts it with no change to the query. It adds the desktop
-readers who open one page, read it and leave, such as visitors from a search result for one song. Before it shipped,
-the web rule dropped them, so the web count rises a little once it is live. Read the first week after the release
-against the week before with that in mind.
+It marks the desktop reader who opens one page, reads it and leaves, such as a visitor from a search result for one
+song, whom a single `$pageview` cannot tell from a scraper. On a phone the first touch fires it, which is why v2 needs
+no `Mobile` clause. `engaged` doesn't start with `$`, so v1 counts it as a custom event too.
 
-Two limits:
+A scripted browser can send real-looking input: the [Linux desktop fleet](#known-fleets) does. `engaged` makes a rule
+harder to meet by loading a page, not impossible, so the fingerprint exclusions stay.
 
-- A scripted browser can send real-looking input. `engaged` makes the rule harder to meet by loading a page, not
-  impossible.
-- Other custom events can fire without input: `song_hub_viewed` fires when a song page mounts. Such an event still
-  separates people from the fleets, which leave before PostHog's queue runs, but it is not proof of interaction.
+### Events that fire with no input
 
-## Query
+v2 does not count these as signs of a person, because a page load alone can send them:
 
-Run it in PostHog's SQL editor or through the API. Change the two dates; the end date is exclusive.
+| Event | When it fires |
+|---|---|
+| `song_hub_viewed` | when a song page's chart table mounts (`SongChartsTable`) |
+| `storage_persist_requested` | after load, when the browser answers the storage persistence request |
+| `session_recap_viewed` | after an import, including the automatic import on open |
+| `auto_import_skipped` | on open, when an automatic import is skipped |
+
+Other view events also fire once their page's data is ready, with no input: `plate_viewed`, `toplist_viewed`,
+`recommend_viewed`, `daily_puzzle_viewed` and `level_progress_viewed`. v2 still counts them. Excluding them as well
+lowers v2 by 1-7 person-days a day (2026-11-28 to 12-05), within the day-to-day noise, so v2 keeps the shorter list. If
+the fingerprint check finds a fleet that loads those pages, add them to the list in the query below.
+
+## Where the v1 rule leaks
+
+The v1 rule counts two kinds of page loads whether or not anybody touched them:
+
+1. **The `Mobile` clause.** Any device that reports `Mobile` or `Tablet` counts, even with one `$pageview` and nothing
+   else. A fleet with the fingerprint `Android|mob|1600x1200` from CN passed v1 on 27 person-days on 2026-12-05: every
+   one a single `$pageview`, 0.1 seconds on the site on average, and none fired `engaged`. It passed v1 on 1-37
+   person-days a day from 2026-11-20 on, so the v1 baseline includes it. v2 drops the clause and so drops this fleet
+   with no fingerprint rule.
+2. **Mount-fired `song_hub_viewed`.** A desktop load of a song page with one `$pageview` sends `song_hub_viewed` when
+   the page mounts, and v1 counts any custom event. Such person-days, whose only custom event is `song_hub_viewed`,
+   numbered 11-77 a day from 2026-11-20 to 12-05, mostly with no referrer. They were 77 on both 11-21 and 11-27, against
+   11-49 on the other days, which makes those two days look high in the v1 baseline. None of them fired `engaged` before
+   it shipped; on 12-04 and 12-05, 10 of 33 and 4 of 41 did, and v2 keeps those. v2 removes the rest.
+
+## Known fleets
+
+Both web rules drop the person-days that match an exclusion clause. A person-day matches when any of the person's events
+that day matches.
+
+| Fleet | First seen | Exclusion clause | Why the behaviour rules miss it |
+|---|---|---|---|
+| Linux desktop, 1920 wide, US | 2026-12-05: 32 person-days passing v1, 83 raw (4 passing on 12-04) | `properties.$os = 'Linux' AND properties.$device_type = 'Desktop' AND properties.$screen_width = 1920 AND properties.$geoip_country_code = 'US'` | It claims a `www.google.com` referrer (or none), loads song pages, `/zh-hans` and `/zh-hans/rating`, and fires `engaged` with a `keydown` or `pointerdown` about 1 second after PostHog's `$pageview` (median 1.0 s, 22 people on 12-05). Its row in the fingerprint check on 12-05: 31 person-days, all with one `$pageview`, 23 with `engaged`, 2.4 seconds on average between the first and last event. |
+| `Android\|mob\|1600x1200`, CN | 2026-11-20 or earlier: 1-37 person-days a day | none: v2 drops it | It passes v1 through the `Mobile` clause only (see [Where the v1 rule leaks](#where-the-v1-rule-leaks)). |
+
+From 2026-11-20 to 12-03 the Linux clause matched 0-1 person-days a day, so excluding it costs almost no real people. The
+fleet also inflates organic-search counts, because of the referrer; subtract it there as well.
+
+### Daily fingerprint check
+
+A fingerprint rule breaks when a fleet changes, so check the top fingerprints among the day's v1 person-days every day
+with the second query below. A row is an automated fleet when it has 15 or more person-days, 90% or more of them with a
+single `$pageview`, and an average time on site under 10 seconds. Real devices average thousands of seconds: on
+2026-12-05 the largest real row, `iOS|mob|402x874`, had 32 person-days and 5,324 seconds on average.
+
+When a new fleet persists for 3 days, add its exclusion to [Known fleets](#known-fleets) and to the queries here and in
+the growth daily review, by PR.
+
+## Queries
+
+Run them in PostHog's SQL editor or through the API. Change the dates; end dates are exclusive. `toDate(timestamp)` and
+`toDateTime(...)` are already in the project time zone. Each query below ran against project 65078 on 2026-12-05.
+
+### Human DAU per surface
+
+- `web_v1`: the v1 rule.
+- `web_v1_nofleet`: v1 without the Linux fleet. **The headline is `web_v1_nofleet + ios_prod + mcp`.**
+- `web_v2`: the v2 rule, Linux fleet excluded.
+- `linux_fleet_passing`: the Linux fleet's person-days that pass v1.
+- The `*_cut` columns count only events before minute 1270 (21:10). Use them only to compare a partial day with the same
+  time on earlier days, and change 1270 to the current minute minus 10. A full day ends 16-20% above its 21:00 count.
 
 ```sql
-SELECT
-  day,
-  countIf(surface = 'web') AS web_raw,
-  countIf(surface = 'web' AND (pageviews >= 2 OR custom_events > 0 OR mobile)) AS web_human,
-  countIf(surface = 'ios') AS ios_production,
-  countIf(surface = 'ios_preview') AS ios_testflight,
-  countIf(surface = 'mcp') AS mcp_callers,
-  web_human + ios_production + mcp_callers AS human_dau
+SELECT d,
+  uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob)) AS web_v1,
+  uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf) AS web_v1_nofleet,
+  uniqExactIf(pid, s = 'web' AND (eng OR pv >= 2 OR oc_nomount > 0) AND NOT lf) AS web_v2,
+  uniqExactIf(pid, s = 'web' AND (pv_c >= 2 OR cust_c > 0 OR mob_c) AND NOT lf) AS web_v1_nofleet_cut,
+  uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND lf) AS linux_fleet_passing,
+  uniqExactIf(pid, s = 'ios') AS ios_prod,
+  uniqExactIf(pid, s = 'ios' AND any_c) AS ios_cut,
+  uniqExactIf(pid, s = 'ios_tf') AS ios_testflight,
+  uniqExactIf(pid, s = 'mcp') AS mcp,
+  uniqExactIf(pid, s = 'mcp' AND any_c) AS mcp_cut
 FROM (
-  SELECT
-    toDate(timestamp) AS day,
-    multiIf(
-      event = 'mcp_tool_called', 'mcp',
+  SELECT toDate(timestamp) AS d, person_id AS pid,
+    multiIf(event = 'mcp_tool_called', 'mcp',
       properties.$lib = 'posthog-ios' AND properties.deployment = 'production', 'ios',
-      properties.$lib = 'posthog-ios' AND properties.deployment = 'preview', 'ios_preview',
-      properties.$lib = 'web', 'web',
-      'other'
-    ) AS surface,
-    person_id,
-    countIf(event = '$pageview') AS pageviews,
-    countIf(NOT startsWith(event, '$')) AS custom_events,
-    max(properties.$device_type IN ('Mobile', 'Tablet')) AS mobile
+      properties.$lib = 'posthog-ios' AND properties.deployment = 'preview', 'ios_tf',
+      properties.$lib = 'web' AND properties.$host = 'dxrating.net', 'web', 'x') AS s,
+    sum(event = '$pageview') AS pv,
+    sum(NOT startsWith(event, '$')) AS cust,
+    max(event = 'engaged') AS eng,
+    sum(NOT startsWith(event, '$') AND event NOT IN ('engaged','song_hub_viewed','storage_persist_requested','session_recap_viewed','auto_import_skipped')) AS oc_nomount,
+    max(properties.$device_type IN ('Mobile','Tablet')) AS mob,
+    max(properties.$os = 'Linux' AND properties.$device_type = 'Desktop' AND properties.$screen_width = 1920 AND properties.$geoip_country_code = 'US') AS lf,
+    sumIf(1, event = '$pageview' AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS pv_c,
+    sumIf(1, NOT startsWith(event, '$') AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS cust_c,
+    maxIf(properties.$device_type IN ('Mobile','Tablet'), toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS mob_c,
+    max(toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS any_c
   FROM events
-  WHERE timestamp >= toDateTime('2026-11-20')
-    AND timestamp < toDateTime('2026-12-03')
-    AND (
-      event = 'mcp_tool_called'
-      OR (properties.$lib = 'posthog-ios' AND properties.deployment IN ('production', 'preview'))
-      OR (properties.$lib = 'web' AND properties.$host = 'dxrating.net')
-    )
-  GROUP BY day, surface, person_id
-)
-GROUP BY day
-ORDER BY day
+  WHERE timestamp >= toDateTime('2026-11-20 00:00:00') AND timestamp < toDateTime('2026-12-06 00:00:00')
+    AND (event = 'mcp_tool_called' OR properties.$lib IN ('web','posthog-ios'))
+  GROUP BY d, pid, s)
+WHERE s != 'x'
+GROUP BY d ORDER BY d
 ```
 
-To see what `engaged` adds once it is live, count the web person-days that only it makes human:
+### Top fingerprints among v1 person-days
+
+Run it for one day. `Linux|desk|1920x1080` and `Android|mob|1600x1200` are the [known fleets](#known-fleets).
 
 ```sql
-SELECT day, countIf(engaged AND pageviews < 2 AND other_custom = 0 AND NOT mobile) AS human_only_by_engaged
+SELECT fp, count() AS human_v1_persondays, countIf(eng) AS with_engaged, countIf(pv < 2) AS single_pv,
+  round(avg(dur), 1) AS avg_secs, topK(3)(cc) AS countries
 FROM (
-  SELECT
-    toDate(timestamp) AS day,
-    person_id,
-    countIf(event = '$pageview') AS pageviews,
-    max(event = 'engaged') AS engaged,
-    countIf(NOT startsWith(event, '$') AND event != 'engaged') AS other_custom,
-    max(properties.$device_type IN ('Mobile', 'Tablet')) AS mobile
+  SELECT person_id,
+    concat(coalesce(argMin(properties.$os, timestamp), ''), '|',
+      if(max(properties.$device_type IN ('Mobile','Tablet')), 'mob', 'desk'), '|',
+      toString(argMin(properties.$screen_width, timestamp)), 'x', toString(argMin(properties.$screen_height, timestamp))) AS fp,
+    argMin(properties.$geoip_country_code, timestamp) AS cc,
+    sum(event = '$pageview') AS pv,
+    sum(NOT startsWith(event, '$')) AS cust,
+    max(properties.$device_type IN ('Mobile','Tablet')) AS mob,
+    max(event = 'engaged') AS eng,
+    dateDiff('second', min(timestamp), max(timestamp)) AS dur
   FROM events
-  WHERE timestamp >= now() - INTERVAL 14 DAY
-    AND properties.$lib = 'web'
-    AND properties.$host = 'dxrating.net'
-  GROUP BY day, person_id
-)
-GROUP BY day
-ORDER BY day
+  WHERE timestamp >= toDateTime('2026-12-05 00:00:00') AND timestamp < toDateTime('2026-12-06 00:00:00')
+    AND properties.$lib = 'web' AND properties.$host = 'dxrating.net'
+  GROUP BY person_id
+  HAVING pv >= 2 OR cust > 0 OR mob)
+GROUP BY fp ORDER BY human_v1_persondays DESC LIMIT 10
+```
+
+### Desktop single-page loads counted only by `song_hub_viewed`
+
+Sizes the second v1 leak.
+
+```sql
+SELECT d, count() AS hub_only_desktop_1pv, countIf(eng) AS of_which_engaged, countIf(ref = '$direct') AS direct,
+  topK(4)(scr) AS screens, topK(4)(cc) AS countries
+FROM (
+  SELECT toDate(timestamp) AS d, person_id, max(event = 'engaged') AS eng, sum(event = '$pageview') AS pv,
+    groupUniqArrayIf(event, NOT startsWith(event, '$') AND event != 'engaged') AS oc,
+    max(properties.$device_type IN ('Mobile','Tablet')) AS mob,
+    coalesce(argMinIf(properties.$referring_domain, timestamp, event = '$pageview'), '') AS ref,
+    concat(toString(argMin(properties.$screen_width, timestamp)), 'x', toString(argMin(properties.$screen_height, timestamp))) AS scr,
+    argMin(properties.$geoip_country_code, timestamp) AS cc
+  FROM events
+  WHERE timestamp >= toDateTime('2026-11-20 00:00:00') AND timestamp < toDateTime('2026-12-06 00:00:00')
+    AND properties.$lib = 'web' AND properties.$host = 'dxrating.net'
+  GROUP BY d, person_id
+  HAVING pv < 2 AND NOT mob AND oc = ['song_hub_viewed'])
+GROUP BY d ORDER BY d
 ```
 
 ## Baseline, 2026-11-20 to 2026-12-02
 
-Read from project 65078 on 2026-12-03 with the query above. `engaged` had not shipped yet.
+Read from project 65078 on 2026-12-03 with the v1 rule. `engaged` had not shipped yet, and the Linux fleet matched 0-1
+person-days a day, so these web numbers are also v1 without the fleet to within one.
 
-| Day | Web raw | Web human | iOS production | iOS TestFlight | MCP callers | Human DAU |
+| Day | Web raw | Web human (v1) | iOS production | iOS TestFlight | MCP callers | Human DAU |
 |---|---:|---:|---:|---:|---:|---:|
 | 11-20 | 668 | 438 | 0 | 1 | 7 | 445 |
 | 11-21 | 894 | 558 | 0 | 1 | 11 | 569 |
@@ -131,12 +239,16 @@ Read from project 65078 on 2026-12-03 with the query above. `engaged` had not sh
 Human DAU was 445-632 a day, about 550, while raw web persons were 668-2,097. The App Store build has had 13-15 people
 a day since 11-28. Web is about 97% of the total.
 
+The growth review's baseline for the headline, web v1 without the fleet + iOS production + MCP, is 540 a day (445-632)
+over 11-20 to 12-03. The v2 baseline is the 7 full days from 12-04 to 12-10. On 12-04, the first full day with `engaged`,
+web v1 was 541, v1 without the fleet 537 and v2 467.
+
 ## Notes
 
 - Web analytics loads after hydration, in the first idle period, and a visitor who leaves before it loads is not
   counted. Ad blockers hide some people too: in the week to 2026-12-02, PostHog saw 105 identified web persons and the
   database had 106 signed-in web users, so for signed-in users the gap is small.
 - The project's test-account filter is not used here. It excludes the owner's accounts, localhost and 127.0.0.1; the
-  query already keeps only `dxrating.net`, and the owner's own visits are one person-day at most.
+  queries already keep only `dxrating.net`, and the owner's own visits are one person-day at most.
 - `person_id` on anonymous web events is derived from the device's distinct ID (`person_profiles: 'identified_only'`),
   so a person who clears storage or switches browsers counts again. This affects raw and human counts alike.
