@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { VersionMultiSelect, VersionPicker } from '../VersionPicker'
+import { parseSheetFilterLink, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 
 const AVAILABLE = [
   VersionEnum.FiNALE,
@@ -112,5 +113,20 @@ describe('VersionPicker', () => {
     expect(document.activeElement).toBe(screen.getByRole('option', { name: 'CiRCLE PLUS' }))
     fireEvent.click(document.activeElement!)
     expect(picked).toBe(VersionEnum.CiRCLEPLUS)
+  })
+
+  it("preselects a filter link's versions (the daily hint links) on the timeline", async () => {
+    // The versions survive the link's round trip through their slugs
+    const preset = parseSheetFilterLink(sheetFilterLinkSearch({ versions: [VersionEnum.MiLKPLUS, VersionEnum.CiRCLE] }))
+    render(<Filter initial={preset!.versions!} />)
+    expect(screen.getByRole('button', { name: 'Version: CiRCLE, MiLK PLUS' })).toBeTruthy()
+    openFilter()
+
+    const options = await screen.findAllByRole('option')
+    const selected = options.filter((option) => option.getAttribute('aria-selected') === 'true')
+    expect(selected).toEqual([
+      screen.getByRole('option', { name: 'CiRCLE' }),
+      screen.getByRole('option', { name: 'MiLK PLUS' }),
+    ])
   })
 })
