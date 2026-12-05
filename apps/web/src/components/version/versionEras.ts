@@ -41,6 +41,15 @@ export function pairVersions(versions: readonly VersionEnum[]): VersionPair[] {
   return [...pairs.values()].reverse()
 }
 
+/** Versions newest first, the order of the version picker's timeline; the input order does not matter */
+export const versionsNewestFirst = (versions: readonly VersionEnum[]): VersionEnum[] =>
+  [...new Set(versions)].sort((a, b) => versionId(b) - versionId(a))
+
+/** The game's newest version: the last one the catalog knows */
+export const NEWEST_VERSION = [...VERSION_ID_MAP.entries()].reduce((newest, entry) =>
+  entry[1] > newest[1] ? entry : newest,
+)[0] as VersionEnum
+
 /** The versions of one page, paired */
 export const pairVersionsByEra = (versions: readonly VersionEnum[], era: VersionEra) =>
   pairVersions(versions.filter((version) => versionEraOf(version) === era))

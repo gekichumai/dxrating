@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "Hapus",
   "versions_picker_done": "Selesai",
   "versions_picker_selectedCount": "{count} dari {total} dipilih",
+  "versions_picker_newest": "Terbaru",
+  "versions_picker_order": "Versi terbaru ada di paling atas. Tanggalnya adalah saat versi itu rilis di Jepang.",
   "share_image_button": "Bagikan gambar",
   "share_image_failed": "Gagal membuat gambar. Coba lagi.",
   "share_image_viewerTitle": "Bagikan gambar",

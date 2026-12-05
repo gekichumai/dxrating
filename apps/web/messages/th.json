@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "ล้าง",
   "versions_picker_done": "เสร็จ",
   "versions_picker_selectedCount": "เลือก {count} จาก {total}",
+  "versions_picker_newest": "ล่าสุด",
+  "versions_picker_order": "เวอร์ชันใหม่สุดอยู่ด้านบน วันที่คือช่วงที่เวอร์ชันนั้นเปิดให้บริการในญี่ปุ่น",
   "share_image_button": "แชร์ภาพ",
   "share_image_failed": "สร้างภาพไม่ได้ ลองอีกครั้ง",
   "share_image_viewerTitle": "แชร์ภาพ",

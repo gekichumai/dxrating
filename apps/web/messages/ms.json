@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "Kosongkan",
   "versions_picker_done": "Selesai",
   "versions_picker_selectedCount": "{count} daripada {total} dipilih",
+  "versions_picker_newest": "Terkini",
+  "versions_picker_order": "Versi terkini di bahagian atas. Tarikh ialah masa versi itu dikeluarkan di Jepun.",
   "share_image_button": "Kongsi imej",
   "share_image_failed": "Tidak dapat mencipta imej. Cuba lagi.",
   "share_image_viewerTitle": "Kongsi imej",

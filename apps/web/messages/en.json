@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "Clear",
   "versions_picker_done": "Done",
   "versions_picker_selectedCount": "{count} of {total} selected",
+  "versions_picker_newest": "Newest",
+  "versions_picker_order": "Newest at the top. Dates are when each version came out in Japan.",
   "share_image_button": "Share image",
   "share_image_failed": "Unable to create the image. Try again.",
   "share_image_viewerTitle": "Share image",

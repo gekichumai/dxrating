@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "Bỏ chọn",
   "versions_picker_done": "Xong",
   "versions_picker_selectedCount": "Đã chọn {count} / {total}",
+  "versions_picker_newest": "Mới nhất",
+  "versions_picker_order": "Phiên bản mới nhất ở trên cùng. Ngày là lúc phiên bản ra mắt tại Nhật Bản.",
   "share_image_button": "Chia sẻ ảnh",
   "share_image_failed": "Không tạo được ảnh. Hãy thử lại.",
   "share_image_viewerTitle": "Chia sẻ ảnh",

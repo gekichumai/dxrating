@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "선택 해제",
   "versions_picker_done": "완료",
   "versions_picker_selectedCount": "{total}개 중 {count}개 선택",
+  "versions_picker_newest": "최신",
+  "versions_picker_order": "최신 버전일수록 위에 있습니다. 날짜는 일본 가동 시작 시기입니다.",
   "share_image_button": "이미지로 공유",
   "share_image_failed": "이미지를 만들 수 없습니다. 다시 시도하세요.",
   "share_image_viewerTitle": "공유 이미지",

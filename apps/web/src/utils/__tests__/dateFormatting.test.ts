@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { formatSheetReleaseDateParts, sheetReleaseDateTimestamp } from '../dateFormatting'
+import { formatCalendarMonth, formatSheetReleaseDateParts, sheetReleaseDateTimestamp } from '../dateFormatting'
 
 const originalTimeZone = process.env.TZ
 
@@ -35,5 +35,12 @@ describe('date formatting', () => {
 
     expect(serverTimestamp).toBe(browserTimestamp)
     expect(new Date(serverTimestamp).toISOString()).toBe('2020-07-30T00:00:00.000Z')
+  })
+
+  it('formats calendar months in the Gregorian calendar with Latin digits in every locale', () => {
+    expect(formatCalendarMonth('2019-07-11', 'th')).toContain('2019')
+    expect(formatCalendarMonth('2019-07-11', 'th')).not.toContain('2562')
+    expect(formatCalendarMonth('2026-09-12', 'my')).toContain('2026')
+    expect(formatCalendarMonth('2026-09-12', 'ja')).toBe('2026年9月')
   })
 })

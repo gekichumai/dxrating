@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { VersionMultiSelect, VersionPicker } from '../VersionPicker'
+import { parseSheetFilterLink, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 
 const AVAILABLE = [
   VersionEnum.FiNALE,
@@ -44,7 +45,7 @@ describe('VersionPicker', () => {
     const prism = await screen.findByRole('option', { name: 'PRiSM' })
     expect(prism.getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('option', { name: 'PRiSM PLUS' }).getAttribute('aria-selected')).toBe('false')
-    expect(screen.getByRole('listbox', { name: 'DX' }).getAttribute('aria-multiselectable')).toBe('true')
+    expect(screen.getByRole('listbox', { name: 'Version' }).getAttribute('aria-multiselectable')).toBe('true')
 
     fireEvent.click(screen.getByRole('option', { name: 'PRiSM PLUS' }))
     expect(screen.getByRole('option', { name: 'PRiSM PLUS' }).getAttribute('aria-selected')).toBe('true')
@@ -66,16 +67,19 @@ describe('VersionPicker', () => {
     expect(screen.getByTestId('value').textContent).toBe('CiRCLE')
   })
 
-  it('opens on the classic page when the selection is there', async () => {
+  it('lists both eras on one timeline, newest first, and focuses the selection', async () => {
     render(<Filter initial={[VersionEnum.MiLK]} />)
     openFilter()
-    const tab = await screen.findByRole('tab', { name: /Classic/ })
-    expect(tab.getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('option', { name: 'MiLK' })).toBeTruthy()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('option', { name: 'MiLK' })))
+    const milk = await screen.findByRole('option', { name: 'MiLK' })
+    expect(screen.queryByRole('tab')).toBeNull()
+    const order = screen.getAllByRole('option').map((option) => option.querySelector('[translate=no]')?.textContent)
+    expect(order).toEqual(['MAGiCAL', 'CiRCLE PLUS', 'CiRCLE', 'PRiSM PLUS', 'PRiSM', 'FiNALE', 'MiLK PLUS', 'MiLK'])
+    expect(screen.getByRole('group', { name: /DX/ })).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: /Classic/ })).getByRole('option', { name: 'MiLK' })).toBe(milk)
+    await waitFor(() => expect(document.activeElement).toBe(milk))
   })
 
-  it('pairs each version with its PLUS and moves focus with the arrow keys', async () => {
+  it('marks the newest version and moves one version older or newer with the arrow keys', async () => {
     let picked: string | null = null
     render(
       <VersionPicker
@@ -97,14 +101,32 @@ describe('VersionPicker', () => {
     // Single choice: a single list, not multiselectable, with one tab stop
     expect(screen.getByRole('listbox').getAttribute('aria-multiselectable')).toBeNull()
     expect(circle.tabIndex).toBe(0)
-    // The PLUS sits right after its base
-    expect(within(circle.closest('li')!).getByRole('option', { name: 'CiRCLE PLUS' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'MAGiCAL', description: 'Newest Sep 2026' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'CiRCLE', description: 'Sep 2025' })).toBe(circle)
 
     circle.focus()
-    fireEvent.keyDown(circle, { key: 'ArrowRight' })
+    // Down is one step older, up one step newer
+    fireEvent.keyDown(circle, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByRole('option', { name: 'PRiSM PLUS' }))
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
     expect(document.activeElement).toBe(screen.getByRole('option', { name: 'CiRCLE PLUS' }))
-    fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
     fireEvent.click(document.activeElement!)
     expect(picked).toBe(VersionEnum.CiRCLEPLUS)
+  })
+
+  it("preselects a filter link's versions (the daily hint links) on the timeline", async () => {
+    // The versions survive the link's round trip through their slugs
+    const preset = parseSheetFilterLink(sheetFilterLinkSearch({ versions: [VersionEnum.MiLKPLUS, VersionEnum.CiRCLE] }))
+    render(<Filter initial={preset!.versions!} />)
+    expect(screen.getByRole('button', { name: 'Version: CiRCLE, MiLK PLUS' })).toBeTruthy()
+    openFilter()
+
+    const options = await screen.findAllByRole('option')
+    const selected = options.filter((option) => option.getAttribute('aria-selected') === 'true')
+    expect(selected).toEqual([
+      screen.getByRole('option', { name: 'CiRCLE' }),
+      screen.getByRole('option', { name: 'MiLK PLUS' }),
+    ])
   })
 })

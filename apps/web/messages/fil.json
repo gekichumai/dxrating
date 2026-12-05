@@ -1092,6 +1092,8 @@
   "versions_picker_clear": "I-clear",
   "versions_picker_done": "Tapos na",
   "versions_picker_selectedCount": "{count} sa {total} ang napili",
+  "versions_picker_newest": "Pinakabago",
+  "versions_picker_order": "Nasa itaas ang pinakabagong version. Ang petsa ay kung kailan inilabas ang version sa Japan.",
   "share_image_button": "I-share ang image",
   "share_image_failed": "Hindi magawa ang image. Subukang muli.",
   "share_image_viewerTitle": "I-share ang image",
