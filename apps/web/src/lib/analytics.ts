@@ -1,4 +1,5 @@
 import type { BeforeSendFn, PostHog, Properties } from 'posthog-js'
+import type { DailyGuessErrorKind, DailyPuzzleEntry } from '@/components/daily/dailyPuzzleEntry'
 import type { DXVersion, Region } from '@/models/context/AppContext'
 import { reportRejection } from '@/lib/rejections'
 import { type PersistentStorageTrigger, requestPersistentStorage } from '@/utils/persistentStorage'
@@ -349,9 +350,18 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     granted: boolean
     trigger: PersistentStorageTrigger
   }
-  /** The daily song puzzle (gekichumai/meta#99): opened, with where this device stands on today's puzzle */
-  daily_puzzle_viewed: { puzzle_number: number; status: 'new' | 'playing' | 'solved' | 'failed' }
+  /**
+   * The daily song puzzle (gekichumai/meta#99): opened, with where this device stands on today's puzzle and the link it
+   * came through (components/daily/dailyPuzzleEntry.ts)
+   */
+  daily_puzzle_viewed: {
+    puzzle_number: number
+    status: 'new' | 'playing' | 'solved' | 'failed'
+    entry: DailyPuzzleEntry
+  }
   daily_puzzle_guessed: { puzzle_number: number; attempt: number; solved: boolean }
+  /** A guess that got no clues back; the player sees the error line and can try again */
+  daily_puzzle_guess_failed: { puzzle_number: number; attempt: number; error_kind: DailyGuessErrorKind }
   daily_puzzle_finished: { puzzle_number: number; solved: boolean; guess_count: number; streak: number }
   daily_puzzle_shared: { puzzle_number: number; outcome: 'shared' | 'copied' | 'failed' }
   daily_puzzle_answer_opened: { puzzle_number: number }

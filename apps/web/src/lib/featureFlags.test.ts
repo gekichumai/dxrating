@@ -4,6 +4,7 @@ import {
   DAILY_PUZZLE_FLAG,
   discardFeatureFlags,
   readFeatureFlag,
+  readFeatureFlagAtMount,
   resetFeatureFlagsForTests,
 } from './featureFlags'
 
@@ -24,6 +25,7 @@ const fakeClient = (enabled: boolean) => {
 describe('feature flags', () => {
   beforeEach(() => {
     resetFeatureFlagsForTests()
+    localStorage.clear()
   })
 
   it('is unknown until PostHog loads its flags, then follows the flag', () => {
@@ -50,5 +52,25 @@ describe('feature flags', () => {
   it('turns experiments on in preview and local deployments', () => {
     expect(readFeatureFlag(DAILY_PUZZLE_FLAG, 'https://pr-123.dxrating.galvin.workers.dev/daily')).toBe(true)
     expect(readFeatureFlag(DAILY_PUZZLE_FLAG, 'http://localhost:5173/daily')).toBe(true)
+  })
+
+  it('decides at mount from the flag this browser last loaded until the flags load, and remembers each load', () => {
+    // A first visit: nothing loaded and nothing remembered
+    expect(readFeatureFlagAtMount(DAILY_PUZZLE_FLAG, PRODUCTION)).toBe(false)
+    const on = fakeClient(true)
+    attachFeatureFlagClient(on as never)
+    on.loadFlags()
+    expect(readFeatureFlagAtMount(DAILY_PUZZLE_FLAG, PRODUCTION)).toBe(true)
+
+    // The next page load: the flag is on from the first render, before PostHog loads
+    resetFeatureFlagsForTests()
+    expect(readFeatureFlagAtMount(DAILY_PUZZLE_FLAG, PRODUCTION)).toBe(true)
+
+    // The flag is turned off: once that loads, the next page load hides it from the first render too
+    const off = fakeClient(false)
+    attachFeatureFlagClient(off as never)
+    off.loadFlags()
+    resetFeatureFlagsForTests()
+    expect(readFeatureFlagAtMount(DAILY_PUZZLE_FLAG, PRODUCTION)).toBe(false)
   })
 })

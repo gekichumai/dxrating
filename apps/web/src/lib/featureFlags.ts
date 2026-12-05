@@ -1,5 +1,7 @@
 import type { PostHog } from 'posthog-js'
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { z } from 'zod'
+import { persisted } from '@/utils/persisted'
 import { detectAnalyticsDeployment } from './analytics'
 
 /**
@@ -10,6 +12,18 @@ import { detectAnalyticsDeployment } from './analytics'
 
 /** The daily song puzzle (gekichumai/meta#99). Created in PostHog by the owner when the experiment starts. */
 export const DAILY_PUZZLE_FLAG = 'daily-song-puzzle'
+
+/**
+ * Flags whose last loaded value this browser keeps, for UI that decides at mount (`useFeatureFlagAtMount`). The value
+ * is written each time PostHog's flags load, so a change to the flag reaches the next page load.
+ */
+const REMEMBERED_FLAGS: readonly string[] = [DAILY_PUZZLE_FLAG]
+
+const rememberedFlags = persisted<Record<string, boolean>, Record<string, boolean>>(
+  'dxrating-feature-flags',
+  z.record(z.string(), z.boolean()),
+  {},
+)
 
 export type FeatureFlagClient = Pick<PostHog, 'isFeatureEnabled' | 'onFeatureFlags'>
 
@@ -26,6 +40,16 @@ export const attachFeatureFlagClient = (loadedClient: FeatureFlagClient) => {
   client = loadedClient
   loadedClient.onFeatureFlags(() => {
     loaded = true
+    const remembered: Record<string, boolean> = {}
+    for (const name of REMEMBERED_FLAGS) {
+      try {
+        remembered[name] = loadedClient.isFeatureEnabled(name) === true
+      } catch {
+        remembered[name] = false
+      }
+    }
+    // Where storage refuses it, the next page load decides from the live flag alone
+    rememberedFlags.set(remembered)
     notify()
   })
 }
@@ -54,6 +78,10 @@ export const readFeatureFlag = (name: string, href = window.location.href): bool
   }
 }
 
+/** A flag's state for UI that decides once: the live flag once loaded, else the value last loaded here, else off */
+export const readFeatureFlagAtMount = (name: string, href = window.location.href): boolean =>
+  readFeatureFlag(name, href) ?? rememberedFlags.get()[name] ?? false
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => {
@@ -68,3 +96,12 @@ export const useFeatureFlag = (name: string): boolean | undefined =>
     () => readFeatureFlag(name),
     () => undefined,
   )
+
+/**
+ * A flag's state fixed when the component mounts (`readFeatureFlagAtMount`), for UI that must not appear after the page
+ * has painted: content moving under a reader's finger is a mis-tap and layout shift. The flag usually loads after the
+ * first paint, so a flag turned on shows from the next page load (or an in-app navigation after the flags load). The
+ * flag must be in `REMEMBERED_FLAGS`. Off on the server.
+ */
+export const useFeatureFlagAtMount = (name: string): boolean =>
+  useState(() => typeof window !== 'undefined' && readFeatureFlagAtMount(name))[0]

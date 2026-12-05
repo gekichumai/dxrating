@@ -2,7 +2,7 @@ import type { DailyGuessFeedbackDto, DailyPuzzleToday } from '@gekichumai/api-co
 import { coverUrl } from '@gekichumai/dxdata'
 import { Autocomplete, Button, CircularProgress, ClickAwayListener, TextField, Tooltip } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { type CSSProperties, type FC, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import IconMdiArrowDown from '~icons/mdi/arrow-down'
@@ -15,10 +15,17 @@ import { songHubPath } from '@/components/sheet/sheetLinks'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
-import { asyncHandler } from '@/lib/rejections'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 import { requestQuery } from '@/lib/query'
 import { m } from '@/paraglide/messages'
 import { type FlattenedSheet, useSheetsSearchEngine, useSongs } from '@/songs'
+import {
+  DAILY_PUZZLE_SHARE_URL,
+  type DailyPuzzleEntry,
+  dailyGuessErrorKind,
+  readDailyPuzzleEntry,
+  withoutDailyPuzzleEntry,
+} from './dailyPuzzleEntry'
 import {
   currentStreak,
   dailyPuzzleShareText,
@@ -27,8 +34,6 @@ import {
   withGuess,
   writeDailyPuzzleState,
 } from './dailyPuzzleState'
-
-const SHARE_URL = 'https://dxrating.net/daily'
 
 /** The daily puzzle routes are private (an experiment, not part of the public contract); load their client on demand */
 const loadDailyPuzzleApi = () => import('@/lib/dailyPuzzleApi').then((module) => module.dailyPuzzleApiClient)
@@ -47,6 +52,18 @@ export const DailyPuzzlePage: FC = () => {
   const locale = useLocale()
   const enabled = useFeatureFlag(DAILY_PUZZLE_FLAG)
   const today = useQuery({ ...todayQuery, enabled: enabled === true })
+  // Read once, on the first render: the page then drops `from` from the address, so a copied address carries none
+  const [entry] = useState(() => readDailyPuzzleEntry(window.location.search))
+  const router = useRouter()
+  useEffect(() => {
+    const search = withoutDailyPuzzleEntry(window.location.search)
+    if (search === null) return
+    // A replace that keeps the language prefix and the other parameters; PostHog counts a page view only when the path
+    // changes, so this adds none
+    router
+      .navigate({ href: `${window.location.pathname}${search}${window.location.hash}`, replace: true })
+      .catch(reportRejection)
+  }, [router])
 
   return (
     <ScorePageFrame width="3xl">
@@ -57,7 +74,7 @@ export const DailyPuzzlePage: FC = () => {
       {enabled === false ? (
         <MaterialSurface className="p-4 text-sm text-fg-1">{m.daily_unavailable({}, { locale })}</MaterialSurface>
       ) : today.data ? (
-        <DailyPuzzleGame today={today.data} />
+        <DailyPuzzleGame today={today.data} entry={entry} />
       ) : today.isError ? (
         <MaterialSurface className="p-4 text-sm text-fg-1">{m.daily_error({}, { locale })}</MaterialSurface>
       ) : (
@@ -67,7 +84,7 @@ export const DailyPuzzlePage: FC = () => {
   )
 }
 
-const DailyPuzzleGame: FC<{ today: DailyPuzzleToday }> = ({ today }) => {
+const DailyPuzzleGame: FC<{ today: DailyPuzzleToday; entry: DailyPuzzleEntry }> = ({ today, entry }) => {
   const locale = useLocale()
   const [state, setState] = useState<DailyPuzzleState>(readDailyPuzzleState)
   const [submitting, setSubmitting] = useState(false)
@@ -81,15 +98,17 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday }> = ({ today }) => {
     if (viewed.current) return
     viewed.current = true
     const status = over ? (game.guesses.at(-1)?.solved ? 'solved' : 'failed') : game.guesses.length ? 'playing' : 'new'
-    captureAnalyticsEvent('daily_puzzle_viewed', { puzzle_number: today.number, status })
-  }, [over, game.guesses, today.number])
+    captureAnalyticsEvent('daily_puzzle_viewed', { puzzle_number: today.number, status, entry })
+  }, [over, game.guesses, today.number, entry])
 
   const submit = async (songId: string) => {
     setSubmitting(true)
     setFailed(false)
     const attempt = game.guesses.length + 1
+    let stage: 'load' | 'request' = 'load'
     try {
       const client = await loadDailyPuzzleApi()
+      stage = 'request'
       const { feedback, answer } = await client.dailyPuzzle.guess({ number: today.number, songId, attempt })
       // Read the stored state again: another tab may have played meanwhile
       const next = withGuess(readDailyPuzzleState(), today.number, feedback, answer?.songId ?? null)
@@ -104,8 +123,13 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday }> = ({ today }) => {
           streak: currentStreak(next.streak, today.number),
         })
       }
-    } catch {
+    } catch (error) {
       setFailed(true)
+      captureAnalyticsEvent('daily_puzzle_guess_failed', {
+        puzzle_number: today.number,
+        attempt,
+        error_kind: dailyGuessErrorKind(error, stage),
+      })
     } finally {
       setSubmitting(false)
     }
@@ -394,7 +418,7 @@ const DailyPuzzleResult: FC<{ today: DailyPuzzleToday; state: DailyPuzzleState }
       puzzleNumber: today.number,
       game,
       maxGuesses: today.maxGuesses,
-      url: SHARE_URL,
+      url: DAILY_PUZZLE_SHARE_URL,
     })
     let outcome: 'shared' | 'copied' | 'failed' = 'failed'
     try {
