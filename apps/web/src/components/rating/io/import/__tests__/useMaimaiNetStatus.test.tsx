@@ -76,6 +76,43 @@ describe('useMaimaiNetStatus', () => {
     })
     expect(result.current.intl).toEqual({ maintenance: false, until: null })
   })
+
+  // Inside a window the backend answers `maintenance` whatever its probe saw, and that answer stays cached for 5 minutes
+  it.each([
+    ['intl', '2026-12-05T16:58:00Z', 2 * 60 * 1000], // 01:58 JST, then 02:00
+    ['jp', '2026-12-05T21:58:00Z', 2 * 60 * 1000], // 06:58 JST, then 07:00
+  ] as const)('drops a %s maintenance answer fetched inside the window once the window ends', (server, iso, toEnd) => {
+    at(iso)
+    probed(server === 'intl' ? 'maintenance' : 'ok', server === 'jp' ? 'maintenance' : 'ok')
+    const { result } = renderHook(() => useMaimaiNetStatus(false), { wrapper })
+    expect(result.current[server]).toEqual({ maintenance: true, until: Date.now() + toEnd })
+
+    act(() => {
+      vi.advanceTimersByTime(toEnd)
+    })
+    expect(result.current[server]).toEqual({ maintenance: false, until: null })
+
+    // Closing and reopening the dialog while the cached answer is still fresh
+    act(() => {
+      vi.advanceTimersByTime(60 * 1000)
+    })
+    const reopened = renderHook(() => useMaimaiNetStatus(false), { wrapper })
+    expect(reopened.result.current[server]).toEqual({ maintenance: false, until: null })
+  })
+
+  it("drops a maintenance answer fetched just after the window, from a backend whose clock is behind the viewer's", () => {
+    at('2026-12-05T17:01:00Z') // 02:01 JST for the viewer, still 01:59 for the backend
+    probed('maintenance')
+    const { result } = renderHook(() => useMaimaiNetStatus(false), { wrapper })
+    expect(result.current.intl).toEqual({ maintenance: false, until: null })
+  })
+
+  it('keeps maintenance the probe reported a few minutes after the window', () => {
+    at('2026-12-05T17:05:00Z') // 02:05 JST
+    probed('maintenance')
+    const { result } = renderHook(() => useMaimaiNetStatus(false), { wrapper })
+    expect(result.current.intl).toEqual({ maintenance: true, until: null })
+  })
 })
 
 describe('isMaimaiNetInMaintenance', () => {
@@ -92,5 +129,14 @@ describe('isMaimaiNetInMaintenance', () => {
     await expect(isMaimaiNetInMaintenance(queryClient, 'jp')).resolves.toBe(true)
     probed('ok', 'ok')
     await expect(isMaimaiNetInMaintenance(queryClient, 'jp')).resolves.toBe(false)
+  })
+
+  it('does not count a maintenance answer cached inside the window once the window ends', async () => {
+    at('2026-12-05T16:58:00Z') // 01:58 JST
+    probed('maintenance')
+    at('2026-12-05T17:01:00Z') // 02:01 JST, the cached answer is still fresh
+    const fetchQuery = vi.spyOn(queryClient, 'fetchQuery')
+    await expect(isMaimaiNetInMaintenance(queryClient, 'intl')).resolves.toBe(false)
+    expect(fetchQuery).toHaveBeenCalled()
   })
 })

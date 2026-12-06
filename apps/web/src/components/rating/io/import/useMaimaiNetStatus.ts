@@ -41,6 +41,25 @@ const windowSnapshot = () => {
   return `${netDailyMaintenanceWindow('intl', now)?.end ?? ''}|${netDailyMaintenanceWindow('jp', now)?.end ?? ''}`
 }
 
+/**
+ * How far apart the viewer's clock and the backend's may be when deciding which daily window a backend answer falls in.
+ * A minute or two either way is common on phones; the windows themselves are an hour or more.
+ */
+const CLOCK_ALLOWANCE_MS = 2 * 60 * 1000
+
+/**
+ * Whether a backend answer, fetched at `fetchedAt` (the viewer's clock), says the server is in maintenance for a reason
+ * the daily window does not already cover. Inside a server's daily window the backend answers `maintenance` whatever its
+ * probe saw (`router.ts`), so an answer fetched in or near a window says nothing beyond the window: the window is read
+ * from the clock instead, and once it ends that answer no longer counts. Without this, a `maintenance` answer cached at
+ * 01:58 JST would keep the notice up after 2:00 until the query refetched.
+ */
+const reportedOutsideWindow = (server: NetServer, status: unknown, fetchedAt: number) =>
+  status === 'maintenance' &&
+  !netDailyMaintenanceWindow(server, fetchedAt) &&
+  !netDailyMaintenanceWindow(server, fetchedAt - CLOCK_ALLOWANCE_MS) &&
+  !netDailyMaintenanceWindow(server, fetchedAt + CLOCK_ALLOWANCE_MS)
+
 const regionMaintenance = (reported: boolean, windowEnd: string | undefined): NetRegionMaintenance => {
   const until = windowEnd ? Number(windowEnd) : null
   return { maintenance: reported || until !== null, until }
@@ -54,12 +73,12 @@ const regionMaintenance = (reported: boolean, windowEnd: string | undefined): Ne
  * import entry point is open; any failure reads as "not known to be in maintenance".
  */
 export const useMaimaiNetStatus = (enabled: boolean): Record<NetServer, NetRegionMaintenance> => {
-  const { data } = useQuery(statusQuery(enabled))
+  const { data, dataUpdatedAt } = useQuery(statusQuery(enabled))
   // No window on the server: the clock is the viewer's, and the import UI only opens once the page is interactive
   const [intlEnd, jpEnd] = useSyncExternalStore(subscribeToWindowEdges, windowSnapshot, () => '|').split('|')
   return {
-    intl: regionMaintenance(data?.intl.status === 'maintenance', intlEnd),
-    jp: regionMaintenance(data?.jp.status === 'maintenance', jpEnd),
+    intl: regionMaintenance(reportedOutsideWindow('intl', data?.intl.status, dataUpdatedAt), intlEnd),
+    jp: regionMaintenance(reportedOutsideWindow('jp', data?.jp.status, dataUpdatedAt), jpEnd),
   }
 }
 
@@ -71,8 +90,10 @@ export const useMaimaiNetStatus = (enabled: boolean): Record<NetServer, NetRegio
 export async function isMaimaiNetInMaintenance(queryClient: QueryClient, region: NetServer): Promise<boolean> {
   if (netDailyMaintenanceWindow(region, Date.now())) return true
   try {
-    const status = await queryClient.fetchQuery(statusQuery())
-    return status[region].status === 'maintenance'
+    const options = statusQuery()
+    const status = await queryClient.fetchQuery(options)
+    const fetchedAt = queryClient.getQueryState(options.queryKey)?.dataUpdatedAt ?? Date.now()
+    return reportedOutsideWindow(region, status[region].status, fetchedAt)
   } catch {
     return false
   }
