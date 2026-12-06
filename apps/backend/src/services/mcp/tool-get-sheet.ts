@@ -81,8 +81,8 @@ export const getSheetOutput = {
     isNew: z
       .boolean()
       .describe(
-        'Whether the song is of the current version. Not the b15 test on its own: from CiRCLE on, charts added in ' +
-          'the version before are new charts (b15) too.',
+        "Whether SEGA's official JP song list marks the song NEW right now: the few songs it features as just " +
+          'added. Not the b15 test, which goes by the chart version.',
       ),
     isLocked: z.boolean(),
     aliases: z.array(z.string()).describe('Community aliases and nicknames'),
