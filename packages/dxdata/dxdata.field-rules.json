@@ -76,7 +76,7 @@
     ]
   },
   {
-    "outputPath": "songs[].isNew",
+    "outputPath": "songs[].isLocked",
     "sources": [
       "assembly.songs.*.catalog",
       "assembly.songs.*.enrichment",
@@ -88,15 +88,13 @@
     ]
   },
   {
-    "outputPath": "songs[].isLocked",
+    "outputPath": "songs[].isNew",
     "sources": [
-      "assembly.songs.*.catalog",
-      "assembly.songs.*.enrichment",
-      "viscum_json"
+      "sega_official.date",
+      "sega_announcements"
     ],
     "transforms": [
-      "normalize_song_identity",
-      "merge_live_catalog_with_history"
+      "current_official_new_listing"
     ]
   },
   {
