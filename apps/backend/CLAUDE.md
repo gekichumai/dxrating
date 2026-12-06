@@ -76,8 +76,9 @@ the player profile, records the telemetry and words maimai NET's failures (`answ
 what it returns (#706 and #709 were one route doing what the others did not). Lint stops the NET client, profile and
 telemetry pieces from being imported anywhere else; `src/test/net-import-entry-points.test.ts` checks every route.
 The failures are typed (#706, gekichumai/dxrating-ios#242, declared with `.errors` on the contract): maintenance is 503
-`data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the Japanese server's
-daily 4:00–7:00 JST window), a refused login 400 `INVALID_CREDENTIALS` (or `LOGIN_RESTRICTED` when the international SEGA ID login says the ID is "subject to login restrictions"), no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
+`data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the server's daily
+window: Japan 4:00–7:00 JST, International 1:00–2:00 JST; inside it, a request maimai NET did not answer at all is that
+maintenance too, `maintenanceOfUnreachable`), a refused login 400 `INVALID_CREDENTIALS` (or `LOGIN_RESTRICTED` when the international SEGA ID login says the ID is "subject to login restrictions"), no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
 anything else from maimai NET 502 (`TOKEN_ERROR`, `UNKNOWN_ERROR` with `netErrorCode`, `INTERNAL_ERROR`,
 `NET_UNREACHABLE`). `message` is a fixed sentence in the
 request's Accept-Language (`detectRequestLocale`), because iOS 0.4.0 and 0.5.0 show it as it is; it never holds

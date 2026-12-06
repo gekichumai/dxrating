@@ -10,7 +10,7 @@ import { z } from 'zod'
 //
 // - a rejected login (`INVALID_CREDENTIALS`) or SEGA's lockout (`LOGIN_RESTRICTED`) pauses the automatic import until
 //   the saved credentials change or an import succeeds; the player sees one notice with "retry now";
-// - maintenance waits for the end of the Japanese server's daily window when it is inside it, else an hour;
+// - maintenance waits for the end of the server's daily window when it is inside it, else an hour;
 // - any other failure backs off: an hour, doubling per failure in a row, at most a day;
 // - a success clears it all. A transient failure never shows anything by itself: it only moves the next attempt.
 
@@ -71,16 +71,19 @@ const JST_OFFSET_MS = 9 * 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 
 /**
- * The end of a region's daily maimai NET maintenance when `now` is inside it, or null. Japan (maimaidx.jp) is down
- * every day from 4:00 to 7:00 JST; the international server has no window to rely on (the backend's
- * `netMaintenanceWindow`).
+ * Each maimai NET server's daily maintenance as [start, end) hours in Japan time, the backend's `netMaintenanceWindow`:
+ * Japan (maimaidx.jp) 4:00 to 7:00 JST, International (maimaidx-eng.com) 1:00 to 2:00 JST
  */
+const DAILY_MAINTENANCE = { jp: { start: 4, end: 7 }, intl: { start: 1, end: 2 } } as const
+
+/** The end of a region's daily maimai NET maintenance when `now` is inside it, or null */
 export function dailyMaintenanceEnd(region: 'jp' | 'intl' | null, now: number): number | null {
-  if (region !== 'jp') return null
+  if (region === null) return null
+  const { start, end } = DAILY_MAINTENANCE[region]
   const japan = new Date(now + JST_OFFSET_MS)
   const hour = japan.getUTCHours()
-  if (hour < 4 || hour >= 7) return null
-  return Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate()) - JST_OFFSET_MS + 7 * HOUR_MS
+  if (hour < start || hour >= end) return null
+  return Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate()) - JST_OFFSET_MS + end * HOUR_MS
 }
 
 /**

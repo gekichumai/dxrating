@@ -83,11 +83,29 @@ describe('maintenance', () => {
     const inside = Date.UTC(2026, 11, 2, 20, 30) // 05:30 JST
     const end = Date.UTC(2026, 11, 2, 22, 0) // 07:00 JST
     expect(dailyMaintenanceEnd('jp', inside)).toBe(end)
+    // the Japanese server's hours are not the international server's
     expect(dailyMaintenanceEnd('intl', inside)).toBeNull()
     expect(dailyMaintenanceEnd('jp', now)).toBeNull()
     const state = recordNetSyncFailure({
       failure: 'maintenance',
       region: 'jp',
+      state: null,
+      credentials: saved,
+      now: inside,
+    })
+    expect(state.notBefore).toBe(end + NET_SYNC_POLICY.maintenanceGrace)
+  })
+
+  it("waits for the end of the international server's 1:00 to 2:00 JST window plus five minutes", () => {
+    const inside = Date.UTC(2026, 11, 5, 16, 58) // 01:58 JST, a refused connection in production
+    const end = Date.UTC(2026, 11, 5, 17, 0) // 02:00 JST
+    expect(dailyMaintenanceEnd('intl', Date.UTC(2026, 11, 5, 15, 59, 59))).toBeNull()
+    expect(dailyMaintenanceEnd('intl', Date.UTC(2026, 11, 5, 16, 0))).toBe(end)
+    expect(dailyMaintenanceEnd('intl', inside)).toBe(end)
+    expect(dailyMaintenanceEnd('intl', end)).toBeNull()
+    const state = recordNetSyncFailure({
+      failure: 'maintenance',
+      region: 'intl',
       state: null,
       credentials: saved,
       now: inside,

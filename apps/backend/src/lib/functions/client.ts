@@ -1,5 +1,8 @@
 import { Effect, Data, Option, Schedule } from 'effect'
 
+/** The `operation` of a {@link NetRequestError} for a request maimai NET did not answer at all (no status, no page) */
+export const NET_REQUEST_OPERATION = 'request maimai NET'
+
 export class NetRequestError extends Data.TaggedError('NetRequestError')<{
   readonly operation: string
   readonly cause: unknown
@@ -414,7 +417,7 @@ export class Client {
             dispatcher: this.#agent,
             signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
           }),
-        catch: (cause) => new NetRequestError({ operation: 'request maimai NET', cause }),
+        catch: (cause) => new NetRequestError({ operation: NET_REQUEST_OPERATION, cause }),
       })
       this.setCookie(requestURL.hostname, res.headers)
       return res
