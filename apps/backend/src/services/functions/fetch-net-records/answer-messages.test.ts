@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/server'
 import { describe, expect, it } from 'vitest'
 import { SUPPORTED_LOCALES } from '@gekichumai/api-contract'
 import { NetImportError, NetRequestError } from '../../../lib/functions/client'
-import { netImportFailure, netImportOrpcError, netMaintenanceWindow } from './answer'
+import { maintenanceOfUnreachable, netImportFailure, netImportOrpcError, netMaintenanceWindow } from './answer'
 
 const jst = (iso: string) => new Date(`${iso}+09:00`)
 
@@ -20,10 +20,67 @@ describe('netMaintenanceWindow', () => {
     expect(netMaintenanceWindow('jp', jst('2027-01-01T04:30:00'))?.start).toEqual(jst('2027-01-01T04:00:00'))
   })
 
-  it('has no window on the international server', () => {
-    for (const hour of ['01', '04', '05', '06']) {
+  it('is 1:00 to 2:00 JST on the international server, start included, end not', () => {
+    expect(netMaintenanceWindow('intl', jst('2026-12-05T00:59:59'))).toBeNull()
+    expect(netMaintenanceWindow('intl', jst('2026-12-05T01:00:00'))).toEqual({
+      start: jst('2026-12-05T01:00:00'),
+      end: jst('2026-12-05T02:00:00'),
+    })
+    // 2026-12-05T16:58:01Z, a refused connection in production (DXRATING-BACKEND-27)
+    expect(netMaintenanceWindow('intl', new Date('2026-12-05T16:58:01Z'))?.end).toEqual(
+      new Date('2026-12-05T17:00:00Z'),
+    )
+    expect(netMaintenanceWindow('intl', jst('2026-12-05T02:00:00'))).toBeNull()
+    // the Japanese server's hours are not the international server's
+    for (const hour of ['04', '05', '06']) {
       expect(netMaintenanceWindow('intl', jst(`2026-11-30T${hour}:30:00`))).toBeNull()
     }
+  })
+})
+
+describe('maintenanceOfUnreachable', () => {
+  // what undici threw for maimaidx-eng.com at 01:58 JST on 2026-12-06 (DXRATING-BACKEND-27)
+  const refused = () =>
+    new NetRequestError({
+      operation: 'request maimai NET',
+      cause: new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 203.0.113.1:443') }),
+    })
+
+  it('reads a request maimai NET did not answer inside the daily window as maintenance', () => {
+    const inside = new Date('2026-12-05T16:58:01Z')
+    const failure = maintenanceOfUnreachable(refused(), 'intl', inside)
+    expect(failure).toBeInstanceOf(NetImportError)
+    expect(failure).toMatchObject({ code: 'NET_MAINTENANCE' })
+    expect(maintenanceOfUnreachable(refused(), 'jp', jst('2026-12-05T05:30:00'))).toMatchObject({
+      code: 'NET_MAINTENANCE',
+    })
+  })
+
+  it('leaves it unreachable outside the window, and leaves every other failure alone', () => {
+    const outside = new Date('2026-12-01T18:34:00Z')
+    const error = refused()
+    expect(maintenanceOfUnreachable(error, 'intl', outside)).toBe(error)
+    // the Japanese window says nothing about the international server
+    expect(maintenanceOfUnreachable(error, 'intl', jst('2026-12-05T05:30:00'))).toBe(error)
+    const inside = new Date('2026-12-05T16:30:00Z')
+    // a progress event that could not be sent is the person's connection, not maimai NET's
+    const progress = new NetRequestError({ operation: 'publish maimai NET progress', cause: new Error('closed') })
+    expect(maintenanceOfUnreachable(progress, 'intl', inside)).toBe(progress)
+    const rejected = new NetImportError('INVALID_CREDENTIALS')
+    expect(maintenanceOfUnreachable(rejected, 'intl', inside)).toBe(rejected)
+  })
+
+  it('is answered as maintenance until 2:00 Japan time', () => {
+    const now = new Date('2026-12-05T16:58:01Z')
+    const mapped = netImportOrpcError(
+      netImportFailure(maintenanceOfUnreachable(refused(), 'intl', now), { region: 'intl', now, locale: 'en' }),
+    )
+    expect(mapped).toBeInstanceOf(ORPCError)
+    expect(mapped).toMatchObject({
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'maimai NET is under maintenance until 2:00 (Japan time). Try again after that.',
+      data: { code: 'NET_MAINTENANCE', retryAfter: '2026-12-05T17:00:00.000Z', retryAfterSeconds: 119 },
+    })
   })
 })
 
@@ -45,7 +102,7 @@ describe('the answer to a NET failure, in the request language and with the wind
     expect(failure?.message).toBe('maimai NETは日本時間7:00までメンテナンス中です。終了後にもう一度お試しください。')
   })
 
-  it('answers maintenance without an end outside the window and on International', () => {
+  it("answers maintenance without an end outside the server's window", () => {
     for (const [region, at] of [
       ['jp', jst('2026-11-30T14:30:00')],
       ['intl', now],

@@ -1,7 +1,12 @@
 import type { SupportedLocale } from '@gekichumai/api-contract'
 import { ORPCError } from '@orpc/server'
 import { Data } from 'effect'
-import { NetImportError, NetRequestError, type NetImportErrorCode } from '../../../lib/functions/client'
+import {
+  NET_REQUEST_OPERATION,
+  NetImportError,
+  NetRequestError,
+  type NetImportErrorCode,
+} from '../../../lib/functions/client'
 import type { ServerImportErrorCode } from '../../cloud-save/server-imports'
 
 /**
@@ -66,18 +71,41 @@ const JST_OFFSET_MS = 9 * 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 
 /**
- * The daily maintenance window of a maimai NET server that contains `now`, or null. Japan (maimaidx.jp) is in
- * maintenance every day from 4:00 to 7:00 JST (SEGA's guide to its NET services, https://otogame-net.com/faq/).
- * International (maimaidx-eng.com) has no window we can rely on: it answered normally at 05:31 JST on 2026-11-30.
+ * Each maimai NET server's daily maintenance, as [start, end) hours in Japan time.
+ *
+ * - Japan (maimaidx.jp): 4:00 to 7:00 JST (SEGA's guide to its NET services, https://otogame-net.com/faq/).
+ * - International (maimaidx-eng.com): 1:00 to 2:00 JST. Not published by SEGA; read from production (meta#99): in the
+ *   30 days to 2026-12-06 no international import succeeded between 16:00 and 17:00 UTC, against 22 to 91 in every
+ *   other hour, the last success of each day was at 15:59 UTC or earlier and the first after it at 17:00 UTC or later.
+ *   Through 2026-11-29 imports in that hour mostly met SEGA's maintenance page; since 2026-11-30 maimaidx-eng.com
+ *   refuses the connection (`connect ECONNREFUSED`, DXRATING-BACKEND-27), which {@link maintenanceOfUnreachable} reads
+ *   as this maintenance.
  */
+const DAILY_MAINTENANCE: Record<'jp' | 'intl', { readonly start: number; readonly end: number }> = {
+  jp: { start: 4, end: 7 },
+  intl: { start: 1, end: 2 },
+}
+
+/** The daily maintenance window of a maimai NET server that contains `now`, or null */
 export const netMaintenanceWindow = (region: 'jp' | 'intl', now: Date): { start: Date; end: Date } | null => {
-  if (region !== 'jp') return null
+  const { start, end } = DAILY_MAINTENANCE[region]
   const japan = new Date(now.getTime() + JST_OFFSET_MS)
   const hour = japan.getUTCHours()
-  if (hour < 4 || hour >= 7) return null
+  if (hour < start || hour >= end) return null
   const midnight = Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate()) - JST_OFFSET_MS
-  return { start: new Date(midnight + 4 * HOUR_MS), end: new Date(midnight + 7 * HOUR_MS) }
+  return { start: new Date(midnight + start * HOUR_MS), end: new Date(midnight + end * HOUR_MS) }
 }
+
+/**
+ * A request maimai NET did not answer at all (`NetRequestError`, e.g. `connect ECONNREFUSED`), made inside its
+ * server's daily maintenance window, is that maintenance: `NET_MAINTENANCE`, so the player is told to come back when it
+ * ends instead of "could not be read", the automatic import waits for the end, and Sentry neither reports it nor counts
+ * it as an outage. Outside the window, and for anything else, the error is left as it is.
+ */
+export const maintenanceOfUnreachable = <E>(error: E, region: 'jp' | 'intl', now: Date): E | NetImportError =>
+  error instanceof NetRequestError && error.operation === NET_REQUEST_OPERATION && netMaintenanceWindow(region, now)
+    ? new NetImportError('NET_MAINTENANCE', 'maimai NET did not answer during its daily maintenance.')
+    : error
 
 type Messages = {
   readonly maintenance: string

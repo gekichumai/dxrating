@@ -4,7 +4,7 @@ import { holdCredentials } from '../../../lib/credential-hygiene'
 import { withMaimaiNETClient, type AuthParams, type StateUpdateCallback } from '../../../lib/functions/client'
 import { Sentry } from '../../../lib/functions/sentry'
 import { playerProfileWithReportEffect, type PlayerProfileOutput } from '../../net-assets/player-profile'
-import { netImportFailure } from './answer'
+import { maintenanceOfUnreachable, netImportFailure } from './answer'
 import { attachPlaylogDetailsEffect } from './playlog-details'
 import {
   recordNetFailure,
@@ -86,11 +86,14 @@ const runWith = <
         )
         return result
       }).pipe(
-        Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, route, error))),
         Effect.catch((error) =>
-          Effect.flatMap(Clock.currentTimeMillis, (now) =>
-            Effect.fail(netImportFailure(error, { region, now: new Date(now), locale: options.locale ?? null })),
-          ),
+          Effect.gen(function* () {
+            const now = new Date(yield* Clock.currentTimeMillis)
+            // no answer inside the server's daily maintenance is that maintenance, for the telemetry too
+            const failure = maintenanceOfUnreachable(error, region, now)
+            yield* Effect.sync(() => recordNetFailure(region, route, failure))
+            return yield* Effect.fail(netImportFailure(failure, { region, now, locale: options.locale ?? null }))
+          }),
         ),
       ),
     (release) => Effect.sync(release),
