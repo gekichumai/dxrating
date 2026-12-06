@@ -78,6 +78,9 @@ const settled = () => act(async () => {})
 let capture: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  // 12:00 JST, outside both servers' daily maintenance windows, whenever the suite runs
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.parse('2026-12-03T03:00:00Z'))
   mocks.importFromNETRecords.mockReset()
   mocks.catalog = catalog
   mocks.repository = localRepository
@@ -95,6 +98,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   localStorage.clear()
   vi.mocked(toast).mockClear()
   resetAnalyticsForTests()
@@ -247,6 +251,15 @@ describe('SideEffectorAutoImportRating', () => {
 
     it('does not sign in while SEGA has the region in maintenance', async () => {
       netStatus('maintenance')
+      renderWith(activeSave({}))
+      await waitFor(() => expect(skipped()).toEqual([{ source: 'maimai_net', reason: 'maintenance', region: 'jp' }]))
+
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+    })
+
+    it("does not sign in inside the server's daily window, though the gateway probe says ok", async () => {
+      vi.setSystemTime(Date.parse('2026-12-03T19:30:00Z')) // 04:30 JST, the Japanese server's 4:00 to 7:00 window
+      netStatus('ok')
       renderWith(activeSave({}))
       await waitFor(() => expect(skipped()).toEqual([{ source: 'maimai_net', reason: 'maintenance', region: 'jp' }]))
 

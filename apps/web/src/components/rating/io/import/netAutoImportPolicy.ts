@@ -1,3 +1,4 @@
+import { netDailyMaintenanceWindow, type NetServer } from '@gekichumai/maimai-domain'
 import { z } from 'zod'
 
 // When the automatic maimai NET import may run (gekichumai/meta#99). A port of the iOS app's `MaimaiNETSyncPolicy`
@@ -67,23 +68,12 @@ export type NetAutoImportDecision =
   | { run: false; reason: 'paused'; failure: 'invalidCredentials' | 'loginRestricted' }
   | { run: false; reason: 'backoff'; until: number }
 
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000
-const HOUR_MS = 60 * 60 * 1000
-
 /**
- * Each maimai NET server's daily maintenance as [start, end) hours in Japan time, the backend's `netMaintenanceWindow`:
- * Japan (maimaidx.jp) 4:00 to 7:00 JST, International (maimaidx-eng.com) 1:00 to 2:00 JST
+ * The end of a region's daily maimai NET maintenance when `now` is inside it, or null. The hours are
+ * `NET_DAILY_MAINTENANCE` in `@gekichumai/maimai-domain`, shared with the backend
  */
-const DAILY_MAINTENANCE = { jp: { start: 4, end: 7 }, intl: { start: 1, end: 2 } } as const
-
-/** The end of a region's daily maimai NET maintenance when `now` is inside it, or null */
-export function dailyMaintenanceEnd(region: 'jp' | 'intl' | null, now: number): number | null {
-  if (region === null) return null
-  const { start, end } = DAILY_MAINTENANCE[region]
-  const japan = new Date(now + JST_OFFSET_MS)
-  const hour = japan.getUTCHours()
-  if (hour < start || hour >= end) return null
-  return Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate()) - JST_OFFSET_MS + end * HOUR_MS
+export function dailyMaintenanceEnd(region: NetServer | null, now: number): number | null {
+  return region === null ? null : (netDailyMaintenanceWindow(region, now)?.end ?? null)
 }
 
 /**

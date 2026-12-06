@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "SEGA의 점검이 끝나면 다시 가져올 수 있습니다. 저장된 기록에는 영향이 없습니다.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET({region}) 점검 중",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA의 maimai NET / ALL.Net이 점검 중입니다. SEGA가 복구하면 다시 가져올 수 있습니다.",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET이 매일 진행되는 정기 점검 중입니다. 현지 시간 {time}부터 다시 가져올 수 있습니다.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "점검 중",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "로그인하지 못했습니다. SEGA ID와 비밀번호를 확인하세요.",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA가 이 SEGA ID의 로그인을 일시적으로 제한하고 있습니다.",

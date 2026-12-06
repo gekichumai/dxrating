@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "SEGA 結束維護後即可重新匯入。已儲存的成績不受影響。",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET（{region}）正在維護",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA 的 maimai NET / ALL.Net 正在維護中。SEGA 恢復服務後即可重新匯入。",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET 正在進行每日例行維護。當地時間 {time} 後即可重新匯入。",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "維護中",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "登錄失敗，請檢查您的 SEGA ID 和密碼。",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA 暫時限制了這個 SEGA ID 的登入。",

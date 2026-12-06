@@ -1,4 +1,5 @@
 import type { SupportedLocale } from '@gekichumai/api-contract'
+import { netDailyMaintenanceWindow, type NetServer } from '@gekichumai/maimai-domain'
 import { ORPCError } from '@orpc/server'
 import { Data } from 'effect'
 import {
@@ -67,33 +68,13 @@ export interface NetImportAnswerContext {
   readonly locale: SupportedLocale | null
 }
 
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000
-const HOUR_MS = 60 * 60 * 1000
-
 /**
- * Each maimai NET server's daily maintenance, as [start, end) hours in Japan time.
- *
- * - Japan (maimaidx.jp): 4:00 to 7:00 JST (SEGA's guide to its NET services, https://otogame-net.com/faq/).
- * - International (maimaidx-eng.com): 1:00 to 2:00 JST. Not published by SEGA; read from production (meta#99): in the
- *   30 days to 2026-12-06 no international import succeeded between 16:00 and 17:00 UTC, against 22 to 91 in every
- *   other hour, the last success of each day was at 15:59 UTC or earlier and the first after it at 17:00 UTC or later.
- *   Through 2026-11-29 imports in that hour mostly met SEGA's maintenance page; since 2026-11-30 maimaidx-eng.com
- *   refuses the connection (`connect ECONNREFUSED`, DXRATING-BACKEND-27), which {@link maintenanceOfUnreachable} reads
- *   as this maintenance.
+ * The daily maintenance window of a maimai NET server that contains `now`, or null. The hours, and the evidence for the
+ * international one, are `NET_DAILY_MAINTENANCE` in `@gekichumai/maimai-domain`, which the web app reads too.
  */
-const DAILY_MAINTENANCE: Record<'jp' | 'intl', { readonly start: number; readonly end: number }> = {
-  jp: { start: 4, end: 7 },
-  intl: { start: 1, end: 2 },
-}
-
-/** The daily maintenance window of a maimai NET server that contains `now`, or null */
-export const netMaintenanceWindow = (region: 'jp' | 'intl', now: Date): { start: Date; end: Date } | null => {
-  const { start, end } = DAILY_MAINTENANCE[region]
-  const japan = new Date(now.getTime() + JST_OFFSET_MS)
-  const hour = japan.getUTCHours()
-  if (hour < start || hour >= end) return null
-  const midnight = Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate()) - JST_OFFSET_MS
-  return { start: new Date(midnight + start * HOUR_MS), end: new Date(midnight + end * HOUR_MS) }
+export const netMaintenanceWindow = (region: NetServer, now: Date): { start: Date; end: Date } | null => {
+  const window = netDailyMaintenanceWindow(region, now.getTime())
+  return window && { start: new Date(window.start), end: new Date(window.end) }
 }
 
 /**
@@ -225,6 +206,8 @@ const MESSAGES: Record<SupportedLocale, Messages> = {
     unavailable: 'maimai NET ကို ဖတ်၍ မရပါ။ ခဏနေမှ ထပ်စမ်းကြည့်ပါ။ ယခင် တင်သွင်းထားသော score များ မပျောက်ပါ။',
   },
 }
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000
 
 /** The end of a window as H:MM in Japan time, the way SEGA announces it */
 const japanTime = (date: Date) => {

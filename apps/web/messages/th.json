@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "การนำเข้าจะกลับมาใช้ได้เมื่อ SEGA ปิดปรับปรุงเสร็จ สกอร์ที่บันทึกไว้ไม่ได้รับผลกระทบ",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET ({region}) กำลังปิดปรับปรุง",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "maimai NET / ALL.Net ของ SEGA กำลังปิดปรับปรุง การนำเข้าจะกลับมาใช้ได้เมื่อ SEGA เปิดบริการอีกครั้ง",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET กำลังปิดปรับปรุงประจำวัน การนำเข้าจะกลับมาใช้ได้ตั้งแต่เวลา {time} (เวลาท้องถิ่น)",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "ปิดปรับปรุง",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "เข้าสู่ระบบไม่ได้ ตรวจสอบ SEGA ID และรหัสผ่าน",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA จำกัดการเข้าสู่ระบบของ SEGA ID นี้ชั่วคราว",

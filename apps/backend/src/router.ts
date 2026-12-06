@@ -39,6 +39,7 @@ import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzle }
 import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
+import { netDailyMaintenanceWindow } from '@gekichumai/maimai-domain'
 import { cloudSaveHandler } from './cloud-save-router'
 import * as authSchema from './db/auth-schema'
 
@@ -935,13 +936,14 @@ const netStatusProbeLocks = { intl: Semaphore.makeUnsafe(1), jp: Semaphore.makeU
 
 const maimaiNetHandler = {
   // The import UI warns before people try while SEGA's maintenance is on. Checked at most every 5 minutes per region,
-  // with one anonymous request to the login page.
+  // with one anonymous request to the login page. Inside a server's daily window it is in maintenance whatever the probe
+  // saw: the SEGA ID gateway stays up while maimaidx-eng.com refuses connections from 1:00 to 2:00 JST (meta#99).
   status: os.maimaiNet.status.handler(
     handlerGen(function* () {
       const cache = yield* ApplicationCache
+      type Cached = { status: NetGatewayStatus; checkedAt: string }
       const regionStatus = Effect.fn('Maimai.netStatus')(function* (region: 'intl' | 'jp') {
         const key = `net-status:${region}` as const
-        type Cached = { status: NetGatewayStatus; checkedAt: string }
         const cached = yield* cache.get<Cached>(key)
         if (cached) return cached
         return yield* Semaphore.withPermit(
@@ -958,7 +960,10 @@ const maimaiNetHandler = {
         )
       })
       const [intl, jp] = yield* Effect.all([regionStatus('intl'), regionStatus('jp')], { concurrency: 'unbounded' })
-      return { intl, jp }
+      const now = yield* Clock.currentTimeMillis
+      const withDailyWindow = (region: 'intl' | 'jp', result: Cached): Cached =>
+        netDailyMaintenanceWindow(region, now) ? { ...result, status: 'maintenance' } : result
+      return { intl: withDailyWindow('intl', intl), jp: withDailyWindow('jp', jp) }
     }),
   ),
 }

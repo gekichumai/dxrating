@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "SEGAのメンテナンスが終わると、再びインポートできます。保存済みのスコアには影響ありません。",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET（{region}）はメンテナンス中です",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGAのmaimai NET／ALL.Netがメンテナンス中です。SEGAが復旧すると、再びインポートできます。",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NETは毎日の定期メンテナンス中です。現地時間{time}から再びインポートできます。",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "メンテ中",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "ログインに失敗しました。SEGA IDとパスワードをご確認ください。",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGAがこのSEGA IDのログインを一時的に制限しています。",

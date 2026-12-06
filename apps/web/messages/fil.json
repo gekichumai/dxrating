@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "Gagana ulit ang pag-import kapag natapos na ng SEGA ang maintenance. Hindi apektado ang iyong mga naka-save na score.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "Naka-maintenance ang maimai NET ({region})",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "Naka-maintenance ang maimai NET / ALL.Net ng SEGA. Gagana ulit ang pag-import kapag naibalik na ito ng SEGA.",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "Nasa araw-araw na maintenance ang maimai NET. Gagana ulit ang pag-import pagsapit ng {time} (lokal na oras).",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Maintenance",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Hindi makapag-sign in. Tingnan ang iyong SEGA ID at password.",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "Pansamantalang nililimitahan ng SEGA ang pag-sign in sa SEGA ID na ito.",

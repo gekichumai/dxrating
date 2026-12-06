@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "SEGA က ပြုပြင်ထိန်းသိမ်းမှု ပြီးဆုံးသည်နှင့် တင်သွင်းမှု ပြန်အလုပ်လုပ်ပါမည်။ သင်သိမ်းထားသော score များကို မထိခိုက်ပါ။",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET ({region}) ကို ပြုပြင်ထိန်းသိမ်းနေသည်",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA ၏ maimai NET / ALL.Net ကို ပြုပြင်ထိန်းသိမ်းနေသည်။ SEGA က ပြန်ဖွင့်သည်နှင့် တင်သွင်းမှု ပြန်အလုပ်လုပ်ပါမည်။",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET ကို နေ့စဉ် ပုံမှန် ပြုပြင်ထိန်းသိမ်းနေသည်။ ဒေသစံတော်ချိန် {time} မှစ၍ တင်သွင်းမှု ပြန်အလုပ်လုပ်ပါမည်။",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "ပြုပြင်ထိန်းသိမ်းမှု",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "အကောင့်ဝင်၍ မရပါ။ သင့် SEGA ID နှင့် စကားဝှက်ကို စစ်ဆေးပါ။",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA က ဤ SEGA ID ၏ ဝင်ရောက်မှုကို ယာယီ ကန့်သတ်ထားပါသည်။",

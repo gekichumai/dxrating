@@ -42,8 +42,8 @@ export const ImportFromNETRecordsListItem = ({ onSelect }: { onSelect: () => voi
         primary={m.ratingCalculator_io_import_netRecords_title({}, { locale })}
         secondary={
           <span className="flex gap-1">
-            <ImportRegionSupportTag region="intl" maintenance={maintenance.intl} />
-            <ImportRegionSupportTag region="jp" maintenance={maintenance.jp} />
+            <ImportRegionSupportTag region="intl" maintenance={maintenance.intl.maintenance} />
+            <ImportRegionSupportTag region="jp" maintenance={maintenance.jp.maintenance} />
           </span>
         }
       />
