@@ -363,7 +363,15 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
   /** A guess that got no clues back; the player sees the error line and can try again */
   daily_puzzle_guess_failed: { puzzle_number: number; attempt: number; error_kind: DailyGuessErrorKind }
   daily_puzzle_finished: { puzzle_number: number; solved: boolean; guess_count: number; streak: number }
-  daily_puzzle_shared: { puzzle_number: number; outcome: 'shared' | 'copied' | 'failed' }
+  /**
+   * A result shared. `target`: the share sheet (`native`), the clipboard (`copy`) or X's post composer (`x`, whose
+   * outcome is `opened`: the post itself happens on X)
+   */
+  daily_puzzle_shared: {
+    puzzle_number: number
+    outcome: 'shared' | 'copied' | 'failed' | 'opened'
+    target: 'native' | 'copy' | 'x'
+  }
   daily_puzzle_answer_opened: { puzzle_number: number }
   /** The hint panel (what the player's guesses imply, with links to look the song up) opened, by hand or by itself */
   daily_puzzle_hint_shown: { puzzle_number: number; guess_count: number; trigger: 'toggle' | 'auto' }

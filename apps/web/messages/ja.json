@@ -1899,5 +1899,6 @@
   "daily_failed": "回答できる回数が終わりました。今日の楽曲：",
   "daily_openSong": "楽曲ページを見る",
   "daily_share": "結果を共有",
+  "daily_shareToX": "Xでポスト",
   "daily_nextPuzzle": "次の楽曲は{time}"
 }

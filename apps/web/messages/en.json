@@ -1899,5 +1899,6 @@
   "daily_failed": "Out of guesses. Today’s song:",
   "daily_openSong": "Open the song page",
   "daily_share": "Share result",
+  "daily_shareToX": "Post to X",
   "daily_nextPuzzle": "Next song at {time}"
 }

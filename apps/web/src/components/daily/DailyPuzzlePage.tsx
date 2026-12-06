@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import IconMdiArrowDown from '~icons/mdi/arrow-down'
 import IconMdiArrowUp from '~icons/mdi/arrow-up'
 import IconMdiInformationOutline from '~icons/mdi/information-outline'
+import IconXLogo from '~icons/simple-icons/x'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { DailyPuzzleHintPanel } from './DailyPuzzleHintPanel'
 import { ScorePageFrame, ScorePageHeader } from '@/components/scores/ScorePage'
@@ -20,7 +21,9 @@ import { requestQuery } from '@/lib/query'
 import { m } from '@/paraglide/messages'
 import { type FlattenedSheet, useSheetsSearchEngine, useSongs } from '@/songs'
 import {
+  DAILY_PUZZLE_HASHTAG,
   DAILY_PUZZLE_SHARE_URL,
+  DAILY_PUZZLE_X_SHARE_URL,
   type DailyPuzzleEntry,
   dailyGuessErrorKind,
   readDailyPuzzleEntry,
@@ -33,6 +36,7 @@ import {
   readDailyPuzzleState,
   withGuess,
   writeDailyPuzzleState,
+  xPostIntentUrl,
 } from './dailyPuzzleState'
 import { claimDailyPuzzleView } from './dailyPuzzleView'
 
@@ -416,17 +420,22 @@ const DailyPuzzleResult: FC<{ today: DailyPuzzleToday; state: DailyPuzzleState }
   const solved = game.guesses.at(-1)?.solved === true
   const nextAt = new Date(today.nextPuzzleAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
-  const share = async () => {
-    const text = dailyPuzzleShareText({
+  const shareText = (url: string, hashtag?: string) =>
+    dailyPuzzleShareText({
       title: `DXRating ${m.daily_title({}, { locale })}`,
       puzzleNumber: today.number,
       game,
       maxGuesses: today.maxGuesses,
-      url: DAILY_PUZZLE_SHARE_URL,
+      url,
+      hashtag,
     })
+
+  const share = async () => {
+    const text = shareText(DAILY_PUZZLE_SHARE_URL)
+    const native = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches
     let outcome: 'shared' | 'copied' | 'failed' = 'failed'
     try {
-      if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      if (native) {
         await navigator.share({ text })
         outcome = 'shared'
       } else {
@@ -437,8 +446,16 @@ const DailyPuzzleResult: FC<{ today: DailyPuzzleToday; state: DailyPuzzleState }
     } catch {
       // Cancelled, or no clipboard access
     }
-    captureAnalyticsEvent('daily_puzzle_shared', { puzzle_number: today.number, outcome })
+    captureAnalyticsEvent('daily_puzzle_shared', {
+      puzzle_number: today.number,
+      outcome,
+      target: native ? 'native' : 'copy',
+    })
   }
+
+  // A plain link to X's composer, opened in a new tab: no X account, app or API on our side. `opened` because whether
+  // the player then posts happens on X
+  const xPostUrl = xPostIntentUrl(shareText(DAILY_PUZZLE_X_SHARE_URL, DAILY_PUZZLE_HASHTAG))
 
   return (
     <MaterialSurface className="flex flex-col gap-3 p-4" aria-live="polite">
@@ -474,6 +491,22 @@ const DailyPuzzleResult: FC<{ today: DailyPuzzleToday; state: DailyPuzzleState }
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="contained" onClick={asyncHandler(share)}>
           {m.daily_share({}, { locale })}
+        </Button>
+        <Button
+          variant="outlined"
+          href={xPostUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          startIcon={<IconXLogo aria-hidden className="size-3.5" />}
+          onClick={() =>
+            captureAnalyticsEvent('daily_puzzle_shared', {
+              puzzle_number: today.number,
+              outcome: 'opened',
+              target: 'x',
+            })
+          }
+        >
+          {m.daily_shareToX({}, { locale })}
         </Button>
         <span className="text-sm text-fg-2 num">{m.daily_nextPuzzle({ time: nextAt }, { locale })}</span>
       </div>

@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { describe, expect, it } from 'vitest'
 import {
   DAILY_PUZZLE_SHARE_URL,
+  DAILY_PUZZLE_X_SHARE_URL,
   dailyGuessErrorKind,
   readDailyPuzzleEntry,
   withoutDailyPuzzleEntry,
@@ -15,8 +16,22 @@ describe('readDailyPuzzleEntry', () => {
     expect(readDailyPuzzleEntry('?from=hub')).toBe('hub')
   })
 
+  it('tags each shared link with where it was shared', () => {
+    expect(Object.fromEntries(new URL(DAILY_PUZZLE_SHARE_URL).searchParams)).toEqual({
+      utm_source: 'daily_share',
+      utm_medium: 'share',
+      utm_campaign: 'daily',
+    })
+    expect(DAILY_PUZZLE_X_SHARE_URL).toBe('https://dxrating.net/daily?utm_source=x&utm_medium=share&utm_campaign=daily')
+  })
+
   it('reads a shared result’s link as share', () => {
     expect(readDailyPuzzleEntry(new URL(DAILY_PUZZLE_SHARE_URL).search)).toBe('share')
+    expect(readDailyPuzzleEntry(new URL(DAILY_PUZZLE_X_SHARE_URL).search)).toBe('share')
+    // Links shared before the X button, still in old posts
+    expect(readDailyPuzzleEntry('?utm_source=daily&utm_medium=share')).toBe('share')
+    expect(readDailyPuzzleEntry('?utm_source=x&utm_medium=share')).toBe('share')
+    expect(readDailyPuzzleEntry('?utm_source=elsewhere&utm_medium=share&utm_campaign=daily')).toBe('share')
     // The app's own link wins over a utm a visitor carried along
     expect(readDailyPuzzleEntry('?utm_source=daily&utm_medium=share&from=home')).toBe('home')
   })
@@ -26,6 +41,8 @@ describe('readDailyPuzzleEntry', () => {
     expect(readDailyPuzzleEntry('?from=elsewhere')).toBe('direct')
     expect(readDailyPuzzleEntry('?utm_source=daily')).toBe('direct')
     expect(readDailyPuzzleEntry('?utm_source=b50&utm_medium=share')).toBe('direct')
+    expect(readDailyPuzzleEntry('?utm_source=x')).toBe('direct')
+    expect(readDailyPuzzleEntry('?utm_campaign=daily')).toBe('direct')
   })
 })
 

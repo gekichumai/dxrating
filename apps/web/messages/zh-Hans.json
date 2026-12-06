@@ -1899,5 +1899,6 @@
   "daily_failed": "次数已用完。今天的乐曲是：",
   "daily_openSong": "查看乐曲页面",
   "daily_share": "分享结果",
+  "daily_shareToX": "发布到 X",
   "daily_nextPuzzle": "下一题 {time} 开始"
 }
