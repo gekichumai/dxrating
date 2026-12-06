@@ -100,7 +100,8 @@ const SQUARES = { match: '🟩', near: '🟨', miss: '⬛' } as const
 
 /**
  * The text a player shares: the puzzle number, the guess count and one row of squares per guess (genre, version, BPM,
- * level, artist). It names no song, so pasting it in a group spoils nothing.
+ * level, artist). It names no song, so pasting it in a group spoils nothing. A post to X adds a hashtag on its own line
+ * before the link.
  */
 export function dailyPuzzleShareText({
   title,
@@ -108,17 +109,24 @@ export function dailyPuzzleShareText({
   game,
   maxGuesses,
   url,
+  hashtag,
 }: {
   title: string
   puzzleNumber: number
   game: DailyPuzzleGame
   maxGuesses: number
   url: string
+  hashtag?: string
 }): string {
   const solved = game.guesses.at(-1)?.solved === true
   const score = `${solved ? game.guesses.length : 'X'}/${maxGuesses}`
   const rows = game.guesses.map((guess) =>
     [guess.genre, guess.version, guess.bpm, guess.level, guess.artist].map((clue) => SQUARES[clue.verdict]).join(''),
   )
-  return [`${title} #${puzzleNumber} ${score}`, ...rows, url].join('\n')
+  return [`${title} #${puzzleNumber} ${score}`, ...rows, ...(hashtag ? [hashtag] : []), url].join('\n')
+}
+
+/** X's post composer, filled with a text (link and hashtag included); nothing is posted until the player does */
+export function xPostIntentUrl(text: string): string {
+  return `https://x.com/intent/post?${new URLSearchParams({ text }).toString()}`
 }

@@ -1881,5 +1881,6 @@
   "daily_failed": "หมดสิทธิ์ทายแล้ว เพลงของวันนี้:",
   "daily_openSong": "เปิดหน้าเพลง",
   "daily_share": "แชร์ผลลัพธ์",
+  "daily_shareToX": "โพสต์ลง X",
   "daily_nextPuzzle": "เพลงถัดไปเวลา {time}"
 }

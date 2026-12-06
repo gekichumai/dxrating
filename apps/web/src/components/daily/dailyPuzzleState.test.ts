@@ -8,6 +8,7 @@ import {
   readDailyPuzzleState,
   withGuess,
   writeDailyPuzzleState,
+  xPostIntentUrl,
 } from './dailyPuzzleState'
 
 const feedback = (
@@ -113,6 +114,26 @@ describe('daily puzzle share text', () => {
         'https://dxrating.net/daily',
       ].join('\n'),
     )
+  })
+
+  it('puts a hashtag on its own line before the link', () => {
+    const text = dailyPuzzleShareText({
+      title: 'T',
+      puzzleNumber: 1,
+      game,
+      maxGuesses: 8,
+      url: 'https://dxrating.net/daily?utm_source=x',
+      hashtag: '#DXRatingDaily',
+    })
+    expect(text.split('\n').slice(-2)).toEqual(['#DXRatingDaily', 'https://dxrating.net/daily?utm_source=x'])
+  })
+
+  it('opens X’s composer with the whole text', () => {
+    const text = 'T #1 3/8\n🟩🟩🟩🟩🟩\n#DXRatingDaily\nhttps://dxrating.net/daily?utm_source=x&utm_medium=share'
+    const url = new URL(xPostIntentUrl(text))
+    expect(url.origin + url.pathname).toBe('https://x.com/intent/post')
+    expect(url.searchParams.get('text')).toBe(text)
+    expect([...url.searchParams.keys()]).toEqual(['text'])
   })
 
   it('scores a failed puzzle as X and names no song, artist or value', () => {

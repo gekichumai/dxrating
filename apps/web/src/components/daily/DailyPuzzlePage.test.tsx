@@ -9,12 +9,13 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { resetCommunityListsForTests } from '@/catalog/communityOverlay'
 import { attachAnalyticsClient, resetAnalyticsForTests } from '@/lib/analytics'
 import { DailyPuzzlePage, dailyPuzzleTodayQuery } from './DailyPuzzlePage'
+import { DAILY_PUZZLE_STORAGE_KEY } from './dailyPuzzleState'
 import { resetDailyPuzzleViewsForTests } from './dailyPuzzleView'
 
 const capture = vi.fn()
@@ -122,5 +123,88 @@ describe('DailyPuzzlePage daily_puzzle_viewed', () => {
     await screen.findByText(/Puzzle #/)
 
     expect(viewedEvents()).toEqual([{ puzzle_number: 12, status: 'new', entry: 'home' }])
+  })
+})
+
+describe('DailyPuzzlePage sharing a result', () => {
+  const solvedGuess = {
+    songId: 'dsng_secret',
+    solved: true,
+    genre: { value: 'maimai', verdict: 'match' },
+    version: { value: 'FESTiVAL', verdict: 'match', direction: null },
+    bpm: { value: 180, verdict: 'match', direction: null },
+    level: { value: '13+', internalLevel: 13.7, verdict: 'match', direction: null },
+    artist: { value: 'Secret Artist', verdict: 'match' },
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(toV2Community({ tagGroups: [], tags: [], tagSongs: [] }, []))),
+    )
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    window.localStorage.setItem(
+      DAILY_PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        games: { 12: { guesses: [solvedGuess], answerSongId: 'dsng_secret' } },
+        streak: { current: 1, best: 1, lastSolved: 12 },
+      }),
+    )
+    resetDailyPuzzleViewsForTests()
+    resetAnalyticsForTests()
+    capture.mockReset()
+    attachAnalyticsClient({ capture, get_property: vi.fn(), identify: vi.fn(), register: vi.fn(), reset: vi.fn() })
+  })
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    resetCommunityListsForTests()
+  })
+
+  const today = { number: 12, maxGuesses: 8, nextPuzzleAt: '2026-12-07T00:00:00.000Z' } as DailyPuzzleToday
+
+  it('links to X’s composer with the spoiler-free result, the hashtag and the X-tagged link', async () => {
+    renderApp('/daily', today)
+    const post = await screen.findByRole('link', { name: 'Post to X' })
+    const href = new URL(post.getAttribute('href')!)
+    expect(href.origin + href.pathname).toBe('https://x.com/intent/post')
+    const text = href.searchParams.get('text')!
+    expect(text.split('\n')).toEqual([
+      expect.stringMatching(/#12 1\/8$/),
+      '🟩🟩🟩🟩🟩',
+      '#DXRatingDaily',
+      'https://dxrating.net/daily?utm_source=x&utm_medium=share&utm_campaign=daily',
+    ])
+    for (const spoiler of ['dsng_', 'Secret Artist', 'FESTiVAL']) expect(text).not.toContain(spoiler)
+    expect(post.getAttribute('target')).toBe('_blank')
+    expect(post.getAttribute('rel')).toContain('noopener')
+
+    fireEvent.click(post)
+    expect(capture).toHaveBeenCalledWith(
+      'daily_puzzle_shared',
+      expect.objectContaining({ puzzle_number: 12, outcome: 'opened', target: 'x' }),
+    )
+  })
+
+  it('copies the result with the share-tagged link where there is no share sheet', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...window.navigator, share: undefined, clipboard: { writeText } })
+    renderApp('/daily', today)
+    fireEvent.click(await screen.findByRole('button', { name: 'Share result' }))
+
+    await waitFor(() =>
+      expect(capture).toHaveBeenCalledWith(
+        'daily_puzzle_shared',
+        expect.objectContaining({ puzzle_number: 12, outcome: 'copied', target: 'copy' }),
+      ),
+    )
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /\nhttps:\/\/dxrating\.net\/daily\?utm_source=daily_share&utm_medium=share&utm_campaign=daily$/,
+      ),
+    )
   })
 })
