@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "Việc nhập sẽ hoạt động lại khi SEGA bảo trì xong. Điểm đã lưu của bạn không bị ảnh hưởng.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET ({region}) đang bảo trì",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "maimai NET / ALL.Net của SEGA đang bảo trì. Việc nhập sẽ hoạt động lại khi SEGA khôi phục dịch vụ.",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET đang bảo trì định kỳ hằng ngày. Việc nhập sẽ hoạt động lại lúc {time} (giờ địa phương).",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Bảo trì",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Không đăng nhập được. Hãy kiểm tra SEGA ID và mật khẩu.",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA đang tạm hạn chế đăng nhập cho SEGA ID này.",

@@ -74,3 +74,15 @@ export function formatCalendarMonth(date: string, locale: string) {
   }
   return formatter.format(new Date(sheetReleaseDateTimestamp(date)))
 }
+/**
+ * A time of day (hour and minute) in the viewer's own time zone, the locale's clock style ("2:00 AM", "2:00"), always
+ * with Latin digits. Only for text the client renders: the server's time zone is not the viewer's.
+ */
+export function formatLocalTime(timestamp: number, locale: string, timeZone?: string) {
+  return new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    numberingSystem: 'latn',
+    ...(timeZone ? { timeZone } : {}),
+  }).format(new Date(timestamp))
+}

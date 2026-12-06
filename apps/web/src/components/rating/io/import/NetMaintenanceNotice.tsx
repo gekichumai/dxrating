@@ -2,14 +2,22 @@ import { Alert, AlertTitle } from '@mui/material'
 import { type FC, useState } from 'react'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { formatLocalTime } from '@/utils/dateFormatting'
 import { persisted } from '@/utils/persisted'
 import { z } from 'zod'
 
 const noticeDismissed = (region: 'intl' | 'jp') =>
   persisted(`net-maintenance-notice-dismissed:${region}`, z.literal('1'), null, { area: 'session', format: 'text' })
 
-/** Shown before anyone types credentials while SEGA has the region in maintenance; dismissed for the browser session */
-export const NetMaintenanceNotice: FC<{ region: 'intl' | 'jp'; maintenance: boolean }> = ({ region, maintenance }) => {
+/**
+ * Shown before anyone types credentials while the region is in maintenance; dismissed for the browser session. Inside
+ * the server's daily window it says when importing works again, in the viewer's own time.
+ */
+export const NetMaintenanceNotice: FC<{ region: 'intl' | 'jp'; maintenance: boolean; until: number | null }> = ({
+  region,
+  maintenance,
+  until,
+}) => {
   const locale = useLocale()
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({})
   if (!maintenance || dismissed[region] || noticeDismissed(region).get() === '1') return null
@@ -33,7 +41,12 @@ export const NetMaintenanceNotice: FC<{ region: 'intl' | 'jp'; maintenance: bool
           { locale },
         )}
       </AlertTitle>
-      {m.ratingCalculator_io_import_netRecords_maintenanceNotice_description({}, { locale })}
+      {until !== null
+        ? m.ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil(
+            { time: formatLocalTime(until, locale) },
+            { locale },
+          )
+        : m.ratingCalculator_io_import_netRecords_maintenanceNotice_description({}, { locale })}
     </Alert>
   )
 }

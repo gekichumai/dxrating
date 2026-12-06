@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "Importing will work again once SEGA ends the maintenance. Your saved scores are not affected.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET ({region}) is under maintenance",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "SEGA's maimai NET / ALL.Net is under maintenance. Importing will work again once SEGA restores it.",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET is in its daily maintenance. Importing will work again at {time} (your local time).",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Maintenance",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Unable to sign in. Check your SEGA ID and password.",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA is temporarily restricting sign-in for this SEGA ID.",

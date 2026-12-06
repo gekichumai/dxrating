@@ -852,6 +852,7 @@
   "ratingCalculator_io_import_netRecords_errors_maintenanceDetail": "Import akan berfungsi semula selepas SEGA menamatkan penyelenggaraan. Skor anda yang disimpan tidak terjejas.",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_title": "maimai NET ({region}) sedang diselenggara",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_description": "maimai NET / ALL.Net SEGA sedang diselenggara. Import akan berfungsi semula selepas SEGA memulihkannya.",
+  "ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil": "maimai NET sedang dalam penyelenggaraan harian. Import akan berfungsi semula pada {time} (waktu tempatan anda).",
   "ratingCalculator_io_import_netRecords_maintenanceNotice_tag": "Penyelenggaraan",
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Tidak dapat log masuk. Semak SEGA ID dan kata laluan anda.",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA menyekat log masuk untuk SEGA ID ini buat sementara.",
