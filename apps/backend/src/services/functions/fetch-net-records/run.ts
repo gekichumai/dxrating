@@ -25,6 +25,8 @@ export interface NetRecordsPlan {
 /** A cloud save job's import (design §6.2, §7.1): strict pages, the friend code page and the music records */
 export interface NetServerPlan {
   readonly kind: 'server'
+  /** meta#121: also fetch recent plays and best-effort playlog detail pages after this instant */
+  readonly recentPlaylogs?: { readonly after: Date | null }
 }
 
 export type NetImportPlan = NetRecordsPlan | NetServerPlan
@@ -115,7 +117,7 @@ const importRecords = (region: 'jp' | 'intl', auth: AuthParams, plan: NetRecords
     }).pipe(Effect.map(([recentRecords, musicRecords]) => ({ recentRecords, musicRecords })))
   })
 
-const importForServer = (region: 'jp' | 'intl', auth: AuthParams, options: NetImportOptions) =>
+const importForServer = (region: 'jp' | 'intl', auth: AuthParams, plan: NetServerPlan, options: NetImportOptions) =>
   runWith(
     region,
     auth,
@@ -125,7 +127,19 @@ const importForServer = (region: 'jp' | 'intl', auth: AuthParams, options: NetIm
       Effect.gen(function* () {
         const friendCode = yield* client.fetchFriendCodeEffect()
         const musicRecords = yield* client.fetchMusicRecordsEffect()
-        return { friendCode, musicRecords }
+        // Recent plays and playlog details are best effort: never fail the server import if recent/detail pages fail.
+        const recentRecords = plan.recentPlaylogs
+          ? yield* client.fetchRecentPlaysEffect().pipe(
+              Effect.timeout('15 seconds'),
+              Effect.flatMap((plays) =>
+                attachPlaylogDetailsEffect(client, plays, { after: plan.recentPlaylogs!.after }),
+              ),
+              Effect.tap((outcome) => Effect.sync(() => recordPlaylogDetails(region, 'server_import', outcome))),
+              Effect.map((outcome) => outcome.records),
+              Effect.orElseSucceed(() => undefined),
+            )
+          : undefined
+        return recentRecords ? { friendCode, musicRecords, recentRecords } : { friendCode, musicRecords }
       }),
     // anything but a 200 fails the job, which then writes nothing
     { strictPages: true },
@@ -159,5 +173,7 @@ export function runNetImport(
   plan: NetImportPlan,
   options: NetImportOptions = {},
 ) {
-  return plan.kind === 'server' ? importForServer(region, auth, options) : importRecords(region, auth, plan, options)
+  return plan.kind === 'server'
+    ? importForServer(region, auth, plan, options)
+    : importRecords(region, auth, plan, options)
 }

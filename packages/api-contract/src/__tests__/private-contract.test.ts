@@ -30,6 +30,8 @@ describe('privateContractRoutes', () => {
       'cloudSave.imports.list',
       'cloudSave.snapshots.create',
       'cloudSave.snapshots.list',
+      'cloudSave.playlogs.upload',
+      'cloudSave.playlogs.changes',
       'cloudSave.export',
       'sessions.list',
       'sessions.revoke',

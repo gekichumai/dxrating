@@ -21,6 +21,7 @@ import { FeatureFlags } from '../feature-flags'
 import { clientKey } from '../mcp/client-key'
 import { cloudSaveRateLimits } from '../rate-limit'
 import { CloudSaveBadRequest, CloudSaveBusy, CloudSaveNotFound, ImportInProgress } from './errors'
+import { latestNetPlaylogAt } from './playlogs'
 import {
   acquireServerImport,
   replayOutcome,
@@ -244,8 +245,14 @@ export const netImportHandler = (c: Context) => {
           }
           try {
             const outcome = await runApp(
-              runServerImport(database, started, fetchNetImport(input.region, credentialsOf(input), onProgress), {
-                timeout: NET_IMPORT_TIMEOUT,
+              Effect.gen(function* () {
+                const recentPlaylogsAfter = yield* latestNetPlaylogAt(database, started.job.save_id)
+                return yield* runServerImport(
+                  database,
+                  started,
+                  fetchNetImport(input.region, credentialsOf(input), onProgress, { recentPlaylogsAfter }),
+                  { timeout: NET_IMPORT_TIMEOUT },
+                )
               }).pipe(Effect.onExit((exit) => Scope.close(jobScope, exit))),
             )
             if (outcome.errorCode === null) {

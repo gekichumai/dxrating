@@ -666,7 +666,7 @@ function normalizeDivingFishType(value: string): typeof TypeEnum.STD | typeof Ty
     .otherwise(() => null)
 }
 
-function extractNetCombo(flags: string[]): ComboFlag {
+export function extractNetCombo(flags: string[]): ComboFlag {
   if (flags.includes('allPerfect+')) return 'app'
   if (flags.includes('allPerfect')) return 'ap'
   if (flags.includes('fullCombo+')) return 'fcp'
@@ -674,7 +674,7 @@ function extractNetCombo(flags: string[]): ComboFlag {
   return null
 }
 
-function extractNetSync(flags: string[]): SyncFlag {
+export function extractNetSync(flags: string[]): SyncFlag {
   if (flags.includes('fullSyncDX+')) return 'fsdp'
   if (flags.includes('fullSyncDX')) return 'fsd'
   if (flags.includes('fullSync+')) return 'fsp'

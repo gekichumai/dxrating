@@ -15,6 +15,7 @@ export const CLOUD_SAVE_RETENTION = {
   mutationLedgerMs: 30 * DAY_MS,
   deletedSaveMs: 30 * DAY_MS,
   eventsPerRecord: RECORD_EVENTS_KEPT,
+  playlogsPerSave: 1000,
 } as const
 
 /** Saves whose tombstones are purged per transaction (each locked `FOR UPDATE` while it runs) */
@@ -35,6 +36,7 @@ export interface CleanupReport {
   mutationsPurged: number
   savesPurged: number
   snapshotsPurged: number
+  playlogsPurged: number
   /** Import jobs still running after 15 minutes, failed as `abandoned` */
   jobsAbandoned: number
 }
@@ -65,6 +67,7 @@ export const runCloudSaveCleanup = (database: DatabaseService, now: Date) =>
       mutationsPurged: 0,
       savesPurged: 0,
       snapshotsPurged: 0,
+      playlogsPurged: 0,
       jobsAbandoned: 0,
     }
     const tombstoneCutoff = new Date(now.getTime() - CLOUD_SAVE_RETENTION.tombstoneMs)
@@ -185,6 +188,21 @@ export const runCloudSaveCleanup = (database: DatabaseService, now: Date) =>
     const snapshots = yield* step(trimSnapshots(database, null))
     if (!snapshots.locked) return report
     report.snapshotsPurged = snapshots.value
+
+    const playlogs = yield* repeat(
+      'CloudSave.purgePlaylogs',
+      DELETE_BATCH,
+      `WITH doomed AS (
+         SELECT id FROM (
+           SELECT id, row_number() OVER (PARTITION BY save_id ORDER BY played_at DESC, id DESC) AS position
+           FROM score_playlogs
+         ) ranked WHERE position > $1 LIMIT ${DELETE_BATCH}
+       ), deleted AS (DELETE FROM score_playlogs WHERE id IN (SELECT id FROM doomed) RETURNING 1)
+       SELECT count(*)::integer AS n FROM deleted`,
+      [CLOUD_SAVE_RETENTION.playlogsPerSave],
+    )
+    report.playlogsPurged = playlogs.total
+    if (!playlogs.locked) return report
 
     const abandoned = yield* step(sweepAbandonedImportJobs(database, now))
     if (abandoned.locked) report.jobsAbandoned = abandoned.value

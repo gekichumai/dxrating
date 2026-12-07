@@ -233,6 +233,7 @@ export interface LockedSave {
   id: string
   userId: string
   revision: number
+  playlogRevision: number
   recordCount: number
   /** Transaction time (server clock); every row the transaction writes uses it */
   now: Date

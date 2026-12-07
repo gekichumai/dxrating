@@ -195,6 +195,7 @@ export const scoreSaves = pgTable(
     game_version: text('game_version'), // NULL follows the client
     client_profile_key: text('client_profile_key'), // iOS profileID or 'web-local'
     revision: bigint('revision', { mode: 'number' }).notNull().default(0),
+    playlog_revision: bigint('playlog_revision', { mode: 'number' }).notNull().default(0),
     tombstone_horizon: bigint('tombstone_horizon', { mode: 'number' }).notNull().default(0),
     record_count: integer('record_count').notNull().default(0),
     created_at: timestamptz('created_at').defaultNow().notNull(),
@@ -412,6 +413,81 @@ export const scoreSaveSnapshots = pgTable(
     created_at: timestamptz('created_at').defaultNow().notNull(),
   },
   (table) => [index('score_save_snapshots_save_idx').on(table.save_id, table.created_at.desc().nullsFirst())],
+)
+
+export const scorePlaylogs = pgTable(
+  'score_playlogs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    save_id: text('save_id')
+      .notNull()
+      .references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    sheet_id: text('sheet_id').notNull(),
+    played_at: timestamptz('played_at').notNull(),
+    track: smallint('track'),
+    place_name: text('place_name'),
+    region: text('region'),
+    achievement: integer('achievement').notNull(),
+    dx_score: integer('dx_score'),
+    combo_flag: text('combo_flag'),
+    sync_flag: text('sync_flag'),
+    fast_count: integer('fast_count'),
+    late_count: integer('late_count'),
+    provider_record_id: text('provider_record_id'),
+    playlog_detail: jsonb('playlog_detail'),
+    source: text('source').notNull(),
+    claimed_source: text('claimed_source'),
+    fetched_by: text('fetched_by').notNull(),
+    verification: text('verification').notNull(),
+    entry_method: text('entry_method').notNull(),
+    source_account_id: text('source_account_id'),
+    import_job_id: text('import_job_id'),
+    raw_payload_sha256: text('raw_payload_sha256'),
+    fetched_at: timestamptz('fetched_at'),
+    revision: bigint('revision', { mode: 'number' }).notNull(),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check('score_playlogs_sheet_id_check', sql`${table.sheet_id} ~ '^dsht_[23456789abcdefghjkmnpqrstvwxyz]{10}$'`),
+    check('score_playlogs_track_check', sql`${table.track} IS NULL OR ${table.track} BETWEEN 1 AND 10`),
+    check(
+      'score_playlogs_region_check',
+      sql`${table.region} IS NULL OR ${table.region} IN ('jp', 'intl', 'cn', '_generic')`,
+    ),
+    check('score_playlogs_achievement_check', sql`${table.achievement} BETWEEN 0 AND 1010000`),
+    check('score_playlogs_dx_score_check', sql`${table.dx_score} IS NULL OR ${table.dx_score} >= 0`),
+    check('score_playlogs_combo_flag_check', sql`${table.combo_flag} IN ('fc', 'fcp', 'ap', 'app')`),
+    check('score_playlogs_sync_flag_check', sql`${table.sync_flag} IN ('fs', 'fsp', 'fsd', 'fsdp', 'sync')`),
+    check('score_playlogs_fast_count_check', sql`${table.fast_count} IS NULL OR ${table.fast_count} >= 0`),
+    check('score_playlogs_late_count_check', sql`${table.late_count} IS NULL OR ${table.late_count} >= 0`),
+    check('score_playlogs_source_check', sql`${table.source} <> 'demo'`),
+    check(
+      'score_playlogs_claimed_source_check',
+      sql`${table.claimed_source} IS NULL OR lower(${table.claimed_source}) <> 'demo'`,
+    ),
+    check('score_playlogs_fetched_by_check', sql`${table.fetched_by} IN ('server', 'client')`),
+    check(
+      'score_playlogs_verification_check',
+      sql`${table.verification} IN ('verified', 'client_reported', 'user_edited')`,
+    ),
+    check(
+      'score_playlogs_entry_method_check',
+      sql`${table.entry_method} IN ('import', 'typed', 'keypad', 'photo', 'file', 'migration')`,
+    ),
+    check(
+      'score_playlogs_verified_check',
+      sql`${table.verification} <> 'verified' OR (${table.fetched_by} = 'server' AND ${table.import_job_id} IS NOT NULL AND ${table.raw_payload_sha256} IS NOT NULL AND ${table.fetched_at} IS NOT NULL)`,
+    ),
+    unique('score_playlogs_dedup_key')
+      .on(table.save_id, table.sheet_id, table.played_at, table.track, table.achievement)
+      .nullsNotDistinct(),
+    index('score_playlogs_cursor_idx').on(table.save_id, table.revision),
+    index('score_playlogs_recent_idx').on(table.save_id, table.played_at.desc(), table.id.desc()),
+    index('score_playlogs_user_idx').on(table.user_id),
+  ],
 )
 
 // --- Arcade Location Tables ---

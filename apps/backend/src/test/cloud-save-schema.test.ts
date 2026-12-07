@@ -17,6 +17,7 @@ const CLOUD_SAVE_TABLES = [
   'score_record_events',
   'score_mutations',
   'score_save_snapshots',
+  'score_playlogs',
 ]
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL })

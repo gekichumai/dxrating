@@ -87,6 +87,8 @@ export const CLOUD_SAVE_MAX_IMPORT_CHUNKS = 10
 export const CLOUD_SAVE_MAX_LISTED_REJECTIONS = 100
 /** Maximum records per `changes` page */
 export const CLOUD_SAVE_MAX_CHANGES_LIMIT = 1000
+/** Maximum playlogs per `playlogs.upload` request */
+export const CLOUD_SAVE_MAX_PLAYLOGS_UPLOAD = 500
 /** Maximum nesting depth of a snapshot's opaque `detail` (the object itself is depth 1) */
 export const CLOUD_SAVE_MAX_SNAPSHOT_DETAIL_DEPTH = 16
 /** Maximum length of a snapshot's `detail` serialized as JSON */
@@ -328,6 +330,76 @@ export const RecordEventDTOSchema = z.object({
   createdAt: PgTimestamp,
 })
 export type RecordEventDTO = z.output<typeof RecordEventDTOSchema>
+
+export const PlaylogJudgementRowSchema = z.strictObject({
+  criticalPerfect: PgInteger.min(0),
+  perfect: PgInteger.min(0),
+  great: PgInteger.min(0),
+  good: PgInteger.min(0),
+  miss: PgInteger.min(0),
+})
+
+export const PlaylogCountOfTotalSchema = z
+  .strictObject({
+    achieved: PgInteger.min(0),
+    total: PgInteger.positive(),
+  })
+  .refine((value) => value.achieved <= value.total, {
+    message: 'achieved must not exceed total',
+  })
+
+export const PlaylogDetailSchema = z.strictObject({
+  judgements: z.strictObject({
+    tap: PlaylogJudgementRowSchema,
+    hold: PlaylogJudgementRowSchema,
+    slide: PlaylogJudgementRowSchema,
+    touch: PlaylogJudgementRowSchema.nullable(),
+    break: PlaylogJudgementRowSchema,
+  }),
+  fast: PgInteger.min(0).nullable(),
+  late: PgInteger.min(0).nullable(),
+  maxCombo: PlaylogCountOfTotalSchema.nullable(),
+  maxSync: PlaylogCountOfTotalSchema.nullable(),
+})
+export type PlaylogDetailDTO = z.output<typeof PlaylogDetailSchema>
+
+export const PlaylogDTOSchema = z.object({
+  id: PgBigint.positive(),
+  sheetId: PgText,
+  playedAt: PgTimestamp,
+  track: PgInteger.min(1).max(10).nullable(),
+  placeName: PgText.nullable(),
+  region: CloudSaveRegionSchema.nullable(),
+  achievement: AchievementIntSchema,
+  dxScore: DxScoreSchema.nullable(),
+  comboFlag: ComboFlagSchema,
+  syncFlag: SyncFlagSchema,
+  fastCount: PgInteger.min(0).nullable(),
+  lateCount: PgInteger.min(0).nullable(),
+  providerRecordId: PgText.nullable(),
+  playlogDetail: PlaylogDetailSchema.nullable(),
+  provenance: ProvenanceShapeSchema.omit({ editedFromJobId: true }),
+  revision: RevisionSchema,
+  createdAt: PgTimestamp,
+})
+export type PlaylogDTO = z.output<typeof PlaylogDTOSchema>
+
+export const PlaylogsUploadResultDTOSchema = z.object({
+  playlogRevision: RevisionSchema,
+  inserted: StoredCountSchema,
+  upgraded: StoredCountSchema,
+  unchanged: StoredCountSchema,
+  rejected: StoredCountSchema,
+})
+export type PlaylogsUploadResultDTO = z.output<typeof PlaylogsUploadResultDTOSchema>
+
+export const PlaylogChangesDTOSchema = z.object({
+  playlogs: z.array(PlaylogDTOSchema),
+  nextSince: RevisionSchema,
+  hasMore: z.boolean(),
+  playlogRevision: RevisionSchema,
+})
+export type PlaylogChangesDTO = z.output<typeof PlaylogChangesDTOSchema>
 
 // --- Inputs (all strict) ---
 
@@ -589,6 +661,71 @@ export const ReplaceInputSchema = z.strictObject({
   records: z.array(ImportRecordInputSchema).max(CLOUD_SAVE_MAX_REPLACE_RECORDS),
 })
 
+export const PlaylogClientEntryMethodSchema = z.enum(['import', 'keypad', 'photo', 'file', 'migration'])
+export type PlaylogClientEntryMethod = z.output<typeof PlaylogClientEntryMethodSchema>
+
+/**
+ * Input shape for `playlogDetail` on client uploads: checks storable integer bounds and strict keys, leaving
+ * semantic consistency (note totals, DX score upper bound, `achieved <= total`) to `sanitizePlaylogDetailForSheet`
+ * so an inconsistent table is dropped to `null` rather than failing the playlog row.
+ */
+const PlaylogDetailInputSchema = z.strictObject({
+  judgements: z.strictObject({
+    tap: PlaylogJudgementRowSchema,
+    hold: PlaylogJudgementRowSchema,
+    slide: PlaylogJudgementRowSchema,
+    touch: PlaylogJudgementRowSchema.nullable(),
+    break: PlaylogJudgementRowSchema,
+  }),
+  fast: PgInteger.min(0).nullable(),
+  late: PgInteger.min(0).nullable(),
+  maxCombo: z
+    .strictObject({
+      achieved: PgInteger.min(0),
+      total: PgInteger.min(0),
+    })
+    .nullable(),
+  maxSync: z
+    .strictObject({
+      achieved: PgInteger.min(0),
+      total: PgInteger.min(0),
+    })
+    .nullable(),
+})
+
+/** One client-reported playlog item; strict keys reject provenance spoofing (`verified`, `fetchedBy`, `source`) */
+export const PlaylogUploadItemSchema = z.strictObject({
+  sheetId: CloudSaveSheetIdSchema,
+  playedAt: PgTimestamp,
+  track: PgInteger.min(1).max(10).nullish(),
+  placeName: PgText.max(128).nullish(),
+  region: CloudSaveRegionSchema.nullish(),
+  achievement: AchievementIntSchema,
+  dxScore: DxScoreSchema.nullish(),
+  comboFlag: ComboFlagSchema.optional(),
+  syncFlag: SyncFlagSchema.optional(),
+  fastCount: PgInteger.min(0).nullish(),
+  lateCount: PgInteger.min(0).nullish(),
+  providerRecordId: ProviderRecordIdSchema.nullish(),
+  playlogDetail: PlaylogDetailInputSchema.nullish(),
+  claimedSource: ClaimedSourceSchema.nullish(),
+  entryMethod: PlaylogClientEntryMethodSchema,
+  sourceAccountId: SourceAccountIdSchema.nullish(),
+  fetchedAt: PgTimestamp.nullish(),
+})
+export type PlaylogUploadItem = z.output<typeof PlaylogUploadItemSchema>
+
+export const PlaylogsUploadInputSchema = z.strictObject({
+  ...SaveIdParamSchema,
+  playlogs: z.array(PlaylogUploadItemSchema).min(1).max(CLOUD_SAVE_MAX_PLAYLOGS_UPLOAD),
+})
+
+export const PlaylogChangesInputSchema = z.strictObject({
+  ...SaveIdParamSchema,
+  since: fromQuery(RevisionSchema).default(0),
+  limit: fromQuery(PgInteger.min(1).max(CLOUD_SAVE_MAX_CHANGES_LIMIT)).default(CLOUD_SAVE_MAX_CHANGES_LIMIT),
+})
+
 // --- Errors ---
 
 const RateLimitedErrorDataSchema = z.object({ retryAfterSeconds: PgInteger.positive() })
@@ -684,6 +821,16 @@ export const cloudSaveContract = {
       .meta(route('GET', '/saves/{id}/snapshots', "List a save's rating snapshots"))
       .input(ListSnapshotsInputSchema)
       .output(z.array(SnapshotDTOSchema)),
+  },
+  playlogs: {
+    upload: oc
+      .meta(route('POST', '/saves/{id}/playlogs', 'Upload client-reported playlogs'))
+      .input(PlaylogsUploadInputSchema)
+      .output(PlaylogsUploadResultDTOSchema),
+    changes: oc
+      .meta(route('GET', '/saves/{id}/playlogs/changes', 'Pull playlogs changed after a revision'))
+      .input(PlaylogChangesInputSchema)
+      .output(PlaylogChangesDTOSchema),
   },
   export: oc
     .meta(
