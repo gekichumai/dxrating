@@ -26,6 +26,7 @@ describe('privateContractRoutes', () => {
       'cloudSave.imports.client',
       'cloudSave.imports.lxns',
       'cloudSave.imports.divingFish',
+      'cloudSave.imports.maishift',
       'cloudSave.imports.get',
       'cloudSave.imports.list',
       'cloudSave.snapshots.create',

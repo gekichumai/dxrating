@@ -20,6 +20,8 @@ import { createAuthMail } from './lib/auth-mail'
 import { Mailer } from './services/mailer'
 import { EmailVerificationProtocol } from './services/email-verification-protocol'
 import { emailVerificationProtocol } from './lib/email-verification-protocol/plugin'
+import { HttpClient } from './services/http-client'
+import { revokeForDeletedUser as revokeMaishiftForDeletedUser } from './services/maishift/viewer'
 import { SET_PASSWORD_AUTH_PATH } from '@gekichumai/api-contract'
 import { and, eq } from 'drizzle-orm'
 /**
@@ -59,6 +61,7 @@ export const createAuth = (
   config: typeof AppConfig.Service,
   mailer: typeof Mailer.Service,
   emailVerificationProtocolVerifier: typeof EmailVerificationProtocol.Service,
+  httpClient?: typeof HttpClient.Service,
 ) => {
   // Verification and password reset mail (gekichumai/meta#80); all of it off while the mailer is
   const authMail = createAuthMail({ mailer, database, frontendUrl: config.frontendUrl })
@@ -161,6 +164,14 @@ export const createAuth = (
 
               for (const issue of revocationIssues) {
                 console.warn('OAuth grant revocation issue during account deletion', issue)
+              }
+
+              if (httpClient) {
+                yield* revokeMaishiftForDeletedUser(user.id).pipe(
+                  Effect.provideService(Database, database),
+                  Effect.provideService(AppConfig, config),
+                  Effect.provideService(HttpClient, httpClient),
+                )
               }
 
               yield* database.query('Delete account verification records', (db) =>
@@ -308,7 +319,10 @@ export const AuthenticationLive = Layer.effect(
     const config = yield* AppConfig
     const mailer = yield* Mailer
     const emailVerificationProtocolVerifier = yield* EmailVerificationProtocol
-    const auth = yield* Effect.sync(() => createAuth(database, config, mailer, emailVerificationProtocolVerifier))
+    const httpClient = yield* HttpClient
+    const auth = yield* Effect.sync(() =>
+      createAuth(database, config, mailer, emailVerificationProtocolVerifier, httpClient),
+    )
     const normalizeUnlinkRequest = Effect.fn('Authentication.normalizeUnlinkRequest')(function* (request: Request) {
       if (request.method !== 'POST' || new URL(request.url).pathname !== '/api/auth/unlink-account') return request
 

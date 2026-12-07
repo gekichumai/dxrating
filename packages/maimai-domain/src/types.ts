@@ -63,7 +63,7 @@ export interface VersionedSheet extends Omit<Song, 'id' | 'sheets' | 'version'>,
   releaseDateTimestamp: number | null
 }
 
-export type ImportProvider = 'lxns' | 'maimai-net' | 'diving-fish' | 'aqua-dx' | 'mu-net' | 'aqua-sqlite'
+export type ImportProvider = 'lxns' | 'maimai-net' | 'diving-fish' | 'maishift' | 'aqua-dx' | 'mu-net' | 'aqua-sqlite'
 
 export type Best50Bucket = 'b15' | 'b35'
 

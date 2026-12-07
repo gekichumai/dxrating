@@ -39,6 +39,7 @@ export const PAGES: Record<string, string> = {
   'developers.tsx': '/developers',
   'privacy-policy.tsx': '/privacy-policy',
   'terms-of-service.tsx': '/terms-of-service',
+  'io/import/maishift.oauth_callback.tsx': '/io/import/maishift/oauth_callback?status=error&error=access_denied',
 }
 
 const routesDirectory = fileURLToPath(new URL('../src/routes', import.meta.url))

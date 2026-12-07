@@ -10,6 +10,7 @@ const PAGE_TITLES = {
   'auth:reset-password.title': m.auth_resetPassword_title,
   'auth:verify-email.title': m.auth_verifyEmail_title,
   'rating-calculator:io.import.lxns.callback.page-title': m.ratingCalculator_io_import_lxns_callback_pageTitle,
+  'rating-calculator:io.import.maishift.callback.page-title': m.ratingCalculator_io_import_maishift_callback_pageTitle,
 } satisfies Record<string, PlainMessage>
 
 export type PageTitleKey = keyof typeof PAGE_TITLES

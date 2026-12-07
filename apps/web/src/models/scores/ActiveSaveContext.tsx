@@ -153,6 +153,7 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
         client: (input) => imports.client(input as Parameters<typeof imports.client>[0]),
         lxns: (input) => imports.lxns(input),
         divingFish: (input) => imports.divingFish(input as Parameters<typeof imports.divingFish>[0]),
+        maishift: (input) => imports.maishift(input as Parameters<typeof imports.maishift>[0]),
         get: (input) => imports.get(input),
         list: (input) => imports.list(input),
       },

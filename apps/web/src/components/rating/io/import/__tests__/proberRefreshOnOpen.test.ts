@@ -9,9 +9,11 @@ import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import type { ScoreRepository, WebScoreRepository } from '@/models/scores/ScoreRepository'
 import { storedDivingFishProfile } from '../divingFishImport'
 import { importFromDivingFish } from '../divingFishImport'
+import { storedMaishiftProfile } from '../maishiftImport'
 import {
   autoProberImportKey,
   divingFishAccount,
+  maishiftAccount,
   PROBER_REFRESH_INTERVAL,
   proberAccount,
   proberRefreshStates,
@@ -335,5 +337,63 @@ describe('LXNS refresh on page open', () => {
     await open(now + 7 * HOUR, { userId: 'user-1' })
     expect(lxnsStarts()).toHaveLength(1)
     expect(eventsNamed('auto_import_skipped')).toEqual([expect.objectContaining({ source: 'lxns', reason: 'paused' })])
+  })
+})
+
+describe('maishift refresh on page open', () => {
+  it('refreshes remembered public @handle on page open after cooldown', async () => {
+    const now = Date.now()
+    storedMaishiftProfile.set({ mode: 'handle', handle: 'alice', region: 'intl' })
+    const account = maishiftAccount(null, storedMaishiftProfile.get())!
+    recordProberSuccess('maishift', account, now - PROBER_REFRESH_INTERVAL)
+
+    answer(200, {
+      handle: 'alice',
+      region: 'intl',
+      syncedAt: '2026-12-07T00:00:00Z',
+      records: [],
+      best: { new: [], old: [] },
+      songs: [],
+    })
+    await open(now)
+
+    const calls = fetchMock.mock.calls.filter(([input]) =>
+      (input instanceof Request ? input.url : String(input)).includes('/api/v1/io/import/maishift/public-records'),
+    )
+    expect(calls).toHaveLength(1)
+    expect(eventsNamed('rating_import_succeeded')).toEqual([
+      expect.objectContaining({ source: 'maishift', mode: 'merge', trigger: 'automatic' }),
+    ])
+  })
+
+  it('refreshes connected OAuth only for the signed-in user who imported on a cloud save', async () => {
+    const now = Date.now()
+    storedMaishiftProfile.set({ mode: 'oauth', region: 'jp' })
+    const account = maishiftAccount('user-1', storedMaishiftProfile.get())!
+    recordProberSuccess('maishift', account, now - PROBER_REFRESH_INTERVAL)
+
+    const job = {
+      counts: { fetched: 10, inserted: 1, improved: 0, provenanceUpgraded: 0, unchanged: 9, keptUserEdit: 0 },
+    } as unknown as ImportJobDTO
+    const runServerImport = vi.fn(async function* () {
+      yield { stage: 'done', progress: 1, job }
+    })
+    const cloud = {
+      kind: 'cloud',
+      serverImportsEnabled: true,
+      runServerImport,
+      entries: () => [],
+    } as unknown as ScoreRepository & WebScoreRepository
+
+    await open(now, { repository: cloud, saveId: 'save-1', userId: 'user-2' })
+    expect(runServerImport).not.toHaveBeenCalled()
+
+    await open(now, { repository: cloud, saveId: 'save-1', userId: 'user-1' })
+    expect(runServerImport).toHaveBeenCalledWith('maishift', {
+      mode: 'oauth',
+      region: 'jp',
+      trigger: 'auto',
+      idempotencyKey: autoProberImportKey('maishift', 'save-1', 0, now),
+    })
   })
 })

@@ -26,7 +26,12 @@ import type { InternalLevelResolver } from './collapseScoreRecords'
  */
 
 /** Sources whose records the server fetches itself (§6.2); their records are never uploaded while it can */
-export const SERVER_FETCHED_SOURCES = ['maimai-net', 'lxns', 'diving-fish'] as const satisfies ImportEntrySource[]
+export const SERVER_FETCHED_SOURCES = [
+  'maimai-net',
+  'lxns',
+  'diving-fish',
+  'maishift',
+] as const satisfies ImportEntrySource[]
 export type ServerFetchedSource = (typeof SERVER_FETCHED_SOURCES)[number]
 
 export function isServerFetchedSource(source: ImportEntrySource): source is ServerFetchedSource {

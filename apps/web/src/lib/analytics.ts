@@ -54,7 +54,15 @@ export const resetAnalyticsForTests = () => {
   engagementWatched = false
 }
 
-export type RatingImportSource = 'maimai_net' | 'diving_fish' | 'lxns' | 'json' | 'aqua_dx' | 'mu_net' | 'aqua_sqlite'
+export type RatingImportSource =
+  | 'maimai_net'
+  | 'diving_fish'
+  | 'lxns'
+  | 'maishift'
+  | 'json'
+  | 'aqua_dx'
+  | 'mu_net'
+  | 'aqua_sqlite'
 
 export type SheetViewSource =
   | 'search_results'

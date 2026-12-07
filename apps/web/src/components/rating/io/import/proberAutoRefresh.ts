@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { z } from 'zod'
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { persisted } from '@/utils/persisted'
@@ -22,7 +23,7 @@ import {
 //   (Diving-Fish: no such player, or their privacy setting; LXNS: the connection is gone) pauses the refresh until an
 //   import succeeds; anything else backs off from an hour, doubling, to a day. A success clears it.
 
-export type ProberSource = 'diving-fish' | 'lxns'
+export type ProberSource = 'diving-fish' | 'lxns' | 'maishift'
 
 /** At most one automatic refresh per source in this time */
 export const PROBER_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
@@ -42,6 +43,7 @@ export type ProberRefreshState = z.infer<typeof proberRefreshStateSchema>
 export const proberRefreshStates = {
   'diving-fish': persisted('prober-refresh-diving-fish', proberRefreshStateSchema, null),
   lxns: persisted('prober-refresh-lxns', proberRefreshStateSchema, null),
+  maishift: persisted('prober-refresh-maishift', proberRefreshStateSchema, null),
 } as const
 
 /** A fingerprint of the account an import reads: a Diving-Fish username or QQ number, or the DXRating user (LXNS) */
@@ -56,6 +58,24 @@ export function divingFishAccount(profile: { username?: string; qq?: string } | 
   if (username && qq) return null
   if (username) return proberAccount('diving-fish', `username:${username}`)
   if (qq) return proberAccount('diving-fish', `qq:${qq}`)
+  return null
+}
+
+/** The maishift account fingerprint from the saved dialog profile (remembered `@handle` or connected OAuth user). */
+export function maishiftAccount(
+  userId: string | null,
+  profile: { mode?: 'oauth' | 'handle'; handle?: string; region?: 'jp' | 'intl' } | null,
+): string | null {
+  if (!profile) return null
+  const region = profile.region === 'intl' ? 'intl' : 'jp'
+  const mode = profile.mode ?? (profile.handle?.trim() ? 'handle' : undefined)
+  if (mode === 'oauth') {
+    return userId ? proberAccount('maishift', `oauth:${userId}:${region}`) : null
+  }
+  if (mode === 'handle') {
+    const handle = profile.handle?.trim().replace(/^@/, '').trim()
+    return handle ? proberAccount('maishift', `handle:${handle}:${region}`) : null
+  }
   return null
 }
 
@@ -132,6 +152,18 @@ export function isLxnsReconnectError(error: unknown): boolean {
   return message.includes('expired') || message.includes('reconnect') || message.includes('authorize')
 }
 
+/** Whether a maishift OAuth import error means the connection is gone and the visitor has to connect again. */
+export function isMaishiftReconnectError(error: unknown): boolean {
+  if (error instanceof ServerImportFailedError) {
+    return error.code === 'connection_expired' || error.code === 'not_connected'
+  }
+  if (error instanceof ORPCError) {
+    const reason = (error.data as { reason?: unknown } | undefined)?.reason
+    return reason === 'connection_expired' || reason === 'not_connected'
+  }
+  return false
+}
+
 /**
  * What a failed import means for the next refresh, or `null` when it says nothing about the source (another import
  * of the same source was running). Refusing the account pauses; anything else backs off.
@@ -139,6 +171,24 @@ export function isLxnsReconnectError(error: unknown): boolean {
 export function proberFailureOf(source: ProberSource, error: unknown): NetSyncFailure | null {
   if (error instanceof ImportAlreadyRunningError) return null
   if (source === 'lxns') return isLxnsReconnectError(error) ? 'invalidCredentials' : 'unavailable'
+  if (source === 'maishift') {
+    if (isMaishiftReconnectError(error)) return 'invalidCredentials'
+    if (error instanceof ServerImportFailedError) {
+      return error.code === 'not_found' ||
+        error.code === 'not_public' ||
+        error.code === 'forbidden' ||
+        error.code === 'invalid_handle'
+        ? 'invalidCredentials'
+        : 'unavailable'
+    }
+    if (error instanceof ORPCError) {
+      const reason = (error.data as { reason?: unknown } | undefined)?.reason
+      return reason === 'not_found' || reason === 'not_public' || reason === 'invalid_handle'
+        ? 'invalidCredentials'
+        : 'unavailable'
+    }
+    return 'unavailable'
+  }
   if (error instanceof DivingFishRequestError) {
     return error.status === 400 || error.status === 403 ? 'invalidCredentials' : 'unavailable'
   }

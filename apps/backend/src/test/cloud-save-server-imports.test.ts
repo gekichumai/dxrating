@@ -9,6 +9,8 @@ vi.hoisted(() => {
   process.env.SERVER_IMPORTS = 'on'
   process.env.LXNS_CLIENT_ID = 'synthetic-client'
   process.env.LXNS_CLIENT_SECRET = 'synthetic-secret'
+  process.env.MAISHIFT_API_KEY = 'synthetic-maishift-api-key'
+  process.env.MAISHIFT_CLIENT_ID = 'synthetic-maishift-client-id'
 })
 
 // Every upstream is synthetic: maimai NET behind the NET client's undici fetch, LXNS and Diving-Fish behind the global
@@ -1371,8 +1373,133 @@ describe('server import flags and provenance', () => {
     expect(stored.filter((r) => r.verification === 'verified').every((r) => r.fetched_by === 'server')).toBe(true)
   })
 
+  it('imports verified maishift OAuth and public @handle records into cloud save', async () => {
+    const user = await newUser()
+    await pool.query(
+      `INSERT INTO maishift_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope)
+       VALUES ($1, 'ms-old-access', 'ms-old-refresh', $2, 'records offline.access')`,
+      [user.userId, new Date(Date.now() - 60_000)],
+    )
+
+    const maishiftRecordsPayload = {
+      handle: 'alice',
+      region: 'jp',
+      version: 1,
+      syncedAt: '2026-12-01T00:00:00Z',
+      records: [
+        {
+          chartId: 101,
+          title: CHARTS.kiminoDxMaster.title,
+          type: 'DX',
+          difficulty: 'MASTER',
+          level: '13',
+          internalLevel: 132,
+          achievement: 1005000,
+          combo: 'FULL_COMBO',
+          sync: 'NONE',
+          dxScore: 950,
+          dxScoreMax: 1116,
+        },
+      ],
+      best: { new: [], old: [101] },
+    }
+
+    const handleRecordsPayload = {
+      handle: 'bob',
+      region: 'intl',
+      version: 1,
+      syncedAt: '2026-12-01T00:00:00Z',
+      records: [
+        {
+          chartId: 202,
+          title: CHARTS.kiminoStdMaster.title,
+          type: 'STANDARD',
+          difficulty: 'MASTER',
+          level: '12',
+          internalLevel: 125,
+          achievement: 991234,
+          combo: 'NONE',
+          sync: 'FULL_SYNC',
+          dxScore: 700,
+          dxScoreMax: 825,
+        },
+      ],
+      best: { new: [202], old: [] },
+    }
+
+    upstream.http = async (url, init) => {
+      if (url.href === 'https://maimai.shiftpsh.com/api/oauth/token') {
+        return Response.json({
+          access_token: 'ms-new-access',
+          refresh_token: 'ms-new-refresh',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          scope: 'records offline.access',
+        })
+      }
+      if (url.pathname === '/api/v1/songs') {
+        return Response.json({ region: url.searchParams.get('region') ?? 'jp', songs: [] })
+      }
+      if (url.href === 'https://maimai.shiftpsh.com/api/v1/me/records?region=jp') {
+        if (new Headers(init?.headers).get('authorization') !== 'Bearer ms-new-access') {
+          return Response.json({ error: { code: 'invalid_token', message: 'bad' } }, { status: 401 })
+        }
+        return Response.json(maishiftRecordsPayload)
+      }
+      if (url.href === 'https://maimai.shiftpsh.com/api/v1/profiles/bob/records?region=intl') {
+        return Response.json(handleRecordsPayload)
+      }
+      return undefined
+    }
+
+    const oauthRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/maishift`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'oauth',
+      region: 'jp',
+    })
+    expect(oauthRes.status).toBe(200)
+    expect(oauthRes.body.job).toMatchObject({
+      source: 'maishift-jp',
+      status: 'succeeded',
+      sourceAccountId: 'alice',
+      sourceAccountKind: 'maishift_handle',
+      counts: { fetched: 1, inserted: 1 },
+    })
+
+    const handleRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/maishift`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'handle',
+      handle: '@bob',
+      region: 'intl',
+    })
+    expect(handleRes.status).toBe(200)
+    expect(handleRes.body.job).toMatchObject({
+      source: 'maishift-intl',
+      status: 'succeeded',
+      sourceAccountId: 'bob',
+      sourceAccountKind: 'maishift_handle',
+      counts: { fetched: 1, inserted: 1 },
+    })
+
+    const stored = await records(user.saveId)
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoDxMaster.sheetId)).toMatchObject({
+      achievement: 1005000,
+      verification: 'verified',
+      source: 'maishift-jp',
+      source_account_id: 'alice',
+    })
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoStdMaster.sheetId)).toMatchObject({
+      achievement: 991234,
+      verification: 'verified',
+      source: 'maishift-intl',
+      source_account_id: 'bob',
+    })
+  })
+
   it('keeps the server import routes out of the public spec', async () => {
     const spec = JSON.stringify(await (await fetch(`${getBaseUrl()}/spec.json`)).json())
-    expect(spec).not.toMatch(/\/saves|imports\/lxns|imports\/diving-fish|client-imports|\/imports\//)
+    expect(spec).not.toMatch(/\/saves|imports\/lxns|imports\/diving-fish|imports\/maishift|client-imports|\/imports\//)
   })
 })

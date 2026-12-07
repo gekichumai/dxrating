@@ -131,6 +131,12 @@ class FakeImportsServer {
       this.call('divingFish', input)
       return this.result(this.runServerJob(input.idempotencyKey, 'diving-fish', input.trigger))
     },
+    maishift: async (input) => {
+      this.call('maishift', input)
+      return this.result(
+        this.runServerJob(input.idempotencyKey, input.region === 'jp' ? 'maishift-jp' : 'maishift-intl', input.trigger),
+      )
+    },
     get: async (input) => {
       this.call('get', input)
       const job = this.jobs.get(input.jobId)!

@@ -133,6 +133,44 @@ export const LxnsStartOutputSchema = z.object({
   count: z.number(),
 })
 
+export const MaishiftRegionSchema = z.enum(['jp', 'intl'])
+
+export const MaishiftRecordSchema = z.object({
+  chartId: z.number(),
+  title: z.string(),
+  type: z.string(),
+  difficulty: z.string(),
+  level: z.string(),
+  internalLevel: z.number(),
+  achievement: z.number(),
+  combo: z.string(),
+  sync: z.string(),
+  dxScore: z.number().optional(),
+  dxScoreMax: z.number().optional(),
+})
+
+export const MaishiftBestSchema = z.object({
+  new: z.array(z.number()),
+  old: z.array(z.number()),
+})
+
+export const MaishiftSongSchema = z.object({
+  id: z.number().optional(),
+  title: z.string(),
+  artist: z.string().nullable().optional(),
+  type: z.string(),
+  charts: z.array(z.object({ id: z.number() })),
+})
+
+export const MaishiftStartOutputSchema = z.object({
+  handle: z.string().nullable(),
+  region: z.string(),
+  syncedAt: z.string(),
+  records: z.array(MaishiftRecordSchema),
+  best: MaishiftBestSchema,
+  songs: z.array(MaishiftSongSchema),
+})
+
 export const ArcadeGameSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -488,6 +526,85 @@ export const publicContractRoutes = {
         credentials('secret'),
       )
       .output(z.object({ success: z.boolean() })),
+  },
+  maishift: {
+    authorize: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/authorize',
+          summary: 'Get maishift OAuth authorization URL',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ url: z.string() })),
+    complete: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/complete',
+          summary: 'Finish connecting maishift with the code and state from the OAuth callback',
+          description:
+            'Requires the session of the user who started the authorization. The state is consumed on every call; a different or missing session fails with FORBIDDEN or UNAUTHORIZED (`data.reason: session_mismatch | not_signed_in`) and saves nothing. An unknown, reused or expired state fails with BAD_REQUEST (`data.reason: invalid_state`).',
+          tags: ['Import'],
+        }),
+      )
+      .input(z.object({ code: z.string().min(1).max(2048), state: z.string().min(1).max(256) }))
+      .output(z.object({ success: z.literal(true) })),
+    status: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/maishift/status',
+          summary: 'Check maishift OAuth connection status and server configuration',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(
+        z.object({
+          connected: z.boolean(),
+          handle: z.string().nullable(),
+          configured: z.boolean(),
+          oauthConfigured: z.boolean(),
+        }),
+      ),
+    start: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/start',
+          summary: 'Import scores from maishift using stored OAuth token',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .input(z.object({ region: MaishiftRegionSchema }))
+      .output(MaishiftStartOutputSchema),
+    disconnect: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/disconnect',
+          summary: 'Disconnect maishift account',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ success: z.boolean() })),
+    publicRecords: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/maishift/public-records',
+          summary: 'Fetch public maishift profile records by handle',
+          tags: ['Import'],
+          spec: (spec) => ({ ...spec, security: [] }),
+        }),
+      )
+      .input(z.object({ handle: z.string().trim().min(1).max(64), region: MaishiftRegionSchema }))
+      .output(MaishiftStartOutputSchema),
   },
 }
 

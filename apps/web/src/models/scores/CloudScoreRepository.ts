@@ -117,6 +117,18 @@ export interface CloudSaveImportsApi {
     username?: string
     qq?: string
   }): Promise<ImportResultDTO>
+  maishift(
+    input:
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth'; region: 'jp' | 'intl' }
+      | {
+          id: string
+          idempotencyKey: string
+          trigger: 'user' | 'auto'
+          mode: 'handle'
+          handle: string
+          region: 'jp' | 'intl'
+        },
+  ): Promise<ImportResultDTO>
   get(input: { jobId: string }): Promise<ImportJobDTO>
   list(input: { id: string; limit: number }): Promise<ImportJobDTO[]>
 }
@@ -591,6 +603,19 @@ export class CloudScoreRepository implements WebScoreRepository {
       }
       return this.withImportRetries(() => {
         if (kind === 'lxns') return imports.lxns({ id: this.saveId, idempotencyKey, trigger })
+        if (kind === 'maishift') {
+          const msArgs = args as ServerImportArgs['maishift']
+          return msArgs.mode === 'oauth'
+            ? imports.maishift({ id: this.saveId, idempotencyKey, trigger, mode: 'oauth', region: msArgs.region })
+            : imports.maishift({
+                id: this.saveId,
+                idempotencyKey,
+                trigger,
+                mode: 'handle',
+                handle: msArgs.handle,
+                region: msArgs.region,
+              })
+        }
         const dfArgs = args as ServerImportArgs['diving-fish']
         return imports.divingFish({
           id: this.saveId,
@@ -1438,6 +1463,12 @@ async function serverImportIdentity<K extends ServerImportKind>(
 ): Promise<ServerImportIdentity> {
   // The linked LXNS account may have been relinked while another job ran: the client cannot know whose that job is
   if (kind === 'lxns') return { trigger, account: null }
+  if (kind === 'maishift') {
+    const msArgs = args as ServerImportArgs['maishift']
+    if (msArgs.mode === 'oauth') return { trigger, account: null }
+    const normalized = msArgs.handle.trim().replace(/^@/, '').trim()
+    return { trigger, account: normalized ? { kind: 'maishift_handle', id: normalized } : null }
+  }
   if (kind === 'diving-fish') {
     const dfArgs = args as ServerImportArgs['diving-fish']
     return {

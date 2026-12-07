@@ -6,6 +6,7 @@ import {
   normalizeDivingFishRows,
   normalizeLxnsScores,
   normalizeMaimaiNetRecords,
+  normalizeMaishiftRecords,
   normalizeMuNetRows,
   difficultyFromLevelIndex,
   ratingEntryAchievementInt,
@@ -762,5 +763,232 @@ describe('Aqua level and lamp mappings (gekichumai/meta#54, gekichumai/meta#55)'
 
     expect(result.entries).toHaveLength(1)
     expect(result.entries[0]!.syncFlag).toBe('fsdp')
+  })
+})
+
+describe('maishift normalizer', () => {
+  const maishiftRow = (overrides: Partial<Parameters<typeof normalizeMaishiftRecords>[1][number]> = {}) => ({
+    chartId: 101,
+    title: 'Song A',
+    type: 'DX',
+    difficulty: 'MASTER',
+    level: '13',
+    internalLevel: 130,
+    achievement: 1005000,
+    combo: 'ALL_PERFECT',
+    sync: 'FULL_SYNC_DX_PLUS',
+    dxScore: 2400,
+    dxScoreMax: 2500,
+    ...overrides,
+  })
+
+  it('maps achievement, lamps, DX score and B15/B35 buckets', () => {
+    const result = normalizeMaishiftRecords(catalog, [maishiftRow()], { new: [101], old: [] })
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries).toHaveLength(1)
+    expect(result.entries[0]).toMatchObject({
+      sheetId: SONG_A_MASTER,
+      achievementRate: 100.5,
+      comboFlag: 'ap',
+      syncFlag: 'fsdp',
+      dxScore: 2400,
+      source: {
+        provider: 'maishift',
+        providerId: 101,
+        providerSongName: 'Song A',
+        best50Bucket: 'b15',
+      },
+    })
+  })
+
+  it('maps PLAYED lamps to null and all standard/DX difficulties and combo/sync flags', () => {
+    const result = normalizeMaishiftRecords(
+      allDifficultiesCatalog,
+      [
+        maishiftRow({
+          chartId: 1,
+          difficulty: 'BASIC',
+          achievement: 990000,
+          combo: 'PLAYED',
+          sync: 'PLAYED',
+          dxScore: 1000,
+        }),
+        maishiftRow({
+          chartId: 2,
+          difficulty: 'ADVANCED',
+          achievement: 990000,
+          combo: 'FULL_COMBO',
+          sync: 'SYNC_PLAY',
+          dxScore: 1000,
+        }),
+        maishiftRow({
+          chartId: 3,
+          difficulty: 'EXPERT',
+          achievement: 990000,
+          combo: 'FULL_COMBO_PLUS',
+          sync: 'FULL_SYNC',
+          dxScore: 1000,
+        }),
+        maishiftRow({
+          chartId: 4,
+          difficulty: 'MASTER',
+          achievement: 1010000,
+          combo: 'ALL_PERFECT_PLUS',
+          sync: 'FULL_SYNC_PLUS',
+          dxScore: 2400,
+        }),
+        maishiftRow({
+          chartId: 5,
+          difficulty: 'RE_MASTER',
+          achievement: 1006000,
+          combo: 'ALL_PERFECT',
+          sync: 'FULL_SYNC_DX',
+          dxScore: 2400,
+        }),
+      ],
+      { new: [], old: [1, 4] },
+    )
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries).toHaveLength(5)
+    expect(
+      result.entries.map((entry) => [
+        entry.identity.difficulty,
+        entry.comboFlag,
+        entry.syncFlag,
+        entry.source?.best50Bucket,
+      ]),
+    ).toEqual([
+      [DifficultyEnum.Basic, null, null, 'b35'],
+      [DifficultyEnum.Advanced, 'fc', 'sync', undefined],
+      [DifficultyEnum.Expert, 'fcp', 'fs', undefined],
+      [DifficultyEnum.Master, 'app', 'fsp', 'b35'],
+      [DifficultyEnum.ReMaster, 'ap', 'fsd', undefined],
+    ])
+  })
+
+  it('resolves same-titled songs using level -> artist -> internalLevel tie-breakers', () => {
+    const multiCatalog = buildSongCatalog(
+      {
+        ...data,
+        songs: [
+          {
+            ...data.songs[0]!,
+            id: 'dsng_linka00000',
+            title: 'Link',
+            artist: 'Circle A',
+            sheets: [
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_linka00000',
+                type: TypeEnum.STD,
+                level: '12',
+                internalLevelValue: 12.4,
+              },
+            ],
+          },
+          {
+            ...data.songs[0]!,
+            id: 'dsng_linkb00000',
+            title: 'Link',
+            artist: 'Circle B',
+            sheets: [
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_linkb00000',
+                type: TypeEnum.STD,
+                level: '13+',
+                internalLevelValue: 13.7,
+              },
+            ],
+          },
+          {
+            ...data.songs[0]!,
+            id: 'dsng_linkc00000',
+            title: 'Link',
+            artist: 'Circle C',
+            sheets: [
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_linkc00000',
+                type: TypeEnum.STD,
+                level: '13+',
+                internalLevelValue: 13.9,
+              },
+            ],
+          },
+        ],
+      },
+      VersionEnum.CiRCLEPLUS,
+    )
+
+    // 1) Disambiguated by display level alone
+    const byLevel = normalizeMaishiftRecords(
+      multiCatalog,
+      [maishiftRow({ chartId: 10, title: 'Link', type: 'STANDARD', level: '12', internalLevel: 124 })],
+      { new: [], old: [] },
+    )
+    expect(byLevel.entries.map((entry) => entry.sheetId)).toEqual(['dsht_linka00000'])
+
+    // 2) Disambiguated by artist from maishiftSongs when level ties
+    const byArtist = normalizeMaishiftRecords(
+      multiCatalog,
+      [maishiftRow({ chartId: 42, title: 'Link', type: 'STANDARD', level: '13+', internalLevel: 137 })],
+      { new: [], old: [42] },
+      [{ id: 9, title: 'Link', artist: 'Circle B', type: 'STANDARD', charts: [{ id: 42 }] }],
+    )
+    expect(byArtist.entries.map((entry) => entry.sheetId)).toEqual(['dsht_linkb00000'])
+    expect(byArtist.entries[0]!.source?.best50Bucket).toBe('b35')
+
+    // 3) Disambiguated by internalLevel when level ties and maishiftSongs is absent
+    const byConstant = normalizeMaishiftRecords(
+      multiCatalog,
+      [maishiftRow({ chartId: 43, title: 'Link', type: 'STANDARD', level: '13+', internalLevel: 139 })],
+      { new: [], old: [] },
+    )
+    expect(byConstant.entries.map((entry) => entry.sheetId)).toEqual(['dsht_linkc00000'])
+  })
+
+  it('matches titles loosely across width and whitespace differences', () => {
+    const wideCatalog = buildSongCatalog(
+      {
+        ...data,
+        songs: [{ ...data.songs[0]!, title: 'ＡＢＣ　Song' }],
+      },
+      VersionEnum.CiRCLEPLUS,
+    )
+    const result = normalizeMaishiftRecords(wideCatalog, [maishiftRow({ title: 'ABC Song' })], { new: [], old: [] })
+    expect(result.entries).toHaveLength(1)
+    expect(result.entries[0]!.sheetId).toBe(SONG_A_MASTER)
+  })
+
+  it('skips UTAGE, warns on missing/invalid fields, and enforces validateScore impossible-score rules', () => {
+    const result = normalizeMaishiftRecords(
+      catalog,
+      [
+        maishiftRow({ chartId: 1, title: 'Missing' }),
+        maishiftRow({ chartId: 2, type: 'UTAGE' }),
+        maishiftRow({ chartId: 3, difficulty: 'WORLDS_END' }),
+        maishiftRow({ chartId: 4, achievement: -1 }),
+        maishiftRow({ chartId: 5, achievement: 1020000 }),
+        maishiftRow({ chartId: 6, achievement: 1000000, combo: 'ALL_PERFECT' }),
+        maishiftRow({ chartId: 7, achievement: 1005000, combo: 'UNKNOWN_LAMP' }),
+        maishiftRow({ chartId: 8, achievement: 1006000, combo: 'ALL_PERFECT', dxScore: 2600, dxScoreMax: 2500 }),
+      ],
+      { new: [], old: [] },
+    )
+
+    expect(result.entries).toEqual([])
+    expect(result.warnings.map((w) => ({ code: w.code, rules: w.rules }))).toEqual([
+      { code: 'sheet-not-found', rules: undefined },
+      { code: 'invalid-type', rules: undefined },
+      { code: 'invalid-difficulty', rules: undefined },
+      { code: 'invalid-achievement', rules: undefined },
+      { code: 'impossible-score', rules: ['R1'] },
+      { code: 'impossible-score', rules: ['R6'] },
+      { code: 'impossible-score', rules: ['R2'] },
+      { code: 'impossible-score', rules: ['R3'] },
+    ])
   })
 })

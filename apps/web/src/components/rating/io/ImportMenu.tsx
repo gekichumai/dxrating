@@ -8,6 +8,7 @@ import { ImportFromAquaSQLiteListItem } from './import/ImportFromAquaSQLiteListI
 import { ImportFromDivingFishButtonListItem } from './import/ImportFromDivingFishButtonListItem'
 import { ImportFromJSONButtonListItem } from './import/ImportFromJSONButtonListItem'
 import { ImportFromLxnsButtonListItem } from './import/ImportFromLxnsButtonListItem'
+import { ImportFromMaishiftButtonListItem } from './import/ImportFromMaishiftButtonListItem'
 import { ImportFromMuNetButtonListItem } from './import/ImportFromMuNetButtonListItem'
 import { ImportFromNETRecordsListItem } from './import/ImportFromNETRecordsListItem'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -72,6 +73,7 @@ export const ImportMenu: FC<{
         />
         <ImportFromDivingFishButtonListItem onClose={handleClose} />
         <ImportFromLxnsButtonListItem onClose={handleClose} />
+        <ImportFromMaishiftButtonListItem onClose={handleClose} />
         <Divider />
 
         <ImportFromJSONButtonListItem onClose={handleClose} />
