@@ -201,6 +201,8 @@ describe('maimai NET server import', () => {
       'fetch:music:in-progress:remaster',
       'fetch:music:in-progress:utage',
       'fetch:music:completed',
+      'fetch:recent:in-progress',
+      'fetch:recent:completed',
       'concluded',
     ])
     const done = response.events.at(-1)!
@@ -245,8 +247,10 @@ describe('maimai NET server import', () => {
       achievement: 1010000,
       combo_flag: 'app',
     })
-    // the recent page is not fetched, nor anything after the music pages
-    expect(net.calls.filter((call) => call.includes('/record') && !call.includes('musicGenre'))).toEqual([])
+    // the recent page is also fetched (best effort for playlogs), with no detail pages when empty
+    expect(net.calls.filter((call) => call.includes('/record') && !call.includes('musicGenre'))).toEqual([
+      'GET https://maimaidx.jp/maimai-mobile/record',
+    ])
 
     const pulled = await api(user.cookie, 'GET', `/saves/${user.saveId}/changes?since=0`)
     expect(pulled.body.records.map((r: any) => r.provenance.verification)).toEqual(['verified', 'verified', 'verified'])

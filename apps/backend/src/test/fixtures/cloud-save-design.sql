@@ -23,6 +23,7 @@ CREATE TABLE score_saves (
   game_version       text,                         -- festival-plus..circle-plus；NULL = 跟随客户端
   client_profile_key text,                         -- iOS profileID（如 'preset-japan'）/ Web 'web-local'
   revision           bigint NOT NULL DEFAULT 0,    -- 每写一行 +1（逐行单调，见 §5.2）
+  playlog_revision   bigint NOT NULL DEFAULT 0,    -- playlogs 同步游标，独立于 revision（meta#121）
   tombstone_horizon  bigint NOT NULL DEFAULT 0,    -- 已清理墓碑的最大 revision
   record_count       integer NOT NULL DEFAULT 0,   -- 存活记录数
   created_at         timestamptz NOT NULL DEFAULT now(),
@@ -137,3 +138,40 @@ CREATE TABLE score_save_snapshots (
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX score_save_snapshots_save_idx ON score_save_snapshots(save_id, created_at DESC);
+
+-- ===== S6: score playlogs (meta#121) =====
+CREATE TABLE score_playlogs (
+  id                 bigserial PRIMARY KEY,
+  save_id            text NOT NULL REFERENCES score_saves(id) ON DELETE CASCADE,
+  user_id            text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  sheet_id           text NOT NULL CHECK (sheet_id ~ '^dsht_[23456789abcdefghjkmnpqrstvwxyz]{10}$'),
+  played_at          timestamptz NOT NULL,
+  track              smallint CHECK (track IS NULL OR track BETWEEN 1 AND 10),
+  place_name         text,
+  region             text CHECK (region IS NULL OR region IN ('jp', 'intl', 'cn', '_generic')),
+  achievement        integer NOT NULL CHECK (achievement BETWEEN 0 AND 1010000),
+  dx_score           integer CHECK (dx_score IS NULL OR dx_score >= 0),
+  combo_flag         text CHECK (combo_flag IN ('fc', 'fcp', 'ap', 'app')),
+  sync_flag          text CHECK (sync_flag IN ('fs', 'fsp', 'fsd', 'fsdp', 'sync')),
+  fast_count         integer CHECK (fast_count IS NULL OR fast_count >= 0),
+  late_count         integer CHECK (late_count IS NULL OR late_count >= 0),
+  provider_record_id text,
+  playlog_detail     jsonb,
+  source             text NOT NULL CHECK (source <> 'demo'),
+  claimed_source     text CHECK (claimed_source IS NULL OR lower(claimed_source) <> 'demo'),
+  fetched_by         text NOT NULL CHECK (fetched_by IN ('server', 'client')),
+  verification       text NOT NULL CHECK (verification IN ('verified', 'client_reported', 'user_edited')),
+  entry_method       text NOT NULL CHECK (entry_method IN ('import', 'typed', 'keypad', 'photo', 'file', 'migration')),
+  source_account_id  text,
+  import_job_id      text,
+  raw_payload_sha256 text,
+  fetched_at         timestamptz,
+  revision           bigint NOT NULL,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT score_playlogs_dedup_key UNIQUE NULLS NOT DISTINCT(save_id, sheet_id, played_at, track, achievement),
+  CHECK (verification <> 'verified'
+         OR (fetched_by = 'server' AND import_job_id IS NOT NULL AND raw_payload_sha256 IS NOT NULL AND fetched_at IS NOT NULL))
+);
+CREATE INDEX score_playlogs_cursor_idx ON score_playlogs(save_id, revision);
+CREATE INDEX score_playlogs_recent_idx ON score_playlogs(save_id, played_at DESC NULLS LAST, id DESC NULLS LAST);
+CREATE INDEX score_playlogs_user_idx ON score_playlogs(user_id);

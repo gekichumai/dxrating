@@ -8,6 +8,7 @@ import { Sentry } from './lib/functions/sentry'
 import { rateLimit, requireExpectedUser, requireFeature, requireSession, writeConcurrency } from './orpc-middleware'
 import type { ApiContext } from './router'
 import { listRecordEvents, pullChanges } from './services/cloud-save/changes'
+import { pullPlaylogChanges, uploadPlaylogs } from './services/cloud-save/playlogs'
 import {
   CloudSaveBadRequest,
   CloudSaveBusy,
@@ -356,6 +357,25 @@ const snapshotsHandler = {
   ),
 }
 
+const playlogsHandler = {
+  upload: cloudSave.playlogs.upload
+    .use(limit('mutations'))
+    .use(writes)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const catalog = yield* uploadCatalog
+        return yield* apiErrors(uploadPlaylogs(database, context.user.id, input.id, input.playlogs, catalog))
+      }),
+    ),
+  changes: cloudSave.playlogs.changes.use(limit('changes')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(pullPlaylogChanges(database, context.user.id, input.id, input.since, input.limit))
+    }),
+  ),
+}
+
 /**
  * `GET /me/export` is served as a stream by a direct Hono route in `app.ts` (registered ahead of the oRPC handler);
  * this procedure builds the same document in memory for in-process callers.
@@ -385,5 +405,6 @@ export const cloudSaveHandler = {
   records: recordsHandler,
   imports: importsHandler,
   snapshots: snapshotsHandler,
+  playlogs: playlogsHandler,
   export: exportHandler,
 }

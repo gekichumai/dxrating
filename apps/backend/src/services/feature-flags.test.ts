@@ -176,4 +176,40 @@ describe('FeatureFlags service', () => {
       }
     }),
   )
+
+  it.effect('records implicit opt_in in optin and on modes, preserves admin enabled=false, and invalidates cache', () =>
+    Effect.gen(function* () {
+      const optin = fakeStore({ u1: stranger, u2: withRow(stranger, false) })
+      const optinFlags = makeFeatureFlags(settings('optin'), optin.store)
+      // Warm cache with disabled state first to verify invalidation
+      expect((yield* optinFlags.features('u1')).cloudSave).toBe(false)
+      yield* optinFlags.recordImplicitOptIn('u1', '2026-12-01')
+      expect(optin.calls.optIns).toEqual([['u1', '2026-12-01']])
+      expect(yield* optinFlags.features('u1')).toEqual({
+        cloudSave: true,
+        serverImports: true,
+        optInAvailable: false,
+      })
+
+      // Admin enabled=false is never overwritten
+      yield* optinFlags.recordImplicitOptIn('u2', '2026-12-01')
+      expect(optin.calls.optIns).toEqual([['u1', '2026-12-01']])
+      expect(yield* optinFlags.isEnabled('cloud_save', 'u2')).toBe(false)
+
+      // In 'on' mode it also records opt_in (preserving admin enabled=false)
+      const onStore = fakeStore({ u1: stranger, u2: withRow(stranger, false) })
+      const onFlags = makeFeatureFlags(settings('on'), onStore.store)
+      yield* onFlags.recordImplicitOptIn('u1', '2026-12-01')
+      yield* onFlags.recordImplicitOptIn('u2', '2026-12-01')
+      expect(onStore.calls.optIns).toEqual([['u1', '2026-12-01']])
+      expect(yield* onFlags.isEnabled('cloud_save', 'u2')).toBe(false)
+
+      // In 'off' and 'allowlist' modes it is a no-op
+      for (const mode of ['off', 'allowlist'] as const) {
+        const other = fakeStore({ u1: stranger })
+        yield* makeFeatureFlags(settings(mode), other.store).recordImplicitOptIn('u1', '2026-12-01')
+        expect(other.calls.optIns).toEqual([])
+      }
+    }),
+  )
 })

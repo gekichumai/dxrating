@@ -11,6 +11,7 @@ const CLOUD_SAVE_TABLES = [
   'score_record_events',
   'score_mutations',
   'score_save_snapshots',
+  'score_playlogs',
 ]
 
 // The API-level deletion test (account-deletion.test.ts) creates a save, mutations, a snapshot and a client
@@ -194,6 +195,21 @@ describe('Account deletion database relationships', () => {
         record_count: 2,
         game_version: 'circle',
       })
+      await insert('score_playlogs', {
+        save_id: saveId,
+        user_id: userId,
+        sheet_id: 'dsht_23456789ab',
+        played_at: new Date(),
+        achievement: 1005000,
+        source: 'maimai-net-jp',
+        fetched_by: 'server',
+        verification: 'verified',
+        entry_method: 'import',
+        import_job_id: serverJobId,
+        raw_payload_sha256: 'a'.repeat(64),
+        fetched_at: new Date(),
+        revision: 1,
+      })
     }
     const counts = async (userId: string) => {
       const result: Record<string, number> = {}
@@ -220,6 +236,7 @@ describe('Account deletion database relationships', () => {
         score_record_events: 1,
         score_mutations: 1,
         score_save_snapshots: 1,
+        score_playlogs: 1,
       }
       expect(await counts(deletedUserId)).toEqual(seeded)
 

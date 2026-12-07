@@ -64,6 +64,8 @@ describe('cloudSaveContract', () => {
       'GET imports.list',
       'POST snapshots.create',
       'GET snapshots.list',
+      'POST playlogs.upload',
+      'GET playlogs.changes',
       'GET export',
     ])
     for (const [, contract] of entries) {

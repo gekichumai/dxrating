@@ -25,6 +25,7 @@ import {
   type ImportJobRow,
 } from './jobs'
 import { completeImportJob, type MergeRecord } from './merge'
+import type { ServerPlaylogRecord } from './playlogs'
 import { findSave, saveTransaction } from './saves'
 import { rejectionsByRule, rejectionsOfWarnings } from './validation'
 
@@ -67,6 +68,8 @@ export interface UpstreamFetch {
   payload: unknown
   /** Normalizes the payload with the shared `import-normalizers` */
   normalize: (catalog: SongCatalog) => RatingImportResult
+  /** Optional recent playlogs fetched alongside the records (maimai NET only, meta#121) */
+  normalizePlaylogs?: (catalog: SongCatalog) => ServerPlaylogRecord[]
   sourceAccountId: string | null
   sourceAccountKind: SourceAccountKind | null
   /**
@@ -244,6 +247,7 @@ export const runServerImport = <R>(
       Effect.mapError((cause) => new ServerImportFailure({ code: 'catalog_unavailable', cause })),
     )
     const { records, warnings, rejections } = toMergeRecords(fetched.normalize(catalog))
+    const playlogs = fetched.normalizePlaylogs ? fetched.normalizePlaylogs(catalog) : []
     const skipped = warningCounts(warnings)
     if (skipped.skippedUnknownSheet > 0) {
       yield* Effect.sync(() =>
@@ -281,6 +285,8 @@ export const runServerImport = <R>(
       records,
       extraCounts,
       rejections,
+      playlogs,
+      catalog,
     })
     // the merge path is for tests and logs, not the answer
     const result = { job: completed.job, revision: completed.revision }

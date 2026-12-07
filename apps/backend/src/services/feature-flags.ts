@@ -107,6 +107,12 @@ export class FeatureFlags extends Context.Service<
        */
       expectedUserId?: string | null,
     ) => Effect.Effect<UserFeatures, DatabaseError | CloudSaveOptInError>
+    /**
+     * Records a self-service `opt_in` when the user accepts cloud save implicitly (meta#118 AC4), without
+     * overwriting an administrator's `enabled=false` row, and invalidates the user's cache. Active in `optin` and
+     * `on` modes; a no-op in `off` and `allowlist` modes.
+     */
+    readonly recordImplicitOptIn: (userId: string, consentVersion: string) => Effect.Effect<void, DatabaseError>
     /** Drops this process's cached state for one user. */
     readonly invalidate: (userId: string) => Effect.Effect<void>
   }
@@ -154,6 +160,14 @@ export const makeFeatureFlags = (settings: FeatureFlagSettings, store: FeatureFl
         yield* store.recordOptIn(userId, consentVersion)
         cache.delete(userId)
         return yield* features(userId)
+      }),
+    recordImplicitOptIn: (userId, consentVersion) =>
+      Effect.gen(function* () {
+        if (settings.cloudSaveMode !== 'optin' && settings.cloudSaveMode !== 'on') return
+        const current = yield* store.load(userId)
+        if (current.overrides.cloud_save === false) return
+        yield* store.recordOptIn(userId, consentVersion)
+        cache.delete(userId)
       }),
     invalidate: (userId) =>
       Effect.sync(() => {

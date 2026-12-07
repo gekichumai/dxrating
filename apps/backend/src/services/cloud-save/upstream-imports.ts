@@ -1,20 +1,27 @@
 import { createHash } from 'node:crypto'
+import { DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import {
+  extractNetCombo,
+  extractNetSync,
   normalizeDivingFishRows,
   normalizeLxnsScores,
   normalizeMaimaiNetRecords,
+  toAchievementInt,
   type DivingFishRow,
+  type SongCatalog,
 } from '@gekichumai/maimai-domain'
 import { Cause, Effect } from 'effect'
 import { HttpBody } from 'effect/http'
 import { z } from 'zod'
 import type { AuthParams, StateUpdateCallback } from '../../lib/functions/client'
+import type { RecentRecord } from '../../lib/functions/record'
 import { HttpClient } from '../http-client'
 import type { Named } from '@gdp-ts/core'
 import type { ViewerIs } from '../../proofs/viewer-is'
 import { NetImportFailure } from '../functions/fetch-net-records/answer'
 import { runNetImport } from '../functions/fetch-net-records/run'
 import { fetchPlayerWithScores, LxnsError } from '../lxns/viewer'
+import type { ServerPlaylogRecord } from './playlogs'
 import { ServerImportFailure, type UpstreamFetch } from './server-imports'
 
 // --- maimai NET ---
@@ -26,19 +33,79 @@ import { ServerImportFailure, type UpstreamFetch } from './server-imports'
 export const segaIdHash = (region: 'jp' | 'intl', segaId: string) =>
   createHash('sha256').update(`${region}:${segaId}`).digest('hex')
 
+export function normalizeMaimaiNetPlaylogs(
+  catalog: SongCatalog,
+  region: 'jp' | 'intl',
+  rows: readonly RecentRecord[],
+): ServerPlaylogRecord[] {
+  const normalized: ServerPlaylogRecord[] = []
+  for (const row of rows) {
+    const type = row.sheet.type === 'standard' ? TypeEnum.STD : row.sheet.type === 'dx' ? TypeEnum.DX : null
+    const difficulty = Object.values(DifficultyEnum).includes(row.sheet.difficulty as DifficultyEnum)
+      ? (row.sheet.difficulty as DifficultyEnum)
+      : null
+    if (!type || !difficulty) continue
+    const sheet = catalog.resolveReference({ kind: 'title', title: row.sheet.songId, type, difficulty })
+    if (!sheet) continue
+    if (!row.play.timestamp) continue
+    const playedAt = new Date(row.play.timestamp)
+    if (Number.isNaN(playedAt.getTime())) continue
+    const achievement = toAchievementInt(row.achievement.rate / 10000)
+    if (achievement === null) continue
+    const track =
+      Number.isInteger(row.play.track) && row.play.track >= 1 && row.play.track <= 10 ? row.play.track : null
+    const dxScore =
+      Number.isSafeInteger(row.achievement.dxScore?.achieved) && row.achievement.dxScore.achieved >= 0
+        ? row.achievement.dxScore.achieved
+        : null
+    const sourceMaxDxScore =
+      Number.isSafeInteger(row.achievement.dxScore?.total) && row.achievement.dxScore.total > 0
+        ? row.achievement.dxScore.total
+        : null
+    const playlogDetail = row.playlogDetail ?? null
+    normalized.push({
+      sheetId: sheet.id,
+      playedAt,
+      track,
+      placeName: null,
+      region,
+      achievement,
+      dxScore,
+      comboFlag: extractNetCombo(row.achievement.flags),
+      syncFlag: extractNetSync(row.achievement.flags),
+      fastCount: playlogDetail?.fast ?? null,
+      lateCount: playlogDetail?.late ?? null,
+      providerRecordId: null,
+      playlogDetail,
+      sourceMaxDxScore,
+    })
+  }
+  return normalized
+}
+
 /**
  * Fetches a maimai NET import (design §6.2, §7.1) with `runNetImport`'s server plan: logs in, reads the friend code
- * page, then every difficulty page of the music records. Pages are strict (anything but a 200 fails) and retried by
- * the #368 retry; one that still fails fails the whole fetch, so the job writes nothing. Recent plays are not fetched:
- * no record comes from them. The SEGA ID and password are used for the login of this fetch only.
+ * page, then every difficulty page of the music records (strict, retried by #368: any failure fails the job and
+ * writes nothing), followed by recent plays + playlog details (best effort, bounded: failures never fail the import).
+ * The SEGA ID and password are used for the login of this fetch only.
  *
  * Like every NET import, it reads the player profile after the records (meta#88), so a device that imports through
  * the server can show the player's maimai NET icon too (gekichumai/dxrating-ios#245). It is answered with the job,
  * never stored, and never part of the payload hash. A failure of maimai NET fails the job with the code of its answer
  * (answer.ts).
  */
-export const fetchNetImport = (region: 'jp' | 'intl', auth: AuthParams, onProgress?: StateUpdateCallback) =>
-  runNetImport(region, auth, { kind: 'server' }, { onProgress }).pipe(
+export const fetchNetImport = (
+  region: 'jp' | 'intl',
+  auth: AuthParams,
+  onProgress?: StateUpdateCallback,
+  options?: { recentPlaylogsAfter?: Date | null },
+) =>
+  runNetImport(
+    region,
+    auth,
+    { kind: 'server', recentPlaylogs: { after: options?.recentPlaylogsAfter ?? null } },
+    { onProgress },
+  ).pipe(
     Effect.mapError(
       (error) =>
         new ServerImportFailure({
@@ -46,9 +113,12 @@ export const fetchNetImport = (region: 'jp' | 'intl', auth: AuthParams, onProgre
         }),
     ),
     Effect.map(
-      ({ musicRecords, friendCode, playerProfile }): UpstreamFetch => ({
-        payload: musicRecords,
+      ({ musicRecords, recentRecords, friendCode, playerProfile }): UpstreamFetch => ({
+        payload: recentRecords?.length ? { musicRecords, recentRecords } : musicRecords,
         normalize: (catalog) => normalizeMaimaiNetRecords(catalog, musicRecords),
+        ...(recentRecords?.length
+          ? { normalizePlaylogs: (catalog: SongCatalog) => normalizeMaimaiNetPlaylogs(catalog, region, recentRecords) }
+          : {}),
         sourceAccountId: friendCode ?? segaIdHash(region, auth.id),
         sourceAccountKind: friendCode ? 'friend_code' : 'segaid_hash',
         ...(playerProfile ? { playerProfile } : {}),

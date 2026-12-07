@@ -2,8 +2,11 @@ import type { ImportCountsDTO, ImportRejectionDTO } from '@gekichumai/api-contra
 import {
   decideImportMerge,
   isPublicSheetId,
+  type FetchedBy,
   type IncomingScoreRecord,
   type ScoreImportJob,
+  type ScoreSource,
+  type SongCatalog,
 } from '@gekichumai/maimai-domain'
 import { Effect } from 'effect'
 import type { Database } from '../../db/index'
@@ -17,6 +20,7 @@ import {
   toMergeJob,
   type ImportJobRow,
 } from './jobs'
+import { applyPlaylogs, type PlaylogCandidate, type ServerPlaylogRecord } from './playlogs'
 import { RecordWriter, toExistingRecord, WRITE_BATCH_SIZE, type LockedSave } from './records'
 import { lockSave, saveTransaction } from './saves'
 
@@ -207,6 +211,9 @@ export const completeImportJob = (
     extraCounts?: Partial<ImportCountsDTO>
     /** Impossible records the caller rejected before merging (meta#82); their count is in `extraCounts.rejected` */
     rejections?: readonly ImportRejectionDTO[]
+    /** Recent plays from a server NET import (meta#121), stored as `verified` playlogs in the same transaction */
+    playlogs?: readonly ServerPlaylogRecord[]
+    catalog?: SongCatalog | null
   },
 ) =>
   saveTransaction(database, () =>
@@ -222,6 +229,21 @@ export const completeImportJob = (
       if (!jobRow) return yield* new CloudSaveNotFound()
 
       const merged = yield* mergeOrShortCircuit(database, save, jobRow, input.records, 'job')
+      if (input.playlogs && input.playlogs.length > 0) {
+        const candidates: PlaylogCandidate[] = input.playlogs.map((playlog) => ({
+          ...playlog,
+          source: jobRow.source as ScoreSource,
+          claimedSource: null,
+          fetchedBy: jobRow.fetched_by as FetchedBy,
+          verification: 'verified',
+          entryMethod: 'import',
+          sourceAccountId: jobRow.source_account_id,
+          importJobId: jobRow.id,
+          rawPayloadSha256: jobRow.raw_payload_sha256,
+          fetchedAt: jobRow.fetched_at,
+        }))
+        yield* applyPlaylogs(database, save, candidates, input.catalog ?? null)
+      }
       const counts = merged.counts
       // Whether the merge's decisions hold for a later identical job: not when it kept a deletion only because the
       // deletion is newer than this job (§5.3 rule 2), since a job that starts after it decides by score instead
