@@ -442,6 +442,131 @@ export function normalizeAquaSqliteRows(
   )
 }
 
+export interface MaishiftRecordRow {
+  chartId: number
+  title: string
+  /** `STANDARD` or `DX` */
+  type: string
+  /** `BASIC`, `ADVANCED`, `EXPERT`, `MASTER` or `RE_MASTER` */
+  difficulty: string
+  /** Display level, e.g. `13+` */
+  level: string
+  /** Chart constant × 10 (`134` is `13.4`) */
+  internalLevel: number
+  /** Integer achievement in 1/10000 % (`1005000` is `100.5000%`) */
+  achievement: number
+  combo: string
+  sync: string
+  dxScore?: number
+  dxScoreMax?: number
+}
+
+export interface MaishiftBestBuckets {
+  new: readonly number[]
+  old: readonly number[]
+}
+
+export interface MaishiftSongInfo {
+  id?: number
+  title: string
+  artist?: string | null
+  type: string
+  charts: readonly { id: number }[]
+}
+
+/**
+ * Normalizes maishift records onto catalog charts, matching `dxrating-ios`'s `MaishiftScoreNormalizer`:
+ * resolves by title (exact, then NFKC/lowercase/whitespace-stripped loose key) + type + difficulty,
+ * breaking ties by display `level` -> `artist` from `maishiftSongs` -> `internalLevel` (× 10).
+ */
+export function normalizeMaishiftRecords(
+  catalog: SongCatalog,
+  records: readonly MaishiftRecordRow[],
+  best: MaishiftBestBuckets,
+  maishiftSongs: readonly MaishiftSongInfo[] = [],
+): NormalizedImport {
+  const newCharts = new Set(best.new)
+  const oldCharts = new Set(best.old)
+  const artistsByChartId = new Map<number, string>()
+  for (const song of maishiftSongs) {
+    if (!song.artist) continue
+    for (const chart of song.charts) {
+      artistsByChartId.set(chart.id, song.artist)
+    }
+  }
+
+  const index = buildMaishiftCatalogIndex(catalog)
+
+  return finalizeImport(
+    records.map((row) => {
+      const type = normalizeMaishiftSheetType(row.type)
+      if (!type) {
+        return missing(
+          'maishift',
+          row,
+          'invalid-type',
+          row.type.toUpperCase() === 'UTAGE'
+            ? `UTAGE score is not rating eligible: ${row.title}`
+            : `Unknown maishift chart type: ${row.type}`,
+        )
+      }
+
+      const difficulty = normalizeMaishiftDifficulty(row.difficulty)
+      if (!difficulty) {
+        return missing(
+          'maishift',
+          row,
+          'invalid-difficulty',
+          row.difficulty.toUpperCase() === 'UTAGE'
+            ? `UTAGE score is not rating eligible: ${row.title}`
+            : `Unknown maishift difficulty: ${row.difficulty}`,
+        )
+      }
+
+      const achievement = validateAchievement('maishift', row, row.achievement, 10000)
+      if ('warning' in achievement) return achievement
+
+      const sheet = resolveMaishiftSheet(index, row, type, difficulty, artistsByChartId.get(row.chartId))
+      if (!sheet) {
+        return missing('maishift', row, 'sheet-not-found', `No sheet found for ${row.title} (${type}/${difficulty})`)
+      }
+
+      const comboFlag = normalizeMaishiftCombo(row.combo)
+      const syncFlag = normalizeMaishiftSync(row.sync)
+      const best50Bucket: Best50Bucket | undefined = newCharts.has(row.chartId)
+        ? 'b15'
+        : oldCharts.has(row.chartId)
+          ? 'b35'
+          : undefined
+
+      return checked('maishift', row, catalog, sheet, {
+        entry: {
+          sheetId: sheet.id,
+          identity: sheet.identity,
+          achievementRate: achievement.rate,
+          comboFlag: comboFlag ?? null,
+          syncFlag: syncFlag ?? null,
+          ...dxScoreField(row.dxScore),
+          source: {
+            provider: 'maishift',
+            providerId: row.chartId,
+            providerSongName: row.title,
+            ...(best50Bucket ? { best50Bucket } : {}),
+          },
+        },
+        raw: {
+          comboFlag: comboFlag === undefined ? row.combo : null,
+          syncFlag: syncFlag === undefined ? row.sync : null,
+          sourceMaxDxScore:
+            typeof row.dxScoreMax === 'number' && Number.isSafeInteger(row.dxScoreMax) && row.dxScoreMax > 0
+              ? row.dxScoreMax
+              : undefined,
+        },
+      })
+    }),
+  )
+}
+
 function finalizeImport(results: ImportRowResult[]): NormalizedImport {
   const warnings = results.flatMap((result) => ('warning' in result ? [result.warning] : []))
   const checks = results.flatMap((result) => (result.check ? [result.check] : []))
@@ -681,4 +806,150 @@ export function extractNetSync(flags: string[]): SyncFlag {
   if (flags.includes('fullSync')) return 'fs'
   if (flags.includes('syncPlay')) return 'sync'
   return null
+}
+
+function maishiftLooseKey(value: string): string {
+  return value.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+}
+
+function normalizeMaishiftSheetType(value: string): typeof TypeEnum.STD | typeof TypeEnum.DX | null {
+  switch (value.toUpperCase()) {
+    case 'STANDARD':
+    case 'STD':
+      return TypeEnum.STD
+    case 'DX':
+      return TypeEnum.DX
+    default:
+      return null
+  }
+}
+
+function normalizeMaishiftDifficulty(value: string): DifficultyEnum | null {
+  switch (value.toUpperCase()) {
+    case 'BASIC':
+      return DifficultyEnum.Basic
+    case 'ADVANCED':
+      return DifficultyEnum.Advanced
+    case 'EXPERT':
+      return DifficultyEnum.Expert
+    case 'MASTER':
+      return DifficultyEnum.Master
+    case 'RE_MASTER':
+    case 'REMASTER':
+      return DifficultyEnum.ReMaster
+    default:
+      return null
+  }
+}
+
+function normalizeMaishiftCombo(value: string | null | undefined): ComboFlag | undefined {
+  if (value === null || value === undefined) return null
+  switch (value.trim().toUpperCase()) {
+    case '':
+    case 'PLAYED':
+    case 'NONE':
+      return null
+    case 'FULL_COMBO':
+      return 'fc'
+    case 'FULL_COMBO_PLUS':
+      return 'fcp'
+    case 'ALL_PERFECT':
+      return 'ap'
+    case 'ALL_PERFECT_PLUS':
+      return 'app'
+    default:
+      return undefined
+  }
+}
+
+function normalizeMaishiftSync(value: string | null | undefined): SyncFlag | undefined {
+  if (value === null || value === undefined) return null
+  switch (value.trim().toUpperCase()) {
+    case '':
+    case 'PLAYED':
+    case 'NONE':
+      return null
+    case 'SYNC_PLAY':
+      return 'sync'
+    case 'FULL_SYNC':
+      return 'fs'
+    case 'FULL_SYNC_PLUS':
+      return 'fsp'
+    case 'FULL_SYNC_DX':
+      return 'fsd'
+    case 'FULL_SYNC_DX_PLUS':
+      return 'fsdp'
+    default:
+      return undefined
+  }
+}
+
+interface MaishiftCatalogIndex {
+  byExact: Map<string, VersionedSheet[]>
+  bySongId: Map<string, VersionedSheet[]>
+  byLoose: Map<string, VersionedSheet[]>
+}
+
+function maishiftChartKey(key: string, type: TypeEnum, difficulty: DifficultyEnum): string {
+  return `${key}\u0000${type}\u0000${difficulty}`
+}
+
+function pushSheet(map: Map<string, VersionedSheet[]>, key: string, sheet: VersionedSheet) {
+  const existing = map.get(key)
+  if (existing) existing.push(sheet)
+  else map.set(key, [sheet])
+}
+
+function buildMaishiftCatalogIndex(catalog: SongCatalog): MaishiftCatalogIndex {
+  const byExact = new Map<string, VersionedSheet[]>()
+  const bySongId = new Map<string, VersionedSheet[]>()
+  const byLoose = new Map<string, VersionedSheet[]>()
+
+  for (const sheet of catalog.sheets) {
+    if (sheet.type !== TypeEnum.STD && sheet.type !== TypeEnum.DX) continue
+    const difficulty = sheet.difficulty as DifficultyEnum
+    pushSheet(byExact, maishiftChartKey(sheet.title, sheet.type, difficulty), sheet)
+    pushSheet(bySongId, maishiftChartKey(sheet.songId, sheet.type, difficulty), sheet)
+    pushSheet(byLoose, maishiftChartKey(maishiftLooseKey(sheet.title), sheet.type, difficulty), sheet)
+  }
+
+  return { byExact, bySongId, byLoose }
+}
+
+function resolveMaishiftSheet(
+  index: MaishiftCatalogIndex,
+  row: MaishiftRecordRow,
+  type: typeof TypeEnum.STD | typeof TypeEnum.DX,
+  difficulty: DifficultyEnum,
+  artist: string | undefined,
+): VersionedSheet | null {
+  const exactTitle = index.byExact.get(maishiftChartKey(row.title, type, difficulty)) ?? []
+  const exactSongId = index.bySongId.get(maishiftChartKey(row.title, type, difficulty)) ?? []
+  let matches =
+    exactTitle.length > 0 && exactSongId.length > 0
+      ? [...new Set([...exactTitle, ...exactSongId])]
+      : exactTitle.length > 0
+        ? exactTitle
+        : exactSongId
+
+  if (matches.length === 0) {
+    matches = index.byLoose.get(maishiftChartKey(maishiftLooseKey(row.title), type, difficulty)) ?? []
+  }
+
+  const narrowers: Array<(candidate: VersionedSheet) => boolean> = [
+    (candidate) => candidate.level === row.level,
+    (candidate) => {
+      if (!artist) return true
+      return maishiftLooseKey(candidate.artist) === maishiftLooseKey(artist)
+    },
+    (candidate) => Math.abs(candidate.internalLevelValue * 10 - row.internalLevel) < 0.5,
+  ]
+
+  for (const narrower of narrowers) {
+    if (matches.length <= 1) break
+    const narrowed = matches.filter(narrower)
+    if (narrowed.length > 0) matches = narrowed
+  }
+
+  return matches.length === 1 ? matches[0]! : null
 }

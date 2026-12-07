@@ -37,6 +37,8 @@ const CREDENTIAL_KEYS = new Set([
   'refreshtoken',
   'idtoken',
   'clientsecret',
+  'codeverifier',
+  'xapikey',
   'authorization',
   'proxyauthorization',
   'cookie',
@@ -96,8 +98,9 @@ export interface CredentialRoute {
 export const DIRECT_CREDENTIAL_ROUTES: ReadonlyArray<CredentialRoute> = [
   { template: '/functions/fetch-net-records/*', kind: 'sega' },
   { template: CLOUD_SAVE_NET_IMPORT_ROUTE.path, kind: 'sega' },
-  // every LXNS route: the direct OAuth callback, and routes added without a `credentials` mark
+  // every LXNS and maishift route: the direct OAuth callback, and routes added without a `credentials` mark
   { template: '/api/v1/io/import/lxns/*', kind: 'secret' },
+  { template: '/api/v1/io/import/maishift/*', kind: 'secret' },
   { template: '/api/auth/*', kind: 'secret' },
 ]
 

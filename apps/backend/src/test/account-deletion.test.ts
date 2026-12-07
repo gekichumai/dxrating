@@ -122,6 +122,8 @@ describe('Account deletion', () => {
           (SELECT count(*) FROM song_aliases WHERE created_by = $1) AS aliases,
           (SELECT count(*) FROM lxns_oauth_states WHERE user_id = $1) AS lxns_states,
           (SELECT count(*) FROM lxns_oauth_tokens WHERE user_id = $1) AS lxns_tokens,
+          (SELECT count(*) FROM maishift_oauth_states WHERE user_id = $1) AS maishift_states,
+          (SELECT count(*) FROM maishift_oauth_tokens WHERE user_id = $1) AS maishift_tokens,
           (SELECT count(*) FROM verification WHERE value = $1) AS verifications`,
         [deletedUserId],
       )
@@ -137,6 +139,8 @@ describe('Account deletion', () => {
         aliases: '0',
         lxns_states: '0',
         lxns_tokens: '0',
+        maishift_states: '0',
+        maishift_tokens: '0',
         verifications: '0',
       })
 

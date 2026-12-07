@@ -107,7 +107,15 @@ export interface CloudExportSave {
   entries: PlayEntry[]
 }
 
-const IMPORT_PROVIDERS: readonly string[] = ['lxns', 'maimai-net', 'diving-fish', 'aqua-dx', 'mu-net', 'aqua-sqlite']
+const IMPORT_PROVIDERS: readonly string[] = [
+  'lxns',
+  'maimai-net',
+  'diving-fish',
+  'maishift',
+  'aqua-dx',
+  'mu-net',
+  'aqua-sqlite',
+]
 
 /** The provider a file record claims: the provider of its source, else the provider its provenance claimed */
 function claimedProviderOf(provenance: { source: string; claimedSource?: string | null } | undefined) {

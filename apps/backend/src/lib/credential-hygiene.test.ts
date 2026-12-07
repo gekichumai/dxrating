@@ -234,4 +234,30 @@ describe('credential hygiene', () => {
     // a parameter merely ending in a credential name stays
     expect(scrubUrl('/x?zipcode=1&ssid=a')).toBe(`/x?zipcode=1&ssid=${FILTERED}`)
   })
+
+  it('scrubs maishift PKCE codeVerifier, x-api-key header, and maishift credential routes', () => {
+    const scrubbed = scrubValue({
+      codeVerifier: 'SECRET-PKCE-VERIFIER',
+      'x-api-key': 'SECRET-MAISHIFT-API-KEY',
+      query: '?code_verifier=VERIFIER123&handle=alice',
+    })
+    expect(scrubbed).toEqual({
+      codeVerifier: FILTERED,
+      'x-api-key': FILTERED,
+      query: `?code_verifier=${FILTERED}&handle=alice`,
+    })
+
+    const event = scrubSentryEvent({
+      transaction: 'POST /api/v1/io/import/maishift/complete',
+      request: {
+        url: 'https://miruku.dxrating.net/api/v1/io/import/maishift/complete?code=C1&state=S1&code_verifier=V1',
+        headers: { 'x-api-key': 'SECRET-API-KEY' },
+        data: { code: 'C1', state: 'S1', codeVerifier: 'V1' },
+      },
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain('SECRET-API-KEY')
+    expect(serialized).not.toContain('V1')
+    expect(serialized).not.toContain('C1')
+  })
 })

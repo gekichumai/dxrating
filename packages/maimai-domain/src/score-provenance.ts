@@ -6,7 +6,14 @@ import { z } from 'zod'
  */
 
 /** Sources the server fetches from upstream itself; records from them can be `verified` */
-export const SERVER_IMPORT_SOURCES = ['maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish'] as const
+export const SERVER_IMPORT_SOURCES = [
+  'maimai-net-jp',
+  'maimai-net-intl',
+  'lxns',
+  'diving-fish',
+  'maishift-jp',
+  'maishift-intl',
+] as const
 /** Sources whose data a client uploads (files, JSON, local migration); always `client_reported` */
 export const CLIENT_IMPORT_SOURCES = ['aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local'] as const
 /** Every source an import job can have */
@@ -50,6 +57,7 @@ export const SOURCE_ACCOUNT_KINDS = [
   'df_qq',
   'segaid_hash',
   'claimed',
+  'maishift_handle',
 ] as const
 export const SourceAccountKindSchema = z.enum(SOURCE_ACCOUNT_KINDS)
 export type SourceAccountKind = z.infer<typeof SourceAccountKindSchema>

@@ -43,6 +43,12 @@ describe('describeProvenance', () => {
     expect(describeProvenance(verified({ source: 'diving-fish', sourceAccountId: 'player' }), 'en').text).toBe(
       'Verified · Diving-Fish · account play… · fetched 2026-11-02',
     )
+    expect(describeProvenance(verified({ source: 'maishift-jp', sourceAccountId: 'alice' }), 'en').text).toBe(
+      'Verified · maishift (JP) · account alic… · fetched 2026-11-02',
+    )
+    expect(describeProvenance(verified({ source: 'maishift-intl', sourceAccountId: 'bob' }), 'en').text).toBe(
+      'Verified · maishift (Intl) · account bob… · fetched 2026-11-02',
+    )
     expect(describeProvenance(verified({ sourceAccountId: 'f'.repeat(64) }), 'en').text).toBe(
       'Verified · maimai NET (JP) · fetched 2026-11-02',
     )

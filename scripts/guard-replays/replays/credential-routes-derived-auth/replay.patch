@@ -1,15 +1,16 @@
 diff --git a/apps/backend/src/lib/credential-hygiene.ts b/apps/backend/src/lib/credential-hygiene.ts
-index 9d9f06aab2c27451936d90086a94be2dc67eb6c7..636a6805a9a12a18c41df3f04020004dd3d8b5a6 100644
+index c1dba7409df86c6c3c10b9f77641bd020c5ff7f2..10a093bad49570548ea189d0fe12a33324b5c562 100644
 --- a/apps/backend/src/lib/credential-hygiene.ts
 +++ b/apps/backend/src/lib/credential-hygiene.ts
-@@ -98,11 +98,9 @@ export interface CredentialRoute {
+@@ -96,12 +96,10 @@ export interface CredentialRoute {
   * credentials (`src/test/credential-routes.test.ts`).
   */
  export const DIRECT_CREDENTIAL_ROUTES: ReadonlyArray<CredentialRoute> = [
 -  { template: '/functions/fetch-net-records/*', kind: 'sega' },
    { template: CLOUD_SAVE_NET_IMPORT_ROUTE.path, kind: 'sega' },
-   // every LXNS route: the direct OAuth callback, and routes added without a `credentials` mark
+   // every LXNS and maishift route: the direct OAuth callback, and routes added without a `credentials` mark
    { template: '/api/v1/io/import/lxns/*', kind: 'secret' },
+   { template: '/api/v1/io/import/maishift/*', kind: 'secret' },
 -  { template: '/api/auth/*', kind: 'secret' },
  ]
  

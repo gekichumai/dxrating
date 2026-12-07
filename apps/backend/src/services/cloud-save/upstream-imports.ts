@@ -6,6 +6,7 @@ import {
   normalizeDivingFishRows,
   normalizeLxnsScores,
   normalizeMaimaiNetRecords,
+  normalizeMaishiftRecords,
   toAchievementInt,
   type DivingFishRow,
   type SongCatalog,
@@ -22,6 +23,14 @@ import { NetImportFailure } from '../functions/fetch-net-records/answer'
 import { runNetImport } from '../functions/fetch-net-records/run'
 import { fetchPlayerWithScores, LxnsError } from '../lxns/viewer'
 import type { ServerPlaylogRecord } from './playlogs'
+import {
+  fetchMyRecords as fetchMaishiftMyRecords,
+  fetchPublicRecords as fetchMaishiftPublicRecords,
+  MaishiftError,
+  normalizeMaishiftHandle,
+  type MaishiftRecordsPayload,
+  type MaishiftRegion,
+} from '../maishift/viewer'
 import { ServerImportFailure, type UpstreamFetch } from './server-imports'
 
 // --- maimai NET ---
@@ -259,3 +268,37 @@ export const fetchDivingFishImport = (query: DivingFishQuery) =>
       sourceAccountKind: 'username' in query ? 'df_username' : 'df_qq',
     } satisfies UpstreamFetch
   }).pipe(Effect.mapError((error) => (error instanceof ServerImportFailure ? error : lxnsFailure(error))))
+
+// --- maishift ---
+
+const maishiftFailure = (error: unknown) => {
+  if (error instanceof MaishiftError) {
+    return new ServerImportFailure({ code: error.reason ?? 'upstream_error' })
+  }
+  if (Cause.isTimeoutError(error)) return new ServerImportFailure({ code: 'timeout' })
+  return new ServerImportFailure({ code: 'upstream_error' })
+}
+
+const toMaishiftUpstreamFetch = (result: MaishiftRecordsPayload, fallbackHandle: string | null): UpstreamFetch => {
+  const sourceAccountId = result.handle ?? fallbackHandle
+  return {
+    payload: { records: result.records, best: result.best },
+    normalize: (catalog) => normalizeMaishiftRecords(catalog, result.records, result.best, result.songs),
+    sourceAccountId,
+    sourceAccountKind: sourceAccountId ? 'maishift_handle' : null,
+  }
+}
+
+/** Fetches a maishift import using the signed-in viewer's stored OAuth connection. */
+export const fetchMaishiftOauthImport = <U>(viewer: Named<U, string>, proof: ViewerIs<U>, region: MaishiftRegion) =>
+  fetchMaishiftMyRecords(viewer, proof, region).pipe(
+    Effect.map((result) => toMaishiftUpstreamFetch(result, null)),
+    Effect.mapError(maishiftFailure),
+  )
+
+/** Fetches a maishift import from a public `@handle` profile without requiring user OAuth tokens. */
+export const fetchMaishiftHandleImport = (rawHandle: string, region: MaishiftRegion) =>
+  fetchMaishiftPublicRecords(rawHandle, region).pipe(
+    Effect.map((result) => toMaishiftUpstreamFetch(result, normalizeMaishiftHandle(rawHandle) ?? rawHandle)),
+    Effect.mapError(maishiftFailure),
+  )

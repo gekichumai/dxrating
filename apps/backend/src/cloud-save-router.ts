@@ -40,7 +40,12 @@ import {
   type ServerImportFailure,
   type UpstreamFetch,
 } from './services/cloud-save/server-imports'
-import { fetchDivingFishImport, fetchLxnsImport } from './services/cloud-save/upstream-imports'
+import {
+  fetchDivingFishImport,
+  fetchLxnsImport,
+  fetchMaishiftHandleImport,
+  fetchMaishiftOauthImport,
+} from './services/cloud-save/upstream-imports'
 import { withViewer } from './proofs/viewer-is'
 import { runApp } from './runtime'
 
@@ -227,7 +232,7 @@ const API_IMPORT_TIMEOUT = '2 minutes'
 const serverImport = <R>(
   context: { user: { id: string }; refundRateLimit: () => void },
   input: { id: string; idempotencyKey: string; trigger: 'user' | 'auto' },
-  source: 'lxns' | 'diving-fish',
+  source: 'lxns' | 'diving-fish' | 'maishift-jp' | 'maishift-intl',
   fetch: Effect.Effect<UpstreamFetch, ServerImportFailure, R>,
 ) =>
   // The job belongs to this request's scope: an interruption anywhere after it started fails it (`interrupted`)
@@ -321,6 +326,26 @@ const importsHandler = {
       handlerGen(function* ({ context, input }) {
         const query = input.username !== undefined ? { username: input.username } : { qq: input.qq! }
         return yield* serverImport(context, input, 'diving-fish', fetchDivingFishImport(query))
+      }),
+    ),
+  maishift: cloudSave.imports.maishift
+    .use(serverImports)
+    .use(limit('serverImports'))
+    .use(serverImportSlot)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const source = input.region === 'jp' ? 'maishift-jp' : 'maishift-intl'
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            source,
+            withViewer(viewer, (named, proof) => fetchMaishiftOauthImport(named, proof, input.region)),
+          )
+        }
+        return yield* serverImport(context, input, source, fetchMaishiftHandleImport(input.handle, input.region))
       }),
     ),
   get: cloudSave.imports.get.use(limit('default')).handler(

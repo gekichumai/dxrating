@@ -148,6 +148,31 @@ export const lxnsOauthTokens = pgTable('lxns_oauth_tokens', {
   updated_at: timestamp('updated_at').defaultNow().notNull(),
 })
 
+// --- maishift OAuth Tables ---
+
+export const maishiftOauthStates = pgTable('maishift_oauth_states', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  state: text('state').notNull().unique(),
+  user_id: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  code_verifier: text('code_verifier').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const maishiftOauthTokens = pgTable('maishift_oauth_tokens', {
+  user_id: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  access_token: text('access_token').notNull(),
+  refresh_token: text('refresh_token').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  scope: text('scope').notNull(),
+  handle: text('handle'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 // --- Feature Flags ---
 
 // Per-user overrides of the cloud save rollout. `CLOUD_SAVE_MODE=off` still
@@ -242,12 +267,12 @@ export const scoreImportJobs = pgTable(
   (table) => [
     check(
       'score_import_jobs_source_check',
-      sql`${table.source} IN ('maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local')`,
+      sql`${table.source} IN ('maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'maishift-jp', 'maishift-intl', 'aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local')`,
     ),
     check('score_import_jobs_fetched_by_check', sql`${table.fetched_by} IN ('server', 'client')`),
     check(
       'score_import_jobs_source_account_kind_check',
-      sql`${table.source_account_kind} IN ('friend_code', 'lxns_friend_code', 'df_username', 'df_qq', 'segaid_hash', 'claimed')`,
+      sql`${table.source_account_kind} IN ('friend_code', 'lxns_friend_code', 'df_username', 'df_qq', 'segaid_hash', 'claimed', 'maishift_handle')`,
     ),
     check('score_import_jobs_trigger_check', sql`${table.trigger} IN ('user', 'auto', 'migration')`),
     check('score_import_jobs_status_check', sql`${table.status} IN ('running', 'succeeded', 'failed')`),

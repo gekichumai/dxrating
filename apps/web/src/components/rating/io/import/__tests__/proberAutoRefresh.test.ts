@@ -6,6 +6,7 @@ import {
   DivingFishRequestError,
   divingFishAccount,
   forgetProberSource,
+  maishiftAccount,
   PROBER_REFRESH_INTERVAL,
   proberAccount,
   proberFailureOf,
@@ -44,7 +45,7 @@ describe('who the refresh on open runs for', () => {
     expect(proberAccount('lxns', 'user-1')).not.toBe(proberAccount('lxns', 'user-2'))
   })
 
-  it('stops after LXNS is disconnected, until the next import', () => {
+  it('stops after LXNS or maishift is disconnected, until the next import', () => {
     const lxns = proberAccount('lxns', 'user-1')
     recordProberSuccess('lxns', lxns, T0)
     forgetProberSource('lxns')
@@ -52,6 +53,29 @@ describe('who the refresh on open runs for', () => {
       run: false,
       reason: 'notImported',
     })
+
+    const ms = maishiftAccount('user-1', { mode: 'oauth', region: 'intl' })!
+    recordProberSuccess('maishift', ms, T0)
+    forgetProberSource('maishift')
+    expect(decideProberRefresh({ state: proberRefreshStates.maishift.get(), account: ms, now: T0 + 7 * HOUR })).toEqual(
+      {
+        run: false,
+        reason: 'notImported',
+      },
+    )
+  })
+
+  it('distinguishes maishift OAuth (per user + region) and public @handle (per handle + region)', () => {
+    expect(maishiftAccount(null, { mode: 'oauth', region: 'jp' })).toBeNull()
+    expect(maishiftAccount('user-1', { mode: 'oauth', region: 'jp' })).not.toBe(
+      maishiftAccount('user-1', { mode: 'oauth', region: 'intl' }),
+    )
+    expect(maishiftAccount(null, { mode: 'handle', handle: '@alice', region: 'jp' })).toBe(
+      maishiftAccount(null, { mode: 'handle', handle: 'alice', region: 'jp' }),
+    )
+    expect(maishiftAccount(null, { mode: 'handle', handle: 'alice', region: 'jp' })).not.toBe(
+      maishiftAccount(null, { mode: 'handle', handle: 'alice', region: 'intl' }),
+    )
   })
 })
 
@@ -118,9 +142,20 @@ describe('what a failure means for the next refresh', () => {
     expect(proberFailureOf('lxns', new ServerImportFailedError('upstream_error', null))).toBe('unavailable')
   })
 
+  it('maishift: invalid handle, private/missing profile, or expired OAuth pause; rate limit or 5xx back off', () => {
+    expect(proberFailureOf('maishift', new ServerImportFailedError('connection_expired', null))).toBe(
+      'invalidCredentials',
+    )
+    expect(proberFailureOf('maishift', new ServerImportFailedError('not_public', null))).toBe('invalidCredentials')
+    expect(proberFailureOf('maishift', new ServerImportFailedError('not_found', null))).toBe('invalidCredentials')
+    expect(proberFailureOf('maishift', new ServerImportFailedError('rate_limited', null))).toBe('unavailable')
+    expect(proberFailureOf('maishift', new ServerImportFailedError('upstream_error', null))).toBe('unavailable')
+  })
+
   it('another import of the same source running says nothing about the source', () => {
     expect(proberFailureOf('lxns', new ImportAlreadyRunningError(null))).toBeNull()
     expect(proberFailureOf('diving-fish', new ImportAlreadyRunningError(null))).toBeNull()
+    expect(proberFailureOf('maishift', new ImportAlreadyRunningError(null))).toBeNull()
   })
 })
 

@@ -82,6 +82,10 @@ const envSchema = z.object({
   LXNS_CLIENT_ID: optionalString,
   LXNS_CLIENT_SECRET: optionalString,
 
+  // maishift (maimai.shiftpsh.com)
+  MAISHIFT_API_KEY: optionalString,
+  MAISHIFT_CLIENT_ID: optionalString,
+
   // Frontend URL (used for OAuth redirects)
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
@@ -184,6 +188,10 @@ export const config = {
   lxns: {
     clientId: env.LXNS_CLIENT_ID,
     clientSecret: env.LXNS_CLIENT_SECRET,
+  },
+  maishift: {
+    apiKey: env.MAISHIFT_API_KEY,
+    clientId: env.MAISHIFT_CLIENT_ID,
   },
   frontendUrl: env.FRONTEND_URL,
   posthog: {

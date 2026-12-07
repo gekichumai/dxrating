@@ -432,6 +432,7 @@ import { netImportOrpcError } from './services/functions/fetch-net-records/answe
 import { runNetImport } from './services/functions/fetch-net-records/run'
 import { detectRequestLocale } from './lib/auth-locale'
 import * as lxnsService from './services/lxns/viewer'
+import * as maishiftService from './services/maishift/viewer'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
 import { getAppUpdatePolicy } from './services/app-update'
@@ -1047,6 +1048,118 @@ const lxnsHandler = {
   ),
 }
 
+const mapMaishiftError = (error: maishiftService.MaishiftError) => {
+  const reason = error.reason ?? 'upstream_error'
+  const data = {
+    reason,
+    ...(error.retryAfter !== undefined ? { retryAfter: error.retryAfter } : {}),
+  }
+  switch (reason) {
+    case 'not_configured':
+      return new ORPCError('SERVICE_UNAVAILABLE', { message: error.message, data })
+    case 'not_connected':
+      return new ORPCError('PRECONDITION_FAILED', { message: error.message, data })
+    case 'connection_expired':
+      return new ORPCError('UNAUTHORIZED', { message: error.message, data })
+    case 'not_public':
+      return new ORPCError('FORBIDDEN', { message: error.message, data })
+    case 'not_found':
+      return new ORPCError('NOT_FOUND', { message: error.message, data })
+    case 'invalid_handle':
+      return new ORPCError('BAD_REQUEST', { message: error.message, data })
+    case 'rate_limited':
+      return new ORPCError('TOO_MANY_REQUESTS', { message: error.message, data })
+    default:
+      return new ORPCError('BAD_GATEWAY', { message: error.message, data })
+  }
+}
+
+const withMaishiftErrors = <A, E extends maishiftService.MaishiftError, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.mapError(mapMaishiftError))
+
+const maishiftHandler = {
+  authorize: os.maishift.authorize.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const url = yield* withViewer(viewer, (named, proof) =>
+        maishiftService.generateAuthorizationUrl(named, proof),
+      ).pipe(Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))))
+      return { url }
+    }),
+  ),
+  complete: os.maishift.complete.handler(
+    handlerGen(function* ({ input, context }) {
+      const viewer = context.viewer
+      yield* (
+        viewer
+          ? withViewer(viewer, (named, proof) =>
+              maishiftService.completeAuthorization(named, proof, input.code, input.state),
+            )
+          : maishiftService.discardAuthorization(input.code, input.state)
+      ).pipe(
+        Effect.catchTag('UpstreamOAuthStateInvalid', (error) =>
+          Effect.fail(new ORPCError('BAD_REQUEST', { message: error.message, data: { reason: 'invalid_state' } })),
+        ),
+        Effect.catchTag('UpstreamOAuthStateMismatch', (error) =>
+          Effect.fail(
+            error.signedIn
+              ? new ORPCError('FORBIDDEN', { message: error.message, data: { reason: 'session_mismatch' } })
+              : new ORPCError('UNAUTHORIZED', { message: error.message, data: { reason: 'not_signed_in' } }),
+          ),
+        ),
+        Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))),
+      )
+      return { success: true as const }
+    }),
+  ),
+  status: os.maishift.status.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      return yield* withViewer(viewer, (named, proof) => maishiftService.getConnectionStatus(named, proof))
+    }),
+  ),
+  start: os.maishift.start.handler(
+    handlerGen(function* ({ context, input }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const payload = yield* withViewer(viewer, (named, proof) =>
+        maishiftService.fetchMyRecords(named, proof, input.region),
+      ).pipe(Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))))
+      return {
+        handle: payload.handle,
+        region: payload.region,
+        syncedAt: payload.syncedAt,
+        records: [...payload.records],
+        best: { new: [...payload.best.new], old: [...payload.best.old] },
+        songs: [...payload.songs],
+      }
+    }),
+  ),
+  disconnect: os.maishift.disconnect.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      yield* withViewer(viewer, (named, proof) => maishiftService.disconnect(named, proof))
+      return { success: true }
+    }),
+  ),
+  publicRecords: os.maishift.publicRecords.handler(
+    handlerGen(function* ({ input }) {
+      const payload = yield* withMaishiftErrors(maishiftService.fetchPublicRecords(input.handle, input.region))
+      return {
+        handle: payload.handle,
+        region: payload.region,
+        syncedAt: payload.syncedAt,
+        records: [...payload.records],
+        best: { new: [...payload.best.new], old: [...payload.best.old] },
+        songs: [...payload.songs],
+      }
+    }),
+  ),
+}
+
 const announcementsHandler = {
   list: os.announcements.list.handler(
     handlerGen(function* () {
@@ -1221,6 +1334,7 @@ export const appRouter = os.router({
   maimai: maimaiHandler,
   maimaiNet: maimaiNetHandler,
   lxns: lxnsHandler,
+  maishift: maishiftHandler,
   features: featuresHandler,
   cloudSave: cloudSaveHandler,
   sessions: sessionsHandler,

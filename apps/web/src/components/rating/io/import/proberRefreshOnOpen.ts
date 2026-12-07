@@ -9,10 +9,12 @@ import { IMPORT_COUNT_MESSAGES } from './cloudImport'
 import { type DivingFishImportOutcome, importFromDivingFish, storedDivingFishProfile } from './divingFishImport'
 import { importSourceLabel } from './importSourceLabel'
 import { importFromLxns, type LxnsImportOutcome } from './lxnsImport'
+import { importFromMaishift, type MaishiftImportOutcome, storedMaishiftProfile } from './maishiftImport'
 import {
   autoProberImportKey,
   decideProberRefresh,
   divingFishAccount,
+  maishiftAccount,
   proberAccount,
   proberFailureOf,
   type ProberRefreshDecision,
@@ -32,11 +34,15 @@ export interface ProberRefreshContext {
   now?: number
 }
 
-type RefreshOutcome = DivingFishImportOutcome | LxnsImportOutcome
+type RefreshOutcome = DivingFishImportOutcome | LxnsImportOutcome | MaishiftImportOutcome
 
 const TOAST_DURATION = 6000
 
-const ANALYTICS_SOURCE: Record<ProberSource, RatingImportSource> = { 'diving-fish': 'diving_fish', lxns: 'lxns' }
+const ANALYTICS_SOURCE: Record<ProberSource, RatingImportSource> = {
+  'diving-fish': 'diving_fish',
+  lxns: 'lxns',
+  maishift: 'maishift',
+}
 
 /** Whether this visit may refresh the source; reports a skip the policy chose (not a cooldown, the common case) */
 function mayRefresh(source: ProberSource, decision: ProberRefreshDecision): boolean {
@@ -71,9 +77,15 @@ function changedSummary(source: ProberSource, outcome: RefreshOutcome, locale: L
 
 /** After a failure that paused the refresh: the message the visitor's own import would show, once */
 function pausedMessage(source: ProberSource, locale: Locale): string {
-  return source === 'lxns'
-    ? m.ratingCalculator_io_import_lxns_reconnectRequired({}, { locale })
-    : m.ratingCalculator_io_import_divingFish_error({ error: '' }, { locale }).trim()
+  if (source === 'lxns') {
+    return m.ratingCalculator_io_import_lxns_reconnectRequired({}, { locale })
+  }
+  if (source === 'maishift') {
+    return storedMaishiftProfile.get()?.mode === 'oauth'
+      ? m.ratingCalculator_io_import_maishift_reconnectRequired({}, { locale })
+      : m.ratingCalculator_io_import_maishift_notPublic({}, { locale })
+  }
+  return m.ratingCalculator_io_import_divingFish_error({ error: '' }, { locale }).trim()
 }
 
 async function refreshSource(
@@ -132,6 +144,27 @@ export async function refreshProbersOnOpen(context: ProberRefreshContext) {
         trigger: 'automatic',
         userId,
         idempotencyKey: cloud ? autoProberImportKey('lxns', saveId, proberRefreshAttempt('lxns'), now) : undefined,
+      }),
+    { ...context, now },
+  ).catch(reportRejection)
+
+  const maishiftProfile = storedMaishiftProfile.get()
+  const maishiftRegion = maishiftProfile?.region === 'intl' ? 'intl' : 'jp'
+  const maishiftMode = maishiftProfile?.mode ?? (maishiftProfile?.handle?.trim() ? 'handle' : 'oauth')
+  await refreshSource(
+    'maishift',
+    maishiftAccount(userId, maishiftProfile),
+    () =>
+      importFromMaishift(async () => catalog, repository, {
+        trigger: 'automatic',
+        userId,
+        region: maishiftRegion,
+        ...(maishiftMode === 'oauth'
+          ? { mode: 'oauth' }
+          : { mode: 'handle', handle: maishiftProfile?.handle?.trim() ?? '' }),
+        idempotencyKey: cloud
+          ? autoProberImportKey('maishift', saveId, proberRefreshAttempt('maishift'), now)
+          : undefined,
       }),
     { ...context, now },
   ).catch(reportRejection)

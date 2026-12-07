@@ -104,6 +104,43 @@ const achievementRecord = {
 const lxnsAuthorizationUrl =
   'https://maimai.lxns.net/oauth/authorize?response_type=code&client_id=dxrating&scope=read_user_profile%20read_player&state=550e8400-e29b-41d4-a716-446655440000'
 
+const maishiftAuthorizationUrl =
+  'https://maimai.shiftpsh.com/oauth/authorize?response_type=code&client_id=dxrating&scope=records%20offline.access&state=550e8400-e29b-41d4-a716-446655440000&code_challenge=example-pkce-challenge&code_challenge_method=S256'
+
+const maishiftScoresResponse = {
+  handle: 'example_player',
+  region: 'jp',
+  syncedAt: '2026-12-01T12:00:00.000Z',
+  records: [
+    {
+      chartId: 4173,
+      title: 'ウミユリ海底譚',
+      type: 'STANDARD',
+      difficulty: 'MASTER',
+      level: '13',
+      internalLevel: 13.4,
+      achievement: 1005000,
+      combo: 'AP',
+      sync: 'FDX_PLUS',
+      dxScore: 2277,
+      dxScoreMax: 2277,
+    },
+  ],
+  best: {
+    new: [],
+    old: [4173],
+  },
+  songs: [
+    {
+      id: 417,
+      title: 'ウミユリ海底譚',
+      artist: 'n-buna',
+      type: 'STANDARD',
+      charts: [{ id: 4173 }],
+    },
+  ],
+}
+
 export const publicApiOperationExamples = {
   'tags.list': {
     parameters: { idScheme: 'public' },
@@ -286,6 +323,32 @@ export const publicApiOperationExamples = {
   'lxns.disconnectConnection': {
     request: { connectionId },
     response: { success: true },
+  },
+  'maishift.authorize': {
+    response: { url: maishiftAuthorizationUrl },
+  },
+  'maishift.complete': {
+    request: { code: 'example-authorization-code', state: '550e8400-e29b-41d4-a716-446655440000' },
+    response: { success: true },
+  },
+  'maishift.status': {
+    response: {
+      connected: true,
+      handle: 'example_player',
+      configured: true,
+      oauthConfigured: true,
+    },
+  },
+  'maishift.start': {
+    request: { region: 'jp' },
+    response: maishiftScoresResponse,
+  },
+  'maishift.disconnect': {
+    response: { success: true },
+  },
+  'maishift.publicRecords': {
+    parameters: { handle: 'example_player', region: 'jp' },
+    response: maishiftScoresResponse,
   },
   'maimai.fetchRecords': {
     request: { id: 'example_sega_id', password: 'not-a-real-password', region: 'jp' },

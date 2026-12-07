@@ -592,6 +592,24 @@ export const DivingFishImportInputSchema = z
     message: 'Provide exactly one of username and qq',
   })
 
+export const MaishiftImportInputSchema = z.discriminatedUnion('mode', [
+  z.strictObject({
+    ...SaveIdParamSchema,
+    idempotencyKey: IdempotencyKeySchema,
+    trigger: ServerImportTriggerSchema,
+    mode: z.literal('oauth'),
+    region: z.enum(['jp', 'intl']),
+  }),
+  z.strictObject({
+    ...SaveIdParamSchema,
+    idempotencyKey: IdempotencyKeySchema,
+    trigger: ServerImportTriggerSchema,
+    mode: z.literal('handle'),
+    handle: PgText.trim().min(1).max(64),
+    region: z.enum(['jp', 'intl']),
+  }),
+])
+
 export const ListImportJobsInputSchema = z.strictObject({
   ...SaveIdParamSchema,
   limit: fromQuery(PgInteger.min(1).max(100)).default(20),
@@ -802,6 +820,11 @@ export const cloudSaveContract = {
       .meta(route('POST', '/saves/{id}/imports/diving-fish', 'Import from Diving-Fish on the server'))
       .errors(importErrors)
       .input(DivingFishImportInputSchema)
+      .output(ImportResultDTOSchema),
+    maishift: oc
+      .meta(route('POST', '/saves/{id}/imports/maishift', 'Import from maishift on the server'), credentials('secret'))
+      .errors(importErrors)
+      .input(MaishiftImportInputSchema)
       .output(ImportResultDTOSchema),
     get: oc
       .meta(route('GET', '/imports/{jobId}', 'Get an import job'))

@@ -631,6 +631,24 @@ app.get('/api/v1/io/import/lxns/oauth_callback', (c) =>
   ),
 )
 
+// maishift OAuth callback (direct Hono route — must be before oRPC catch-all since it redirects)
+app.get('/api/v1/io/import/maishift/oauth_callback', (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const code = c.req.query('code')
+      const state = c.req.query('state')
+      const error = c.req.query('error')
+      const config = yield* AppConfig
+      const frontendCallback = `${config.frontendUrl}/io/import/maishift/oauth_callback`
+      if (error || !code || !state) {
+        return c.redirect(`${frontendCallback}?status=error&error=${encodeURIComponent(error || 'missing_params')}`)
+      }
+      return c.redirect(`${frontendCallback}?${new URLSearchParams({ code, state }).toString()}`)
+    }),
+    { signal: c.req.raw.signal },
+  ),
+)
+
 const superviseApi: NonNullable<ApiContext['effect/wrap']> = (effect, { path }) =>
   superviseApp(effect.pipe(Effect.withSpan(`api.${path.join('.')}`)))
 

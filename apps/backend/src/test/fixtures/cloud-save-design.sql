@@ -39,11 +39,11 @@ CREATE TABLE score_import_jobs (
   user_id            text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   save_id            text NOT NULL REFERENCES score_saves(id) ON DELETE CASCADE,
   source             text NOT NULL CHECK (source IN (
-                       'maimai-net-jp','maimai-net-intl','lxns','diving-fish',
+                       'maimai-net-jp','maimai-net-intl','lxns','diving-fish','maishift-jp','maishift-intl',
                        'aqua-dx','mu-net','aqua-sqlite','dxrating-json','legacy-local')),
   fetched_by         text NOT NULL CHECK (fetched_by IN ('server','client')),
-  source_account_id  text,                         -- 好友码 / LXNS friend_code / DF 用户名或QQ；client 作业为客户端声称值
-  source_account_kind text CHECK (source_account_kind IN ('friend_code','lxns_friend_code','df_username','df_qq','segaid_hash','claimed')),
+  source_account_id  text,                         -- 好友码 / LXNS friend_code / DF 用户名或QQ / maishift handle；client 作业为客户端声称值
+  source_account_kind text CHECK (source_account_kind IN ('friend_code','lxns_friend_code','df_username','df_qq','segaid_hash','claimed','maishift_handle')),
   trigger            text NOT NULL CHECK (trigger IN ('user','auto','migration')),
   idempotency_key    text NOT NULL,
   status             text NOT NULL CHECK (status IN ('running','succeeded','failed')),

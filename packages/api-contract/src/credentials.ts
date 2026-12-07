@@ -28,6 +28,7 @@ export const SECRET_URL_PATHS = ['/api/auth/reset-password/:token'] as const
 export const SECRET_QUERY_KEYS = [
   'code',
   'state',
+  'code_verifier',
   'token',
   'password',
   'access_token',
