@@ -665,6 +665,28 @@
   "ratingCalculator_io_export_toJson_allRecords": "JSONに書き出し (全ての記録)",
   "ratingCalculator_io_export_toJson_b50Records": "JSONに書き出し (B50のみ)",
   "ratingCalculator_io_export_toastSuccess": "{name} としてエクスポートしました",
+  "ratingCalculator_io_export_toCsv": "CSVに書き出し (全ての記録)",
+  "ratingCalculator_io_export_toKamaitachi": "Kamaitachiに書き出し (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countNumber} 件の宴譜面は書き出しから除外されました。",
+        "countPlural=*": "{countNumber} 件の宴譜面は書き出しから除外されました。"
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countNumber} 件の該当譜面がない記録は書き出しから除外されました。",
+        "countPlural=*": "{countNumber} 件の該当譜面がない記録は書き出しから除外されました。"
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "ワンショット画像として書き出し…",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "ワンショット画像として書き出し…",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "書き出し中…",

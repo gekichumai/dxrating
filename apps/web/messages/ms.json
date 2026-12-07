@@ -665,6 +665,26 @@
   "ratingCalculator_io_export_toJson_allRecords": "Eksport ke JSON (semua rekod)",
   "ratingCalculator_io_export_toJson_b50Records": "Eksport ke JSON (rekod B50 sahaja)",
   "ratingCalculator_io_export_toastSuccess": "Dieksport sebagai {name}",
+  "ratingCalculator_io_export_toCsv": "Eksport ke CSV (semua rekod)",
+  "ratingCalculator_io_export_toKamaitachi": "Eksport ke Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "{countNumber} chart UTAGE dikecualikan daripada eksport."
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "{countNumber} rekod yang tidak sepadan dikecualikan daripada eksport."
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "Jana sebagai imej OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "Jana sebagai imej OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "Menjana…",

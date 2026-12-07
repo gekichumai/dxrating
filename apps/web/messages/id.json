@@ -665,6 +665,26 @@
   "ratingCalculator_io_export_toJson_allRecords": "Ekspor ke JSON (semua skor)",
   "ratingCalculator_io_export_toJson_b50Records": "Ekspor ke JSON (hanya skor B50)",
   "ratingCalculator_io_export_toastSuccess": "Diekspor sebagai {name}",
+  "ratingCalculator_io_export_toCsv": "Ekspor ke CSV (semua skor)",
+  "ratingCalculator_io_export_toKamaitachi": "Ekspor ke Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "{countNumber} chart UTAGE dilewati dari ekspor."
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "{countNumber} catatan yang tidak cocok dilewati dari ekspor."
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "Render sebagai gambar OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "Render sebagai gambar OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "Merender…",

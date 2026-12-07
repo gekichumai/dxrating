@@ -665,6 +665,26 @@
   "ratingCalculator_io_export_toJson_allRecords": "Xuất ra JSON (tất cả bản ghi)",
   "ratingCalculator_io_export_toJson_b50Records": "Xuất ra JSON (chỉ bản ghi B50)",
   "ratingCalculator_io_export_toastSuccess": "Đã xuất thành {name}",
+  "ratingCalculator_io_export_toCsv": "Xuất ra CSV (tất cả bản ghi)",
+  "ratingCalculator_io_export_toKamaitachi": "Xuất ra Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "{countNumber} chart UTAGE đã bị bỏ qua khi xuất."
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "{countNumber} bản ghi không khớp chart đã bị bỏ qua khi xuất."
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "Tạo ảnh OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "Tạo ảnh OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "Đang tạo ảnh…",

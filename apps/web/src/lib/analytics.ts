@@ -180,7 +180,7 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     enabled: boolean
   }
   rating_exported: {
-    format: 'json'
+    format: 'json' | 'csv' | 'kamaitachi_batch_manual'
     scope: 'all' | 'best_50'
     entry_count: number
   }

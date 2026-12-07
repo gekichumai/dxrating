@@ -665,6 +665,26 @@
   "ratingCalculator_io_export_toJson_allRecords": "ส่งออกเป็น JSON (บันทึกทั้งหมด)",
   "ratingCalculator_io_export_toJson_b50Records": "ส่งออกเป็น JSON (เฉพาะบันทึก B50)",
   "ratingCalculator_io_export_toastSuccess": "ส่งออกเป็น {name} แล้ว",
+  "ratingCalculator_io_export_toCsv": "ส่งออกเป็น CSV (บันทึกทั้งหมด)",
+  "ratingCalculator_io_export_toKamaitachi": "ส่งออกเป็น Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "ข้ามชาร์ต UTAGE จำนวน {countNumber} รายการจากการส่งออก"
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "ข้ามเรคคอร์ดที่ไม่ตรงกับชาร์ตจำนวน {countNumber} รายการจากการส่งออก"
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "สร้างภาพ OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "สร้างภาพ OneShot",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "กำลังสร้างภาพ…",

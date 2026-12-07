@@ -665,6 +665,28 @@
   "ratingCalculator_io_export_toJson_allRecords": "I-export sa JSON (lahat ng record)",
   "ratingCalculator_io_export_toJson_b50Records": "I-export sa JSON (B50 record lang)",
   "ratingCalculator_io_export_toastSuccess": "Na-export bilang {name}",
+  "ratingCalculator_io_export_toCsv": "I-export sa CSV (lahat ng record)",
+  "ratingCalculator_io_export_toKamaitachi": "I-export sa Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countNumber} chart ng UTAGE ang hindi isinama sa pag-export.",
+        "countPlural=*": "{countNumber} chart ng UTAGE ang hindi isinama sa pag-export."
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countNumber} hindi tumugmang record ang hindi isinama sa pag-export.",
+        "countPlural=*": "{countNumber} hindi tumugmang record ang hindi isinama sa pag-export."
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "I-render bilang OneShot image",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "I-render bilang OneShot image",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "Nire-render…",

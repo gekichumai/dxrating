@@ -665,6 +665,28 @@
   "ratingCalculator_io_export_toJson_allRecords": "Export to JSON (all records)",
   "ratingCalculator_io_export_toJson_b50Records": "Export to JSON (B50 records only)",
   "ratingCalculator_io_export_toastSuccess": "Exported as {name}",
+  "ratingCalculator_io_export_toCsv": "Export to CSV (all records)",
+  "ratingCalculator_io_export_toKamaitachi": "Export to Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countNumber} UTAGE chart was omitted from the export.",
+        "countPlural=*": "{countNumber} UTAGE charts were omitted from the export."
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countNumber} unmapped record was omitted from the export.",
+        "countPlural=*": "{countNumber} unmapped records were omitted from the export."
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "Render as OneShot image",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "Render as OneShot image",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "Rendering…",
