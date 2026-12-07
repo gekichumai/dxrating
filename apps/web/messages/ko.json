@@ -665,6 +665,28 @@
   "ratingCalculator_io_export_toJson_allRecords": "JSON으로 내보내기 (모든 기록)",
   "ratingCalculator_io_export_toJson_b50Records": "JSON으로 내보내기 (B50 기록만)",
   "ratingCalculator_io_export_toastSuccess": "{name}(으)로 내보냈습니다",
+  "ratingCalculator_io_export_toCsv": "CSV로 내보내기 (모든 기록)",
+  "ratingCalculator_io_export_toKamaitachi": "Kamaitachi로 내보내기 (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "UTAGE 채보 {countNumber}개는 내보내기에서 제외되었습니다.",
+        "countPlural=*": "UTAGE 채보 {countNumber}개는 내보내기에서 제외되었습니다."
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "매핑되지 않은 기록 {countNumber}개는 내보내기에서 제외되었습니다.",
+        "countPlural=*": "매핑되지 않은 기록 {countNumber}개는 내보내기에서 제외되었습니다."
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "OneShot 이미지로 만들기",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "OneShot 이미지로 만들기",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "이미지를 만드는 중…",

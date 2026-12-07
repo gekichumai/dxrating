@@ -665,6 +665,26 @@
   "ratingCalculator_io_export_toJson_allRecords": "JSON သို့ ထုတ်ယူရန် (မှတ်တမ်းအားလုံး)",
   "ratingCalculator_io_export_toJson_b50Records": "JSON သို့ ထုတ်ယူရန် (B50 မှတ်တမ်းများသာ)",
   "ratingCalculator_io_export_toastSuccess": "{name} အဖြစ် ထုတ်ယူပြီးပါပြီ",
+  "ratingCalculator_io_export_toCsv": "CSV သို့ ထုတ်ယူရန် (မှတ်တမ်းအားလုံး)",
+  "ratingCalculator_io_export_toKamaitachi": "Kamaitachi သို့ ထုတ်ယူရန် (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "UTAGE chart {countNumber} ခုကို ထုတ်ယူမှုမှ ချန်လှပ်ထားပါသည်။"
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=*": "chart နှင့် မကိုက်ညီသော မှတ်တမ်း {countNumber} ခုကို ထုတ်ယူမှုမှ ချန်လှပ်ထားပါသည်။"
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "OneShot ပုံအဖြစ် ထုတ်ရန်",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "OneShot ပုံအဖြစ် ထုတ်ရန်",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "ပုံထုတ်နေသည်…",

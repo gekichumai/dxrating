@@ -665,6 +665,28 @@
   "ratingCalculator_io_export_toJson_allRecords": "导出为 JSON (所有记录)",
   "ratingCalculator_io_export_toJson_b50Records": "导出为 JSON (仅 B50 记录)",
   "ratingCalculator_io_export_toastSuccess": "已导出为 {name}",
+  "ratingCalculator_io_export_toCsv": "导出为 CSV (所有记录)",
+  "ratingCalculator_io_export_toKamaitachi": "导出为 Kamaitachi (BATCH-MANUAL JSON)",
+  "ratingCalculator_io_export_omittedUtage": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "有 {countNumber} 条宴谱面记录未包含在导出中。",
+        "countPlural=*": "有 {countNumber} 条宴谱面记录未包含在导出中。"
+      }
+    }
+  ],
+  "ratingCalculator_io_export_omittedUnmapped": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "有 {countNumber} 条未匹配谱面的记录未包含在导出中。",
+        "countPlural=*": "有 {countNumber} 条未匹配谱面的记录未包含在导出中。"
+      }
+    }
+  ],
   "ratingCalculator_io_export_oneshotImage_button": "渲染为 B50 图片…",
   "ratingCalculator_io_export_oneshotImage_dialog_title": "渲染为 B50 图片…",
   "ratingCalculator_io_export_oneshotImage_dialog_loading_title": "渲染中…",
