@@ -1,18 +1,35 @@
-import { Button, Chip, CircularProgress, IconButton, TextField } from '@mui/material'
+import {
+  Button,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  IconButton,
+  MenuItem,
+  TextField,
+} from '@mui/material'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type FC, useMemo, useRef, useState } from 'react'
+import { type FC, useId, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { SupportedLocale } from '@/setup/locale'
 import { useAsyncFn } from 'react-use'
+import IconMdiCheck from '~icons/mdi/check'
+import IconMdiContentCopy from '~icons/mdi/content-copy'
 import IconMdiDelete from '~icons/mdi/delete-outline'
 import IconMdiPlus from '~icons/mdi/plus'
 import IconMdiDevices from '~icons/mdi/devices'
+import IconMdiKey from '~icons/mdi/key-outline'
 import IconMdiLock from '~icons/mdi/lock-outline'
 import IconMdiEmail from '~icons/mdi/email-outline'
 import IconPasskey from '~icons/material-symbols/passkey'
 import aaguidData from '../../../data/passkey-aaguids.json'
 import { authClient } from '../../../lib/auth-client'
 import { requestQuery } from '../../../lib/query'
+import type { PersonalAccessTokenDTO, SaveDTO } from '@/lib/serverTypes'
 import { formatErrorMessage } from '../../../utils/formatErrorMessage'
 import { hasErrorCode } from '../../auth/authLinks'
 import { isAuthMailEnabled } from '../../../setup/auth-mail'
@@ -621,6 +638,444 @@ const DevicesSubsection: FC<{ currentSessionToken?: string; headingAs: HeadingTa
   )
 }
 
+// -- Personal Access Tokens Subsection --
+
+type PatScope = 'scores:read' | 'imports:trigger' | 'scores:write'
+
+const formatPatDate = (iso: string, locale: SupportedLocale): string =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(iso))
+
+const CreateTokenDialog: FC<{
+  open: boolean
+  userId: string
+  saves: readonly SaveDTO[]
+  onClose: () => void
+  onCreated: () => Promise<unknown>
+}> = ({ open, userId, saves, onClose, onCreated }) => {
+  const locale = useLocale()
+  const titleId = useId()
+  const [name, setName] = useState('')
+  const [readScope, setReadScope] = useState(true)
+  const [importScope, setImportScope] = useState(true)
+  const [writeScope, setWriteScope] = useState(false)
+  const [pinnedSaveId, setPinnedSaveId] = useState('')
+  const [expiresInDays, setExpiresInDays] = useState<number>(90)
+  const [submitting, setSubmitting] = useState(false)
+  const [createdPlaintext, setCreatedPlaintext] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const resetAndClose = () => {
+    setName('')
+    setReadScope(true)
+    setImportScope(true)
+    setWriteScope(false)
+    setPinnedSaveId('')
+    setExpiresInDays(90)
+    setCreatedPlaintext(null)
+    setCopied(false)
+    onClose()
+  }
+
+  const selectedScopes = useMemo(() => {
+    const scopes: PatScope[] = []
+    if (readScope) scopes.push('scores:read')
+    if (importScope) scopes.push('imports:trigger')
+    if (writeScope) scopes.push('scores:write')
+    return scopes
+  }, [readScope, importScope, writeScope])
+
+  const handleSubmit = async () => {
+    const trimmed = name.trim()
+    if (!trimmed || selectedScopes.length === 0) return
+    setSubmitting(true)
+    try {
+      const { privateApiClientFor } = await import('../../../lib/privateApi')
+      const result = await privateApiClientFor(userId).tokens.create({
+        name: trimmed,
+        scopes: selectedScopes,
+        pinnedSaveId: pinnedSaveId || null,
+        expiresInDays: expiresInDays === 0 ? null : expiresInDays,
+      })
+      setCreatedPlaintext(result.plaintextToken)
+      await onCreated()
+    } catch (e: unknown) {
+      toast.error(m.auth_userProfile_tokens_error({ error: formatErrorMessage(e) }, { locale }))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleCopy = async () => {
+    if (!createdPlaintext) return
+    try {
+      await navigator.clipboard.writeText(createdPlaintext)
+      setCopied(true)
+    } catch (e: unknown) {
+      toast.error(m.auth_userProfile_tokens_error({ error: formatErrorMessage(e) }, { locale }))
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={resetAndClose} maxWidth="sm" fullWidth aria-labelledby={titleId}>
+      <DialogTitle id={titleId} className="!text-lg !font-semibold !leading-snug !text-fg-1">
+        {createdPlaintext
+          ? m.auth_userProfile_tokens_createdTitle({}, { locale })
+          : m.auth_userProfile_tokens_createTitle({}, { locale })}
+      </DialogTitle>
+      <DialogContent className="flex flex-col gap-4 !pt-2">
+        {createdPlaintext ? (
+          <>
+            <p className="m-0 text-sm text-fg-2 leading-normal text-pretty">
+              {m.auth_userProfile_tokens_createdWarning({}, { locale })}
+            </p>
+            <div className="glass-inset flex items-center gap-2 py-2.5 px-3">
+              <code className="flex-1 min-w-0 break-all text-xs font-mono text-fg-1 select-all" translate="no">
+                {createdPlaintext}
+              </code>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={asyncHandler(handleCopy)}
+                startIcon={copied ? <IconMdiCheck /> : <IconMdiContentCopy />}
+                className="!shrink-0"
+              >
+                {copied
+                  ? m.auth_userProfile_tokens_copied({}, { locale })
+                  : m.auth_userProfile_tokens_copy({}, { locale })}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <TextField
+              label={m.auth_userProfile_tokens_nameLabel({}, { locale })}
+              placeholder={m.auth_userProfile_tokens_namePlaceholder({}, { locale })}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              inputProps={{ maxLength: 64 }}
+              size="small"
+              fullWidth
+            />
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-fg-2">
+                {m.auth_userProfile_tokens_scopesLabel({}, { locale })}
+              </span>
+              <div className="flex flex-col gap-1">
+                <FormControlLabel
+                  control={
+                    <Checkbox size="small" checked={readScope} onChange={(e) => setReadScope(e.target.checked)} />
+                  }
+                  label={
+                    <span className="flex flex-col">
+                      <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
+                        {m.auth_userProfile_tokens_scopeRead({}, { locale })}
+                      </span>
+                      <span className="text-xs text-fg-2">
+                        {m.auth_userProfile_tokens_scopeReadHelp({}, { locale })}
+                      </span>
+                    </span>
+                  }
+                  className="!items-start"
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox size="small" checked={importScope} onChange={(e) => setImportScope(e.target.checked)} />
+                  }
+                  label={
+                    <span className="flex flex-col">
+                      <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
+                        {m.auth_userProfile_tokens_scopeImport({}, { locale })}
+                      </span>
+                      <span className="text-xs text-fg-2">
+                        {m.auth_userProfile_tokens_scopeImportHelp({}, { locale })}
+                      </span>
+                    </span>
+                  }
+                  className="!items-start"
+                />
+                <FormControlLabel
+                  control={
+                    <Checkbox size="small" checked={writeScope} onChange={(e) => setWriteScope(e.target.checked)} />
+                  }
+                  label={
+                    <span className="flex flex-col">
+                      <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
+                        {m.auth_userProfile_tokens_scopeWrite({}, { locale })}
+                      </span>
+                      <span className="text-xs text-fg-2">
+                        {m.auth_userProfile_tokens_scopeWriteHelp({}, { locale })}
+                      </span>
+                    </span>
+                  }
+                  className="!items-start"
+                />
+              </div>
+              <p className="m-0 text-xs text-fg-3 leading-normal">
+                {m.auth_userProfile_tokens_destructiveBanNote({}, { locale })}
+              </p>
+            </div>
+
+            <TextField
+              select
+              label={m.auth_userProfile_tokens_pinnedSaveLabel({}, { locale })}
+              value={pinnedSaveId}
+              onChange={(e) => setPinnedSaveId(e.target.value)}
+              size="small"
+              fullWidth
+            >
+              <MenuItem value="">{m.auth_userProfile_tokens_allSaves({}, { locale })}</MenuItem>
+              {saves.map((save) => (
+                <MenuItem key={save.id} value={save.id}>
+                  {save.name} ({String(save.region).toUpperCase()})
+                </MenuItem>
+              ))}
+            </TextField>
+
+            <TextField
+              select
+              label={m.auth_userProfile_tokens_expiresLabel({}, { locale })}
+              value={expiresInDays}
+              onChange={(e) => setExpiresInDays(Number(e.target.value))}
+              size="small"
+              fullWidth
+            >
+              <MenuItem value={30}>{m.auth_userProfile_tokens_expires30d({}, { locale })}</MenuItem>
+              <MenuItem value={90}>{m.auth_userProfile_tokens_expires90d({}, { locale })}</MenuItem>
+              <MenuItem value={365}>{m.auth_userProfile_tokens_expires365d({}, { locale })}</MenuItem>
+              <MenuItem value={0}>{m.auth_userProfile_tokens_expiresNever({}, { locale })}</MenuItem>
+            </TextField>
+          </>
+        )}
+      </DialogContent>
+      <DialogActions className="!px-4 !pb-4 !gap-1">
+        {createdPlaintext ? (
+          <Button onClick={resetAndClose} variant="contained">
+            {m.auth_userProfile_tokens_done({}, { locale })}
+          </Button>
+        ) : (
+          <>
+            <Button onClick={resetAndClose} color="inherit" disabled={submitting}>
+              {m.auth_userProfile_confirmCancel({}, { locale })}
+            </Button>
+            <Button
+              onClick={asyncHandler(handleSubmit)}
+              variant="contained"
+              disabled={submitting || name.trim().length === 0 || selectedScopes.length === 0}
+            >
+              {submitting
+                ? m.auth_userProfile_tokens_creating({}, { locale })
+                : m.auth_userProfile_tokens_submit({}, { locale })}
+            </Button>
+          </>
+        )}
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+const PersonalAccessTokensSubsection: FC<{
+  headingAs: HeadingTag
+  idPrefix: string
+  userId: string | undefined
+}> = ({ headingAs: Heading, idPrefix, userId }) => {
+  const locale = useLocale()
+  const titleId = `${idPrefix}-tokens-title`
+  const [createOpen, setCreateOpen] = useState(false)
+  const [pendingRevoke, setPendingRevoke] = useState<PersonalAccessTokenDTO | null>(null)
+  const confirmRevoke = useConfirmDialog()
+
+  const {
+    data: tokens = [],
+    isLoading: loading,
+    refetch,
+  } = useQuery({
+    ...requestQuery('personalTokens', { user: userId ?? null }, async () => {
+      if (!userId) return [] as PersonalAccessTokenDTO[]
+      try {
+        const { privateApiClientFor } = await import('../../../lib/privateApi')
+        const res = await privateApiClientFor(userId).tokens.list()
+        return res.tokens
+      } catch {
+        return [] as PersonalAccessTokenDTO[]
+      }
+    }),
+    enabled: Boolean(userId),
+  })
+
+  const { data: saves = [] } = useQuery({
+    ...requestQuery('personalTokenSaves', { user: userId ?? null }, async () => {
+      if (!userId) return [] as SaveDTO[]
+      try {
+        const { privateApiClientFor } = await import('../../../lib/privateApi')
+        const res = await privateApiClientFor(userId).cloudSave.saves.list()
+        return res.saves
+      } catch {
+        return [] as SaveDTO[]
+      }
+    }),
+    enabled: Boolean(userId) && createOpen,
+  })
+
+  const handleRevoke = async (token: PersonalAccessTokenDTO) => {
+    if (!userId) return
+    setPendingRevoke(token)
+    const confirmed = await confirmRevoke.confirm()
+    setPendingRevoke(null)
+    if (!confirmed) return
+    try {
+      const { privateApiClientFor } = await import('../../../lib/privateApi')
+      await privateApiClientFor(userId).tokens.revoke({ id: token.id })
+      toast.success(m.auth_userProfile_tokens_revokedToast({}, { locale }))
+      refetch().catch(reportRejection)
+    } catch (e: unknown) {
+      toast.error(m.auth_userProfile_tokens_error({ error: formatErrorMessage(e) }, { locale }))
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby={titleId}>
+      <ConfirmDialog
+        open={confirmRevoke.open}
+        title={m.auth_userProfile_tokens_confirmRevokeTitle({}, { locale })}
+        description={m.auth_userProfile_tokens_confirmRevokeDescription(
+          { name: pendingRevoke?.name ?? '' },
+          { locale },
+        )}
+        confirmLabel={m.auth_userProfile_tokens_confirmRevokeButton({}, { locale })}
+        confirmColor="error"
+        cancelLabel={m.auth_userProfile_confirmCancel({}, { locale })}
+        onConfirm={confirmRevoke.onConfirm}
+        onCancel={confirmRevoke.onCancel}
+      />
+
+      {userId && (
+        <CreateTokenDialog
+          open={createOpen}
+          userId={userId}
+          saves={saves}
+          onClose={() => setCreateOpen(false)}
+          onCreated={() => refetch()}
+        />
+      )}
+
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <IconMdiKey className="text-lg text-fg-2" aria-hidden="true" />
+          <Heading id={titleId} className="text-base font-semibold text-fg-1 m-0">
+            {m.auth_userProfile_tokens_title({}, { locale })}
+          </Heading>
+        </div>
+        <p className="m-0 text-sm text-fg-2 leading-normal text-pretty">
+          {m.auth_userProfile_tokens_description({}, { locale })}
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-4">
+          <CircularProgress size="1.5rem" />
+        </div>
+      ) : tokens.length === 0 ? (
+        <p className="text-sm text-fg-2 m-0">{m.auth_userProfile_tokens_empty({}, { locale })}</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {tokens.map((token) => {
+            const isRevoked = token.revokedAt !== null
+            return (
+              <div
+                key={token.id}
+                className={`glass-inset flex items-start gap-3 py-2.5 px-3 ${isRevoked ? 'opacity-60' : ''}`}
+              >
+                <IconMdiKey className="text-lg text-fg-2 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="flex flex-col flex-1 min-w-0 gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-fg-1 truncate">{token.name}</span>
+                    <code className="text-xs font-mono text-fg-2 num" translate="no">
+                      {token.tokenPrefix}…
+                    </code>
+                    {isRevoked && (
+                      <Chip
+                        label={m.auth_userProfile_tokens_revokedBadge({}, { locale })}
+                        size="small"
+                        variant="outlined"
+                        className="!h-5 !text-xs"
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {token.scopes.map((scope) => (
+                      <Chip
+                        key={String(scope)}
+                        label={String(scope)}
+                        size="small"
+                        variant="outlined"
+                        className="!h-5 !text-xs !font-mono"
+                      />
+                    ))}
+                    <Chip
+                      label={
+                        token.pinnedSaveId
+                          ? m.auth_userProfile_tokens_pinnedSaveChip(
+                              { name: token.pinnedSaveName ?? token.pinnedSaveId },
+                              { locale },
+                            )
+                          : m.auth_userProfile_tokens_allSaves({}, { locale })
+                      }
+                      size="small"
+                      variant="outlined"
+                      className="!h-5 !text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-3">
+                    <span>
+                      {token.lastUsedAt
+                        ? m.auth_userProfile_tokens_lastUsed(
+                            { date: formatPatDate(token.lastUsedAt, locale) },
+                            { locale },
+                          )
+                        : m.auth_userProfile_tokens_neverUsed({}, { locale })}
+                    </span>
+                    <span>
+                      {token.expiresAt
+                        ? m.auth_userProfile_tokens_expiresAt(
+                            { date: formatPatDate(token.expiresAt, locale) },
+                            { locale },
+                          )
+                        : m.auth_userProfile_tokens_noExpiry({}, { locale })}
+                    </span>
+                  </div>
+                </div>
+                {!isRevoked && (
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={asyncHandler(() => handleRevoke(token))}
+                    variant="text"
+                    className="!text-xs !shrink-0"
+                  >
+                    {m.auth_userProfile_tokens_revoke({}, { locale })}
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {userId && (
+        <Button
+          onClick={() => setCreateOpen(true)}
+          variant="outlined"
+          startIcon={<IconMdiPlus />}
+          className="!self-start"
+        >
+          {m.auth_userProfile_tokens_createButton({}, { locale })}
+        </Button>
+      )}
+    </section>
+  )
+}
+
 // -- Main Security Section --
 
 export const SecuritySection: FC<{
@@ -661,6 +1116,10 @@ export const SecuritySection: FC<{
       <div className="h-px bg-black/8" aria-hidden="true" />
 
       <DevicesSubsection currentSessionToken={currentSessionToken} headingAs={subheading} userId={userId} />
+
+      <div className="h-px bg-black/8" aria-hidden="true" />
+
+      <PersonalAccessTokensSubsection headingAs={subheading} idPrefix={idPrefix} userId={userId} />
     </div>
   )
 }

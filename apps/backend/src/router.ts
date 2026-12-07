@@ -1,4 +1,4 @@
-import { ORPCError, implement } from '@orpc/server'
+import { ORPCError, implement, type ORPCErrorConstructorMap, type ProcedureHandlerOptions } from '@orpc/server'
 import { appContract } from './contract'
 import { Database } from './db/index'
 import { reportFailure, Sentry } from './lib/functions/sentry'
@@ -7,6 +7,25 @@ import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
 import type { ApplicationServices } from './runtime'
 import { handlerGen, type WithEffectContext } from '@orpc/experimental-effect'
+import { authenticatePat, parseBearerToken } from './services/agent-io/auth'
+import {
+  getMyBest50,
+  getMyPlateProgress,
+  getMyRecommendations,
+  listMyPlaylogs,
+  listMyRatingSnapshots,
+  listMyRecords,
+  listMySaves,
+  recordMyScore,
+  triggerMyImport,
+} from './services/agent-io/handlers'
+import { AgentAuthError, AgentSaveError, AgentToolError, type AuthenticatedAgent } from './services/agent-io/principal'
+import {
+  createPersonalAccessToken,
+  listPersonalAccessTokens,
+  PatPinnedSaveNotFound,
+  revokePersonalAccessToken,
+} from './services/agent-io/tokens'
 import { ApplicationCache } from './services/cache'
 import { HttpClient } from './services/http-client'
 import {
@@ -1519,6 +1538,185 @@ const sessionsHandler = {
     ),
 }
 
+const tokensHandler = {
+  list: os.tokens.list
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const database = yield* Database
+        return { tokens: yield* listPersonalAccessTokens(database, context.user.id) }
+      }),
+    ),
+  create: os.tokens.create
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const featureFlags = yield* FeatureFlags
+        return yield* createPersonalAccessToken(database, featureFlags, context.user.id, input).pipe(
+          Effect.catchTag('PatPinnedSaveNotFound', (error: PatPinnedSaveNotFound) =>
+            Effect.fail(new ORPCError('NOT_FOUND', { message: `Pinned save '${error.saveId}' was not found.` })),
+          ),
+        )
+      }),
+    ),
+  revoke: os.tokens.revoke
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        return yield* revokePersonalAccessToken(database, context.user.id, input.id)
+      }),
+    ),
+}
+
+const TOOL_STATUS_TO_ORPC = {
+  400: 'BAD_REQUEST',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  422: 'UNPROCESSABLE_CONTENT',
+  429: 'TOO_MANY_REQUESTS',
+  500: 'INTERNAL_SERVER_ERROR',
+  502: 'BAD_GATEWAY',
+  503: 'SERVICE_UNAVAILABLE',
+} as const
+
+function toAgentOrpcError<E>(
+  error: E,
+  resHeaders?: Headers,
+): Exclude<E, AgentAuthError | AgentSaveError | AgentToolError> | ORPCError<string, unknown> {
+  if (error instanceof AgentAuthError) {
+    if (error.code === 'insufficient_scope') {
+      resHeaders?.set(
+        'WWW-Authenticate',
+        `Bearer realm="dxrating", error="insufficient_scope", scope="${error.requiredScope ?? ''}"`,
+      )
+      return new ORPCError('FORBIDDEN', {
+        message: error.message,
+        data: { code: error.code, requiredScope: error.requiredScope },
+      })
+    }
+    if (error.code === 'cloud_save_disabled') {
+      return new ORPCError('FORBIDDEN', { message: error.message, data: { code: error.code } })
+    }
+    resHeaders?.set('WWW-Authenticate', 'Bearer realm="dxrating", error="invalid_token"')
+    return new ORPCError('UNAUTHORIZED', { message: error.message, data: { code: error.code } })
+  }
+  if (error instanceof AgentSaveError) {
+    switch (error.code) {
+      case 'pinned_save_mismatch':
+        return new ORPCError('FORBIDDEN', { message: error.message, data: { code: error.code } })
+      case 'save_not_found':
+      case 'no_saves':
+        return new ORPCError('NOT_FOUND', { message: error.message, data: { code: error.code } })
+      case 'ambiguous_save':
+        return new ORPCError('CONFLICT', {
+          message: error.message,
+          data: { code: error.code, candidates: error.candidates },
+        })
+    }
+  }
+  if (error instanceof AgentToolError) {
+    if (error.retryAfterSeconds !== undefined) {
+      resHeaders?.set('Retry-After', String(error.retryAfterSeconds))
+    }
+    return new ORPCError(TOOL_STATUS_TO_ORPC[error.status], {
+      message: error.message,
+      data: {
+        code: error.code,
+        ...(error.retryAfterSeconds !== undefined ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+        ...error.data,
+      },
+    })
+  }
+  return error as Exclude<E, AgentAuthError | AgentSaveError | AgentToolError>
+}
+
+const resolveAgent = handlerGen(function* ({
+  context,
+}: ProcedureHandlerOptions<ApiContext, unknown, ORPCErrorConstructorMap<Record<never, never>>>) {
+  const authHeader = context.reqHeaders?.get('authorization')
+  if (!authHeader) {
+    context.resHeaders?.set('WWW-Authenticate', 'Bearer realm="dxrating"')
+    return yield* Effect.fail(
+      new ORPCError('UNAUTHORIZED', {
+        message: 'Missing Authorization Bearer token.',
+        data: { code: 'missing_token' },
+      }),
+    )
+  }
+  const bearer = parseBearerToken(authHeader)
+  if (!bearer) {
+    context.resHeaders?.set('WWW-Authenticate', 'Bearer realm="dxrating", error="invalid_token"')
+    return yield* Effect.fail(
+      new ORPCError('UNAUTHORIZED', { message: 'Invalid Authorization header.', data: { code: 'invalid_token' } }),
+    )
+  }
+  return yield* authenticatePat(bearer).pipe(Effect.mapError((err) => toAgentOrpcError(err, context.resHeaders)))
+})
+
+const requireAgent = os.$context<ApiContext>().middleware(async (options, input) => {
+  const agent: AuthenticatedAgent = await resolveAgent({ ...options, input }, input)
+  return options.next({ context: { agent } })
+})
+
+const meProcedure = os.me.use(requireAgent)
+
+const withAgentErrors = <A, E, R>(resHeaders: Headers | undefined, effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.mapError((err) => toAgentOrpcError(err, resHeaders)))
+
+const meHandler = {
+  saves: meProcedure.saves.handler(
+    handlerGen(function* ({ context }) {
+      return yield* withAgentErrors(context.resHeaders, listMySaves(context.agent))
+    }),
+  ),
+  best50: meProcedure.best50.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, getMyBest50(context.agent, input))
+    }),
+  ),
+  records: meProcedure.records.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, listMyRecords(context.agent, input))
+    }),
+  ),
+  plates: meProcedure.plates.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, getMyPlateProgress(context.agent, input))
+    }),
+  ),
+  recommendations: meProcedure.recommendations.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, getMyRecommendations(context.agent, input))
+    }),
+  ),
+  snapshots: meProcedure.snapshots.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, listMyRatingSnapshots(context.agent, input))
+    }),
+  ),
+  playlogs: meProcedure.playlogs.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, listMyPlaylogs(context.agent, input))
+    }),
+  ),
+  triggerImport: meProcedure.triggerImport.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, triggerMyImport(context.agent, input))
+    }),
+  ),
+  recordScore: meProcedure.recordScore.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, recordMyScore(context.agent, input))
+    }),
+  ),
+}
+
 export const appRouter = os.router({
   announcements: announcementsHandler,
   appUpdate: appUpdateHandler,
@@ -1539,4 +1737,6 @@ export const appRouter = os.router({
   features: featuresHandler,
   cloudSave: cloudSaveHandler,
   sessions: sessionsHandler,
+  tokens: tokensHandler,
+  me: meHandler,
 })

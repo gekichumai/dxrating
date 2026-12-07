@@ -3,10 +3,13 @@ import { currentEnvironment } from '../../config'
 import type { McpCatalog } from './catalog'
 import { CATALOG_LOADING_MESSAGE, ICONS, SITE_URL, toolError } from './output'
 import { calculateBest50Tool, runCalculateBest50 } from './tool-calculate-best50'
-import { calculateRatingTool, runCalculateRating } from './tool-calculate-rating'
+import { runCalculateRating, calculateRatingTool } from './tool-calculate-rating'
 import { getSheetTool, runGetSheet } from './tool-get-sheet'
 import { listRecentSongsTool, runListRecentSongs } from './tool-list-recent-songs'
+import { registerPersonalMcpTools, type PersonalMcpContext } from './personal-tools'
 import { runSearchSongs, searchSongsTool } from './tool-search-songs'
+
+export { PERSONAL_MCP_TOOL_NAMES } from './personal-tools'
 
 // The read-only MCP server (https://modelcontextprotocol.io) of the DXRating song catalog, for AI assistants. Each
 // tool has a file of its own (tool-<name>.ts) and a line in createMcpServer; output.ts has what their results share,
@@ -59,7 +62,11 @@ export function serverVersion(build: string | undefined): string {
  * The MCP server of catalog, for one request (the transport is stateless). Without a catalog, before the first one
  * is loaded, the tools answer that the data is still loading.
  */
-export function createMcpServer(catalog: McpCatalog | undefined, build = currentEnvironment().VERSION): McpServer {
+export function createMcpServer(
+  catalog: McpCatalog | undefined,
+  build = currentEnvironment().VERSION,
+  personal?: PersonalMcpContext,
+): McpServer {
   const server = new McpServer(
     {
       name: SERVER_NAME,
@@ -102,5 +109,8 @@ export function createMcpServer(catalog: McpCatalog | undefined, build = current
     { ...calculateBest50Tool.config, annotations: annotations(calculateBest50Tool.config.title) },
     withCatalog(runCalculateBest50),
   )
+  if (personal) {
+    registerPersonalMcpTools(server, personal)
+  }
   return server
 }

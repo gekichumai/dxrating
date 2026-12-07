@@ -64,8 +64,13 @@
   "sheet_chartDiscovery_recent_title": "新着譜面",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "新着譜面 {count} 件（配信日の新しい順、BASIC と ADVANCED を除く）。",
         "countPlural=*": "新着譜面 {count} 件（配信日の新しい順、BASIC と ADVANCED を除く）。"
@@ -75,8 +80,13 @@
   "sheet_chartDiscovery_trending_title": "トレンド譜面",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "DXRating で現在よく見られている譜面ページ {count} 件。",
         "countPlural=*": "DXRating で現在よく見られている譜面ページ {count} 件。"
@@ -85,8 +95,15 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input dateFrom",
+        "input dateTo",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{dateFrom} から {dateTo} までに DXRating でよく見られている譜面ページ {count} 件。",
         "countPlural=*": "{dateFrom} から {dateTo} までに DXRating でよく見られている譜面ページ {count} 件。"
@@ -212,8 +229,13 @@
   "sheet_aliases_addNew": "別名を追加",
   "sheet_aliases_showAll": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "すべての別名を表示（{count} 件）",
         "countPlural=*": "すべての別名を表示（{count} 件）"
@@ -669,8 +691,14 @@
   "ratingCalculator_io_export_toKamaitachi": "Kamaitachiに書き出し (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} 件の宴譜面は書き出しから除外されました。",
         "countPlural=*": "{countNumber} 件の宴譜面は書き出しから除外されました。"
@@ -679,8 +707,14 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} 件の該当譜面がない記録は書き出しから除外されました。",
         "countPlural=*": "{countNumber} 件の該当譜面がない記録は書き出しから除外されました。"
@@ -704,8 +738,13 @@
   "ratingCalculator_io_import_divingFish_loading": "diving-fishから読み込み中…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}件のレコードを読み込みしました",
         "countPlural=*": "{count}件のレコードを読み込みしました"
@@ -736,8 +775,13 @@
   "ratingCalculator_io_import_lxns_disconnected": "LXNSアカウントの接続を解除しました。",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "LXNSから{count}件のエントリーを読み込みました。",
         "countPlural=*": "LXNSから{count}件のエントリーを読み込みました。"
@@ -762,8 +806,13 @@
   "ratingCalculator_io_import_aquaDx_title": "AquaDX JSONから読み込み…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}件のエントリーを読み込みしました",
         "countPlural=*": "{count}件のエントリーを読み込みしました"
@@ -774,8 +823,13 @@
   "ratingCalculator_io_import_muNet_title": "MuNET JSONから読み込み…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}件のエントリーを読み込みました",
         "countPlural=*": "{count}件のエントリーを読み込みました"
@@ -786,8 +840,13 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Aqua SQLiteデータベースから読み込み…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}件のエントリーを読み込みしました",
         "countPlural=*": "{count}件のエントリーを読み込みしました"
@@ -808,8 +867,13 @@
   "ratingCalculator_io_import_json_title": "DXRating JSONから読み込み…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}件のエントリーを読み込みしました",
         "countPlural=*": "{count}件のエントリーを読み込みしました"
@@ -841,8 +905,13 @@
   "ratingCalculator_io_import_netRecords_title": "maimai NET から読み込み…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}件のエントリーを読み込みしました",
         "countPlural=*": "{count}件のエントリーを読み込みしました"
@@ -854,8 +923,14 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "SEGA ID が保存されていません。下の「自動読み込みの設定」から SEGA ID とパスワードを追加してください。",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": ["input count", "input region", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input region",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{region} NETから{count}件のレコードを読み込みました。",
         "countPlural=*": "{region} NETから{count}件のレコードを読み込みました。"
@@ -925,8 +1000,13 @@
   "ratingCalculator_io_import_review_automaticHeld": "自動読み込みで保存済みのスコアが下がる、または消えるため、確認をお待ちしています。",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "この読み込みの {count} 件の記録で、保存済みのスコアを置き換えます。",
         "countPlural=*": "この読み込みの {count} 件の記録で、保存済みのスコアを置き換えます。"
@@ -935,8 +1015,13 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "この読み込みの {count} 件の記録を保存済みのスコアに統合します。より高いスコアのみ上書きされます。",
         "countPlural=*": "この読み込みの {count} 件の記録を保存済みのスコアに統合します。より高いスコアのみ上書きされます。"
@@ -950,8 +1035,13 @@
   "ratingCalculator_io_import_review_count_removed": "削除",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} 譜面のスコアが下がる、または削除されます",
         "countPlural=*": "{count} 譜面のスコアが下がる、または削除されます"
@@ -964,8 +1054,13 @@
   "ratingCalculator_io_import_review_noChanges": "この読み込みで変わるスコアはありません。",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "この読み込みは {count} 時間以内なら取り消せます。",
         "countPlural=*": "この読み込みは {count} 時間以内なら取り消せます。"
@@ -985,8 +1080,15 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "DXRating ファイル",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": ["input count", "input time", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input time",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{time} に {source} から {count} 件の記録を読み込みました",
         "countPlural=*": "{time} に {source} から {count} 件の記録を読み込みました"
@@ -1002,8 +1104,14 @@
   "ratingCalculator_io_import_undo_confirm_title": "この読み込みを取り消しますか？",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": ["input count", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{source} からの読み込み前の {count} 件の記録に戻します。",
         "countPlural=*": "{source} からの読み込み前の {count} 件の記録に戻します。"
@@ -1017,8 +1125,13 @@
   "ratingCalculator_io_clear_dialog_title": "全てのエントリーをクリアしますか？",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "このブラウザから全ての記録（{count} 件）が完全に削除されます。バックアップが必要な場合は、先にエクスポートしてください。",
         "countPlural=*": "このブラウザから全ての記録（{count} 件）が完全に削除されます。バックアップが必要な場合は、先にエクスポートしてください。"
@@ -1202,8 +1315,13 @@
   "toplists_level_all": "すべて",
   "toplists_count": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} 譜面",
         "countPlural=*": "{count} 譜面"
@@ -1250,8 +1368,13 @@
   "tools_tolerance_noResults": "譜面が見つかりません",
   "tools_tolerance_resultCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} 件の譜面が見つかりました",
         "countPlural=*": "{count} 件の譜面が見つかりました"
@@ -1322,8 +1445,13 @@
   "random_roll": "選曲する",
   "random_poolSize": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "対象 {count} 譜面",
         "countPlural=*": "対象 {count} 譜面"
@@ -1334,8 +1462,13 @@
   "random_placeholder_title": "ここに譜面が表示されます",
   "random_placeholder_hint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "「選曲する」を押すと、条件に合う {count} 譜面が表示されます。",
         "countPlural=*": "「選曲する」を押すと、条件に合う {count} 譜面から 1 つ選びます。"
@@ -1435,8 +1568,13 @@
   "ratingCalculator_cloudSave_status_error": "今は同期できません",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} 件の変更が同期待ち",
         "countPlural=*": "{count} 件の変更が同期待ち"
@@ -1445,8 +1583,13 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "同期の問題 {count} 件",
         "countPlural=*": "同期の問題 {count} 件"
@@ -1470,8 +1613,14 @@
   "ratingCalculator_cloudSave_saves_error": "セーブデータを読み込めませんでした。",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} 件",
         "countPlural=*": "{formatted} 件"
@@ -1491,7 +1640,10 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "このブラウザから移行",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "新規 {countNumber}"
@@ -1500,7 +1652,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "更新 {countNumber}"
@@ -1509,7 +1664,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "検証済みに {countNumber}"
@@ -1518,7 +1676,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "変更なし {countNumber}"
@@ -1527,7 +1688,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "編集を維持 {countNumber}"
@@ -1536,7 +1700,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "削除済みのためスキップ {countNumber}"
@@ -1545,7 +1712,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "拒否 {countNumber}"
@@ -1560,8 +1730,13 @@
   "ratingCalculator_cloudSave_retry": "再試行",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} 件のスコアをクラウドセーブにインポートしますか？",
         "countPlural=*": "{count} 件のスコアをクラウドセーブにインポートしますか？"
@@ -1579,8 +1754,14 @@
   "ratingCalculator_cloudSave_unreachable": "クラウドセーブにまだ接続できません。今行った変更はこのブラウザにだけ保存されます。",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} 件の記録は該当する譜面がないため、インポートされませんでした。",
         "countPlural=*": "{countNumber} 件の記録は該当する譜面がないため、インポートされませんでした。"
@@ -1590,8 +1771,14 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "インポートできる記録がありません（該当する譜面がないか、範囲外の値を含みます）。クラウドセーブは変更されていません。",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} 件の記録は保存できない値（範囲外のでらっくスコアなど）を含むため、インポートされませんでした。",
         "countPlural=*": "{countNumber} 件の記録は保存できない値（範囲外のでらっくスコアなど）を含むため、インポートされませんでした。"
@@ -1600,8 +1787,14 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} 件の記録は Diving-Fish 側のプライバシー設定で非公開のため、インポートできません。",
         "countPlural=*": "{countNumber} 件の記録は Diving-Fish 側のプライバシー設定で非公開のため、インポートできません。"
@@ -1610,8 +1803,14 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} 件の記録は該当する譜面がないか、範囲外の値を含むためインポートできません。これらは除外されます。",
         "countPlural=*": "{countNumber} 件の記録は該当する譜面がないか、範囲外の値を含むためインポートできません。これらは除外されます。"
@@ -1627,8 +1826,14 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "完了しませんでした：使える Aime カードがありません",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "不明な譜面 {countNumber}",
         "countPlural=*": "不明な譜面 {countNumber}"
@@ -1637,8 +1842,14 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "プライバシー設定で非公開 {countNumber}",
         "countPlural=*": "プライバシー設定で非公開 {countNumber}"
@@ -1660,8 +1871,14 @@
   "ratingCalculator_cloudSave_migration_title": "クラウドにバックアップ",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "この端末の {formatted} 件の記録をアカウントにバックアップしますか？",
         "countPlural=*": "この端末の {formatted} 件の記録をアカウントにバックアップしますか？"
@@ -1672,8 +1889,14 @@
   "ratingCalculator_cloudSave_migration_notNow": "後で",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "このブラウザには、この端末に保存された記録が {countNumber} 件あります。バックアップすると、ほかの端末と同期できます。",
         "countPlural=*": "このブラウザには、この端末に保存された記録が {countNumber} 件あります。バックアップすると、ほかの端末と同期できます。"
@@ -1683,8 +1906,14 @@
   "ratingCalculator_cloudSave_migration_saveName": "マイスコア",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} 件の記録をアカウントに保存し、すべての端末で同期します。",
         "countPlural=*": "{formatted} 件の記録をアカウントに保存し、すべての端末で同期します。"
@@ -1694,8 +1923,14 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "クラウドセーブがすでにあります",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} 件の記録",
         "countPlural=*": "{formatted} 件の記録"
@@ -1712,7 +1947,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "「{name}」（{region}）には {cloudRecords}があります。この端末には {formatted} 件あります。",
         "countPlural=*": "「{name}」（{region}）には {cloudRecords}があります。この端末には {formatted} 件あります。"
@@ -1739,7 +1976,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "「{name}」の {cloudRecords}はすべて削除され、この端末の {formatted} 件の記録に置き換わります。すべての端末に反映され、元に戻せません。",
         "countPlural=*": "「{name}」の {cloudRecords}はすべて削除され、この端末の {formatted} 件の記録に置き換わります。すべての端末に反映され、元に戻せません。"
@@ -1748,8 +1987,15 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input name",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "「{name}」には記録がありません。この端末の {formatted} 件の記録が入り、すべての端末に反映されます。",
         "countPlural=*": "「{name}」には記録がありません。この端末の {formatted} 件の記録が入り、すべての端末に反映されます。"
@@ -1765,8 +2011,14 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "クラウドセーブを使用しています",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} 件の記録がクラウドセーブに入りました。",
         "countPlural=*": "{formatted} 件の記録がクラウドセーブに入りました。"
@@ -1810,8 +2062,14 @@
   "share_image_footerCaption": "スキャンして DXRating で開く",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "実際のプレイではありえないスコア {countNumber} 件を除外しました。",
         "countPlural=*": "実際のプレイではありえないスコア {countNumber} 件を除外しました。"
@@ -1820,8 +2078,14 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "除外したありえないスコア {countNumber} 件",
         "countPlural=*": "除外したありえないスコア {countNumber} 件"
@@ -1831,8 +2095,14 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "不明な譜面",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "最初の {countNumber} 件のみ表示しています",
         "countPlural=*": "最初の {countNumber} 件のみ表示しています"
@@ -1852,8 +2122,13 @@
   "sessionRecap_lastSession": "直近のプレイ",
   "sessionRecap_playCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}曲",
         "countPlural=*": "{count}曲"
@@ -1864,8 +2139,13 @@
   "sessionRecap_newBests": "自己ベスト更新",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "ほか{count}件",
         "countPlural=*": "ほか{count}件"
@@ -2035,5 +2315,46 @@
   "ratingCalculator_io_import_kamaitachi_callback_errors_notSignedIn": "Kamaitachi の連携を完了する前に DXRating にサインインしてください。",
   "ratingCalculator_io_import_kamaitachi_callback_errors_invalidState": "この認証リンクは期限切れまたは使用済みです。もう一度連携をお試しください。",
   "ratingCalculator_io_import_kamaitachi_callback_errors_exchangeFailed": "Kamaitachi との連携を完了できませんでした。もう一度お試しください。",
-  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "認証に失敗しました（{error}）。"
+  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "認証に失敗しました（{error}）。",
+  "auth_userProfile_tokens_title": "パーソナルアクセストークン",
+  "auth_userProfile_tokens_description": "AIアシスタントやスクリプトがPersonal MCPツールや/api/v1/meエンドポイントにアクセスするためのトークンです。",
+  "auth_userProfile_tokens_empty": "パーソナルアクセストークンはまだ作成されていません。",
+  "auth_userProfile_tokens_createButton": "トークンを作成",
+  "auth_userProfile_tokens_createTitle": "パーソナルアクセストークンを作成",
+  "auth_userProfile_tokens_nameLabel": "トークン名",
+  "auth_userProfile_tokens_namePlaceholder": "例: Claude Desktop",
+  "auth_userProfile_tokens_scopesLabel": "権限",
+  "auth_userProfile_tokens_scopeRead": "scores:read",
+  "auth_userProfile_tokens_scopeReadHelp": "セーブデータ、Best 50、スコア記録、プレート進捗、おすすめ、レート履歴、プレイログを読み取ります。",
+  "auth_userProfile_tokens_scopeImport": "imports:trigger",
+  "auth_userProfile_tokens_scopeImportHelp": "連携済みプロバイダーからのサーバー側インポートを実行します。",
+  "auth_userProfile_tokens_scopeWrite": "scores:write",
+  "auth_userProfile_tokens_scopeWriteHelp": "個別の譜面スコアを記録します。検証済みスコアは保護され、明示的な上書き指定が必要です。",
+  "auth_userProfile_tokens_destructiveBanNote": "パーソナルアクセストークンではスコア削除、セーブ削除、セーブ全体の上書きは一切行えません。",
+  "auth_userProfile_tokens_pinnedSaveLabel": "アクセス対象セーブ",
+  "auth_userProfile_tokens_allSaves": "すべてのセーブ",
+  "auth_userProfile_tokens_expiresLabel": "有効期限",
+  "auth_userProfile_tokens_expires30d": "30日",
+  "auth_userProfile_tokens_expires90d": "90日",
+  "auth_userProfile_tokens_expires365d": "1年",
+  "auth_userProfile_tokens_expiresNever": "無期限",
+  "auth_userProfile_tokens_submit": "トークンを生成",
+  "auth_userProfile_tokens_creating": "作成中…",
+  "auth_userProfile_tokens_createdTitle": "トークンを作成しました",
+  "auth_userProfile_tokens_createdWarning": "今すぐこのトークンをコピーしてください。セキュリティ上、二度と再表示されません。",
+  "auth_userProfile_tokens_copy": "トークンをコピー",
+  "auth_userProfile_tokens_copied": "コピーしました",
+  "auth_userProfile_tokens_done": "完了",
+  "auth_userProfile_tokens_revoke": "取り消す",
+  "auth_userProfile_tokens_revokedBadge": "取り消し済み",
+  "auth_userProfile_tokens_confirmRevokeTitle": "トークンを取り消しますか？",
+  "auth_userProfile_tokens_confirmRevokeDescription": "「{name}」を使用しているアシスタントやスクリプトは直ちにアクセスできなくなります。元に戻せません。",
+  "auth_userProfile_tokens_confirmRevokeButton": "取り消す",
+  "auth_userProfile_tokens_revokedToast": "トークンを取り消しました",
+  "auth_userProfile_tokens_lastUsed": "最終使用: {date}",
+  "auth_userProfile_tokens_neverUsed": "未使用",
+  "auth_userProfile_tokens_expiresAt": "有効期限: {date}",
+  "auth_userProfile_tokens_noExpiry": "無期限",
+  "auth_userProfile_tokens_pinnedSaveChip": "セーブ: {name}",
+  "auth_userProfile_tokens_error": "トークンの更新に失敗しました: {error}"
 }

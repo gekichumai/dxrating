@@ -64,3 +64,10 @@ export const scrubSecretPathSegments = (text: string) =>
 
 /** The paths of {@link SECRET_URL_PATHS} as request-log exclusion globs (`/api/auth/reset-password/*`) */
 export const SECRET_URL_PATH_GLOBS = SECRET_URL_PATHS.map((template) => template.replace(/\/:.*$/, '/*'))
+
+/** Personal Access Token (`dxr_pat_` + base64url secret) pattern for telemetry scrubbing */
+export const PAT_TOKEN_PATTERN = /dxr_pat_[A-Za-z0-9_-]+/g
+
+/** `text` with every `dxr_pat_...` Personal Access Token replaced by {@link FILTERED} */
+export const scrubPatTokens = (text: string) =>
+  text.includes('dxr_pat_') ? text.replace(PAT_TOKEN_PATTERN, FILTERED) : text

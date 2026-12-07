@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Schedule } from 'effect'
 import { Sentry } from '../../lib/functions/sentry'
 import { MCP_MAX_BODY_BYTES } from './http'
-import { MCP_TOOL_NAMES } from './server'
+import { MCP_TOOL_NAMES, PERSONAL_MCP_TOOL_NAMES } from './server'
 
 /**
  * Telemetry of the MCP endpoint, observed around the handler without changing what it answers.
@@ -65,7 +65,7 @@ const boundedMethod = (method: unknown) =>
   typeof method === 'string' && KNOWN_METHODS.has(method) ? method : method === undefined ? 'none' : 'other'
 
 export const boundedToolName = (name: unknown) =>
-  typeof name === 'string' && MCP_TOOL_NAMES.includes(name) ? name : 'other'
+  typeof name === 'string' && (MCP_TOOL_NAMES.includes(name) || PERSONAL_MCP_TOOL_NAMES.includes(name)) ? name : 'other'
 
 const CLIENT_PATTERNS: readonly [McpClientClass, RegExp][] = [
   ['claude', /claude|anthropic/i],

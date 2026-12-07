@@ -64,8 +64,13 @@
   "sheet_chartDiscovery_recent_title": "최신 채보",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "최근 추가된 채보 {count}개를 최신순으로 표시합니다. BASIC과 ADVANCED는 제외됩니다.",
         "countPlural=*": "최근 추가된 채보 {count}개를 최신순으로 표시합니다. BASIC과 ADVANCED는 제외됩니다."
@@ -75,8 +80,13 @@
   "sheet_chartDiscovery_trending_title": "인기 채보",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "현재 DXRating에서 가장 많은 관심을 받는 채보 {count}개입니다.",
         "countPlural=*": "현재 DXRating에서 가장 많은 관심을 받는 채보 {count}개입니다."
@@ -85,8 +95,15 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input dateFrom",
+        "input dateTo",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{dateFrom}부터 {dateTo}까지 DXRating에서 가장 많은 관심을 받은 채보 {count}개입니다.",
         "countPlural=*": "{dateFrom}부터 {dateTo}까지 DXRating에서 가장 많은 관심을 받은 채보 {count}개입니다."
@@ -212,8 +229,13 @@
   "sheet_aliases_addNew": "새 별칭 추가",
   "sheet_aliases_showAll": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "별칭 {count}개 모두 보기",
         "countPlural=*": "별칭 {count}개 모두 보기"
@@ -669,8 +691,14 @@
   "ratingCalculator_io_export_toKamaitachi": "Kamaitachi로 내보내기 (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "UTAGE 채보 {countNumber}개는 내보내기에서 제외되었습니다.",
         "countPlural=*": "UTAGE 채보 {countNumber}개는 내보내기에서 제외되었습니다."
@@ -679,8 +707,14 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "매핑되지 않은 기록 {countNumber}개는 내보내기에서 제외되었습니다.",
         "countPlural=*": "매핑되지 않은 기록 {countNumber}개는 내보내기에서 제외되었습니다."
@@ -704,8 +738,13 @@
   "ratingCalculator_io_import_divingFish_loading": "diving-fish에서 가져오는 중…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "diving-fish에서 {count}개 기록을 가져왔습니다.",
         "countPlural=*": "diving-fish에서 {count}개 기록을 가져왔습니다."
@@ -736,8 +775,13 @@
   "ratingCalculator_io_import_lxns_disconnected": "LXNS 계정 연결을 해제했습니다.",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "LXNS에서 {count}개 항목을 가져왔습니다.",
         "countPlural=*": "LXNS에서 {count}개 항목을 가져왔습니다."
@@ -762,8 +806,13 @@
   "ratingCalculator_io_import_aquaDx_title": "AquaDX 내보내기 JSON에서 가져오기…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}개 항목을 가져왔습니다",
         "countPlural=*": "{count}개 항목을 가져왔습니다"
@@ -774,8 +823,13 @@
   "ratingCalculator_io_import_muNet_title": "MuNET 내보내기 JSON에서 가져오기…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}개 항목을 가져왔습니다",
         "countPlural=*": "{count}개 항목을 가져왔습니다"
@@ -786,8 +840,13 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Aqua SQLite 데이터베이스에서 가져오기…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}개 항목을 가져왔습니다",
         "countPlural=*": "{count}개 항목을 가져왔습니다"
@@ -808,8 +867,13 @@
   "ratingCalculator_io_import_json_title": "DXRating JSON에서 가져오기…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}개 항목을 가져왔습니다",
         "countPlural=*": "{count}개 항목을 가져왔습니다"
@@ -841,8 +905,13 @@
   "ratingCalculator_io_import_netRecords_title": "maimai NET에서 가져오기…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}개 항목을 가져왔습니다",
         "countPlural=*": "{count}개 항목을 가져왔습니다"
@@ -854,8 +923,14 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "저장된 SEGA ID가 없습니다. 아래 \"자동 가져오기 설정\"에서 SEGA ID와 비밀번호를 추가하세요.",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": ["input count", "input region", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input region",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{region} NET에서 {count}개 기록을 가져왔습니다.",
         "countPlural=*": "{region} NET에서 {count}개 기록을 가져왔습니다."
@@ -925,8 +1000,13 @@
   "ratingCalculator_io_import_review_automaticHeld": "자동 가져오기가 저장된 스코어를 낮추거나 삭제하므로 확인을 기다리고 있습니다.",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "이 가져오기의 기록 {count}개가 저장된 스코어를 대체합니다.",
         "countPlural=*": "이 가져오기의 기록 {count}개가 저장된 스코어를 대체합니다."
@@ -935,8 +1015,13 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "이 가져오기의 기록 {count}개를 저장된 스코어에 합칩니다. 더 높은 스코어만 덮어씁니다.",
         "countPlural=*": "이 가져오기의 기록 {count}개를 저장된 스코어에 합칩니다. 더 높은 스코어만 덮어씁니다."
@@ -950,8 +1035,13 @@
   "ratingCalculator_io_import_review_count_removed": "삭제",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "채보 {count}개의 스코어가 낮아지거나 삭제됩니다",
         "countPlural=*": "채보 {count}개의 스코어가 낮아지거나 삭제됩니다"
@@ -964,8 +1054,13 @@
   "ratingCalculator_io_import_review_noChanges": "이 가져오기로 바뀌는 스코어가 없습니다.",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "이 가져오기는 {count}시간 동안 되돌릴 수 있습니다.",
         "countPlural=*": "이 가져오기는 {count}시간 동안 되돌릴 수 있습니다."
@@ -985,8 +1080,15 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "DXRating 파일",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": ["input count", "input time", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input time",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{time}에 {source}에서 기록 {count}개를 가져왔습니다",
         "countPlural=*": "{time}에 {source}에서 기록 {count}개를 가져왔습니다"
@@ -1002,8 +1104,14 @@
   "ratingCalculator_io_import_undo_confirm_title": "이 가져오기를 되돌릴까요?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": ["input count", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{source} 가져오기 이전의 기록 {count}개로 복원합니다.",
         "countPlural=*": "{source} 가져오기 이전의 기록 {count}개로 복원합니다."
@@ -1017,8 +1125,13 @@
   "ratingCalculator_io_clear_dialog_title": "모든 항목을 지울까요?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "이 브라우저에서 모든 기록 {count}개가 영구적으로 삭제됩니다. 백업이 필요하면 먼저 내보내세요.",
         "countPlural=*": "이 브라우저에서 모든 기록 {count}개가 영구적으로 삭제됩니다. 백업이 필요하면 먼저 내보내세요."
@@ -1202,8 +1315,13 @@
   "toplists_level_all": "모든 레벨",
   "toplists_count": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "채보 {count}개",
         "countPlural=*": "채보 {count}개"
@@ -1250,8 +1368,13 @@
   "tools_tolerance_noResults": "채보를 찾을 수 없습니다",
   "tools_tolerance_resultCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "채보 {count}개를 찾았습니다",
         "countPlural=*": "채보 {count}개를 찾았습니다"
@@ -1322,8 +1445,13 @@
   "random_roll": "뽑기",
   "random_poolSize": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}개 채보 해당",
         "countPlural=*": "{count}개 채보 해당"
@@ -1334,8 +1462,13 @@
   "random_placeholder_title": "여기에 채보가 표시됩니다",
   "random_placeholder_hint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "\"뽑기\"를 누르면 조건에 맞는 {count}개 채보가 표시됩니다.",
         "countPlural=*": "\"뽑기\"를 누르면 조건에 맞는 {count}개 채보 중 하나를 고릅니다."
@@ -1435,8 +1568,13 @@
   "ratingCalculator_cloudSave_status_error": "지금은 동기화할 수 없음",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "동기화 대기 중인 변경 {count}개",
         "countPlural=*": "동기화 대기 중인 변경 {count}개"
@@ -1445,8 +1583,13 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "동기화 문제 {count}개",
         "countPlural=*": "동기화 문제 {count}개"
@@ -1470,8 +1613,14 @@
   "ratingCalculator_cloudSave_saves_error": "저장 데이터를 불러오지 못했습니다.",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {formatted}개",
         "countPlural=*": "기록 {formatted}개"
@@ -1491,7 +1640,10 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "이 브라우저에서 옮김",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "새 기록 {countNumber}"
@@ -1500,7 +1652,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "향상 {countNumber}"
@@ -1509,7 +1664,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "검증됨으로 {countNumber}"
@@ -1518,7 +1676,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "변경 없음 {countNumber}"
@@ -1527,7 +1688,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "내 편집 유지 {countNumber}"
@@ -1536,7 +1700,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "삭제되어 건너뜀 {countNumber}"
@@ -1545,7 +1712,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "거부 {countNumber}"
@@ -1560,8 +1730,13 @@
   "ratingCalculator_cloudSave_retry": "다시 시도",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "스코어 {count}개를 클라우드 저장에 가져올까요?",
         "countPlural=*": "스코어 {count}개를 클라우드 저장에 가져올까요?"
@@ -1579,8 +1754,14 @@
   "ratingCalculator_cloudSave_unreachable": "아직 클라우드 세이브에 연결할 수 없습니다. 지금 바꾼 내용은 이 브라우저에만 저장됩니다.",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {countNumber}개는 맞는 채보가 없어 가져오지 않았습니다.",
         "countPlural=*": "기록 {countNumber}개는 맞는 채보가 없어 가져오지 않았습니다."
@@ -1590,8 +1771,14 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "가져올 수 있는 기록이 없습니다. 맞는 채보가 없거나 범위를 벗어난 값이 있습니다. 클라우드 세이브는 바뀌지 않았습니다.",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {countNumber}개는 저장할 수 없는 값(범위를 벗어난 DX 스코어 등)이 있어 가져오지 않았습니다.",
         "countPlural=*": "기록 {countNumber}개는 저장할 수 없는 값(범위를 벗어난 DX 스코어 등)이 있어 가져오지 않았습니다."
@@ -1600,8 +1787,14 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {countNumber}개는 Diving-Fish의 비공개 설정으로 숨겨져 있어 가져올 수 없습니다.",
         "countPlural=*": "기록 {countNumber}개는 Diving-Fish의 비공개 설정으로 숨겨져 있어 가져올 수 없습니다."
@@ -1610,8 +1803,14 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {countNumber}개는 맞는 채보가 없거나 범위를 벗어난 값이 있어 가져올 수 없습니다. 이 기록은 제외됩니다.",
         "countPlural=*": "기록 {countNumber}개는 맞는 채보가 없거나 범위를 벗어난 값이 있어 가져올 수 없습니다. 이 기록은 제외됩니다."
@@ -1627,8 +1826,14 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "완료되지 않음: 사용할 수 있는 Aime 카드 없음",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "알 수 없는 채보 {countNumber}",
         "countPlural=*": "알 수 없는 채보 {countNumber}"
@@ -1637,8 +1842,14 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "비공개 설정으로 숨겨짐 {countNumber}",
         "countPlural=*": "비공개 설정으로 숨겨짐 {countNumber}"
@@ -1660,8 +1871,14 @@
   "ratingCalculator_cloudSave_migration_title": "클라우드에 백업",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "이 기기의 기록 {formatted}개를 계정에 백업할까요?",
         "countPlural=*": "이 기기의 기록 {formatted}개를 계정에 백업할까요?"
@@ -1672,8 +1889,14 @@
   "ratingCalculator_cloudSave_migration_notNow": "나중에",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "이 브라우저에는 이 기기에 저장된 기록이 {countNumber}개 있습니다. 백업하면 다른 기기와 동기화할 수 있습니다.",
         "countPlural=*": "이 브라우저에는 이 기기에 저장된 기록이 {countNumber}개 있습니다. 백업하면 다른 기기와 동기화할 수 있습니다."
@@ -1683,8 +1906,14 @@
   "ratingCalculator_cloudSave_migration_saveName": "내 스코어",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {formatted}개를 계정에 저장하고 모든 기기에서 동기화합니다.",
         "countPlural=*": "기록 {formatted}개를 계정에 저장하고 모든 기기에서 동기화합니다."
@@ -1694,8 +1923,14 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "이미 클라우드 저장이 있습니다",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {formatted}개",
         "countPlural=*": "기록 {formatted}개"
@@ -1712,7 +1947,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "“{name}”({region})에 {cloudRecords}가 있습니다. 이 기기에는 {formatted}개 있습니다.",
         "countPlural=*": "“{name}”({region})에 {cloudRecords}가 있습니다. 이 기기에는 {formatted}개 있습니다."
@@ -1739,7 +1976,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "“{name}”의 {cloudRecords}가 모두 삭제되고 이 기기의 기록 {formatted}개로 바뀝니다. 모든 기기에 적용되며 되돌릴 수 없습니다.",
         "countPlural=*": "“{name}”의 {cloudRecords}가 모두 삭제되고 이 기기의 기록 {formatted}개로 바뀝니다. 모든 기기에 적용되며 되돌릴 수 없습니다."
@@ -1748,8 +1987,15 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input name",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "“{name}”에는 기록이 없습니다. 이 기기의 기록 {formatted}개가 들어가며 모든 기기에 적용됩니다.",
         "countPlural=*": "“{name}”에는 기록이 없습니다. 이 기기의 기록 {formatted}개가 들어가며 모든 기기에 적용됩니다."
@@ -1765,8 +2011,14 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "클라우드 저장을 사용하고 있습니다",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "기록 {formatted}개가 클라우드 저장에 들어갔습니다.",
         "countPlural=*": "기록 {formatted}개가 클라우드 저장에 들어갔습니다."
@@ -1810,8 +2062,14 @@
   "share_image_footerCaption": "스캔하여 DXRating에서 열기",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "실제 플레이로는 나올 수 없는 기록 {countNumber}개를 제외했습니다.",
         "countPlural=*": "실제 플레이로는 나올 수 없는 기록 {countNumber}개를 제외했습니다."
@@ -1820,8 +2078,14 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "제외된 불가능한 기록 {countNumber}개",
         "countPlural=*": "제외된 불가능한 기록 {countNumber}개"
@@ -1831,8 +2095,14 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "알 수 없는 채보",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "처음 {countNumber}개만 표시합니다",
         "countPlural=*": "처음 {countNumber}개만 표시합니다"
@@ -1852,8 +2122,13 @@
   "sessionRecap_lastSession": "최근 플레이",
   "sessionRecap_playCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count}곡",
         "countPlural=*": "{count}곡"
@@ -1864,8 +2139,13 @@
   "sessionRecap_newBests": "최고 기록 갱신",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "외 {count}개",
         "countPlural=*": "외 {count}개"
@@ -2035,5 +2315,46 @@
   "ratingCalculator_io_import_kamaitachi_callback_errors_notSignedIn": "Kamaitachi 연결을 마치기 전에 DXRating에 로그인하세요.",
   "ratingCalculator_io_import_kamaitachi_callback_errors_invalidState": "이 인증 링크는 만료되었거나 이미 사용되었습니다. 다시 연결해 보세요.",
   "ratingCalculator_io_import_kamaitachi_callback_errors_exchangeFailed": "Kamaitachi 연결을 완료하지 못했습니다. 다시 시도해 주세요.",
-  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "인증에 실패했습니다 ({error})."
+  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "인증에 실패했습니다 ({error}).",
+  "auth_userProfile_tokens_title": "개인 액세스 토큰",
+  "auth_userProfile_tokens_description": "토큰을 사용하면 AI 어시스턴트와 스크립트가 사용자를 대신해 Personal MCP 도구 및 /api/v1/me 엔드포인트를 호출할 수 있습니다.",
+  "auth_userProfile_tokens_empty": "아직 생성된 개인 액세스 토큰이 없습니다.",
+  "auth_userProfile_tokens_createButton": "토큰 만들기",
+  "auth_userProfile_tokens_createTitle": "개인 액세스 토큰 만들기",
+  "auth_userProfile_tokens_nameLabel": "토큰 이름",
+  "auth_userProfile_tokens_namePlaceholder": "예: Claude Desktop",
+  "auth_userProfile_tokens_scopesLabel": "권한",
+  "auth_userProfile_tokens_scopeRead": "scores:read",
+  "auth_userProfile_tokens_scopeReadHelp": "세이브, Best 50, 기록, 플레이트 진행도, 추천, 레이팅 스냅샷, 플레이로그를 읽습니다.",
+  "auth_userProfile_tokens_scopeImport": "imports:trigger",
+  "auth_userProfile_tokens_scopeImportHelp": "연결된 공급자로부터 서버 측 가져오기를 실행합니다.",
+  "auth_userProfile_tokens_scopeWrite": "scores:write",
+  "auth_userProfile_tokens_scopeWriteHelp": "개별 채보 기록을 저장합니다. 검증된 점수는 보호되며 명시적 덮어쓰기가 필요합니다.",
+  "auth_userProfile_tokens_destructiveBanNote": "개인 액세스 토큰은 점수 삭제, 세이브 삭제 또는 전체 세이브 대체를 절대 수행할 수 없습니다.",
+  "auth_userProfile_tokens_pinnedSaveLabel": "세이브 접근 범위",
+  "auth_userProfile_tokens_allSaves": "모든 세이브",
+  "auth_userProfile_tokens_expiresLabel": "만료",
+  "auth_userProfile_tokens_expires30d": "30일",
+  "auth_userProfile_tokens_expires90d": "90일",
+  "auth_userProfile_tokens_expires365d": "1년",
+  "auth_userProfile_tokens_expiresNever": "만료 안 함",
+  "auth_userProfile_tokens_submit": "토큰 생성",
+  "auth_userProfile_tokens_creating": "생성 중…",
+  "auth_userProfile_tokens_createdTitle": "개인 액세스 토큰이 생성되었습니다",
+  "auth_userProfile_tokens_createdWarning": "지금 이 토큰을 복사하세요. 보안을 위해 다시 표시되지 않습니다.",
+  "auth_userProfile_tokens_copy": "토큰 복사",
+  "auth_userProfile_tokens_copied": "토큰 복사됨",
+  "auth_userProfile_tokens_done": "완료",
+  "auth_userProfile_tokens_revoke": "폐기",
+  "auth_userProfile_tokens_revokedBadge": "폐기됨",
+  "auth_userProfile_tokens_confirmRevokeTitle": "개인 액세스 토큰을 폐기할까요?",
+  "auth_userProfile_tokens_confirmRevokeDescription": "\"{name}\"을 사용하는 어시스턴트나 스크립트는 즉시 접근 권한을 잃게 됩니다. 이 작업은 되돌릴 수 없습니다.",
+  "auth_userProfile_tokens_confirmRevokeButton": "토큰 폐기",
+  "auth_userProfile_tokens_revokedToast": "토큰이 폐기되었습니다",
+  "auth_userProfile_tokens_lastUsed": "최근 사용: {date}",
+  "auth_userProfile_tokens_neverUsed": "사용 이력 없음",
+  "auth_userProfile_tokens_expiresAt": "만료일: {date}",
+  "auth_userProfile_tokens_noExpiry": "만료 없음",
+  "auth_userProfile_tokens_pinnedSaveChip": "세이브: {name}",
+  "auth_userProfile_tokens_error": "토큰 업데이트 실패: {error}"
 }

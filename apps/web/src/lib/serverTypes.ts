@@ -18,6 +18,7 @@ export type ImportRejectionDTO = OpenServerValue<Contract.ImportRejectionDTO>
 export type ImportResultDTO = OpenServerValue<Contract.ImportResultDTO>
 export type MutationResultDTO = OpenServerValue<Contract.MutationResultDTO>
 export type MutationsResultDTO = OpenServerValue<Contract.MutationsResultDTO>
+export type PersonalAccessTokenDTO = OpenServerValue<Contract.PersonalAccessTokenDTO>
 export type PublicAnnouncement = OpenServerValue<Contract.PublicAnnouncement>
 export type RecordDTO = OpenServerValue<Contract.RecordDTO>
 export type SaveDTO = OpenServerValue<Contract.SaveDTO>

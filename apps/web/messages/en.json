@@ -64,8 +64,13 @@
   "sheet_chartDiscovery_recent_title": "Latest charts",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} recently added chart. BASIC and ADVANCED charts aren't listed.",
         "countPlural=*": "{count} recently added charts, newest first. BASIC and ADVANCED charts aren't listed."
@@ -75,8 +80,13 @@
   "sheet_chartDiscovery_trending_title": "Trending charts",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart people view most on DXRating right now.",
         "countPlural=*": "{count} charts people view most on DXRating right now."
@@ -85,8 +95,15 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input dateFrom",
+        "input dateTo",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart people viewed most on DXRating from {dateFrom} to {dateTo}.",
         "countPlural=*": "{count} charts people viewed most on DXRating from {dateFrom} to {dateTo}."
@@ -212,8 +229,13 @@
   "sheet_aliases_addNew": "Add new alias",
   "sheet_aliases_showAll": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Show {count} alias",
         "countPlural=*": "Show all {count} aliases"
@@ -669,8 +691,14 @@
   "ratingCalculator_io_export_toKamaitachi": "Export to Kamaitachi (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} UTAGE chart was omitted from the export.",
         "countPlural=*": "{countNumber} UTAGE charts were omitted from the export."
@@ -679,8 +707,14 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} unmapped record was omitted from the export.",
         "countPlural=*": "{countNumber} unmapped records were omitted from the export."
@@ -704,8 +738,13 @@
   "ratingCalculator_io_import_divingFish_loading": "Importing from diving-fish…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record from diving-fish.",
         "countPlural=*": "Imported {count} records from diving-fish."
@@ -736,8 +775,13 @@
   "ratingCalculator_io_import_lxns_disconnected": "LXNS account disconnected.",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record from LXNS.",
         "countPlural=*": "Imported {count} records from LXNS."
@@ -762,8 +806,13 @@
   "ratingCalculator_io_import_aquaDx_title": "Import from AquaDX exported JSON…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record",
         "countPlural=*": "Imported {count} records"
@@ -774,8 +823,13 @@
   "ratingCalculator_io_import_muNet_title": "Import from MuNET exported JSON…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record",
         "countPlural=*": "Imported {count} records"
@@ -786,8 +840,13 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Import from Aqua SQLite database…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record",
         "countPlural=*": "Imported {count} records"
@@ -808,8 +867,13 @@
   "ratingCalculator_io_import_json_title": "Import from DXRating JSON…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record",
         "countPlural=*": "Imported {count} records"
@@ -841,8 +905,13 @@
   "ratingCalculator_io_import_netRecords_title": "Import from maimai NET…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record",
         "countPlural=*": "Imported {count} records"
@@ -854,8 +923,14 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "No saved SEGA ID. Select \"Auto-import settings\" below to add your SEGA ID and password.",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": ["input count", "input region", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input region",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record from {region} NET.",
         "countPlural=*": "Imported {count} records from {region} NET."
@@ -925,8 +1000,13 @@
   "ratingCalculator_io_import_review_automaticHeld": "Your automatic import would lower or remove saved scores, so it is waiting for you to check it.",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "The 1 record in this import will replace your saved scores.",
         "countPlural=*": "The {count} records in this import will replace your saved scores."
@@ -935,8 +1015,13 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "The 1 record in this import will be merged into your saved scores. Only a higher score replaces a saved one.",
         "countPlural=*": "The {count} records in this import will be merged into your saved scores. Only higher scores replace saved ones."
@@ -950,8 +1035,13 @@
   "ratingCalculator_io_import_review_count_removed": "Removed",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 chart would get a lower score or be removed",
         "countPlural=*": "{count} charts would get a lower score or be removed"
@@ -964,8 +1054,13 @@
   "ratingCalculator_io_import_review_noChanges": "This import doesn’t change any saved score.",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "You can undo this import for 1 hour.",
         "countPlural=*": "You can undo this import for {count} hours."
@@ -985,8 +1080,15 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "DXRating file",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": ["input count", "input source", "input time", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "input time",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Imported 1 record from {source} on {time}",
         "countPlural=*": "Imported {count} records from {source} on {time}"
@@ -1002,8 +1104,14 @@
   "ratingCalculator_io_import_undo_confirm_title": "Undo this import?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": ["input count", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Your 1 record from before the {source} import will be restored.",
         "countPlural=*": "Your {count} records from before the {source} import will be restored."
@@ -1017,8 +1125,13 @@
   "ratingCalculator_io_clear_dialog_title": "Clear all records?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "This permanently removes your 1 record from this browser. Export it first if you want a backup.",
         "countPlural=*": "This permanently removes all {count} records from this browser. Export them first if you want a backup."
@@ -1202,8 +1315,13 @@
   "toplists_level_all": "All levels",
   "toplists_count": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart",
         "countPlural=*": "{count} charts"
@@ -1250,8 +1368,13 @@
   "tools_tolerance_noResults": "No charts found",
   "tools_tolerance_resultCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 chart found",
         "countPlural=*": "{count} charts found"
@@ -1322,8 +1445,13 @@
   "random_roll": "Roll",
   "random_poolSize": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart matches",
         "countPlural=*": "{count} charts match"
@@ -1334,8 +1462,13 @@
   "random_placeholder_title": "Your chart shows here",
   "random_placeholder_hint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Press Roll to get the one matching chart.",
         "countPlural=*": "Press Roll to pick one of {count} matching charts."
@@ -1435,8 +1568,13 @@
   "ratingCalculator_cloudSave_status_error": "Can't sync right now",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} change waiting to sync",
         "countPlural=*": "{count} changes waiting to sync"
@@ -1445,8 +1583,13 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} sync issue",
         "countPlural=*": "{count} sync issues"
@@ -1470,8 +1613,14 @@
   "ratingCalculator_cloudSave_saves_error": "Couldn't load your saves.",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} record",
         "countPlural=*": "{formatted} records"
@@ -1491,7 +1640,10 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "Moved from this browser",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} new"
@@ -1500,7 +1652,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} improved"
@@ -1509,7 +1664,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} now verified"
@@ -1518,7 +1676,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} unchanged"
@@ -1527,7 +1688,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} kept your edit"
@@ -1536,7 +1700,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} skipped (deleted)"
@@ -1545,7 +1712,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} rejected"
@@ -1560,8 +1730,13 @@
   "ratingCalculator_cloudSave_retry": "Try again",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Import {count} score into your cloud save?",
         "countPlural=*": "Import {count} scores into your cloud save?"
@@ -1579,8 +1754,14 @@
   "ratingCalculator_cloudSave_unreachable": "Can't reach your cloud save yet. Changes you make now stay in this browser.",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} record didn't match a chart and wasn't imported.",
         "countPlural=*": "{countNumber} records didn't match a chart and weren't imported."
@@ -1590,8 +1771,14 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "None of these records can be imported: they match no chart or have values out of range. Your cloud save wasn't changed.",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} record has a value that can't be saved, such as a DX Score out of range, and wasn't imported.",
         "countPlural=*": "{countNumber} records have values that can't be saved, such as a DX Score out of range, and weren't imported."
@@ -1600,8 +1787,14 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} record is hidden by the player's privacy settings on Diving-Fish and can't be imported.",
         "countPlural=*": "{countNumber} records are hidden by the player's privacy settings on Diving-Fish and can't be imported."
@@ -1610,8 +1803,14 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} record can't be imported because it matches no chart or has a value out of range. It will be left out.",
         "countPlural=*": "{countNumber} records can't be imported because they match no chart or have values out of range. They will be left out."
@@ -1627,8 +1826,14 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "Didn't finish: no usable Aime card",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} unknown chart",
         "countPlural=*": "{countNumber} unknown charts"
@@ -1637,8 +1842,14 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} hidden by privacy settings",
         "countPlural=*": "{countNumber} hidden by privacy settings"
@@ -1660,8 +1871,14 @@
   "ratingCalculator_cloudSave_migration_title": "Back up to cloud",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Back up the {formatted} record on this device to your account?",
         "countPlural=*": "Back up the {formatted} records on this device to your account?"
@@ -1672,8 +1889,14 @@
   "ratingCalculator_cloudSave_migration_notNow": "Not now",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "This browser has {countNumber} record saved on this device. Back it up to sync it across your devices.",
         "countPlural=*": "This browser has {countNumber} records saved on this device. Back them up to sync them across your devices."
@@ -1683,8 +1906,14 @@
   "ratingCalculator_cloudSave_migration_saveName": "My scores",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Your {formatted} record will be saved to your account and synced across your devices.",
         "countPlural=*": "Your {formatted} records will be saved to your account and synced across your devices."
@@ -1694,8 +1923,14 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "You already have a cloud save",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} record",
         "countPlural=*": "{formatted} records"
@@ -1712,7 +1947,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "“{name}” ({region}) has {cloudRecords}. This device has {formatted} record.",
         "countPlural=*": "“{name}” ({region}) has {cloudRecords}. This device has {formatted} records."
@@ -1739,7 +1976,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "The {cloudRecords} in “{name}” will be replaced with the {formatted} record from this device. Your other devices will get the change too. This can’t be undone.",
         "countPlural=*": "The {cloudRecords} in “{name}” will be replaced with the {formatted} records from this device. Your other devices will get the change too. This can’t be undone."
@@ -1748,8 +1987,15 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input name",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "“{name}” has no records. It will get the {formatted} record from this device, and your other devices will get the change too.",
         "countPlural=*": "“{name}” has no records. It will get the {formatted} records from this device, and your other devices will get the change too."
@@ -1765,8 +2011,14 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "Now using your cloud save",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{formatted} record is now in your cloud save.",
         "countPlural=*": "{formatted} records are now in your cloud save."
@@ -1810,8 +2062,14 @@
   "share_image_footerCaption": "Scan to open on DXRating",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} score was left out because it can't come from a real play.",
         "countPlural=*": "{countNumber} scores were left out because they can't come from a real play."
@@ -1820,8 +2078,14 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} impossible score left out",
         "countPlural=*": "{countNumber} impossible scores left out"
@@ -1831,8 +2095,14 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "Unknown chart",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Only the first {countNumber} is listed",
         "countPlural=*": "Only the first {countNumber} are listed"
@@ -1852,8 +2122,13 @@
   "sessionRecap_lastSession": "Last session",
   "sessionRecap_playCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} play",
         "countPlural=*": "{count} plays"
@@ -1864,8 +2139,13 @@
   "sessionRecap_newBests": "New bests",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "and 1 more",
         "countPlural=*": "and {count} more"
@@ -2035,5 +2315,46 @@
   "ratingCalculator_io_import_kamaitachi_callback_errors_notSignedIn": "Sign in to DXRating before finishing the Kamaitachi connection.",
   "ratingCalculator_io_import_kamaitachi_callback_errors_invalidState": "This authorization link expired or was already used. Please try connecting again.",
   "ratingCalculator_io_import_kamaitachi_callback_errors_exchangeFailed": "Could not finish connecting Kamaitachi. Please try again.",
-  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "Authorization failed ({error})."
+  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "Authorization failed ({error}).",
+  "auth_userProfile_tokens_title": "Personal access tokens",
+  "auth_userProfile_tokens_description": "Tokens let AI assistants and scripts call your Personal MCP tools and /api/v1/me endpoints on your behalf.",
+  "auth_userProfile_tokens_empty": "No personal access tokens created yet.",
+  "auth_userProfile_tokens_createButton": "Create token",
+  "auth_userProfile_tokens_createTitle": "Create personal access token",
+  "auth_userProfile_tokens_nameLabel": "Token name",
+  "auth_userProfile_tokens_namePlaceholder": "e.g. Claude Desktop",
+  "auth_userProfile_tokens_scopesLabel": "Permissions",
+  "auth_userProfile_tokens_scopeRead": "scores:read",
+  "auth_userProfile_tokens_scopeReadHelp": "Read your saves, Best 50, records, plates, recommendations, rating snapshots, and playlogs.",
+  "auth_userProfile_tokens_scopeImport": "imports:trigger",
+  "auth_userProfile_tokens_scopeImportHelp": "Trigger server-side score imports from connected providers.",
+  "auth_userProfile_tokens_scopeWrite": "scores:write",
+  "auth_userProfile_tokens_scopeWriteHelp": "Record individual chart scores. Verified scores are protected and require explicit override.",
+  "auth_userProfile_tokens_destructiveBanNote": "Personal access tokens can never delete scores, delete saves, or replace whole saves.",
+  "auth_userProfile_tokens_pinnedSaveLabel": "Save access",
+  "auth_userProfile_tokens_allSaves": "All saves",
+  "auth_userProfile_tokens_expiresLabel": "Expiration",
+  "auth_userProfile_tokens_expires30d": "30 days",
+  "auth_userProfile_tokens_expires90d": "90 days",
+  "auth_userProfile_tokens_expires365d": "1 year",
+  "auth_userProfile_tokens_expiresNever": "Never expire",
+  "auth_userProfile_tokens_submit": "Generate token",
+  "auth_userProfile_tokens_creating": "Creating…",
+  "auth_userProfile_tokens_createdTitle": "Personal access token created",
+  "auth_userProfile_tokens_createdWarning": "Copy this token now. For your security, you will not be able to see it again.",
+  "auth_userProfile_tokens_copy": "Copy token",
+  "auth_userProfile_tokens_copied": "Copied token",
+  "auth_userProfile_tokens_done": "Done",
+  "auth_userProfile_tokens_revoke": "Revoke",
+  "auth_userProfile_tokens_revokedBadge": "Revoked",
+  "auth_userProfile_tokens_confirmRevokeTitle": "Revoke personal access token?",
+  "auth_userProfile_tokens_confirmRevokeDescription": "Any assistant or script using \"{name}\" will immediately lose access. This cannot be undone.",
+  "auth_userProfile_tokens_confirmRevokeButton": "Revoke token",
+  "auth_userProfile_tokens_revokedToast": "Token revoked",
+  "auth_userProfile_tokens_lastUsed": "Last used {date}",
+  "auth_userProfile_tokens_neverUsed": "Never used",
+  "auth_userProfile_tokens_expiresAt": "Expires {date}",
+  "auth_userProfile_tokens_noExpiry": "No expiration",
+  "auth_userProfile_tokens_pinnedSaveChip": "Save: {name}",
+  "auth_userProfile_tokens_error": "Failed to update token: {error}"
 }

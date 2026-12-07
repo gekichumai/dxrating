@@ -489,8 +489,8 @@
               },
               {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -574,8 +574,8 @@
               },
               {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -696,8 +696,8 @@
               },
               {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -758,8 +758,8 @@
               },
               {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -822,6 +822,11 @@
                 "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
               },
               {
+                "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
+                "importNames": ["viewerFromAgent"],
+                "message": "Only services/agent-io/auth.ts turns a verified agent token into a SessionViewer (gdp-ts)."
+              },
+              {
                 "regex": "^effect/Effect$",
                 "importNames": [
                   "runPromise",
@@ -862,6 +867,63 @@
                 "regex": "(^|/)playlog-details(\\.ts)?$",
                 "importNames": ["attachPlaylogDetailsEffect"],
                 "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/backend/src/services/agent-io/auth.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sentry/node",
+                "message": "Import Sentry from lib/functions/sentry and report failures with reportFailure(error): it alone decides which failures reach Sentry."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/.*\\.js$",
+                "message": "Use extensionless relative imports in TypeScript source."
+              },
+              {
+                "regex": "(^|/)lxns(/index)?(\\.ts)?$",
+                "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
+                "importNames": ["viewerFromSession"],
+                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+              },
+              {
+                "regex": "^effect/Effect$",
+                "importNames": [
+                  "runPromise",
+                  "runPromiseExit",
+                  "runPromiseWith",
+                  "runPromiseExitWith",
+                  "runFork",
+                  "runForkWith",
+                  "runCallback",
+                  "runCallbackWith",
+                  "runSync",
+                  "runSyncExit",
+                  "runSyncWith",
+                  "runSyncExitWith"
+                ],
+                "message": "Run Effects through runApp (src/runtime.ts): the request runner joins its work on shutdown."
+              },
+              {
+                "regex": "^hono/cors$",
+                "message": "CORS comes from the HTTP surface: give a path its policy in CORS_GROUP_PATHS, or a policy its headers and methods in CORS_POLICIES (packages/api-contract/src/http-surface.ts), and apply it with the cors middleware of apps/backend/src/cors.ts."
               }
             ]
           }
@@ -923,8 +985,8 @@
               },
               {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",

@@ -57,7 +57,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
       CLOUD_SAVE_EXPECTED_USER_HEADER,
     ],
     allowMethods: [...API_METHODS, 'OPTIONS'],
-    exposeHeaders: ['Content-Length', 'X-DXRating-Request-ID'],
+    exposeHeaders: ['Content-Length', 'X-DXRating-Request-ID', 'WWW-Authenticate'],
     maxAge: 600,
     credentials: true,
   },
@@ -81,13 +81,14 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
     exposeHeaders: ['Content-Length', 'ETag', 'Cache-Control', 'CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control'],
     maxAge: 86400,
   },
-  /** The MCP server takes no credentials and makes no writes: any page may call it, as browser-based MCP clients do */
+  /** The MCP server answers public catalog queries without auth and personal queries with a Bearer token */
   mcp: {
     origin: '*',
     // Mcp-Method and Mcp-Name mirror the method and tool of 2026-07-28 requests, which must carry them
     allowHeaders: [
       'Content-Type',
       'Accept',
+      'Authorization',
       'Mcp-Protocol-Version',
       'Mcp-Method',
       'Mcp-Name',
@@ -95,7 +96,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
       'Last-Event-ID',
     ],
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-    exposeHeaders: ['Mcp-Session-Id', 'Mcp-Protocol-Version'],
+    exposeHeaders: ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'WWW-Authenticate'],
     maxAge: 86400,
   },
 }

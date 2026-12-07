@@ -78,4 +78,18 @@ describe('Sentry scrubbing of OAuth callback parameters', () => {
     expect(scrubUrl('/songs/abc?type=dx')).toBe('/songs/abc?type=dx')
     expect(scrubUrl('https://dxrating.net/rating')).toBe('https://dxrating.net/rating')
   })
+
+  it('scrubs dxr_pat_ personal access tokens from event messages, exceptions, urls, and breadcrumbs', () => {
+    const pat = 'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_'
+    const event = scrubEvent({
+      message: `Bearer ${pat} failed`,
+      exception: { values: [{ type: 'Error', value: `Authorization: Bearer ${pat}` }] },
+      request: { url: `https://dxrating.net/api/v1/me/saves?token=${pat}` },
+      breadcrumbs: [{ message: `Used ${pat}`, data: { url: `https://dxrating.net/${pat}` } }],
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain(pat)
+    expect(serialized).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    expect(serialized).toContain('[Filtered]')
+  })
 })

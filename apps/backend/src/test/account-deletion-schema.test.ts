@@ -5,6 +5,7 @@ import { cleanDatabase, setupTestServer, signUp, teardownTestServer } from './se
 
 const CLOUD_SAVE_TABLES = [
   'feature_flag_overrides',
+  'personal_access_tokens',
   'score_saves',
   'score_import_jobs',
   'score_records',
@@ -210,6 +211,15 @@ describe('Account deletion database relationships', () => {
         fetched_at: new Date(),
         revision: 1,
       })
+      await insert('personal_access_tokens', {
+        id: `dpat_${randomUUID()}`,
+        user_id: userId,
+        name: 'Pinned token',
+        token_prefix: 'dxr_pat_12345678',
+        token_hash: `hash_${randomUUID()}`,
+        scopes: ['scores:read'],
+        pinned_save_id: saveId,
+      })
     }
     const counts = async (userId: string) => {
       const result: Record<string, number> = {}
@@ -230,6 +240,7 @@ describe('Account deletion database relationships', () => {
       await seed(survivorId)
       const seeded = {
         feature_flag_overrides: 1,
+        personal_access_tokens: 1,
         score_saves: 1,
         score_import_jobs: 2,
         score_records: 3,

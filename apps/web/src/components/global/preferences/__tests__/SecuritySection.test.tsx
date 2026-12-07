@@ -15,6 +15,10 @@ const {
   listSessions,
   sendVerificationEmail,
   setInitialPassword,
+  listTokens,
+  createToken,
+  revokeToken,
+  listSaves,
 } = vi.hoisted(() => ({
   sendVerificationEmail: vi.fn(),
   addPasskey: vi.fn(),
@@ -23,6 +27,25 @@ const {
   listUserPasskeys: vi.fn(),
   listSessions: vi.fn(),
   setInitialPassword: vi.fn(),
+  listTokens: vi.fn(),
+  createToken: vi.fn(),
+  revokeToken: vi.fn(),
+  listSaves: vi.fn(),
+}))
+
+vi.mock('@/lib/privateApi', () => ({
+  privateApiClientFor: () => ({
+    tokens: {
+      list: listTokens,
+      create: createToken,
+      revoke: revokeToken,
+    },
+    cloudSave: {
+      saves: {
+        list: listSaves,
+      },
+    },
+  }),
 }))
 
 vi.mock('@/lib/auth-client', () => ({
@@ -63,6 +86,8 @@ describe('SecuritySection', () => {
     setInitialPassword.mockResolvedValue({ data: { status: true }, error: null })
     listUserPasskeys.mockResolvedValue({ data: [] })
     listSessions.mockResolvedValue({ data: [] })
+    listTokens.mockResolvedValue({ tokens: [] })
+    listSaves.mockResolvedValue({ saves: [] })
   })
 
   it('shows whether the address is verified, and resends the link for one that is not', async () => {
@@ -245,5 +270,106 @@ describe('SecuritySection', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(m.auth_userProfile_passkeys_added({}, { locale: 'ja' })),
     )
+  })
+
+  it('lists personal access tokens, enforces safe default scopes on create, shows plaintext once, and revokes', async () => {
+    listTokens.mockResolvedValue({
+      tokens: [
+        {
+          id: 'dpat_active1',
+          name: 'Claude Desktop',
+          tokenPrefix: 'dxr_pat_AbCdEfGh',
+          scopes: ['scores:read', 'imports:trigger'],
+          pinnedSaveId: null,
+          pinnedSaveName: null,
+          expiresAt: null,
+          lastUsedAt: null,
+          revokedAt: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+        {
+          id: 'dpat_revoked1',
+          name: 'Old Script',
+          tokenPrefix: 'dxr_pat_ZyXwVuTs',
+          scopes: ['scores:read'],
+          pinnedSaveId: 'dsav_jp',
+          pinnedSaveName: 'JP Save',
+          expiresAt: null,
+          lastUsedAt: null,
+          revokedAt: '2026-12-02T00:00:00.000Z',
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    })
+    listSaves.mockResolvedValue({
+      saves: [
+        {
+          id: 'dsav_jp',
+          name: 'JP Save',
+          region: 'jp',
+          gameVersion: null,
+          clientProfileKey: null,
+          revision: 1,
+          recordCount: 10,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          latestSnapshot: null,
+        },
+      ],
+    })
+    const plaintext = 'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_'
+    createToken.mockResolvedValue({
+      token: {
+        id: 'dpat_new1',
+        name: 'Cursor Agent',
+        tokenPrefix: plaintext.slice(0, 16),
+        scopes: ['scores:read', 'imports:trigger'],
+        pinnedSaveId: null,
+        pinnedSaveName: null,
+        expiresAt: '2027-03-01T00:00:00.000Z',
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: '2026-12-07T00:00:00.000Z',
+      },
+      plaintextToken: plaintext,
+    })
+    revokeToken.mockResolvedValue({ revoked: true })
+
+    render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    const region = screen.getByRole('region', { name: 'Personal access tokens' })
+    await waitFor(() => expect(region.textContent).toContain('Claude Desktop'))
+    expect(region.textContent).toContain('dxr_pat_AbCdEfGh…')
+    expect(region.textContent).toContain('Old Script')
+    expect(region.textContent).toContain('Revoked')
+    expect(region.textContent).toContain('Save: JP Save')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }))
+
+    const readCheckbox = await screen.findByRole('checkbox', { name: /scores:read/ })
+    const importCheckbox = screen.getByRole('checkbox', { name: /imports:trigger/ })
+    const writeCheckbox = screen.getByRole('checkbox', { name: /scores:write/ })
+    expect((readCheckbox as HTMLInputElement).checked).toBe(true)
+    expect((importCheckbox as HTMLInputElement).checked).toBe(true)
+    expect((writeCheckbox as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByText(/can never delete scores, delete saves, or replace whole saves/i)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Token name'), { target: { value: 'Cursor Agent' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate token' }))
+
+    await waitFor(() =>
+      expect(createToken).toHaveBeenCalledWith({
+        name: 'Cursor Agent',
+        scopes: ['scores:read', 'imports:trigger'],
+        pinnedSaveId: null,
+        expiresInDays: 90,
+      }),
+    )
+    expect(await screen.findByText(plaintext)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke token' }))
+    await waitFor(() => expect(revokeToken).toHaveBeenCalledWith({ id: 'dpat_active1' }))
   })
 })

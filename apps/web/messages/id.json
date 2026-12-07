@@ -64,8 +64,13 @@
   "sheet_chartDiscovery_recent_title": "Chart terbaru",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart yang baru ditambahkan. Chart BASIC dan ADVANCED tidak ditampilkan.",
         "countPlural=*": "{count} chart yang baru ditambahkan, yang terbaru di atas. Chart BASIC dan ADVANCED tidak ditampilkan."
@@ -75,8 +80,13 @@
   "sheet_chartDiscovery_trending_title": "Chart populer",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart yang paling banyak dilihat di DXRating saat ini.",
         "countPlural=*": "{count} chart yang paling banyak dilihat di DXRating saat ini."
@@ -85,8 +95,15 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input dateFrom",
+        "input dateTo",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart yang paling banyak dilihat di DXRating dari {dateFrom} sampai {dateTo}.",
         "countPlural=*": "{count} chart yang paling banyak dilihat di DXRating dari {dateFrom} sampai {dateTo}."
@@ -212,8 +229,13 @@
   "sheet_aliases_addNew": "Tambah alias baru",
   "sheet_aliases_showAll": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Tampilkan {count} alias",
         "countPlural=*": "Tampilkan semua {count} alias"
@@ -669,8 +691,14 @@
   "ratingCalculator_io_export_toKamaitachi": "Ekspor ke Kamaitachi (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} chart UTAGE dilewati dari ekspor."
       }
@@ -678,8 +706,14 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} catatan yang tidak cocok dilewati dari ekspor."
       }
@@ -702,8 +736,13 @@
   "ratingCalculator_io_import_divingFish_loading": "Mengimpor dari diving-fish…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor dari diving-fish.",
         "countPlural=*": "Berhasil mengimpor {count} skor dari diving-fish."
@@ -734,8 +773,13 @@
   "ratingCalculator_io_import_lxns_disconnected": "Akun LXNS diputuskan.",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor dari LXNS.",
         "countPlural=*": "Berhasil mengimpor {count} skor dari LXNS."
@@ -760,8 +804,13 @@
   "ratingCalculator_io_import_aquaDx_title": "Impor dari JSON ekspor AquaDX…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor",
         "countPlural=*": "Berhasil mengimpor {count} skor"
@@ -772,8 +821,13 @@
   "ratingCalculator_io_import_muNet_title": "Impor dari JSON ekspor MuNET…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor",
         "countPlural=*": "Berhasil mengimpor {count} skor"
@@ -784,8 +838,13 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Impor dari database SQLite Aqua…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor",
         "countPlural=*": "Berhasil mengimpor {count} skor"
@@ -806,8 +865,13 @@
   "ratingCalculator_io_import_json_title": "Impor dari JSON DXRating…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor",
         "countPlural=*": "Berhasil mengimpor {count} skor"
@@ -839,8 +903,13 @@
   "ratingCalculator_io_import_netRecords_title": "Impor dari maimai NET…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor",
         "countPlural=*": "Berhasil mengimpor {count} skor"
@@ -852,8 +921,14 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "Belum ada SEGA ID yang tersimpan. Pilih \"Pengaturan impor otomatis\" di bawah untuk menambahkan SEGA ID dan kata sandimu.",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": ["input count", "input region", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input region",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor dari NET {region}.",
         "countPlural=*": "Berhasil mengimpor {count} skor dari NET {region}."
@@ -923,8 +998,13 @@
   "ratingCalculator_io_import_review_automaticHeld": "Impor otomatismu akan menurunkan atau menghapus skor yang tersimpan, jadi impor ditahan sampai kamu memeriksanya.",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 skor dalam impor ini akan menggantikan skor yang tersimpan.",
         "countPlural=*": "{count} skor dalam impor ini akan menggantikan skor yang tersimpan."
@@ -933,8 +1013,13 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 skor dalam impor ini akan digabungkan ke skor yang tersimpan. Hanya skor yang lebih tinggi yang menggantikan skor tersimpan.",
         "countPlural=*": "{count} skor dalam impor ini akan digabungkan ke skor yang tersimpan. Hanya skor yang lebih tinggi yang menggantikan skor tersimpan."
@@ -948,8 +1033,13 @@
   "ratingCalculator_io_import_review_count_removed": "Dihapus",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 chart akan mendapat skor lebih rendah atau dihapus",
         "countPlural=*": "{count} chart akan mendapat skor lebih rendah atau dihapus"
@@ -962,8 +1052,13 @@
   "ratingCalculator_io_import_review_noChanges": "Impor ini tidak mengubah skor tersimpan apa pun.",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Kamu bisa membatalkan impor ini selama 1 jam.",
         "countPlural=*": "Kamu bisa membatalkan impor ini selama {count} jam."
@@ -983,8 +1078,15 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "File DXRating",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": ["input count", "input source", "input time", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "input time",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Berhasil mengimpor 1 skor dari {source} pada {time}",
         "countPlural=*": "Berhasil mengimpor {count} skor dari {source} pada {time}"
@@ -1000,8 +1102,14 @@
   "ratingCalculator_io_import_undo_confirm_title": "Batalkan impor ini?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": ["input count", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 skormu dari sebelum impor {source} akan dipulihkan.",
         "countPlural=*": "{count} skormu dari sebelum impor {source} akan dipulihkan."
@@ -1015,8 +1123,13 @@
   "ratingCalculator_io_clear_dialog_title": "Hapus semua skor?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Ini akan menghapus permanen 1 skormu dari browser ini. Ekspor dulu kalau kamu ingin cadangannya.",
         "countPlural=*": "Ini akan menghapus permanen semua {count} skor dari browser ini. Ekspor dulu kalau kamu ingin cadangannya."
@@ -1200,8 +1313,13 @@
   "toplists_level_all": "Semua level",
   "toplists_count": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart",
         "countPlural=*": "{count} chart"
@@ -1248,8 +1366,13 @@
   "tools_tolerance_noResults": "Chart tidak ditemukan",
   "tools_tolerance_resultCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 chart ditemukan",
         "countPlural=*": "{count} chart ditemukan"
@@ -1320,8 +1443,13 @@
   "random_roll": "Acak",
   "random_poolSize": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} chart cocok",
         "countPlural=*": "{count} chart cocok"
@@ -1332,8 +1460,13 @@
   "random_placeholder_title": "Chart-mu akan muncul di sini",
   "random_placeholder_hint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Tekan Acak untuk mendapatkan satu-satunya chart yang cocok.",
         "countPlural=*": "Tekan Acak untuk memilih salah satu dari {count} chart yang cocok."
@@ -1433,8 +1566,13 @@
   "ratingCalculator_cloudSave_status_error": "Tidak bisa menyinkronkan saat ini",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{count} perubahan menunggu sinkronisasi"
       }
@@ -1442,8 +1580,13 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{count} masalah sinkronisasi"
       }
@@ -1466,8 +1609,14 @@
   "ratingCalculator_cloudSave_saves_error": "Gagal memuat save-mu.",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} catatan"
       }
@@ -1486,7 +1635,10 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "Dipindahkan dari browser ini",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} baru"
@@ -1495,7 +1647,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} meningkat"
@@ -1504,7 +1659,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} kini terverifikasi"
@@ -1513,7 +1671,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} tidak berubah"
@@ -1522,7 +1683,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} mempertahankan editanmu"
@@ -1531,7 +1695,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} dilewati (dihapus)"
@@ -1540,7 +1707,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} ditolak"
@@ -1555,8 +1725,13 @@
   "ratingCalculator_cloudSave_retry": "Coba lagi",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "Impor {count} skor ke cloud save-mu?"
       }
@@ -1573,8 +1748,14 @@
   "ratingCalculator_cloudSave_unreachable": "Belum bisa menjangkau cloud save-mu. Perubahan yang kamu buat sekarang tetap tersimpan di browser ini.",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} catatan tidak cocok dengan chart mana pun dan tidak diimpor."
       }
@@ -1583,8 +1764,14 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "Tidak ada catatan yang bisa diimpor: tidak cocok dengan chart mana pun atau nilainya di luar rentang. Cloud save-mu tidak diubah.",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} catatan memiliki nilai yang tidak bisa disimpan, misalnya DX Score di luar rentang, dan tidak diimpor."
       }
@@ -1592,8 +1779,14 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} catatan disembunyikan oleh pengaturan privasi pemain di Diving-Fish dan tidak bisa diimpor."
       }
@@ -1601,8 +1794,14 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} catatan tidak bisa diimpor karena tidak cocok dengan chart mana pun atau nilainya di luar rentang. Catatan ini akan dilewati."
       }
@@ -1617,8 +1816,14 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "Tidak selesai: tidak ada kartu Aime yang bisa dipakai",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} chart tidak dikenal"
       }
@@ -1626,8 +1831,14 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} disembunyikan oleh pengaturan privasi"
       }
@@ -1648,8 +1859,14 @@
   "ratingCalculator_cloudSave_migration_title": "Cadangkan ke cloud",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "Cadangkan {formatted} catatan di perangkat ini ke akunmu?"
       }
@@ -1659,8 +1876,14 @@
   "ratingCalculator_cloudSave_migration_notNow": "Nanti saja",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "Browser ini memiliki {countNumber} catatan yang tersimpan di perangkat ini. Cadangkan agar tersinkron di semua perangkatmu."
       }
@@ -1669,8 +1892,14 @@
   "ratingCalculator_cloudSave_migration_saveName": "Skor saya",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} catatanmu akan disimpan ke akunmu dan disinkronkan di semua perangkatmu."
       }
@@ -1679,8 +1908,14 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "Kamu sudah punya cloud save",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} catatan"
       }
@@ -1696,7 +1931,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "“{name}” ({region}) berisi {cloudRecords}. Perangkat ini memiliki {formatted} catatan."
       }
@@ -1722,7 +1959,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{cloudRecords} di “{name}” akan diganti dengan {formatted} catatan dari perangkat ini. Perangkat lainmu juga akan menerima perubahan ini. Tindakan ini tidak bisa dibatalkan."
       }
@@ -1730,8 +1969,15 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input name",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "“{name}” belum punya catatan. Save ini akan menerima {formatted} catatan dari perangkat ini, dan perangkat lainmu juga akan menerima perubahannya."
       }
@@ -1746,8 +1992,14 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "Sekarang memakai cloud save-mu",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} catatan kini ada di cloud save-mu."
       }
@@ -1790,8 +2042,14 @@
   "share_image_footerCaption": "Pindai untuk membuka di DXRating",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} skor tidak diimpor karena tidak mungkin berasal dari permainan sungguhan.",
         "countPlural=*": "{countNumber} skor tidak diimpor karena tidak mungkin berasal dari permainan sungguhan."
@@ -1800,8 +2058,14 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{countNumber} skor mustahil tidak diimpor",
         "countPlural=*": "{countNumber} skor mustahil tidak diimpor"
@@ -1811,8 +2075,14 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "Chart tidak dikenal",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Hanya {countNumber} yang pertama ditampilkan",
         "countPlural=*": "Hanya {countNumber} yang pertama ditampilkan"
@@ -1832,8 +2102,13 @@
   "sessionRecap_lastSession": "Sesi terakhir",
   "sessionRecap_playCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} lagu",
         "countPlural=*": "{count} lagu"
@@ -1844,8 +2119,13 @@
   "sessionRecap_newBests": "Rekor baru",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "dan {count} lainnya",
         "countPlural=*": "dan {count} lainnya"
@@ -2015,5 +2295,46 @@
   "ratingCalculator_io_import_kamaitachi_callback_errors_notSignedIn": "Masuk ke DXRating sebelum menyelesaikan koneksi Kamaitachi.",
   "ratingCalculator_io_import_kamaitachi_callback_errors_invalidState": "Tautan otorisasi ini sudah kedaluwarsa atau telah digunakan. Silakan coba hubungkan lagi.",
   "ratingCalculator_io_import_kamaitachi_callback_errors_exchangeFailed": "Tidak dapat menyelesaikan koneksi Kamaitachi. Silakan coba lagi.",
-  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "Otorisasi gagal ({error})."
+  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "Otorisasi gagal ({error}).",
+  "auth_userProfile_tokens_title": "Token akses pribadi",
+  "auth_userProfile_tokens_description": "Token memungkinkan asisten AI dan skrip memanggil alat Personal MCP dan endpoint /api/v1/me atas nama Anda.",
+  "auth_userProfile_tokens_empty": "Belum ada token akses pribadi yang dibuat.",
+  "auth_userProfile_tokens_createButton": "Buat token",
+  "auth_userProfile_tokens_createTitle": "Buat token akses pribadi",
+  "auth_userProfile_tokens_nameLabel": "Nama token",
+  "auth_userProfile_tokens_namePlaceholder": "mis. Claude Desktop",
+  "auth_userProfile_tokens_scopesLabel": "Izin",
+  "auth_userProfile_tokens_scopeRead": "scores:read",
+  "auth_userProfile_tokens_scopeReadHelp": "Baca save, Best 50, rekaman skor, progres plate, rekomendasi, snapshot rating, dan playlog Anda.",
+  "auth_userProfile_tokens_scopeImport": "imports:trigger",
+  "auth_userProfile_tokens_scopeImportHelp": "Picu impor sisi server dari penyedia yang terhubung.",
+  "auth_userProfile_tokens_scopeWrite": "scores:write",
+  "auth_userProfile_tokens_scopeWriteHelp": "Catat skor chart individual. Skor terverifikasi dilindungi dan memerlukan penimpaan eksplisit.",
+  "auth_userProfile_tokens_destructiveBanNote": "Token akses pribadi tidak pernah dapat menghapus skor, menghapus save, atau mengganti seluruh save.",
+  "auth_userProfile_tokens_pinnedSaveLabel": "Akses save",
+  "auth_userProfile_tokens_allSaves": "Semua save",
+  "auth_userProfile_tokens_expiresLabel": "Kedaluwarsa",
+  "auth_userProfile_tokens_expires30d": "30 hari",
+  "auth_userProfile_tokens_expires90d": "90 hari",
+  "auth_userProfile_tokens_expires365d": "1 tahun",
+  "auth_userProfile_tokens_expiresNever": "Tidak pernah kedaluwarsa",
+  "auth_userProfile_tokens_submit": "Buat token",
+  "auth_userProfile_tokens_creating": "Membuat…",
+  "auth_userProfile_tokens_createdTitle": "Token akses pribadi dibuat",
+  "auth_userProfile_tokens_createdWarning": "Salin token ini sekarang. Demi keamanan, Anda tidak akan dapat melihatnya lagi.",
+  "auth_userProfile_tokens_copy": "Salin token",
+  "auth_userProfile_tokens_copied": "Token disalin",
+  "auth_userProfile_tokens_done": "Selesai",
+  "auth_userProfile_tokens_revoke": "Cabut",
+  "auth_userProfile_tokens_revokedBadge": "Dicabut",
+  "auth_userProfile_tokens_confirmRevokeTitle": "Cabut token akses pribadi?",
+  "auth_userProfile_tokens_confirmRevokeDescription": "Asisten atau skrip apa pun yang menggunakan \"{name}\" akan langsung kehilangan akses. Tindakan ini tidak dapat dibatalkan.",
+  "auth_userProfile_tokens_confirmRevokeButton": "Cabut token",
+  "auth_userProfile_tokens_revokedToast": "Token dicabut",
+  "auth_userProfile_tokens_lastUsed": "Terakhir digunakan {date}",
+  "auth_userProfile_tokens_neverUsed": "Belum pernah digunakan",
+  "auth_userProfile_tokens_expiresAt": "Kedaluwarsa {date}",
+  "auth_userProfile_tokens_noExpiry": "Tanpa kedaluwarsa",
+  "auth_userProfile_tokens_pinnedSaveChip": "Save: {name}",
+  "auth_userProfile_tokens_error": "Gagal memperbarui token: {error}"
 }

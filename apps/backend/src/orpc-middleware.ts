@@ -3,7 +3,7 @@ import { handlerGen } from '@orpc/experimental-effect'
 import { Effect } from 'effect'
 import type { ApiContext } from './router'
 import { FeatureFlags, type FeatureFlag } from './services/feature-flags'
-import type { KeyedRateLimit } from './services/rate-limit'
+import { createConcurrencyLimiter, type ConcurrencyLimiter, type KeyedRateLimit } from './services/rate-limit'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import { getOpenAPIMeta } from '@orpc/openapi'
 
@@ -90,19 +90,17 @@ const RETRY_AFTER_BUSY_SECONDS = 1
  * 429 TOO_MANY_REQUESTS (`Retry-After: 1`) instead of queueing on a database connection. Also sets `Retry-After` on
  * any TOO_MANY_REQUESTS the procedure itself fails with (`{ retryAfterSeconds }`). Use after `rateLimit`.
  */
-export const writeConcurrency = (limit: number) => {
-  const inFlight = new Map<string, number>()
+export const writeConcurrency = (limit: number, sharedLimiter?: ConcurrencyLimiter) => {
+  const limiter = sharedLimiter ?? createConcurrencyLimiter(limit)
   return os.$context<SessionApiContext>().middleware(async ({ context, next }) => {
-    const key = context.user.id
-    const running = inFlight.get(key) ?? 0
-    if (running >= limit) {
+    const release = limiter.tryAcquire(context.user.id)
+    if (!release) {
       context.resHeaders?.set('Retry-After', String(RETRY_AFTER_BUSY_SECONDS))
       throw new ORPCError('TOO_MANY_REQUESTS', {
         message: `Too many requests. Retry in ${RETRY_AFTER_BUSY_SECONDS} seconds.`,
         data: { retryAfterSeconds: RETRY_AFTER_BUSY_SECONDS },
       })
     }
-    inFlight.set(key, running + 1)
     try {
       return await next()
     } catch (error) {
@@ -112,9 +110,7 @@ export const writeConcurrency = (limit: number) => {
       }
       throw error
     } finally {
-      const left = (inFlight.get(key) ?? 1) - 1
-      if (left > 0) inFlight.set(key, left)
-      else inFlight.delete(key)
+      release()
     }
   })
 }

@@ -2,10 +2,12 @@ import { cloudSaveContract } from './cloud-save.ts'
 import { dailyPuzzleContract } from './daily-puzzle.ts'
 import { featuresContract } from './features.ts'
 import { sessionsContract } from './sessions.ts'
+import { tokensContract } from './tokens.ts'
 
 export * from './daily-puzzle.ts'
 export * from './features.ts'
 export * from './sessions.ts'
+export * from './tokens.ts'
 
 /**
  * Routes for first-party clients: most need a signed-in session, and the daily
@@ -17,5 +19,6 @@ export const privateContractRoutes = {
   features: featuresContract,
   cloudSave: cloudSaveContract,
   sessions: sessionsContract,
+  tokens: tokensContract,
   dailyPuzzle: dailyPuzzleContract,
 }

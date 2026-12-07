@@ -6,12 +6,13 @@ import {
 } from '@modelcontextprotocol/server'
 import type { McpCatalog } from './catalog'
 import { MCP_GUIDE_URL } from './listing'
+import type { PersonalMcpContext } from './personal-tools'
 import { createMcpServer } from './server'
 
 /** The body of a request (413 past it): a tool call is a few hundred bytes */
 export const MCP_MAX_BODY_BYTES = 64 * 1024
 
-const jsonRpcError = (status: number, code: number, message: string, headers: Record<string, string> = {}) =>
+export const jsonRpcError = (status: number, code: number, message: string, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ jsonrpc: '2.0', error: { code, message }, id: null }), {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
@@ -21,12 +22,16 @@ const jsonRpcError = (status: number, code: number, message: string, headers: Re
 export const NOT_ACCEPTABLE = 'Not Acceptable: Client must accept both application/json and text/event-stream'
 
 /** The MCP server of a request, wrapped for Sentry tracing when there is a Sentry client */
-function serverFor(catalog: McpCatalog | undefined) {
-  // a span per MCP message with the OpenTelemetry MCP attributes (mcp.method.name, gen_ai.tool.name, ...), the
-  // arguments and the results; without a Sentry client (development, tests) the server is left as it is
+function serverFor(catalog: McpCatalog | undefined, personal?: PersonalMcpContext) {
+  const server = createMcpServer(catalog, undefined, personal)
+  // For authenticated personal requests, disable Sentry input/output recording so private scores never reach Sentry.
+  const recordInputsOutputs = personal === undefined
   return Sentry.getClient()
-    ? Sentry.wrapMcpServerWithSentry(createMcpServer(catalog), { recordInputs: true, recordOutputs: true })
-    : createMcpServer(catalog)
+    ? Sentry.wrapMcpServerWithSentry(server, {
+        recordInputs: recordInputsOutputs,
+        recordOutputs: recordInputsOutputs,
+      })
+    : server
 }
 
 /**
@@ -42,7 +47,11 @@ function serverFor(catalog: McpCatalog | undefined) {
  * GET (the stream of server messages of the 2025 revisions) and DELETE (the end of a session) are 405, as the
  * specification has it for a server without them.
  */
-export async function handleMcpRequest(request: Request, catalog: McpCatalog | undefined): Promise<Response> {
+export async function handleMcpRequest(
+  request: Request,
+  catalog: McpCatalog | undefined,
+  personal?: PersonalMcpContext,
+): Promise<Response> {
   // a person who opens the endpoint in a browser is sent to the guide
   if (request.method === 'GET' && request.headers.get('accept')?.includes('text/html')) {
     return new Response(null, { status: 303, headers: { Location: MCP_GUIDE_URL, 'Cache-Control': 'no-store' } })
@@ -56,8 +65,8 @@ export async function handleMcpRequest(request: Request, catalog: McpCatalog | u
   if (length > MCP_MAX_BODY_BYTES) return jsonRpcError(413, -32600, 'Request body too large')
 
   const response = (await isLegacyRequest(request, undefined, { maxRequestBodySize: MCP_MAX_BODY_BYTES }))
-    ? await handleLegacyRequest(request, catalog)
-    : await createMcpHandler(() => serverFor(catalog), {
+    ? await handleLegacyRequest(request, catalog, personal)
+    : await createMcpHandler(() => serverFor(catalog, personal), {
         legacy: 'reject',
         maxRequestBodySize: MCP_MAX_BODY_BYTES,
       }).fetch(request)
@@ -66,14 +75,18 @@ export async function handleMcpRequest(request: Request, catalog: McpCatalog | u
 }
 
 /** A 2025-era request: initialize or a request after it, answered by a server and transport of its own */
-async function handleLegacyRequest(request: Request, catalog: McpCatalog | undefined): Promise<Response> {
+async function handleLegacyRequest(
+  request: Request,
+  catalog: McpCatalog | undefined,
+  personal?: PersonalMcpContext,
+): Promise<Response> {
   // The transport answers this 406 too, but reports it through onerror first, which the Sentry wrapper captures as a
   // server error. It is the client's mistake, so it is answered here, the same way, before the transport sees it.
   const accept = request.headers.get('accept') ?? ''
   if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
     return jsonRpcError(406, -32000, NOT_ACCEPTABLE)
   }
-  const server = serverFor(catalog)
+  const server = serverFor(catalog, personal)
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

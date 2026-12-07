@@ -560,6 +560,37 @@ export const scorePlaylogs = pgTable(
   ],
 )
 
+// --- Personal Access Tokens (Agent PATs, gekichumai/meta#125) ---
+
+export const personalAccessTokens = pgTable(
+  'personal_access_tokens',
+  {
+    id: text('id').primaryKey(), // 'dpat_' + nanoid
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    token_prefix: text('token_prefix').notNull(),
+    token_hash: text('token_hash').notNull().unique(),
+    scopes: text('scopes').array().notNull(),
+    // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens a single-save token into an all-saves token.
+    pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    expires_at: timestamptz('expires_at'),
+    last_used_at: timestamptz('last_used_at'),
+    revoked_at: timestamptz('revoked_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('personal_access_tokens_user_idx').on(table.user_id),
+    check('personal_access_tokens_name_check', sql`char_length(${table.name}) BETWEEN 1 AND 64`),
+    check('personal_access_tokens_scopes_nonempty_check', sql`cardinality(${table.scopes}) > 0`),
+    check(
+      'personal_access_tokens_scopes_valid_check',
+      sql`${table.scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+  ],
+)
+
 // --- Arcade Location Tables ---
 //
 // The crawler owns writes to this schema. These definitions let the API query

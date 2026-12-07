@@ -22,6 +22,7 @@ describe('publicAppContract', () => {
       'maishift',
       'divingFish',
       'kamaitachi',
+      'me',
     ])
     expect('maimai' in publicAppContract).toBe(false)
     expect('chartOgImage' in publicAppContract).toBe(false)

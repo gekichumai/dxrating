@@ -64,8 +64,13 @@
   "sheet_chartDiscovery_recent_title": "ชาร์ตล่าสุด",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "ชาร์ตที่เพิ่มล่าสุด {count} ชาร์ต ไม่แสดงชาร์ต BASIC และ ADVANCED",
         "countPlural=*": "ชาร์ตที่เพิ่มล่าสุด {count} ชาร์ต เรียงจากใหม่สุด ไม่แสดงชาร์ต BASIC และ ADVANCED"
@@ -75,8 +80,13 @@
   "sheet_chartDiscovery_trending_title": "ชาร์ตยอดนิยม",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} ชาร์ตที่มีคนดูมากที่สุดบน DXRating ตอนนี้",
         "countPlural=*": "{count} ชาร์ตที่มีคนดูมากที่สุดบน DXRating ตอนนี้"
@@ -85,8 +95,15 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input dateFrom",
+        "input dateTo",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} ชาร์ตที่มีคนดูมากที่สุดบน DXRating ตั้งแต่ {dateFrom} ถึง {dateTo}",
         "countPlural=*": "{count} ชาร์ตที่มีคนดูมากที่สุดบน DXRating ตั้งแต่ {dateFrom} ถึง {dateTo}"
@@ -212,8 +229,13 @@
   "sheet_aliases_addNew": "เพิ่มชื่อเรียกใหม่",
   "sheet_aliases_showAll": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "แสดงชื่อเรียก {count} ชื่อ",
         "countPlural=*": "แสดงชื่อเรียกทั้งหมด {count} ชื่อ"
@@ -669,8 +691,14 @@
   "ratingCalculator_io_export_toKamaitachi": "ส่งออกเป็น Kamaitachi (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "ข้ามชาร์ต UTAGE จำนวน {countNumber} รายการจากการส่งออก"
       }
@@ -678,8 +706,14 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "ข้ามเรคคอร์ดที่ไม่ตรงกับชาร์ตจำนวน {countNumber} รายการจากการส่งออก"
       }
@@ -702,8 +736,13 @@
   "ratingCalculator_io_import_divingFish_loading": "กำลังนำเข้าจาก diving-fish…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกจาก diving-fish แล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกจาก diving-fish แล้ว"
@@ -734,8 +773,13 @@
   "ratingCalculator_io_import_lxns_disconnected": "ยกเลิกการเชื่อมต่อบัญชี LXNS แล้ว",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกจาก LXNS แล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกจาก LXNS แล้ว"
@@ -760,8 +804,13 @@
   "ratingCalculator_io_import_aquaDx_title": "นำเข้าจาก JSON ที่ส่งออกจาก AquaDX…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกแล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกแล้ว"
@@ -772,8 +821,13 @@
   "ratingCalculator_io_import_muNet_title": "นำเข้าจาก JSON ที่ส่งออกจาก MuNET…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกแล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกแล้ว"
@@ -784,8 +838,13 @@
   "ratingCalculator_io_import_aquaSqlite_title": "นำเข้าจากฐานข้อมูล Aqua SQLite…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกแล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกแล้ว"
@@ -806,8 +865,13 @@
   "ratingCalculator_io_import_json_title": "นำเข้าจาก JSON ของ DXRating…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกแล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกแล้ว"
@@ -839,8 +903,13 @@
   "ratingCalculator_io_import_netRecords_title": "นำเข้าจาก maimai NET…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกแล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกแล้ว"
@@ -852,8 +921,14 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "ยังไม่ได้บันทึก SEGA ID เลือก \"ตั้งค่านำเข้าอัตโนมัติ\" ด้านล่างเพื่อเพิ่ม SEGA ID และรหัสผ่าน",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": ["input count", "input region", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input region",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกจาก {region} NET แล้ว",
         "countPlural=*": "นำเข้า {count} บันทึกจาก {region} NET แล้ว"
@@ -923,8 +998,13 @@
   "ratingCalculator_io_import_review_automaticHeld": "การนำเข้าอัตโนมัติจะทำให้สกอร์ที่บันทึกไว้ลดลงหรือถูกลบ จึงรอให้คุณตรวจสอบก่อน",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 บันทึกในการนำเข้านี้จะแทนที่สกอร์ที่บันทึกไว้ของคุณ",
         "countPlural=*": "{count} บันทึกในการนำเข้านี้จะแทนที่สกอร์ที่บันทึกไว้ของคุณ"
@@ -933,8 +1013,13 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 บันทึกในการนำเข้านี้จะถูกรวมเข้ากับสกอร์ที่บันทึกไว้ เฉพาะสกอร์ที่สูงกว่าเท่านั้นที่จะแทนที่ของเดิม",
         "countPlural=*": "{count} บันทึกในการนำเข้านี้จะถูกรวมเข้ากับสกอร์ที่บันทึกไว้ เฉพาะสกอร์ที่สูงกว่าเท่านั้นที่จะแทนที่ของเดิม"
@@ -948,8 +1033,13 @@
   "ratingCalculator_io_import_review_count_removed": "ถูกลบ",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 ชาร์ตจะได้สกอร์ต่ำลงหรือถูกลบ",
         "countPlural=*": "{count} ชาร์ตจะได้สกอร์ต่ำลงหรือถูกลบ"
@@ -962,8 +1052,13 @@
   "ratingCalculator_io_import_review_noChanges": "การนำเข้านี้ไม่เปลี่ยนสกอร์ที่บันทึกไว้เลย",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "เลิกทำการนำเข้านี้ได้ภายใน 1 ชั่วโมง",
         "countPlural=*": "เลิกทำการนำเข้านี้ได้ภายใน {count} ชั่วโมง"
@@ -983,8 +1078,15 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "ไฟล์ DXRating",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": ["input count", "input source", "input time", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "input time",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "นำเข้า 1 บันทึกจาก {source} เมื่อ {time}",
         "countPlural=*": "นำเข้า {count} บันทึกจาก {source} เมื่อ {time}"
@@ -1000,8 +1102,14 @@
   "ratingCalculator_io_import_undo_confirm_title": "เลิกทำการนำเข้านี้ไหม?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": ["input count", "input source", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input source",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "1 บันทึกจากก่อนการนำเข้า {source} จะถูกกู้คืน",
         "countPlural=*": "{count} บันทึกจากก่อนการนำเข้า {source} จะถูกกู้คืน"
@@ -1015,8 +1123,13 @@
   "ratingCalculator_io_clear_dialog_title": "ล้างบันทึกทั้งหมดไหม?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "การกระทำนี้จะลบ 1 บันทึกออกจากเบราว์เซอร์นี้อย่างถาวร ส่งออกก่อนถ้าต้องการสำรองไว้",
         "countPlural=*": "การกระทำนี้จะลบบันทึกทั้งหมด {count} รายการออกจากเบราว์เซอร์นี้อย่างถาวร ส่งออกก่อนถ้าต้องการสำรองไว้"
@@ -1200,8 +1313,13 @@
   "toplists_level_all": "ทุกเลเวล",
   "toplists_count": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} ชาร์ต",
         "countPlural=*": "{count} ชาร์ต"
@@ -1248,8 +1366,13 @@
   "tools_tolerance_noResults": "ไม่พบชาร์ต",
   "tools_tolerance_resultCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "พบ 1 ชาร์ต",
         "countPlural=*": "พบ {count} ชาร์ต"
@@ -1320,8 +1443,13 @@
   "random_roll": "สุ่ม",
   "random_poolSize": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "ตรงกัน {count} ชาร์ต",
         "countPlural=*": "ตรงกัน {count} ชาร์ต"
@@ -1332,8 +1460,13 @@
   "random_placeholder_title": "ชาร์ตของคุณจะแสดงที่นี่",
   "random_placeholder_hint": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "กด \"สุ่ม\" เพื่อรับชาร์ตที่ตรงกันหนึ่งชาร์ต",
         "countPlural=*": "กด \"สุ่ม\" เพื่อสุ่มหนึ่งจาก {count} ชาร์ตที่ตรงกัน"
@@ -1433,8 +1566,13 @@
   "ratingCalculator_cloudSave_status_error": "ซิงค์ไม่ได้ในขณะนี้",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "มี {count} การเปลี่ยนแปลงรอซิงค์"
       }
@@ -1442,8 +1580,13 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "มีปัญหาการซิงค์ {count} รายการ"
       }
@@ -1466,8 +1609,14 @@
   "ratingCalculator_cloudSave_saves_error": "โหลดเซฟของคุณไม่ได้",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} เรคคอร์ด"
       }
@@ -1486,7 +1635,10 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "ย้ายมาจากเบราว์เซอร์นี้",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} รายการใหม่"
@@ -1495,7 +1647,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} รายการดีขึ้น"
@@ -1504,7 +1659,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} รายการยืนยันแล้ว"
@@ -1513,7 +1671,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "{countNumber} รายการไม่เปลี่ยน"
@@ -1522,7 +1683,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "คงการแก้ไขของคุณไว้ {countNumber} รายการ"
@@ -1531,7 +1695,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "ข้าม {countNumber} รายการ (ลบแล้ว)"
@@ -1540,7 +1707,10 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": ["input count", "local countNumber = count: number"],
+      "declarations": [
+        "input count",
+        "local countNumber = count: number"
+      ],
       "selectors": [],
       "match": {
         "*": "ไม่รับ {countNumber} รายการ"
@@ -1555,8 +1725,13 @@
   "ratingCalculator_cloudSave_retry": "ลองอีกครั้ง",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "นำเข้า {count} สกอร์ไปยังเซฟบนคลาวด์ของคุณไหม?"
       }
@@ -1573,8 +1748,14 @@
   "ratingCalculator_cloudSave_unreachable": "ยังเชื่อมต่อเซฟบนคลาวด์ของคุณไม่ได้ การเปลี่ยนแปลงที่ทำตอนนี้จะอยู่ในเบราว์เซอร์นี้",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} เรคคอร์ดไม่ตรงกับชาร์ตใด จึงไม่ถูกนำเข้า"
       }
@@ -1583,8 +1764,14 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "ไม่มีเรคคอร์ดใดนำเข้าได้ เพราะไม่ตรงกับชาร์ตใดหรือค่าอยู่นอกช่วง เซฟบนคลาวด์ของคุณไม่เปลี่ยนแปลง",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} เรคคอร์ดมีค่าที่บันทึกไม่ได้ เช่น DX Score อยู่นอกช่วง จึงไม่ถูกนำเข้า"
       }
@@ -1592,8 +1779,14 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} เรคคอร์ดถูกซ่อนด้วยการตั้งค่าความเป็นส่วนตัวของผู้เล่นบน Diving-Fish จึงนำเข้าไม่ได้"
       }
@@ -1601,8 +1794,14 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{countNumber} เรคคอร์ดนำเข้าไม่ได้ เพราะไม่ตรงกับชาร์ตใดหรือค่าอยู่นอกช่วง จะถูกข้ามไป"
       }
@@ -1617,8 +1816,14 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "ไม่สำเร็จ: ไม่มีบัตร Aime ที่ใช้งานได้",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "ชาร์ตที่ไม่รู้จัก {countNumber} ชาร์ต"
       }
@@ -1626,8 +1831,14 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "ซ่อนด้วยการตั้งค่าความเป็นส่วนตัว {countNumber} รายการ"
       }
@@ -1648,8 +1859,14 @@
   "ratingCalculator_cloudSave_migration_title": "สำรองขึ้นคลาวด์",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "สำรอง {formatted} เรคคอร์ดบนอุปกรณ์นี้ไปยังบัญชีของคุณไหม?"
       }
@@ -1659,8 +1876,14 @@
   "ratingCalculator_cloudSave_migration_notNow": "ไว้ทีหลัง",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "เบราว์เซอร์นี้มี {countNumber} เรคคอร์ดที่บันทึกไว้ในอุปกรณ์ สำรองขึ้นคลาวด์เพื่อซิงค์ข้ามอุปกรณ์ของคุณ"
       }
@@ -1669,8 +1892,14 @@
   "ratingCalculator_cloudSave_migration_saveName": "สกอร์ของฉัน",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} เรคคอร์ดของคุณจะถูกบันทึกลงบัญชีและซิงค์ข้ามอุปกรณ์ของคุณ"
       }
@@ -1679,8 +1908,14 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "คุณมีเซฟบนคลาวด์อยู่แล้ว",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} เรคคอร์ด"
       }
@@ -1696,7 +1931,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "“{name}” ({region}) มี {cloudRecords} ส่วนอุปกรณ์นี้มี {formatted} เรคคอร์ด"
       }
@@ -1722,7 +1959,9 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": ["countPlural"],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{cloudRecords} ใน “{name}” จะถูกแทนที่ด้วย {formatted} เรคคอร์ดจากอุปกรณ์นี้ อุปกรณ์อื่นของคุณจะได้รับการเปลี่ยนแปลงนี้ด้วย และย้อนกลับไม่ได้"
       }
@@ -1730,8 +1969,15 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input name",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "“{name}” ยังไม่มีเรคคอร์ด จะได้รับ {formatted} เรคคอร์ดจากอุปกรณ์นี้ และอุปกรณ์อื่นของคุณจะได้รับการเปลี่ยนแปลงนี้ด้วย"
       }
@@ -1746,8 +1992,14 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "ตอนนี้ใช้เซฟบนคลาวด์แล้ว",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input formatted",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=*": "{formatted} เรคคอร์ดอยู่ในเซฟบนคลาวด์ของคุณแล้ว"
       }
@@ -1790,8 +2042,14 @@
   "share_image_footerCaption": "สแกนเพื่อเปิดใน DXRating",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "ไม่ได้นำเข้า {countNumber} คะแนน เพราะไม่อาจมาจากการเล่นจริง",
         "countPlural=*": "ไม่ได้นำเข้า {countNumber} คะแนน เพราะไม่อาจมาจากการเล่นจริง"
@@ -1800,8 +2058,14 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "ไม่ได้นำเข้าคะแนนที่เป็นไปไม่ได้ {countNumber} รายการ",
         "countPlural=*": "ไม่ได้นำเข้าคะแนนที่เป็นไปไม่ได้ {countNumber} รายการ"
@@ -1811,8 +2075,14 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "ชาร์ตที่ไม่รู้จัก",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countNumber = count: number"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "แสดงเฉพาะ {countNumber} รายการแรก",
         "countPlural=*": "แสดงเฉพาะ {countNumber} รายการแรก"
@@ -1832,8 +2102,13 @@
   "sessionRecap_lastSession": "รอบเล่นล่าสุด",
   "sessionRecap_playCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} เพลง",
         "countPlural=*": "{count} เพลง"
@@ -1844,8 +2119,13 @@
   "sessionRecap_newBests": "สถิติใหม่",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "และอีก {count} รายการ",
         "countPlural=*": "และอีก {count} รายการ"
@@ -2015,5 +2295,46 @@
   "ratingCalculator_io_import_kamaitachi_callback_errors_notSignedIn": "เข้าสู่ระบบ DXRating ก่อนเสร็จสิ้นการเชื่อมต่อ Kamaitachi",
   "ratingCalculator_io_import_kamaitachi_callback_errors_invalidState": "ลิงก์การอนุญาตนี้หมดอายุหรือถูกใช้งานไปแล้ว โปรดลองเชื่อมต่อใหม่อีกครั้ง",
   "ratingCalculator_io_import_kamaitachi_callback_errors_exchangeFailed": "ไม่สามารถเชื่อมต่อ Kamaitachi ให้เสร็จสมบูรณ์ได้ โปรดลองอีกครั้ง",
-  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "การอนุญาตล้มเหลว ({error})"
+  "ratingCalculator_io_import_kamaitachi_callback_errors_unknown": "การอนุญาตล้มเหลว ({error})",
+  "auth_userProfile_tokens_title": "โทเคนการเข้าถึงส่วนบุคคล",
+  "auth_userProfile_tokens_description": "โทเคนช่วยให้ผู้ช่วย AI และสคริปต์เรียกใช้เครื่องมือ Personal MCP และเอ็นด์พอยต์ /api/v1/me แทนคุณได้",
+  "auth_userProfile_tokens_empty": "ยังไม่มีโทเคนการเข้าถึงส่วนบุคคล",
+  "auth_userProfile_tokens_createButton": "สร้างโทเคน",
+  "auth_userProfile_tokens_createTitle": "สร้างโทเคนการเข้าถึงส่วนบุคคล",
+  "auth_userProfile_tokens_nameLabel": "ชื่อโทเคน",
+  "auth_userProfile_tokens_namePlaceholder": "เช่น Claude Desktop",
+  "auth_userProfile_tokens_scopesLabel": "สิทธิ์การใช้งาน",
+  "auth_userProfile_tokens_scopeRead": "scores:read",
+  "auth_userProfile_tokens_scopeReadHelp": "อ่านเซฟ Best 50 บันทึกคะแนน ความคืบหน้าเพลต คำแนะนำ สแนปช็อตเรตติ้ง และประวัติการเล่นของคุณ",
+  "auth_userProfile_tokens_scopeImport": "imports:trigger",
+  "auth_userProfile_tokens_scopeImportHelp": "สั่งนำเข้าคะแนนฝั่งเซิร์ฟเวอร์จากผู้ให้บริการที่เชื่อมต่อไว้",
+  "auth_userProfile_tokens_scopeWrite": "scores:write",
+  "auth_userProfile_tokens_scopeWriteHelp": "บันทึกคะแนนรายชาร์ต คะแนนที่ยืนยันแล้วจะถูกปกป้องและต้องระบุการเขียนทับโดยตรง",
+  "auth_userProfile_tokens_destructiveBanNote": "โทเคนการเข้าถึงส่วนบุคคลไม่สามารถลบคะแนน ลบเซฟ หรือเขียนทับเซฟทั้งหมดได้",
+  "auth_userProfile_tokens_pinnedSaveLabel": "การเข้าถึงเซฟ",
+  "auth_userProfile_tokens_allSaves": "ทุกเซฟ",
+  "auth_userProfile_tokens_expiresLabel": "วันหมดอายุ",
+  "auth_userProfile_tokens_expires30d": "30 วัน",
+  "auth_userProfile_tokens_expires90d": "90 วัน",
+  "auth_userProfile_tokens_expires365d": "1 ปี",
+  "auth_userProfile_tokens_expiresNever": "ไม่มีวันหมดอายุ",
+  "auth_userProfile_tokens_submit": "สร้างโทเคน",
+  "auth_userProfile_tokens_creating": "กำลังสร้าง…",
+  "auth_userProfile_tokens_createdTitle": "สร้างโทเคนการเข้าถึงส่วนบุคคลแล้ว",
+  "auth_userProfile_tokens_createdWarning": "คัดลอกโทเคนนี้ทันที เพื่อความปลอดภัย คุณจะไม่สามารถดูโทเคนนี้ได้อีก",
+  "auth_userProfile_tokens_copy": "คัดลอกโทเคน",
+  "auth_userProfile_tokens_copied": "คัดลอกโทเคนแล้ว",
+  "auth_userProfile_tokens_done": "เสร็จสิ้น",
+  "auth_userProfile_tokens_revoke": "เพิกถอน",
+  "auth_userProfile_tokens_revokedBadge": "เพิกถอนแล้ว",
+  "auth_userProfile_tokens_confirmRevokeTitle": "เพิกถอนโทเคนการเข้าถึงส่วนบุคคล?",
+  "auth_userProfile_tokens_confirmRevokeDescription": "ผู้ช่วยหรือสคริปต์ใด ๆ ที่ใช้ \"{name}\" จะสูญเสียสิทธิ์การเข้าถึงทันที การดำเนินการนี้ไม่สามารถย้อนกลับได้",
+  "auth_userProfile_tokens_confirmRevokeButton": "เพิกถอนโทเคน",
+  "auth_userProfile_tokens_revokedToast": "เพิกถอนโทเคนแล้ว",
+  "auth_userProfile_tokens_lastUsed": "ใช้งานล่าสุด {date}",
+  "auth_userProfile_tokens_neverUsed": "ยังไม่เคยใช้งาน",
+  "auth_userProfile_tokens_expiresAt": "หมดอายุ {date}",
+  "auth_userProfile_tokens_noExpiry": "ไม่มีวันหมดอายุ",
+  "auth_userProfile_tokens_pinnedSaveChip": "เซฟ: {name}",
+  "auth_userProfile_tokens_error": "อัปเดตโทเคนไม่สำเร็จ: {error}"
 }
