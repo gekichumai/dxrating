@@ -42,6 +42,9 @@ import {
 } from './services/cloud-save/server-imports'
 import {
   fetchDivingFishImport,
+  fetchDivingFishOauthImport,
+  fetchKamaitachiOauthImport,
+  fetchKamaitachiPublicImport,
   fetchLxnsImport,
   fetchMaishiftHandleImport,
   fetchMaishiftOauthImport,
@@ -232,7 +235,7 @@ const API_IMPORT_TIMEOUT = '2 minutes'
 const serverImport = <R>(
   context: { user: { id: string }; refundRateLimit: () => void },
   input: { id: string; idempotencyKey: string; trigger: 'user' | 'auto' },
-  source: 'lxns' | 'diving-fish' | 'maishift-jp' | 'maishift-intl',
+  source: 'lxns' | 'diving-fish' | 'maishift-jp' | 'maishift-intl' | 'kamaitachi',
   fetch: Effect.Effect<UpstreamFetch, ServerImportFailure, R>,
 ) =>
   // The job belongs to this request's scope: an interruption anywhere after it started fails it (`interrupted`)
@@ -324,6 +327,16 @@ const importsHandler = {
     .use(serverImportSlot)
     .handler(
       handlerGen(function* ({ context, input }) {
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            'diving-fish',
+            withViewer(viewer, (named, proof) => fetchDivingFishOauthImport(named, proof)),
+          )
+        }
         const query = input.username !== undefined ? { username: input.username } : { qq: input.qq! }
         return yield* serverImport(context, input, 'diving-fish', fetchDivingFishImport(query))
       }),
@@ -346,6 +359,25 @@ const importsHandler = {
           )
         }
         return yield* serverImport(context, input, source, fetchMaishiftHandleImport(input.handle, input.region))
+      }),
+    ),
+  kamaitachi: cloudSave.imports.kamaitachi
+    .use(serverImports)
+    .use(limit('serverImports'))
+    .use(serverImportSlot)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            'kamaitachi',
+            withViewer(viewer, (named, proof) => fetchKamaitachiOauthImport(named, proof)),
+          )
+        }
+        return yield* serverImport(context, input, 'kamaitachi', fetchKamaitachiPublicImport(input.user))
       }),
     ),
   get: cloudSave.imports.get.use(limit('default')).handler(

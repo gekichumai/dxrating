@@ -31,6 +31,7 @@ export const SERVER_FETCHED_SOURCES = [
   'lxns',
   'diving-fish',
   'maishift',
+  'kamaitachi',
 ] as const satisfies ImportEntrySource[]
 export type ServerFetchedSource = (typeof SERVER_FETCHED_SOURCES)[number]
 

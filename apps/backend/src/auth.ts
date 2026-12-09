@@ -21,6 +21,8 @@ import { Mailer } from './services/mailer'
 import { EmailVerificationProtocol } from './services/email-verification-protocol'
 import { emailVerificationProtocol } from './lib/email-verification-protocol/plugin'
 import { HttpClient } from './services/http-client'
+import { revokeForDeletedUser as revokeDivingFishForDeletedUser } from './services/diving-fish/viewer'
+import { revokeForDeletedUser as revokeKamaitachiForDeletedUser } from './services/kamaitachi/viewer'
 import { revokeForDeletedUser as revokeMaishiftForDeletedUser } from './services/maishift/viewer'
 import { SET_PASSWORD_AUTH_PATH } from '@gekichumai/api-contract'
 import { and, eq } from 'drizzle-orm'
@@ -172,7 +174,13 @@ export const createAuth = (
                   Effect.provideService(AppConfig, config),
                   Effect.provideService(HttpClient, httpClient),
                 )
+                yield* revokeDivingFishForDeletedUser(user.id).pipe(
+                  Effect.provideService(Database, database),
+                  Effect.provideService(AppConfig, config),
+                  Effect.provideService(HttpClient, httpClient),
+                )
               }
+              yield* revokeKamaitachiForDeletedUser(user.id).pipe(Effect.provideService(Database, database))
 
               yield* database.query('Delete account verification records', (db) =>
                 db.delete(authSchema.verification).where(eq(authSchema.verification.value, user.id)),

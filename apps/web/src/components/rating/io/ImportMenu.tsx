@@ -7,6 +7,7 @@ import { ImportFromAquaDxButtonListItem } from './import/ImportFromAquaDxButtonL
 import { ImportFromAquaSQLiteListItem } from './import/ImportFromAquaSQLiteListItem'
 import { ImportFromDivingFishButtonListItem } from './import/ImportFromDivingFishButtonListItem'
 import { ImportFromJSONButtonListItem } from './import/ImportFromJSONButtonListItem'
+import { ImportFromKamaitachiButtonListItem } from './import/ImportFromKamaitachiButtonListItem'
 import { ImportFromLxnsButtonListItem } from './import/ImportFromLxnsButtonListItem'
 import { ImportFromMaishiftButtonListItem } from './import/ImportFromMaishiftButtonListItem'
 import { ImportFromMuNetButtonListItem } from './import/ImportFromMuNetButtonListItem'
@@ -74,6 +75,7 @@ export const ImportMenu: FC<{
         <ImportFromDivingFishButtonListItem onClose={handleClose} />
         <ImportFromLxnsButtonListItem onClose={handleClose} />
         <ImportFromMaishiftButtonListItem onClose={handleClose} />
+        <ImportFromKamaitachiButtonListItem onClose={handleClose} />
         <Divider />
 
         <ImportFromJSONButtonListItem onClose={handleClose} />

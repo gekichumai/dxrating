@@ -9,10 +9,12 @@ import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import type { ScoreRepository, WebScoreRepository } from '@/models/scores/ScoreRepository'
 import { storedDivingFishProfile } from '../divingFishImport'
 import { importFromDivingFish } from '../divingFishImport'
+import { storedKamaitachiProfile } from '../kamaitachiImport'
 import { storedMaishiftProfile } from '../maishiftImport'
 import {
   autoProberImportKey,
   divingFishAccount,
+  kamaitachiAccount,
   maishiftAccount,
   PROBER_REFRESH_INTERVAL,
   proberAccount,
@@ -394,6 +396,76 @@ describe('maishift refresh on page open', () => {
       region: 'jp',
       trigger: 'auto',
       idempotencyKey: autoProberImportKey('maishift', 'save-1', 0, now),
+    })
+  })
+})
+
+describe('Kamaitachi and Diving-Fish OAuth refresh on page open', () => {
+  it('refreshes remembered Kamaitachi public user on page open after cooldown', async () => {
+    const now = Date.now()
+    storedKamaitachiProfile.set({ mode: 'public', user: 'tachi_alice' })
+    const account = kamaitachiAccount(null, storedKamaitachiProfile.get())!
+    recordProberSuccess('kamaitachi', account, now - PROBER_REFRESH_INTERVAL)
+
+    answer(200, {
+      userId: 'tachi_alice',
+      username: 'tachi_alice',
+      pbs: [],
+      charts: [],
+      songs: [],
+    })
+    await open(now)
+
+    const calls = fetchMock.mock.calls.filter(([input]) =>
+      (input instanceof Request ? input.url : String(input)).includes('/api/v1/io/import/kamaitachi/public-records'),
+    )
+    expect(calls).toHaveLength(1)
+    expect(eventsNamed('rating_import_succeeded')).toEqual([
+      expect.objectContaining({ source: 'kamaitachi', mode: 'merge', trigger: 'automatic' }),
+    ])
+  })
+
+  it('refreshes Diving-Fish OAuth and Kamaitachi OAuth on cloud save only for the owning signed-in user', async () => {
+    const now = Date.now()
+    storedDivingFishProfile.set({ mode: 'oauth' })
+    recordProberSuccess(
+      'diving-fish',
+      divingFishAccount(storedDivingFishProfile.get(), 'user-1')!,
+      now - PROBER_REFRESH_INTERVAL,
+    )
+    storedKamaitachiProfile.set({ mode: 'oauth' })
+    recordProberSuccess(
+      'kamaitachi',
+      kamaitachiAccount('user-1', storedKamaitachiProfile.get())!,
+      now - PROBER_REFRESH_INTERVAL,
+    )
+
+    const job = {
+      counts: { fetched: 5, inserted: 1, improved: 0, provenanceUpgraded: 0, unchanged: 4, keptUserEdit: 0 },
+    } as unknown as ImportJobDTO
+    const runServerImport = vi.fn(async function* () {
+      yield { stage: 'done', progress: 1, job }
+    })
+    const cloud = {
+      kind: 'cloud',
+      serverImportsEnabled: true,
+      runServerImport,
+      entries: () => [],
+    } as unknown as ScoreRepository & WebScoreRepository
+
+    await open(now, { repository: cloud, saveId: 'save-1', userId: 'user-2' })
+    expect(runServerImport).not.toHaveBeenCalled()
+
+    await open(now, { repository: cloud, saveId: 'save-1', userId: 'user-1' })
+    expect(runServerImport).toHaveBeenCalledWith('diving-fish', {
+      mode: 'oauth',
+      trigger: 'auto',
+      idempotencyKey: autoProberImportKey('diving-fish', 'save-1', 0, now),
+    })
+    expect(runServerImport).toHaveBeenCalledWith('kamaitachi', {
+      mode: 'oauth',
+      trigger: 'auto',
+      idempotencyKey: autoProberImportKey('kamaitachi', 'save-1', 0, now),
     })
   })
 })

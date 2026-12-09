@@ -49,6 +49,9 @@ describe('describeProvenance', () => {
     expect(describeProvenance(verified({ source: 'maishift-intl', sourceAccountId: 'bob' }), 'en').text).toBe(
       'Verified · maishift (Intl) · account bob… · fetched 2026-11-02',
     )
+    expect(describeProvenance(verified({ source: 'kamaitachi', sourceAccountId: 'tachi_alice' }), 'en').text).toBe(
+      'Verified · Kamaitachi · account tach… · fetched 2026-11-02',
+    )
     expect(describeProvenance(verified({ sourceAccountId: 'f'.repeat(64) }), 'en').text).toBe(
       'Verified · maimai NET (JP) · fetched 2026-11-02',
     )

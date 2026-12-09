@@ -86,6 +86,14 @@ const envSchema = z.object({
   MAISHIFT_API_KEY: optionalString,
   MAISHIFT_CLIENT_ID: optionalString,
 
+  // Diving-Fish OAuth (diving-fish.com)
+  DIVING_FISH_CLIENT_ID: optionalString,
+  DIVING_FISH_CLIENT_SECRET: optionalString,
+
+  // Kamaitachi OAuth (kamai.tachi.ac)
+  KAMAITACHI_CLIENT_ID: optionalString,
+  KAMAITACHI_CLIENT_SECRET: optionalString,
+
   // Frontend URL (used for OAuth redirects)
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
 
@@ -192,6 +200,14 @@ export const config = {
   maishift: {
     apiKey: env.MAISHIFT_API_KEY,
     clientId: env.MAISHIFT_CLIENT_ID,
+  },
+  divingFish: {
+    clientId: env.DIVING_FISH_CLIENT_ID,
+    clientSecret: env.DIVING_FISH_CLIENT_SECRET,
+  },
+  kamaitachi: {
+    clientId: env.KAMAITACHI_CLIENT_ID,
+    clientSecret: env.KAMAITACHI_CLIENT_SECRET,
   },
   frontendUrl: env.FRONTEND_URL,
   posthog: {

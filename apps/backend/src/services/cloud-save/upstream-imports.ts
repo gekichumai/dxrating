@@ -4,10 +4,13 @@ import {
   extractNetCombo,
   extractNetSync,
   normalizeDivingFishRows,
+  normalizeKamaitachiPbs,
   normalizeLxnsScores,
   normalizeMaimaiNetRecords,
   normalizeMaishiftRecords,
   toAchievementInt,
+  type DivingFishB50ChartHint,
+  type DivingFishB50Charts,
   type DivingFishRow,
   type SongCatalog,
 } from '@gekichumai/maimai-domain'
@@ -22,6 +25,13 @@ import type { ViewerIs } from '../../proofs/viewer-is'
 import { NetImportFailure } from '../functions/fetch-net-records/answer'
 import { runNetImport } from '../functions/fetch-net-records/run'
 import { fetchPlayerWithScores, LxnsError } from '../lxns/viewer'
+import { DivingFishError, fetchMyRecords as fetchDivingFishMyRecords } from '../diving-fish/viewer'
+import {
+  fetchMyRecords as fetchKamaitachiMyRecords,
+  fetchPublicRecords as fetchKamaitachiPublicRecords,
+  KamaitachiError,
+  type KamaitachiRecordsPayload,
+} from '../kamaitachi/viewer'
 import type { ServerPlaylogRecord } from './playlogs'
 import {
   fetchMyRecords as fetchMaishiftMyRecords,
@@ -190,11 +200,83 @@ const DivingFishChartSchema = z.object({
   dxScore: z.number().optional(),
 })
 
+const DivingFishB50HintSchema = z.object({
+  song_id: z.number().int().optional(),
+  title: z.string().optional(),
+  type: z.string(),
+  level_index: z.number().int(),
+})
+
 const DivingFishB50Schema = z.object({
   charts: z.object({ dx: z.array(z.unknown()), sd: z.array(z.unknown()) }),
 })
 
 export type DivingFishQuery = { username: string } | { qq: string }
+
+function filterDivingFishRows(
+  groups: ReadonlyArray<readonly [bucket: 'b15' | 'b35' | undefined, raw: ReadonlyArray<unknown>]>,
+) {
+  const rows: DivingFishRow[] = []
+  let invalid = 0
+  let masked = 0
+  for (const [bucket, charts] of groups) {
+    for (const chart of charts) {
+      const row = DivingFishChartSchema.safeParse(chart)
+      if (!row.success) {
+        invalid += 1
+        continue
+      }
+      // A masked row has no DX score (or 0): leave it out (`skippedMasked`) rather than storing a rounded value as verified.
+      if (!row.data.dxScore) {
+        masked += 1
+        continue
+      }
+      rows.push({
+        ...row.data,
+        fc: row.data.fc || null,
+        fs: row.data.fs || null,
+        ...(bucket ? { bucket } : {}),
+      })
+    }
+  }
+  return { rows, invalid, masked }
+}
+
+function buildDivingFishNormalize(
+  rows: DivingFishRow[],
+  invalid: number,
+  masked: number,
+  b50?: DivingFishB50Charts | null,
+) {
+  return (catalog: SongCatalog) => {
+    const result = normalizeDivingFishRows(catalog, rows, { b50 })
+    const malformed = Array.from({ length: invalid }, () => ({
+      provider: 'diving-fish' as const,
+      code: 'invalid-achievement' as const,
+      message: 'Malformed Diving-Fish row',
+      row: null,
+    }))
+    const hidden = Array.from({ length: masked }, () => ({
+      provider: 'diving-fish' as const,
+      code: 'masked-score' as const,
+      message: 'Diving-Fish row without a DX score (score mask): the achievement may be rounded',
+      row: null,
+    }))
+    return { entries: result.entries, warnings: [...result.warnings, ...malformed, ...hidden] }
+  }
+}
+
+function parseDivingFishB50Hints(
+  charts: { readonly dx: ReadonlyArray<unknown>; readonly sd: ReadonlyArray<unknown> } | null,
+): DivingFishB50Charts | null {
+  if (!charts) return null
+  const parseList = (items: ReadonlyArray<unknown>): DivingFishB50ChartHint[] =>
+    items.flatMap((item) => {
+      const parsed = DivingFishB50HintSchema.safeParse(item)
+      return parsed.success ? [parsed.data] : []
+    })
+  return { dx: parseList(charts.dx), sd: parseList(charts.sd) }
+}
 
 /**
  * Fetches the public Diving-Fish B50 of a username or QQ number (design §6.2): `charts.dx` is the B15, `charts.sd`
@@ -217,57 +299,47 @@ export const fetchDivingFishImport = (query: DivingFishQuery) =>
     }).pipe(Effect.scoped, Effect.timeout('30 seconds'))
     const parsed = DivingFishB50Schema.safeParse(json)
     if (!parsed.success) return yield* new ServerImportFailure({ code: 'invalid_response' })
-    const rows: DivingFishRow[] = []
-    let invalid = 0
-    let masked = 0
-    for (const [bucket, charts] of [
+    const { rows, invalid, masked } = filterDivingFishRows([
       ['b15', parsed.data.charts.dx],
       ['b35', parsed.data.charts.sd],
-    ] as const) {
-      for (const chart of charts) {
-        const row = DivingFishChartSchema.safeParse(chart)
-        if (!row.success) {
-          invalid += 1
-          continue
-        }
-        // The public B50 applies the player's score mask (an AP at 100.6% comes back as 101%, anything under 10% as 0%)
-        // and says nothing about it, but a masked row has no DX score. A real play has one (short of nothing but Goods
-        // or Misses), so such a row is left out (counted as `skippedMasked`) rather than stored as an exact verified score that
-        // keep-best merging would never lower again
-        if (!row.data.dxScore) {
-          masked += 1
-          continue
-        }
-        rows.push({ ...row.data, fc: row.data.fc || null, fs: row.data.fs || null, bucket })
-      }
-    }
+    ])
     if (invalid > 0 && rows.length === 0 && masked === 0) {
       return yield* new ServerImportFailure({ code: 'invalid_response' })
     }
     return {
       payload: parsed.data.charts,
-      normalize: (catalog) => {
-        const result = normalizeDivingFishRows(catalog, rows)
-        // a malformed row counts as rejected, like an invalid achievement
-        const malformed = Array.from({ length: invalid }, () => ({
-          provider: 'diving-fish' as const,
-          code: 'invalid-achievement' as const,
-          message: 'Malformed Diving-Fish row',
-          row: null,
-        }))
-        // Counted apart (`skippedMasked`): the player's privacy setting, not a malformed row
-        const hidden = Array.from({ length: masked }, () => ({
-          provider: 'diving-fish' as const,
-          code: 'masked-score' as const,
-          message: 'Diving-Fish row without a DX score (score mask): the achievement may be rounded',
-          row: null,
-        }))
-        return { entries: result.entries, warnings: [...result.warnings, ...malformed, ...hidden] }
-      },
+      normalize: buildDivingFishNormalize(rows, invalid, masked),
       sourceAccountId: 'username' in query ? query.username : query.qq,
       sourceAccountKind: 'username' in query ? 'df_username' : 'df_qq',
     } satisfies UpstreamFetch
   }).pipe(Effect.mapError((error) => (error instanceof ServerImportFailure ? error : lxnsFailure(error))))
+
+const divingFishOauthFailure = (error: unknown) => {
+  if (error instanceof DivingFishError) {
+    return new ServerImportFailure({ code: error.reason ?? 'upstream_error' })
+  }
+  if (Cause.isTimeoutError(error)) return new ServerImportFailure({ code: 'timeout' })
+  return new ServerImportFailure({ code: 'upstream_error' })
+}
+
+/** Fetches the full Diving-Fish records + best-effort B50 hints using the viewer's stored OAuth connection. */
+export const fetchDivingFishOauthImport = <U>(viewer: Named<U, string>, proof: ViewerIs<U>) =>
+  fetchDivingFishMyRecords(viewer, proof).pipe(
+    Effect.flatMap((result) => {
+      const { rows, invalid, masked } = filterDivingFishRows([[undefined, result.records]])
+      if (invalid > 0 && rows.length === 0 && masked === 0) {
+        return Effect.fail(new ServerImportFailure({ code: 'invalid_response' }))
+      }
+      const b50 = parseDivingFishB50Hints(result.charts)
+      return Effect.succeed({
+        payload: { records: result.records, charts: result.charts },
+        normalize: buildDivingFishNormalize(rows, invalid, masked, b50),
+        sourceAccountId: result.username || null,
+        sourceAccountKind: 'df_oauth',
+      } satisfies UpstreamFetch)
+    }),
+    Effect.mapError((error) => (error instanceof ServerImportFailure ? error : divingFishOauthFailure(error))),
+  )
 
 // --- maishift ---
 
@@ -302,3 +374,32 @@ export const fetchMaishiftHandleImport = (rawHandle: string, region: MaishiftReg
     Effect.map((result) => toMaishiftUpstreamFetch(result, normalizeMaishiftHandle(rawHandle) ?? rawHandle)),
     Effect.mapError(maishiftFailure),
   )
+
+// --- Kamaitachi ---
+
+const kamaitachiFailure = (error: unknown) => {
+  if (error instanceof KamaitachiError) {
+    return new ServerImportFailure({ code: error.reason ?? 'upstream_error' })
+  }
+  if (Cause.isTimeoutError(error)) return new ServerImportFailure({ code: 'timeout' })
+  return new ServerImportFailure({ code: 'upstream_error' })
+}
+
+const toKamaitachiUpstreamFetch = (result: KamaitachiRecordsPayload): UpstreamFetch => ({
+  payload: { pbs: result.pbs, charts: result.charts, songs: result.songs },
+  normalize: (catalog) =>
+    normalizeKamaitachiPbs(catalog, { pbs: result.pbs, charts: result.charts, songs: result.songs }),
+  sourceAccountId: result.userId,
+  sourceAccountKind: 'kamaitachi_user_id',
+})
+
+/** Fetches a Kamaitachi import using the signed-in viewer's stored OAuth token. */
+export const fetchKamaitachiOauthImport = <U>(viewer: Named<U, string>, proof: ViewerIs<U>) =>
+  fetchKamaitachiMyRecords(viewer, proof).pipe(
+    Effect.map(toKamaitachiUpstreamFetch),
+    Effect.mapError(kamaitachiFailure),
+  )
+
+/** Fetches a Kamaitachi import from a public username or user ID without requiring OAuth tokens. */
+export const fetchKamaitachiPublicImport = (user: string) =>
+  fetchKamaitachiPublicRecords(user).pipe(Effect.map(toKamaitachiUpstreamFetch), Effect.mapError(kamaitachiFailure))

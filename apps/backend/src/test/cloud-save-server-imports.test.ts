@@ -11,6 +11,10 @@ vi.hoisted(() => {
   process.env.LXNS_CLIENT_SECRET = 'synthetic-secret'
   process.env.MAISHIFT_API_KEY = 'synthetic-maishift-api-key'
   process.env.MAISHIFT_CLIENT_ID = 'synthetic-maishift-client-id'
+  process.env.DIVING_FISH_CLIENT_ID = 'synthetic-df-client-id'
+  process.env.DIVING_FISH_CLIENT_SECRET = 'synthetic-df-client-secret'
+  process.env.KAMAITACHI_CLIENT_ID = 'synthetic-tachi-client-id'
+  process.env.KAMAITACHI_CLIENT_SECRET = 'synthetic-tachi-client-secret'
 })
 
 // Every upstream is synthetic: maimai NET behind the NET client's undici fetch, LXNS and Diving-Fish behind the global
@@ -1320,6 +1324,9 @@ describe('server import flags and provenance', () => {
     for (const [path, body] of [
       ['lxns', { idempotencyKey: key(), trigger: 'user' }],
       ['diving-fish', { idempotencyKey: key(), trigger: 'user', username: 'synth' }],
+      ['diving-fish', { idempotencyKey: key(), trigger: 'user', mode: 'oauth' }],
+      ['kamaitachi', { idempotencyKey: key(), trigger: 'user', mode: 'oauth' }],
+      ['kamaitachi', { idempotencyKey: key(), trigger: 'user', mode: 'public', user: 'alice' }],
     ] as const) {
       const response = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/${path}`, body)
       expect(response.status, path).toBe(404)
@@ -1498,8 +1505,211 @@ describe('server import flags and provenance', () => {
     })
   })
 
+  it('imports verified Diving-Fish OAuth records (df_oauth + B50 overlay + masked count)', async () => {
+    const user = await newUser()
+    await pool.query(
+      `INSERT INTO diving_fish_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope)
+       VALUES ($1, 'df-old-access', 'df-old-refresh', $2, 'openid profile prober.records.read')`,
+      [user.userId, new Date(Date.now() - 60_000)],
+    )
+
+    upstream.http = async (url, init) => {
+      if (url.href === 'https://auth.diving-fish.com/oauth/token') {
+        return Response.json({
+          access_token: 'df-new-access',
+          refresh_token: 'df-new-refresh',
+          expires_in: 3600,
+        })
+      }
+      if (url.href === 'https://www.diving-fish.com/api/maimaidxprober/player/records') {
+        if (new Headers(init?.headers).get('authorization') !== 'Bearer df-new-access') {
+          return Response.json({ message: 'unauthorized' }, { status: 401 })
+        }
+        return Response.json({
+          username: 'df_oauth_alice',
+          nickname: 'Alice',
+          rating: 15500,
+          additional_rating: 10,
+          plate: null,
+          records: [
+            divingFishChart(CHARTS.kiminoDxMaster, 100.5),
+            { ...divingFishChart(CHARTS.kiminoDxExpert, 99.1), dxScore: 0 }, // masked row
+          ],
+        })
+      }
+      if (url.href === 'https://www.diving-fish.com/api/maimaidxprober/query/player') {
+        return Response.json({
+          charts: {
+            dx: [divingFishChart(CHARTS.kiminoDxMaster, 100.5)],
+            sd: [],
+          },
+        })
+      }
+      return undefined
+    }
+
+    const res = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/diving-fish`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'oauth',
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.job).toMatchObject({
+      source: 'diving-fish',
+      status: 'succeeded',
+      sourceAccountId: 'df_oauth_alice',
+      sourceAccountKind: 'df_oauth',
+      counts: { fetched: 2, inserted: 1, skippedMasked: 1 },
+    })
+
+    const stored = await records(user.saveId)
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoDxMaster.sheetId)).toMatchObject({
+      achievement: 1005000,
+      verification: 'verified',
+      source: 'diving-fish',
+      source_account_id: 'df_oauth_alice',
+      best50_bucket: 'b15',
+    })
+  })
+
+  it('imports verified Kamaitachi OAuth and public records into cloud save and applies note-count validation', async () => {
+    const user = await newUser()
+    await pool.query(
+      `INSERT INTO kamaitachi_oauth_tokens (user_id, access_token, tachi_user_id, tachi_username)
+       VALUES ($1, 'tachi-access-1', '101', 'tachi_alice')`,
+      [user.userId],
+    )
+
+    const tachiAuthHeaders: (string | null)[] = []
+    upstream.http = async (url, init) => {
+      if (url.href === 'https://kamai.tachi.ac/api/v1/users/101/games/maimaidx/pbs/all') {
+        tachiAuthHeaders.push(new Headers(init?.headers).get('authorization'))
+        return Response.json({
+          success: true,
+          body: {
+            pbs: [
+              {
+                chartID: 'c-dx-master',
+                songID: 1,
+                scoreData: { percent: 100.5, lamp: 'ALL PERFECT', dxScore: fixtureDxScore(CHARTS.kiminoDxMaster) },
+                isPrimary: true,
+              },
+              {
+                chartID: 'c-bad-dx',
+                songID: 2,
+                scoreData: { percent: 99.0, lamp: 'FULL COMBO', dxScore: 9999 }, // impossible dxScore -> R3
+                isPrimary: true,
+              },
+            ],
+            charts: [
+              {
+                chartID: 'c-dx-master',
+                songID: 1,
+                difficulty: 'DX Master',
+                level: '13',
+                levelNum: 13.2,
+                isPrimary: true,
+                data: { inGameID: CHARTS.kiminoDxMaster.internalId },
+              },
+              {
+                chartID: 'c-bad-dx',
+                songID: 2,
+                difficulty: 'Basic',
+                level: '7',
+                levelNum: 7.0,
+                isPrimary: true,
+                data: { inGameID: CHARTS.ourFightingStdBasic.internalId },
+              },
+            ],
+            songs: [
+              { id: 1, title: CHARTS.kiminoDxMaster.title, artist: 'supercell', altTitles: [] },
+              { id: 2, title: CHARTS.ourFightingStdBasic.title, artist: 'SEGA', altTitles: [] },
+            ],
+          },
+        })
+      }
+      if (url.href === 'https://kamai.tachi.ac/api/v1/users/tachi_bob/games/maimaidx/pbs/all') {
+        return Response.json({
+          success: true,
+          body: {
+            pbs: [
+              {
+                chartID: 'c-std-master',
+                songID: 1,
+                scoreData: { percent: 99.25, lamp: 'FULL COMBO+' },
+                isPrimary: true,
+              },
+            ],
+            charts: [
+              {
+                chartID: 'c-std-master',
+                songID: 1,
+                difficulty: 'Master',
+                level: '12',
+                levelNum: 12.5,
+                isPrimary: true,
+                data: { inGameID: CHARTS.kiminoStdMaster.internalId },
+              },
+            ],
+            songs: [{ id: 1, title: CHARTS.kiminoStdMaster.title, artist: 'supercell', altTitles: [] }],
+          },
+        })
+      }
+      return undefined
+    }
+
+    const oauthRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/kamaitachi`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'oauth',
+    })
+    expect(tachiAuthHeaders).toEqual(['Bearer tachi-access-1'])
+    expect(oauthRes.status).toBe(200)
+    expect(oauthRes.body.job).toMatchObject({
+      source: 'kamaitachi',
+      status: 'succeeded',
+      sourceAccountId: '101',
+      sourceAccountKind: 'kamaitachi_user_id',
+      counts: { fetched: 2, inserted: 1, rejected: 1 },
+      rejections: [{ sheetId: CHARTS.ourFightingStdBasic.sheetId, rules: ['R3'] }],
+    })
+
+    const publicRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/kamaitachi`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'public',
+      user: 'tachi_bob',
+    })
+    expect(publicRes.status).toBe(200)
+    expect(publicRes.body.job).toMatchObject({
+      source: 'kamaitachi',
+      status: 'succeeded',
+      sourceAccountId: 'tachi_bob',
+      sourceAccountKind: 'kamaitachi_user_id',
+      counts: { fetched: 1, inserted: 1 },
+    })
+
+    const stored = await records(user.saveId)
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoDxMaster.sheetId)).toMatchObject({
+      achievement: 1005000,
+      combo_flag: 'ap',
+      verification: 'verified',
+      source: 'kamaitachi',
+      source_account_id: '101',
+    })
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoStdMaster.sheetId)).toMatchObject({
+      achievement: 992500,
+      combo_flag: 'fcp',
+      verification: 'verified',
+      source: 'kamaitachi',
+      source_account_id: 'tachi_bob',
+    })
+  })
+
   it('keeps the server import routes out of the public spec', async () => {
     const spec = JSON.stringify(await (await fetch(`${getBaseUrl()}/spec.json`)).json())
-    expect(spec).not.toMatch(/\/saves|imports\/lxns|imports\/diving-fish|imports\/maishift|client-imports|\/imports\//)
+    expect(spec).not.toMatch(
+      /\/saves|imports\/lxns|imports\/diving-fish|imports\/maishift|imports\/kamaitachi|client-imports|\/imports\//,
+    )
   })
 })

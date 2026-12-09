@@ -26,6 +26,7 @@ const SOURCE_NAMES: Record<string, string> = {
   maishift: 'maishift',
   'maishift-jp': 'maishift (JP)',
   'maishift-intl': 'maishift (Intl)',
+  kamaitachi: 'Kamaitachi',
   'aqua-dx': 'AquaDX',
   'mu-net': 'mu-net',
   'aqua-sqlite': 'Aqua SQLite',
@@ -72,7 +73,9 @@ export function describeProvenance(provenance: Provenance, locale: Locale): Prov
     const account = shortAccountId(provenance.sourceAccountId)
     if (account) {
       parts.push(
-        provenance.source === 'diving-fish' || provenance.source.startsWith('maishift')
+        provenance.source === 'diving-fish' ||
+          provenance.source.startsWith('maishift') ||
+          provenance.source === 'kamaitachi'
           ? m.ratingCalculator_cloudSave_provenance_account({ id: account }, { locale })
           : m.ratingCalculator_cloudSave_provenance_friendCode({ id: account }, { locale }),
       )

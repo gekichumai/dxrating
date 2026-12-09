@@ -59,6 +59,7 @@ export type RatingImportSource =
   | 'diving_fish'
   | 'lxns'
   | 'maishift'
+  | 'kamaitachi'
   | 'json'
   | 'aqua_dx'
   | 'mu_net'

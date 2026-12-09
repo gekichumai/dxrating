@@ -40,6 +40,8 @@ export const PAGES: Record<string, string> = {
   'privacy-policy.tsx': '/privacy-policy',
   'terms-of-service.tsx': '/terms-of-service',
   'io/import/maishift.oauth_callback.tsx': '/io/import/maishift/oauth_callback?status=error&error=access_denied',
+  'io/import/diving-fish.oauth_callback.tsx': '/io/import/diving-fish/oauth_callback?status=error&error=access_denied',
+  'io/import/kamaitachi.oauth_callback.tsx': '/io/import/kamaitachi/oauth_callback?status=error&error=access_denied',
 }
 
 const routesDirectory = fileURLToPath(new URL('../src/routes', import.meta.url))

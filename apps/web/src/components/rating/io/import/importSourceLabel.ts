@@ -8,6 +8,7 @@ const SOURCE_LABELS = {
   lxns: m.ratingCalculator_io_import_review_source_lxns,
   'diving-fish': m.ratingCalculator_io_import_review_source_divingFish,
   maishift: m.ratingCalculator_io_import_review_source_maishift,
+  kamaitachi: m.ratingCalculator_io_import_review_source_kamaitachi,
   'aqua-dx': m.ratingCalculator_io_import_review_source_aquaDx,
   'mu-net': m.ratingCalculator_io_import_review_source_muNet,
   'aqua-sqlite': m.ratingCalculator_io_import_review_source_aquaSqlite,

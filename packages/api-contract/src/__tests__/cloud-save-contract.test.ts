@@ -13,6 +13,7 @@ import {
   CreateSaveInputSchema,
   DivingFishImportInputSchema,
   ImportRecordSchema,
+  KamaitachiImportInputSchema,
   MaishiftImportInputSchema,
   MutationSchema,
   MutationsInputSchema,
@@ -62,6 +63,7 @@ describe('cloudSaveContract', () => {
       'POST imports.lxns',
       'POST imports.divingFish',
       'POST imports.maishift',
+      'POST imports.kamaitachi',
       'GET imports.get',
       'GET imports.list',
       'POST snapshots.create',
@@ -153,6 +155,7 @@ describe('provenance claims are never trusted', () => {
       'diving-fish',
       'maishift-jp',
       'maishift-intl',
+      'kamaitachi',
       'manual',
       'maimai-net',
     ]) {
@@ -356,11 +359,20 @@ describe('input validation', () => {
     const df = { id: saveId, idempotencyKey: 'import-df-0001', trigger: 'user' }
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player' }).success).toBe(true)
     expect(DivingFishImportInputSchema.safeParse({ ...df, qq: '123456' }).success).toBe(true)
+    expect(DivingFishImportInputSchema.safeParse({ ...df, mode: 'oauth' }).success).toBe(true)
+    expect(DivingFishImportInputSchema.safeParse({ ...df, mode: 'oauth', username: 'player' }).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse(df).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player', qq: '123456' }).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player', trigger: 'migration' }).success).toBe(
       false,
     )
+
+    const tachiBase = { id: saveId, idempotencyKey: 'import-tachi-0001', trigger: 'user' }
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'oauth' }).success).toBe(true)
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'public', user: 'tachi_user' }).success).toBe(
+      true,
+    )
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'public' }).success).toBe(false)
 
     const maishiftBase = { id: saveId, idempotencyKey: 'import-ms-0001', trigger: 'user', region: 'intl' }
     expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'oauth' }).success).toBe(true)

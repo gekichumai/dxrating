@@ -11,6 +11,10 @@ const PAGE_TITLES = {
   'auth:verify-email.title': m.auth_verifyEmail_title,
   'rating-calculator:io.import.lxns.callback.page-title': m.ratingCalculator_io_import_lxns_callback_pageTitle,
   'rating-calculator:io.import.maishift.callback.page-title': m.ratingCalculator_io_import_maishift_callback_pageTitle,
+  'rating-calculator:io.import.diving-fish.callback.page-title':
+    m.ratingCalculator_io_import_divingFish_callback_pageTitle,
+  'rating-calculator:io.import.kamaitachi.callback.page-title':
+    m.ratingCalculator_io_import_kamaitachi_callback_pageTitle,
 } satisfies Record<string, PlainMessage>
 
 export type PageTitleKey = keyof typeof PAGE_TITLES

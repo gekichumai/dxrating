@@ -1,5 +1,17 @@
 import { useSongCatalogLoader } from '@/catalog/CatalogContext'
+import { importFailureMessage } from '@/components/cloud-save/importFailureMessage'
 import { ImportRegionSupportTag } from '@/components/rating/io/import/ImportRegionSupportTag'
+import { useAuth } from '@/hooks/useAuth'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { apiClient } from '@/lib/orpc'
+import { asyncHandler } from '@/lib/rejections'
+import type { ImportJobDTO } from '@/lib/serverTypes'
+import { ServerImportFailedError } from '@/models/scores/cloudImports'
+import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
+import { useScoreRepository } from '@/models/scores/useScoreRepository'
+import { m } from '@/paraglide/messages'
+import { formatErrorMessage } from '@/utils/formatErrorMessage'
+import { usePersisted } from '@/utils/persisted'
 import type { SongCatalog } from '@gekichumai/maimai-domain'
 import {
   Alert,
@@ -10,19 +22,16 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   ListItemIcon,
   ListItemText,
   MenuItem,
   TextField,
 } from '@mui/material'
-import { type FC, useMemo, useState } from 'react'
+import { type FC, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import CarbonFish from '~icons/carbon/fish'
-import { formatErrorMessage } from '../../../../utils/formatErrorMessage'
 import { WebHaptics } from 'web-haptics'
-import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
-import { useScoreRepository } from '@/models/scores/useScoreRepository'
-import type { ImportJobDTO } from '@/lib/serverTypes'
+import CarbonFish from '~icons/carbon/fish'
 import {
   impossibleScoreCount,
   impossibleScoresNotice,
@@ -30,15 +39,24 @@ import {
   maskedRowsNotice,
   summarizeImportJob,
 } from './cloudImport'
-import { importFailureMessage } from '@/components/cloud-save/importFailureMessage'
-import { ServerImportFailedError } from '@/models/scores/cloudImports'
-import { usePersisted } from '@/utils/persisted'
-import { useLocale } from '@/i18n/LocaleProvider'
-import { m } from '@/paraglide/messages'
-import { asyncHandler } from '@/lib/rejections'
-import { type DivingFishProfile, importFromDivingFish, storedDivingFishProfile } from './divingFishImport'
+import {
+  divingFishOAuthErrorMessage,
+  type DivingFishProfile,
+  importFromDivingFish,
+  isDivingFishOAuthNotConfiguredError,
+  storedDivingFishProfile,
+} from './divingFishImport'
+import { forgetProberSource, isDivingFishReconnectError } from './proberAutoRefresh'
 
 const haptics = new WebHaptics()
+
+type OAuthStatus = {
+  connected: boolean
+  username: string | null
+  oauthConfigured: boolean
+}
+
+type StatusState = { kind: 'signed-out' } | { kind: 'loading' } | { kind: 'ready'; status: OAuthStatus }
 
 type DivingFishImportMessages = {
   loading: string
@@ -49,7 +67,7 @@ type DivingFishImportMessages = {
   serverSuccess: (job: ImportJobDTO) => string
   /** A cloud save: the failed job's code in words */
   serverError?: (code: string) => string
-  error: (error: string) => string
+  error: (error: unknown) => string
   cancelled: string
 }
 
@@ -58,18 +76,22 @@ const fetchDivingFish = async (
   divingFishProfile: DivingFishProfile | null,
   repository: WebScoreRepository,
   messages: DivingFishImportMessages,
+  userId?: string | null,
 ) => {
   const toastId = toast.loading(messages.loading)
   try {
-    const outcome = await importFromDivingFish(catalog, divingFishProfile, repository, { trigger: 'manual' })
+    const outcome = await importFromDivingFish(catalog, divingFishProfile, repository, {
+      trigger: 'manual',
+      userId,
+    })
     if (outcome.path === 'server') {
       haptics.trigger('success')
       toast.success(messages.serverSuccess(outcome.job), { id: toastId })
-      return
+      return true
     }
     if (!outcome.applied) {
       toast(messages.cancelled, { id: toastId })
-      return
+      return false
     }
     haptics.trigger('success')
     toast.success(messages.success(outcome.count), {
@@ -77,25 +99,31 @@ const fetchDivingFish = async (
     })
     const impossible = messages.impossible(impossibleScoreCount(outcome.warnings))
     if (impossible) toast(impossible)
+    return true
   } catch (error) {
     console.error('There was a problem with the fetch operation:', error)
-    // A cloud save's server import that failed: what happened in words, not its code
     const message =
       error instanceof ServerImportFailedError
-        ? (messages.serverError?.(error.code) ?? messages.error(''))
-        : messages.error(String(formatErrorMessage(error)))
+        ? (messages.serverError?.(error.code) ?? messages.error(error))
+        : messages.error(error)
     toast.error(message, {
       id: toastId,
     })
+    throw error
   }
 }
 
 export const ImportDivingFishDialogContent: FC<{
   onClose: () => void
-}> = ({ onClose }) => {
+  userId: string | null
+  isAuthenticated: boolean
+  openLoginDialog: () => void
+  statusState: StatusState
+  onStatusChange: (next: StatusState) => void
+}> = ({ onClose, userId, isAuthenticated, openLoginDialog, statusState, onStatusChange }) => {
   const loadCatalog = useSongCatalogLoader()
   const repository = useScoreRepository()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'public' | 'connect' | 'oauth' | 'disconnect' | null>(null)
   const locale = useLocale()
   const [divingFishConfig, setDivingFishConfig] = usePersisted(storedDivingFishProfile)
 
@@ -106,11 +134,192 @@ export const ImportDivingFishDialogContent: FC<{
     return null
   }, [divingFishConfig])
 
+  const buildMessages = (): DivingFishImportMessages => ({
+    loading: m.ratingCalculator_io_import_divingFish_loading({}, { locale }),
+    success: (count) => m.ratingCalculator_io_import_divingFish_success({ count }, { locale }),
+    impossible: (count) => impossibleScoresNotice(count, locale),
+    serverSuccess: (job) =>
+      [
+        m.ratingCalculator_cloudSave_import_success(
+          {
+            source: 'Diving-Fish',
+            summary: summarizeImportJob(job, locale),
+          },
+          { locale },
+        ),
+        maskedRowsNotice(job, locale),
+        impossibleScoresNotice(jobImpossibleScoreCount(job), locale),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    serverError: (code) => importFailureMessage(code, locale),
+    error: (error) =>
+      divingFishOAuthErrorMessage(error, locale) ??
+      m.ratingCalculator_io_import_divingFish_error({ error: String(formatErrorMessage(error)) }, { locale }),
+    cancelled: m.ratingCalculator_io_import_review_cancelled({}, { locale }),
+  })
+
+  const handleConnect = async () => {
+    setBusy('connect')
+    try {
+      const result = await apiClient.divingFish.authorize()
+      window.location.href = result.url
+    } catch (error) {
+      if (isDivingFishOAuthNotConfiguredError(error)) {
+        toast.error(m.ratingCalculator_io_import_divingFish_oauthNotConfigured({}, { locale }))
+      } else {
+        toast.error(
+          m.ratingCalculator_io_import_divingFish_error({ error: String(formatErrorMessage(error)) }, { locale }),
+        )
+      }
+      setBusy(null)
+    }
+  }
+
+  const handleOauthImport = async () => {
+    setDivingFishConfig({ ...(divingFishConfig ?? {}), mode: 'oauth' })
+    setBusy('oauth')
+    try {
+      const catalog = await loadCatalog()
+      const ok = await fetchDivingFish(
+        catalog,
+        { ...(divingFishConfig ?? {}), mode: 'oauth' },
+        repository,
+        buildMessages(),
+        userId,
+      )
+      if (ok) onClose()
+    } catch (error) {
+      if (isDivingFishReconnectError(error) && statusState.kind === 'ready') {
+        onStatusChange({ kind: 'ready', status: { ...statusState.status, connected: false, username: null } })
+      }
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const handleDisconnect = async () => {
+    setBusy('disconnect')
+    try {
+      await apiClient.divingFish.disconnect()
+      forgetProberSource('diving-fish')
+      if (divingFishConfig?.mode === 'oauth') {
+        if (divingFishConfig.username || divingFishConfig.qq) {
+          setDivingFishConfig({
+            mode: 'public',
+            username: divingFishConfig.username,
+            qq: divingFishConfig.qq,
+          })
+        } else {
+          storedDivingFishProfile.remove()
+        }
+      }
+      if (statusState.kind === 'ready') {
+        onStatusChange({ kind: 'ready', status: { ...statusState.status, connected: false, username: null } })
+      }
+      toast.success(m.ratingCalculator_io_import_divingFish_disconnected({}, { locale }))
+    } catch (error) {
+      toast.error(
+        m.ratingCalculator_io_import_divingFish_error({ error: String(formatErrorMessage(error)) }, { locale }),
+      )
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const oauthConfigured = statusState.kind === 'ready' ? statusState.status.oauthConfigured : true
+
   return (
     <>
       <DialogTitle>{m.ratingCalculator_io_import_divingFish_title({}, { locale })}</DialogTitle>
-      <DialogContent className="flex flex-col items-start gap-2">
-        <div className="text-sm text-secondary mb-2">
+      <DialogContent className="flex flex-col items-start gap-3">
+        <div className="flex w-full flex-col gap-2 pt-1">
+          <div className="text-sm font-medium">
+            {m.ratingCalculator_io_import_divingFish_oauthSectionTitle({}, { locale })}
+          </div>
+
+          {!isAuthenticated && (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-secondary m-0">
+                {m.ratingCalculator_io_import_divingFish_signInHint({}, { locale })}
+              </p>
+              <Button size="small" variant="outlined" className="shrink-0" onClick={openLoginDialog}>
+                {m.ratingCalculator_io_import_divingFish_signInButton({}, { locale })}
+              </Button>
+            </div>
+          )}
+
+          {isAuthenticated && statusState.kind === 'loading' && (
+            <div className="flex justify-center py-2">
+              <CircularProgress size="1.5rem" />
+            </div>
+          )}
+
+          {isAuthenticated && statusState.kind === 'ready' && !statusState.status.oauthConfigured && (
+            <Alert severity="info" className="w-full">
+              {m.ratingCalculator_io_import_divingFish_oauthNotConfigured({}, { locale })}
+            </Alert>
+          )}
+
+          {isAuthenticated && statusState.kind === 'ready' && statusState.status.oauthConfigured && (
+            <>
+              {statusState.status.connected ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm text-green-700 m-0">
+                    {statusState.status.username
+                      ? m.ratingCalculator_io_import_divingFish_connectedAs(
+                          { username: statusState.status.username },
+                          { locale },
+                        )
+                      : m.ratingCalculator_io_import_divingFish_connected({}, { locale })}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button variant="contained" disabled={busy !== null} onClick={asyncHandler(handleOauthImport)}>
+                      {busy === 'oauth' ? (
+                        <CircularProgress size="1rem" color="inherit" />
+                      ) : (
+                        m.ratingCalculator_io_import_divingFish_importOauth({}, { locale })
+                      )}
+                    </Button>
+                    <Button
+                      color="inherit"
+                      size="small"
+                      disabled={busy !== null}
+                      onClick={asyncHandler(handleDisconnect)}
+                    >
+                      {m.ratingCalculator_io_import_divingFish_disconnect({}, { locale })}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-sm text-secondary m-0">
+                    {m.ratingCalculator_io_import_divingFish_oauthDescription({}, { locale })}
+                  </p>
+                  <Button
+                    variant="contained"
+                    disabled={busy !== null || !oauthConfigured}
+                    onClick={asyncHandler(handleConnect)}
+                  >
+                    {busy === 'connect' ? (
+                      <CircularProgress size="1rem" color="inherit" />
+                    ) : (
+                      m.ratingCalculator_io_import_divingFish_connect({}, { locale })
+                    )}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <Divider className="w-full" />
+
+        <div className="text-sm font-medium">
+          {m.ratingCalculator_io_import_divingFish_publicSectionTitle({}, { locale })}
+        </div>
+
+        <div className="text-sm text-secondary mb-1">
           {m.ratingCalculator_io_import_divingFish_description({}, { locale })}
         </div>
 
@@ -126,6 +335,7 @@ export const ImportDivingFishDialogContent: FC<{
           onChange={(e) => {
             setDivingFishConfig({
               ...divingFishConfig,
+              mode: 'public',
               username: e.target.value,
             })
           }}
@@ -158,6 +368,7 @@ export const ImportDivingFishDialogContent: FC<{
           onChange={(e) => {
             setDivingFishConfig({
               ...divingFishConfig,
+              mode: 'public',
               qq: e.target.value,
             })
           }}
@@ -168,7 +379,7 @@ export const ImportDivingFishDialogContent: FC<{
           autoCorrect="off"
         />
 
-        {busy && (
+        {busy === 'public' && (
           <div className="w-full flex justify-center items-center py-4 bg-white/70 rounded-[inherit] absolute inset-0 z-100 backdrop-blur-sm">
             <CircularProgress size="1rem" />
           </div>
@@ -176,48 +387,35 @@ export const ImportDivingFishDialogContent: FC<{
       </DialogContent>
 
       <DialogActions>
-        <Button onClick={onClose}>{m.ratingCalculator_io_import_divingFish_close({}, { locale })}</Button>
+        <Button onClick={onClose} disabled={busy !== null}>
+          {m.ratingCalculator_io_import_divingFish_close({}, { locale })}
+        </Button>
         <Button
           onClick={asyncHandler(async () => {
-            setBusy(true)
+            if (invalidReason) {
+              toast.error(m.ratingCalculator_io_import_divingFish_invalidProfile({}, { locale }))
+              return
+            }
+            const publicProfile: DivingFishProfile = {
+              mode: 'public',
+              username: divingFishConfig?.username,
+              qq: divingFishConfig?.qq,
+            }
+            setDivingFishConfig(publicProfile)
+            setBusy('public')
             try {
-              if (invalidReason) {
-                toast.error(m.ratingCalculator_io_import_divingFish_invalidProfile({}, { locale }))
-                return
-              }
-              await fetchDivingFish(await loadCatalog(), divingFishConfig!, repository, {
-                loading: m.ratingCalculator_io_import_divingFish_loading({}, { locale }),
-                success: (count) => m.ratingCalculator_io_import_divingFish_success({ count }, { locale }),
-                impossible: (count) => impossibleScoresNotice(count, locale),
-                serverSuccess: (job) =>
-                  [
-                    m.ratingCalculator_cloudSave_import_success(
-                      {
-                        source: 'Diving-Fish',
-                        summary: summarizeImportJob(job, locale),
-                      },
-                      { locale },
-                    ),
-                    // Rows the player hid on Diving-Fish: said apart, as nothing here can import them
-                    maskedRowsNotice(job, locale),
-                    // Impossible scores the server rejected (meta#82)
-                    impossibleScoresNotice(jobImpossibleScoreCount(job), locale),
-                  ]
-                    .filter(Boolean)
-                    .join(' '),
-                serverError: (code) => importFailureMessage(code, locale),
-                error: (error) => m.ratingCalculator_io_import_divingFish_error({ error }, { locale }),
-                cancelled: m.ratingCalculator_io_import_review_cancelled({}, { locale }),
-              })
-              onClose()
+              const ok = await fetchDivingFish(await loadCatalog(), publicProfile, repository, buildMessages(), userId)
+              if (ok) onClose()
+            } catch {
+              // Toast already surfaced in fetchDivingFish
             } finally {
-              setBusy(false)
+              setBusy(null)
             }
           })}
-          disabled={busy}
+          disabled={busy !== null}
           variant="contained"
         >
-          {busy ? (
+          {busy === 'public' ? (
             <div className="flex gap-2 items-center">
               <CircularProgress size="1rem" />
               <span>{m.ratingCalculator_io_import_divingFish_importing({}, { locale })}</span>
@@ -235,7 +433,37 @@ export const ImportFromDivingFishButtonListItem: FC<{
   onClose: () => void
 }> = ({ onClose }) => {
   const locale = useLocale()
+  const { isAuthenticated, user, openLoginDialog, loginDialog } = useAuth()
   const [open, setOpen] = useState(false)
+  const [statusState, setStatusState] = useState<StatusState>({ kind: 'signed-out' })
+
+  const loadStatus = async () => {
+    if (!isAuthenticated) {
+      setStatusState({ kind: 'signed-out' })
+      return
+    }
+    setStatusState({ kind: 'loading' })
+    try {
+      const status = await apiClient.divingFish.status()
+      setStatusState({ kind: 'ready', status })
+    } catch {
+      setStatusState({
+        kind: 'ready',
+        status: { connected: false, username: null, oauthConfigured: true },
+      })
+    }
+  }
+
+  // Refresh OAuth status whenever the dialog is open and auth state becomes signed in.
+  useEffect(() => {
+    if (!open) return
+    if (!isAuthenticated) {
+      setStatusState({ kind: 'signed-out' })
+      return
+    }
+    loadStatus().catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isAuthenticated])
 
   const handleClose = () => {
     setOpen(false)
@@ -255,16 +483,34 @@ export const ImportFromDivingFishButtonListItem: FC<{
         <ListItemText
           primary={m.ratingCalculator_io_import_divingFish_title({}, { locale })}
           secondary={
-            <span className="flex gap-1">
+            <span className="flex flex-wrap items-center gap-1">
               <ImportRegionSupportTag region="cn" />
+              <span className="text-xs text-secondary">
+                {m.ratingCalculator_io_import_divingFish_subtitle({}, { locale })}
+              </span>
             </span>
           }
         />
       </MenuItem>
 
-      <Dialog onClose={handleClose} open={open}>
-        <ImportDivingFishDialogContent onClose={handleClose} />
-      </Dialog>
+      {!isAuthenticated && (
+        <span role="presentation" className="contents" onKeyDown={(event) => event.stopPropagation()}>
+          {loginDialog}
+        </span>
+      )}
+
+      {open && (
+        <Dialog onClose={handleClose} open={open}>
+          <ImportDivingFishDialogContent
+            onClose={handleClose}
+            userId={user?.id ?? null}
+            isAuthenticated={isAuthenticated}
+            openLoginDialog={openLoginDialog}
+            statusState={statusState}
+            onStatusChange={setStatusState}
+          />
+        </Dialog>
+      )}
     </>
   )
 }

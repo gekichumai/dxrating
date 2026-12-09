@@ -94,6 +94,7 @@ const PROVIDER_BY_SOURCE: Partial<Record<ScoreSource, ImportProvider>> = {
   'diving-fish': 'diving-fish',
   'maishift-jp': 'maishift',
   'maishift-intl': 'maishift',
+  kamaitachi: 'kamaitachi',
   'aqua-dx': 'aqua-dx',
   'mu-net': 'mu-net',
   'aqua-sqlite': 'aqua-sqlite',
