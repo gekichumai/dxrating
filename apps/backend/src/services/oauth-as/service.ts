@@ -20,7 +20,7 @@ import { FeatureFlags } from '../feature-flags'
 import { createRateLimiter } from '../rate-limit'
 import { pkceChallengeS256 } from '../upstream-oauth/pkce'
 import { redirectOriginOf, redirectUriMatchesRegistered, validateClientUri, validateRedirectUri } from './redirect-uri'
-import { resolveOAuthResource } from './resource'
+import { CANONICAL_MCP_RESOURCE, resolveOAuthResource } from './resource'
 
 type DatabaseService = typeof Database.Service
 type FeatureFlagsService = typeof FeatureFlags.Service
@@ -831,7 +831,7 @@ export const exchangeToken = (
               }
             }
 
-            const grantResource = authCode.resource ?? requestedResource
+            const grantResource = authCode.resource ?? requestedResource ?? CANONICAL_MCP_RESOURCE
             const grantId = `dgrt_${nanoid()}`
             const pair = generateOAuthTokenPair()
 
@@ -1007,6 +1007,17 @@ export const exchangeToken = (
                 error: new OAuthProtocolError({
                   error: 'invalid_grant',
                   errorDescription: 'Refresh token has expired.',
+                  status: 400,
+                }),
+              }
+            }
+
+            if (locked.grant_resource === null) {
+              return {
+                ok: false as const,
+                error: new OAuthProtocolError({
+                  error: 'invalid_grant',
+                  errorDescription: 'Grant has no bound resource.',
                   status: 400,
                 }),
               }

@@ -236,8 +236,8 @@ export const authenticateOAuthAccessToken = (
       })
     }
 
-    if (expectedResource !== undefined && row.grant_resource !== null) {
-      const boundAudience = classifyOAuthResource(row.grant_resource)
+    if (expectedResource !== undefined) {
+      const boundAudience = row.grant_resource !== null ? classifyOAuthResource(row.grant_resource) : null
       if (boundAudience !== expectedResource) {
         return yield* new AgentAuthError({
           code: 'invalid_token',

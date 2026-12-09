@@ -632,12 +632,14 @@ const readOAuthParams = (request: Request, errorDescription: string) =>
   Effect.gen(function* () {
     const parsed = yield* Effect.tryPromise({
       try: () => parseOAuthRequestParams(request),
-      catch: () =>
-        new OAuthProtocolError({
-          error: 'invalid_request',
-          errorDescription,
-          status: 400,
-        }),
+      catch: (cause) =>
+        cause instanceof OAuthProtocolError
+          ? cause
+          : new OAuthProtocolError({
+              error: 'invalid_request',
+              errorDescription,
+              status: 400,
+            }),
     })
     if (!parsed) {
       return yield* Effect.fail(
@@ -656,15 +658,32 @@ const parseOAuthRequestParams = async (request: Request): Promise<Record<string,
   const rawText = await request.text()
   if (!rawText) return {}
   if (contentType.includes('application/x-www-form-urlencoded')) {
-    return Object.fromEntries(new URLSearchParams(rawText).entries())
+    const searchParams = new URLSearchParams(rawText)
+    if (searchParams.getAll('resource').length > 1) {
+      throw new OAuthProtocolError({
+        error: 'invalid_target',
+        errorDescription: 'Multiple resource parameters are not supported.',
+        status: 400,
+      })
+    }
+    return Object.fromEntries(searchParams.entries())
   }
   try {
     const parsed: unknown = JSON.parse(rawText)
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
+      const record = parsed as Record<string, unknown>
+      if ('resource' in record && record.resource !== undefined && typeof record.resource !== 'string') {
+        throw new OAuthProtocolError({
+          error: 'invalid_target',
+          errorDescription: 'Resource parameter must be a single string.',
+          status: 400,
+        })
+      }
+      return record
     }
     return null
-  } catch {
+  } catch (cause) {
+    if (cause instanceof OAuthProtocolError) throw cause
     return null
   }
 }

@@ -533,9 +533,9 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
     const reportJson = await reportRes.json()
     expect(reportJson.result.isError).not.toBe(true)
 
+    // Default grant (omitting resource) binds to canonical /my/mcp: accepted on /my/mcp, rejected on /api/v1/me/*
     const meSaves = await meApi(accessToken1, 'GET', '/me/saves')
-    expect(meSaves.status).toBe(200)
-    expect(meSaves.body.saves).toHaveLength(1)
+    expect(meSaves.status).toBe(401)
 
     // Rotate refresh token (JSON body supported too)
     const tok2 = await postToken(
@@ -658,6 +658,9 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
     })
     expect(tok.status).toBe(200)
     const accessToken = tok.body.access_token as string
+    expect(
+      (await postMcp('/my/mcp', { jsonrpc: '2.0', id: 20, method: 'tools/list', params: {} }, accessToken)).status,
+    ).toBe(200)
 
     // User lists grants and sees Verified Server App
     const grantsRes = await api<{
@@ -683,6 +686,9 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
     expect(revRes.status).toBe(200)
     expect(revRes.headers.get('cache-control')).toContain('no-store')
 
+    expect(
+      (await postMcp('/my/mcp', { jsonrpc: '2.0', id: 21, method: 'tools/list', params: {} }, accessToken)).status,
+    ).toBe(401)
     const meAfterRevoke = await meApi(accessToken, 'GET', '/me/saves')
     expect(meAfterRevoke.status).toBe(401)
 
@@ -713,6 +719,16 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
       code_verifier: pkce2.verifier,
     })
     expect(tok2.status).toBe(200)
+    const accessTokenBeforeUserRevoke = tok2.body.access_token as string
+    expect(
+      (
+        await postMcp(
+          '/my/mcp',
+          { jsonrpc: '2.0', id: 22, method: 'tools/list', params: {} },
+          accessTokenBeforeUserRevoke,
+        )
+      ).status,
+    ).toBe(200)
 
     const grantsAfter = await api<{ grants: Array<{ id: string; revokedAt: string | null }> }>(
       cookie,
@@ -732,7 +748,16 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
     expect(userRevoke.status).toBe(200)
     expect(userRevoke.body.revoked).toBe(true)
 
-    const meAfterUserRevoke = await meApi(tok2.body.access_token as string, 'GET', '/me/saves')
+    expect(
+      (
+        await postMcp(
+          '/my/mcp',
+          { jsonrpc: '2.0', id: 23, method: 'tools/list', params: {} },
+          accessTokenBeforeUserRevoke,
+        )
+      ).status,
+    ).toBe(401)
+    const meAfterUserRevoke = await meApi(accessTokenBeforeUserRevoke, 'GET', '/me/saves')
     expect(meAfterUserRevoke.status).toBe(401)
 
     const cliRevoke = await appRuntime.runPromise(
@@ -977,6 +1002,46 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
         )
       ).status,
     ).toBe(401)
+
+    // Repeated resource form parameters (and JSON array resource) are rejected with invalid_target (RFC 8707 §2.2)
+    const multiFormBody = new URLSearchParams()
+    multiFormBody.append('grant_type', 'refresh_token')
+    multiFormBody.append('client_id', clientId)
+    multiFormBody.append('refresh_token', tokMe.body.refresh_token as string)
+    multiFormBody.append('resource', mcpResource)
+    multiFormBody.append('resource', meResource)
+    const multiResourceRes = await fetch(`${base}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: multiFormBody.toString(),
+    })
+    expect(multiResourceRes.status).toBe(400)
+    expect((await multiResourceRes.json()).error).toBe('invalid_target')
+
+    // Null-audience grant rows in DB (if ever present) are rejected at both /my/mcp and /api/v1/me/* and on refresh
+    const latestMeGrant = await pool.query<{ id: string }>(
+      'SELECT id FROM oauth_grants WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+      [userId],
+    )
+    const targetGrantId = latestMeGrant.rows[0]!.id
+    await pool.query('UPDATE oauth_grants SET resource = NULL WHERE id = $1', [targetGrantId])
+    expect((await meApi(tokMe.body.access_token as string, 'GET', '/me/saves')).status).toBe(401)
+    expect(
+      (
+        await postMcp(
+          '/my/mcp',
+          { jsonrpc: '2.0', id: 13, method: 'tools/list', params: {} },
+          tokMe.body.access_token as string,
+        )
+      ).status,
+    ).toBe(401)
+    const nullGrantRefresh = await postToken({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: tokMe.body.refresh_token as string,
+    })
+    expect(nullGrantRefresh.status).toBe(400)
+    expect(nullGrantRefresh.body.error).toBe('invalid_grant')
   })
 
   it('bounds OAuth request bodies before parsing, checks DCR rate limit first, and checks cloud_save before consuming/rotating', async () => {
