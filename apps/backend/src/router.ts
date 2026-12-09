@@ -8,6 +8,7 @@ import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginCo
 import type { ApplicationServices } from './runtime'
 import { handlerGen, type WithEffectContext } from '@orpc/experimental-effect'
 import { authenticateAgentBearer, parseBearerToken } from './services/agent-io/auth'
+import { requestOriginFromHeaders } from './services/oauth-as/resource'
 import {
   authorizeDecision,
   authorizePreview,
@@ -32,7 +33,6 @@ import { AgentAuthError, AgentSaveError, AgentToolError, type AuthenticatedAgent
 import {
   createPersonalAccessToken,
   listPersonalAccessTokens,
-  PatCloudSaveUnavailable,
   PatPinnedSaveNotFound,
   revokePersonalAccessToken,
 } from './services/agent-io/tokens'
@@ -1599,7 +1599,8 @@ const oauthHandler = {
       handlerGen(function* ({ context, input }) {
         const database = yield* Database
         const featureFlags = yield* FeatureFlags
-        return yield* authorizePreview(database, featureFlags, context.user.id, input).pipe(
+        const reqOrigin = requestOriginFromHeaders(context.reqHeaders)
+        return yield* authorizePreview(database, featureFlags, context.user.id, input, [reqOrigin]).pipe(
           Effect.catchTag('OAuthProtocolError', (error: OAuthProtocolError) =>
             Effect.fail(
               new ORPCError('BAD_REQUEST', {
@@ -1618,7 +1619,8 @@ const oauthHandler = {
       handlerGen(function* ({ context, input }) {
         const database = yield* Database
         const featureFlags = yield* FeatureFlags
-        return yield* authorizeDecision(database, featureFlags, context.user.id, input).pipe(
+        const reqOrigin = requestOriginFromHeaders(context.reqHeaders)
+        return yield* authorizeDecision(database, featureFlags, context.user.id, input, [reqOrigin]).pipe(
           Effect.catchTag('OAuthProtocolError', (error: OAuthProtocolError) =>
             Effect.fail(
               new ORPCError('BAD_REQUEST', {
@@ -1744,7 +1746,7 @@ const resolveAgent = handlerGen(function* ({
       new ORPCError('UNAUTHORIZED', { message: 'Invalid Authorization header.', data: { code: 'invalid_token' } }),
     )
   }
-  return yield* authenticateAgentBearer(bearer).pipe(
+  return yield* authenticateAgentBearer(bearer, 'me').pipe(
     Effect.mapError((err) => toAgentOrpcError(err, context.resHeaders)),
   )
 })

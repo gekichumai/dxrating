@@ -2125,5 +2125,9 @@
   "developers_mcp_publicLabel": "公开曲库（无需登录）",
   "developers_mcp_personalLabel": "个人成绩（OAuth 2.1 或 PAT）",
   "developers_mcp_copyPersonal": "复制个人 MCP URL",
-  "developers_mcp_manageTokens": "管理令牌与已连接应用"
+  "developers_mcp_manageTokens": "管理令牌与已连接应用",
+  "oauth_authorize_scopeRequested": "已请求",
+  "oauth_authorize_scopeOptional": "可选",
+  "auth_userProfile_oauthGrants_loadError": "无法加载已连接的应用：{error}",
+  "auth_userProfile_oauthGrants_retry": "重试"
 }

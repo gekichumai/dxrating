@@ -2117,5 +2117,9 @@
   "developers_mcp_publicLabel": "Pampublikong catalog (walang sign-in)",
   "developers_mcp_personalLabel": "Mga personal na score (OAuth 2.1 o PAT)",
   "developers_mcp_copyPersonal": "Kopyahin ang personal MCP URL",
-  "developers_mcp_manageTokens": "Pamahalaan ang mga token at app"
+  "developers_mcp_manageTokens": "Pamahalaan ang mga token at app",
+  "oauth_authorize_scopeRequested": "Hinihingi",
+  "oauth_authorize_scopeOptional": "Opsyonal",
+  "auth_userProfile_oauthGrants_loadError": "Hindi ma-load ang mga nakakonektang app: {error}",
+  "auth_userProfile_oauthGrants_retry": "Subukan muli"
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { redirectOriginOf, redirectUriMatchesRegistered, validateClientUri, validateRedirectUri } from './redirect-uri'
+import { resolveOAuthResource } from './resource'
 
 describe('validateRedirectUri', () => {
   it('accepts loopback HTTP redirect URIs (localhost, 127.0.0.1, [::1])', () => {
@@ -83,16 +84,29 @@ describe('validateClientUri', () => {
 })
 
 describe('redirectUriMatchesRegistered', () => {
-  it('matches exact URIs and allows RFC 8252 §7.3 dynamic loopback ports only when registered without a port', () => {
+  it('matches exact URIs and allows RFC 8252 §7.3 dynamic loopback IP ports (127.0.0.1 and [::1]) on reconnect', () => {
     const regNoPort = ['http://127.0.0.1/callback']
     expect(redirectUriMatchesRegistered(regNoPort, 'http://127.0.0.1/callback')).toBe(true)
     expect(redirectUriMatchesRegistered(regNoPort, 'http://127.0.0.1:54321/callback')).toBe(true)
     expect(redirectUriMatchesRegistered(regNoPort, 'http://127.0.0.1:54321/other')).toBe(false)
     expect(redirectUriMatchesRegistered(regNoPort, 'http://localhost:54321/callback')).toBe(false)
 
-    const regWithPort = ['http://127.0.0.1:8787/callback']
-    expect(redirectUriMatchesRegistered(regWithPort, 'http://127.0.0.1:8787/callback')).toBe(true)
-    expect(redirectUriMatchesRegistered(regWithPort, 'http://127.0.0.1:9999/callback')).toBe(false)
+    // RFC 8252 §7.3: native loopback IP redirects allow port variation even when an explicit port was registered,
+    // keeping scheme, loopback IP host, path, and query fixed.
+    const regWithIpPort = ['http://127.0.0.1:8787/callback?mode=mcp']
+    expect(redirectUriMatchesRegistered(regWithIpPort, 'http://127.0.0.1:8787/callback?mode=mcp')).toBe(true)
+    expect(redirectUriMatchesRegistered(regWithIpPort, 'http://127.0.0.1:9999/callback?mode=mcp')).toBe(true)
+    expect(redirectUriMatchesRegistered(regWithIpPort, 'http://127.0.0.1:9999/callback')).toBe(false)
+    expect(redirectUriMatchesRegistered(regWithIpPort, 'http://127.0.0.1:9999/other?mode=mcp')).toBe(false)
+
+    const regIpv6WithPort = ['http://[::1]:5173/oauth/cb']
+    expect(redirectUriMatchesRegistered(regIpv6WithPort, 'http://[::1]:61234/oauth/cb')).toBe(true)
+    expect(redirectUriMatchesRegistered(regIpv6WithPort, 'http://[::1]:61234/wrong')).toBe(false)
+
+    // localhost with an explicit port remains pinned to that port
+    const regLocalhostWithPort = ['http://localhost:8787/callback']
+    expect(redirectUriMatchesRegistered(regLocalhostWithPort, 'http://localhost:8787/callback')).toBe(true)
+    expect(redirectUriMatchesRegistered(regLocalhostWithPort, 'http://localhost:9999/callback')).toBe(false)
 
     const regHttps = ['https://client.example.com/callback']
     expect(redirectUriMatchesRegistered(regHttps, 'https://client.example.com/callback')).toBe(true)
@@ -102,5 +116,39 @@ describe('redirectUriMatchesRegistered', () => {
   it('extracts redirect origin cleanly', () => {
     expect(redirectOriginOf('https://claude.ai/api/mcp/auth_callback')).toBe('https://claude.ai')
     expect(redirectOriginOf('http://127.0.0.1:54321/cb')).toBe('http://127.0.0.1:54321')
+  })
+})
+
+describe('resolveOAuthResource', () => {
+  it('accepts supported canonical and request-origin /my/mcp and /api/v1/me resources', () => {
+    expect(resolveOAuthResource('https://mcp.dxrating.net/my/mcp')).toEqual({
+      ok: true,
+      normalizedUrl: 'https://mcp.dxrating.net/my/mcp',
+      audience: 'mcp',
+    })
+    expect(resolveOAuthResource('https://miruku.dxrating.net/api/v1/me/')).toEqual({
+      ok: true,
+      normalizedUrl: 'https://miruku.dxrating.net/api/v1/me',
+      audience: 'me',
+    })
+    expect(resolveOAuthResource('http://127.0.0.1:41234/my/mcp', ['http://127.0.0.1:41234'])).toEqual({
+      ok: true,
+      normalizedUrl: 'http://127.0.0.1:41234/my/mcp',
+      audience: 'mcp',
+    })
+  })
+
+  it('rejects external origins, unsupported paths, query params, and fragments', () => {
+    for (const bad of [
+      '',
+      'https://evil.example.com/my/mcp',
+      'https://169.254.169.254/my/mcp',
+      'https://mcp.dxrating.net/other',
+      'https://miruku.dxrating.net/api/v1/saves',
+      'https://mcp.dxrating.net/my/mcp?x=1',
+      'https://mcp.dxrating.net/my/mcp#frag',
+    ]) {
+      expect(resolveOAuthResource(bad, ['http://127.0.0.1:41234']).ok, bad).toBe(false)
+    }
   })
 })

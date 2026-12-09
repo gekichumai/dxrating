@@ -37,6 +37,7 @@ export const OAuthClientPreviewSchema = z.object({
 
 export const OAuthAuthorizePreviewDTOSchema = z.object({
   client: OAuthClientPreviewSchema,
+  allowedScopes: z.array(AgentScopeSchema),
   requestedScopes: z.array(AgentScopeSchema),
   cloudSaveEnabled: z.boolean(),
 })

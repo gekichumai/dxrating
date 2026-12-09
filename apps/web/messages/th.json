@@ -2105,5 +2105,9 @@
   "developers_mcp_publicLabel": "แคตตาล็อกสาธารณะ (ไม่ต้องลงชื่อเข้าใช้)",
   "developers_mcp_personalLabel": "คะแนนส่วนตัว (OAuth 2.1 หรือ PAT)",
   "developers_mcp_copyPersonal": "คัดลอก URL MCP ส่วนตัว",
-  "developers_mcp_manageTokens": "จัดการโทเค็นและแอป"
+  "developers_mcp_manageTokens": "จัดการโทเค็นและแอป",
+  "oauth_authorize_scopeRequested": "ที่ร้องขอ",
+  "oauth_authorize_scopeOptional": "ไม่บังคับ",
+  "auth_userProfile_oauthGrants_loadError": "ไม่สามารถโหลดแอปที่เชื่อมต่อได้: {error}",
+  "auth_userProfile_oauthGrants_retry": "ลองใหม่"
 }

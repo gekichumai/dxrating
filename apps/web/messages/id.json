@@ -2105,5 +2105,9 @@
   "developers_mcp_publicLabel": "Katalog publik (tanpa masuk)",
   "developers_mcp_personalLabel": "Skor pribadi (OAuth 2.1 atau PAT)",
   "developers_mcp_copyPersonal": "Salin URL MCP pribadi",
-  "developers_mcp_manageTokens": "Kelola token & aplikasi"
+  "developers_mcp_manageTokens": "Kelola token & aplikasi",
+  "oauth_authorize_scopeRequested": "Diminta",
+  "oauth_authorize_scopeOptional": "Opsional",
+  "auth_userProfile_oauthGrants_loadError": "Tidak dapat memuat aplikasi terhubung: {error}",
+  "auth_userProfile_oauthGrants_retry": "Coba lagi"
 }

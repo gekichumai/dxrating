@@ -2105,5 +2105,9 @@
   "developers_mcp_publicLabel": "Katalog awam (tanpa log masuk)",
   "developers_mcp_personalLabel": "Skor peribadi (OAuth 2.1 atau PAT)",
   "developers_mcp_copyPersonal": "Salin URL MCP peribadi",
-  "developers_mcp_manageTokens": "Urus token & aplikasi"
+  "developers_mcp_manageTokens": "Urus token & aplikasi",
+  "oauth_authorize_scopeRequested": "Diminta",
+  "oauth_authorize_scopeOptional": "Pilihan",
+  "auth_userProfile_oauthGrants_loadError": "Tidak dapat memuatkan apl yang disambungkan: {error}",
+  "auth_userProfile_oauthGrants_retry": "Cuba lagi"
 }

@@ -2105,5 +2105,9 @@
   "developers_mcp_publicLabel": "အများသုံး စာရင်း (ဝင်ရောက်ရန် မလိုပါ)",
   "developers_mcp_personalLabel": "ကိုယ်ပိုင် ရမှတ်များ (OAuth 2.1 သို့မဟုတ် PAT)",
   "developers_mcp_copyPersonal": "ကိုယ်ပိုင် MCP URL ကူးယူရန်",
-  "developers_mcp_manageTokens": "တိုကင်နှင့် အက်ပ်များ စီမံရန်"
+  "developers_mcp_manageTokens": "တိုကင်နှင့် အက်ပ်များ စီမံရန်",
+  "oauth_authorize_scopeRequested": "တောင်းဆိုထားသည်",
+  "oauth_authorize_scopeOptional": "ရွေးချယ်နိုင်သည်",
+  "auth_userProfile_oauthGrants_loadError": "ချိတ်ဆက်ထားသော အက်ပ်များကို ဖွင့်မရပါ: {error}",
+  "auth_userProfile_oauthGrants_retry": "ထပ်စမ်းမည်"
 }

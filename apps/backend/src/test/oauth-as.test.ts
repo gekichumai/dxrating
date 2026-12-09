@@ -740,4 +740,378 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
     )
     expect(cliRevoke.revoked).toBe(true)
   })
+
+  it('enforces RFC 8707 resource binding across authorize, token, refresh, /my/mcp, and /api/v1/me', async () => {
+    const base = getBaseUrl()
+    const reg = await registerDcr(
+      ['http://127.0.0.1:41234/callback'],
+      'Resource Bound Client',
+      undefined,
+      '198.51.100.30',
+    )
+    expect(reg.status).toBe(201)
+    const clientId = reg.body.client_id as string
+
+    const { cookie, userId } = await session(pool, `res-${randomUUID()}@example.com`)
+    await api(
+      cookie,
+      'POST',
+      '/saves',
+      { name: 'Res Save', region: 'jp' },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+
+    const pkce = makePkcePair()
+
+    // Rejects unknown/external resource at authorizePreview and authorizeDecision
+    const badPreview = await api<{ data: { oauthError: string } }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/preview',
+      {
+        clientId,
+        redirectUri: 'http://127.0.0.1:41234/callback',
+        responseType: 'code',
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: 'S256',
+        resource: 'https://evil.example.com/my/mcp',
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    expect(badPreview.status).toBe(400)
+    expect(badPreview.body.data.oauthError).toBe('invalid_target')
+
+    // Reconnect with a different ephemeral loopback IP port even though DCR registered port 41234 (RFC 8252 §7.3)
+    const reconnectUri = 'http://127.0.0.1:59876/callback'
+    const mcpResource = `${base}/my/mcp`
+    const meResource = `${base}/api/v1/me`
+
+    const preview = await api<{ allowedScopes: string[]; requestedScopes: string[] }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/preview',
+      {
+        clientId,
+        redirectUri: reconnectUri,
+        responseType: 'code',
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: 'S256',
+        resource: mcpResource,
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    expect(preview.status).toBe(200)
+    expect(preview.body.allowedScopes).toEqual(['scores:read', 'imports:trigger', 'scores:write'])
+
+    const approveMcp = await api<{ redirectUrl: string }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/decision',
+      {
+        clientId,
+        redirectUri: reconnectUri,
+        responseType: 'code',
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: 'S256',
+        resource: mcpResource,
+        decision: 'approve',
+        scopes: ['scores:read'],
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    expect(approveMcp.status).toBe(200)
+    const codeMcp = new URL(approveMcp.body.redirectUrl).searchParams.get('code')!
+
+    // Token exchange MUST match the exact ephemeral loopback port used in authorize (not 41234)
+    const wrongPortExchange = await postToken({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code: codeMcp,
+      redirect_uri: 'http://127.0.0.1:41234/callback',
+      code_verifier: pkce.verifier,
+      resource: mcpResource,
+    })
+    expect(wrongPortExchange.status).toBe(400)
+
+    // Re-issue for mismatch resource check on exchange
+    const pkce2 = makePkcePair()
+    const approveMcp2 = await api<{ redirectUrl: string }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/decision',
+      {
+        clientId,
+        redirectUri: reconnectUri,
+        responseType: 'code',
+        codeChallenge: pkce2.challenge,
+        codeChallengeMethod: 'S256',
+        resource: mcpResource,
+        decision: 'approve',
+        scopes: ['scores:read'],
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    const codeMcp2 = new URL(approveMcp2.body.redirectUrl).searchParams.get('code')!
+    const mismatchResourceExchange = await postToken({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code: codeMcp2,
+      redirect_uri: reconnectUri,
+      code_verifier: pkce2.verifier,
+      resource: meResource,
+    })
+    expect(mismatchResourceExchange.status).toBe(400)
+    expect(mismatchResourceExchange.body.error).toBe('invalid_target')
+
+    // Valid exchange with matching resource
+    const pkce3 = makePkcePair()
+    const approveMcp3 = await api<{ redirectUrl: string }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/decision',
+      {
+        clientId,
+        redirectUri: reconnectUri,
+        responseType: 'code',
+        codeChallenge: pkce3.challenge,
+        codeChallengeMethod: 'S256',
+        resource: mcpResource,
+        decision: 'approve',
+        scopes: ['scores:read'],
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    const codeMcp3 = new URL(approveMcp3.body.redirectUrl).searchParams.get('code')!
+    const tokMcp = await postToken({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code: codeMcp3,
+      redirect_uri: reconnectUri,
+      code_verifier: pkce3.verifier,
+      resource: mcpResource,
+    })
+    expect(tokMcp.status).toBe(200)
+    const mcpAccessToken = tokMcp.body.access_token as string
+    const mcpRefreshToken = tokMcp.body.refresh_token as string
+
+    // Persisted oauth_grants.resource matches normalized resource URL
+    const grantRow = await pool.query<{ resource: string | null }>(
+      'SELECT resource FROM oauth_grants WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+      [userId],
+    )
+    expect(grantRow.rows[0]?.resource).toBe(mcpResource)
+
+    // MCP-bound token works on /my/mcp, MUST be rejected on /api/v1/me/*
+    const mcpCall = await postMcp(
+      '/my/mcp',
+      { jsonrpc: '2.0', id: 10, method: 'tools/list', params: {} },
+      mcpAccessToken,
+    )
+    expect(mcpCall.status).toBe(200)
+    const meCallWithMcpToken = await meApi(mcpAccessToken, 'GET', '/me/saves')
+    expect(meCallWithMcpToken.status).toBe(401)
+
+    // Refresh with mismatched resource is rejected; matching resource rotates cleanly and keeps binding
+    const badRefreshResource = await postToken({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: mcpRefreshToken,
+      resource: meResource,
+    })
+    expect(badRefreshResource.status).toBe(400)
+    expect(badRefreshResource.body.error).toBe('invalid_target')
+
+    const goodRefreshResource = await postToken({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: mcpRefreshToken,
+      resource: mcpResource,
+    })
+    expect(goodRefreshResource.status).toBe(200)
+    expect((await meApi(goodRefreshResource.body.access_token as string, 'GET', '/me/saves')).status).toBe(401)
+    expect(
+      (
+        await postMcp(
+          '/my/mcp',
+          { jsonrpc: '2.0', id: 11, method: 'tools/list', params: {} },
+          goodRefreshResource.body.access_token as string,
+        )
+      ).status,
+    ).toBe(200)
+
+    // /api/v1/me-bound token works on /api/v1/me/saves and MUST be rejected on /my/mcp
+    const pkceMe = makePkcePair()
+    const approveMe = await api<{ redirectUrl: string }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/decision',
+      {
+        clientId,
+        redirectUri: reconnectUri,
+        responseType: 'code',
+        codeChallenge: pkceMe.challenge,
+        codeChallengeMethod: 'S256',
+        resource: meResource,
+        decision: 'approve',
+        scopes: ['scores:read'],
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    const codeMe = new URL(approveMe.body.redirectUrl).searchParams.get('code')!
+    const tokMe = await postToken({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code: codeMe,
+      redirect_uri: reconnectUri,
+      code_verifier: pkceMe.verifier,
+      resource: meResource,
+    })
+    expect(tokMe.status).toBe(200)
+    expect((await meApi(tokMe.body.access_token as string, 'GET', '/me/saves')).status).toBe(200)
+    expect(
+      (
+        await postMcp(
+          '/my/mcp',
+          { jsonrpc: '2.0', id: 12, method: 'tools/list', params: {} },
+          tokMe.body.access_token as string,
+        )
+      ).status,
+    ).toBe(401)
+  })
+
+  it('bounds OAuth request bodies before parsing, checks DCR rate limit first, and checks cloud_save before consuming/rotating', async () => {
+    const base = getBaseUrl()
+
+    // 1. Oversized Content-Length (>16 KiB) rejected with 413 + no-store on register, token, and revoke
+    const oversizedJson = JSON.stringify({ client_name: 'Huge', padding: 'x'.repeat(20_000) })
+    for (const path of ['/oauth/register', '/oauth/token', '/oauth/revoke']) {
+      const r = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `198.51.100.${path.length}` },
+        body: oversizedJson,
+      })
+      expect(r.status, path).toBe(413)
+      expect(r.headers.get('cache-control')).toContain('no-store')
+    }
+
+    // Streamed chunked upload without Content-Length exceeding 16 KiB is rejected cleanly by TransformStream
+    const chunkStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const chunk = new TextEncoder().encode('x'.repeat(4096))
+        for (let i = 0; i < 6; i++) controller.enqueue(chunk)
+        controller.close()
+      },
+    })
+    const streamedToken = await fetch(`${base}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: chunkStream,
+      duplex: 'half',
+    } as RequestInit)
+    expect(streamedToken.status).toBe(413)
+
+    // 2. DCR rate limit runs BEFORE body parsing (malformed JSON / invalid body from a rate-limited IP returns 429, not 400)
+    const limitIp = `203.0.113.${Math.floor(Math.random() * 100) + 150}`
+    for (let i = 0; i < 30; i++) {
+      await registerDcr(['http://127.0.0.1/cb'], `PreParse ${i}`, undefined, limitIp)
+    }
+    const throttledMalformed = await fetch(`${base}/oauth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': limitIp },
+      body: '{invalid-json',
+    })
+    expect(throttledMalformed.status).toBe(429)
+    expect(throttledMalformed.headers.get('retry-after')).toBeTruthy()
+
+    // 3. Disabled cloud_save leaves authorization code unconsumed and refresh token unrotated
+    const reg = await registerDcr(
+      ['http://127.0.0.1/callback'],
+      'Cloud Save Preserve Client',
+      undefined,
+      '198.51.100.40',
+    )
+    const clientId = reg.body.client_id as string
+    const { cookie, userId } = await session(pool, `preserve-${randomUUID()}@example.com`)
+    const pkce = makePkcePair()
+    const approve = await api<{ redirectUrl: string }>(
+      cookie,
+      'POST',
+      '/me/oauth/authorize/decision',
+      {
+        clientId,
+        redirectUri: 'http://127.0.0.1/callback',
+        responseType: 'code',
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: 'S256',
+        decision: 'approve',
+        scopes: ['scores:read'],
+      },
+      { [CLOUD_SAVE_EXPECTED_USER_HEADER]: userId },
+    )
+    const code = new URL(approve.body.redirectUrl).searchParams.get('code')!
+
+    // Disable cloud_save -> code exchange refuses WITHOUT consuming the code
+    await pool.query(
+      `INSERT INTO feature_flag_overrides (flag, user_id, enabled, source) VALUES ('cloud_save', $1, false, 'admin')
+       ON CONFLICT (flag, user_id) DO UPDATE SET enabled = false`,
+      [userId],
+    )
+    await invalidateFeatureFlags(userId)
+
+    const disabledExchange = await postToken({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      redirect_uri: 'http://127.0.0.1/callback',
+      code_verifier: pkce.verifier,
+    })
+    expect(disabledExchange.status).toBe(400)
+    const codeState = await pool.query<{ consumed_at: Date | null }>(
+      'SELECT consumed_at FROM oauth_authorization_codes WHERE user_id = $1',
+      [userId],
+    )
+    expect(codeState.rows[0]?.consumed_at).toBeNull()
+
+    // Re-enable cloud_save -> same code redeems cleanly!
+    await pool.query(`UPDATE feature_flag_overrides SET enabled = true WHERE flag = 'cloud_save' AND user_id = $1`, [
+      userId,
+    ])
+    await invalidateFeatureFlags(userId)
+
+    const recoveredExchange = await postToken({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      redirect_uri: 'http://127.0.0.1/callback',
+      code_verifier: pkce.verifier,
+    })
+    expect(recoveredExchange.status).toBe(200)
+    const refreshToken = recoveredExchange.body.refresh_token as string
+
+    // Disable cloud_save -> refresh fails WITHOUT rotating or revoking the grant
+    await pool.query(`UPDATE feature_flag_overrides SET enabled = false WHERE flag = 'cloud_save' AND user_id = $1`, [
+      userId,
+    ])
+    await invalidateFeatureFlags(userId)
+
+    const disabledRefresh = await postToken({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: refreshToken,
+    })
+    expect(disabledRefresh.status).toBe(400)
+
+    // Re-enable cloud_save -> same refresh token still rotates cleanly!
+    await pool.query(`UPDATE feature_flag_overrides SET enabled = true WHERE flag = 'cloud_save' AND user_id = $1`, [
+      userId,
+    ])
+    await invalidateFeatureFlags(userId)
+
+    const recoveredRefresh = await postToken({
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: refreshToken,
+    })
+    expect(recoveredRefresh.status).toBe(200)
+  })
 })

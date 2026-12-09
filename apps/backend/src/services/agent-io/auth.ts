@@ -4,6 +4,7 @@ import { Clock, Effect } from 'effect'
 import { Database } from '../../db/index'
 import { viewerFromAgent } from '../../proofs/viewer-is'
 import { FeatureFlags } from '../feature-flags'
+import { type AgentResourceAudience, classifyOAuthResource } from '../oauth-as/resource'
 import { AgentAuthError, type AgentPrincipal, type AuthenticatedAgent } from './principal'
 
 export const PAT_TOKEN_PREFIX = 'dxr_pat_'
@@ -160,6 +161,7 @@ interface OAuthAccessTokenLookupRow {
   user_id: string
   scopes: string[]
   pinned_save_id: string | null
+  grant_resource: string | null
   access_expires_at: Date
   rotated_at: Date | null
   token_revoked_at: Date | null
@@ -169,6 +171,7 @@ interface OAuthAccessTokenLookupRow {
 
 export const authenticateOAuthAccessToken = (
   rawToken: string,
+  expectedResource?: AgentResourceAudience,
 ): Effect.Effect<AuthenticatedAgent, AgentAuthError, Database | FeatureFlags> =>
   Effect.gen(function* () {
     if (!OAUTH_ACCESS_TOKEN_PATTERN.test(rawToken)) {
@@ -186,7 +189,7 @@ export const authenticateOAuthAccessToken = (
       .raw<OAuthAccessTokenLookupRow>(
         'AgentAuth.findOAuthAccessTokenByHash',
         `SELECT t.id AS token_id, t.grant_id, t.user_id, t.access_expires_at, t.rotated_at,
-                t.revoked_at AS token_revoked_at, g.scopes, g.pinned_save_id,
+                t.revoked_at AS token_revoked_at, g.scopes, g.pinned_save_id, g.resource AS grant_resource,
                 g.revoked_at AS grant_revoked_at, c.revoked_at AS client_revoked_at
          FROM oauth_tokens t
          JOIN oauth_grants g ON g.id = t.grant_id
@@ -233,6 +236,16 @@ export const authenticateOAuthAccessToken = (
       })
     }
 
+    if (expectedResource !== undefined && row.grant_resource !== null) {
+      const boundAudience = classifyOAuthResource(row.grant_resource)
+      if (boundAudience !== expectedResource) {
+        return yield* new AgentAuthError({
+          code: 'invalid_token',
+          message: 'OAuth access token is not valid for this resource.',
+        })
+      }
+    }
+
     const cloudSaveEnabled = yield* featureFlags.isEnabled('cloud_save', row.user_id).pipe(
       Effect.mapError(
         () =>
@@ -273,12 +286,13 @@ export const authenticateOAuthAccessToken = (
 
 export const authenticateAgentBearer = (
   rawToken: string,
+  expectedResource?: AgentResourceAudience,
 ): Effect.Effect<AuthenticatedAgent, AgentAuthError, Database | FeatureFlags> => {
   if (rawToken.startsWith(PAT_TOKEN_PREFIX)) {
     return authenticatePat(rawToken)
   }
   if (rawToken.startsWith(OAUTH_ACCESS_TOKEN_PREFIX)) {
-    return authenticateOAuthAccessToken(rawToken)
+    return authenticateOAuthAccessToken(rawToken, expectedResource)
   }
   return Effect.fail(
     new AgentAuthError({

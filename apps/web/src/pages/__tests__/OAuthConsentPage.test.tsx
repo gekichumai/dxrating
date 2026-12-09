@@ -45,6 +45,8 @@ const SIGNED_IN_SESSION = {
 describe('OAuthConsentPage', () => {
   let decisionPayloads: unknown[] = []
   let previewCalls = 0
+  let previewAllowedScopes: string[] = ['scores:read', 'imports:trigger', 'scores:write']
+  let previewRequestedScopes: string[] = ['scores:read', 'imports:trigger', 'scores:write']
   let decisionRedirectUrl = 'http://127.0.0.1:41234/callback?code=dxr_oc_test&state=xyz123'
 
   const stubSignedIn = (signedIn: boolean) => {
@@ -58,6 +60,8 @@ describe('OAuthConsentPage', () => {
   beforeEach(() => {
     decisionPayloads = []
     previewCalls = 0
+    previewAllowedScopes = ['scores:read', 'imports:trigger', 'scores:write']
+    previewRequestedScopes = ['scores:read', 'imports:trigger', 'scores:write']
     decisionRedirectUrl = 'http://127.0.0.1:41234/callback?code=dxr_oc_test&state=xyz123'
     stubSignedIn(true)
     vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -73,7 +77,8 @@ describe('OAuthConsentPage', () => {
             redirectUri: 'http://127.0.0.1:41234/callback',
             redirectOrigin: 'http://127.0.0.1:41234',
           },
-          requestedScopes: ['scores:read', 'imports:trigger', 'scores:write'],
+          allowedScopes: previewAllowedScopes,
+          requestedScopes: previewRequestedScopes,
           cloudSaveEnabled: true,
         })
       }
@@ -170,5 +175,25 @@ describe('OAuthConsentPage', () => {
       scopes: [],
     })
     expect(onRedirect).toHaveBeenCalledWith('http://127.0.0.1:41234/callback?error=access_denied&state=xyz123')
+  })
+
+  it('constrains consent checkboxes strictly to client allowedScopes and marks optional permitted scopes', async () => {
+    previewAllowedScopes = ['scores:read']
+    previewRequestedScopes = ['scores:read']
+    const onRedirect = vi.fn()
+    render(<OAuthConsentPage search={VALID_SEARCH} onRedirect={onRedirect} />, { wrapper: TestProviders })
+
+    await waitFor(() => expect(screen.getByText('Authorize Claude Desktop')).toBeTruthy())
+    expect(screen.getByRole('checkbox', { name: /scores:read/ })).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: /imports:trigger/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /scores:write/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(decisionPayloads).toHaveLength(1))
+    expect(decisionPayloads[0]).toMatchObject({
+      clientId: 'dxr_cli_test',
+      decision: 'approve',
+      scopes: ['scores:read'],
+    })
   })
 })

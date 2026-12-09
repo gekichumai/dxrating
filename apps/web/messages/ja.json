@@ -2125,5 +2125,9 @@
   "developers_mcp_publicLabel": "公開カタログ（サインイン不要）",
   "developers_mcp_personalLabel": "個人スコア（OAuth 2.1 または PAT）",
   "developers_mcp_copyPersonal": "パーソナル MCP URL をコピー",
-  "developers_mcp_manageTokens": "トークン・連携アプリを管理"
+  "developers_mcp_manageTokens": "トークン・連携アプリを管理",
+  "oauth_authorize_scopeRequested": "要求済み",
+  "oauth_authorize_scopeOptional": "任意",
+  "auth_userProfile_oauthGrants_loadError": "連携済みアプリを読み込めませんでした: {error}",
+  "auth_userProfile_oauthGrants_retry": "再試行"
 }

@@ -2105,5 +2105,9 @@
   "developers_mcp_publicLabel": "Danh mục công khai (không cần đăng nhập)",
   "developers_mcp_personalLabel": "Điểm cá nhân (OAuth 2.1 hoặc PAT)",
   "developers_mcp_copyPersonal": "Sao chép URL MCP cá nhân",
-  "developers_mcp_manageTokens": "Quản lý token & ứng dụng"
+  "developers_mcp_manageTokens": "Quản lý token & ứng dụng",
+  "oauth_authorize_scopeRequested": "Được yêu cầu",
+  "oauth_authorize_scopeOptional": "Tùy chọn",
+  "auth_userProfile_oauthGrants_loadError": "Không thể tải các ứng dụng đã kết nối: {error}",
+  "auth_userProfile_oauthGrants_retry": "Thử lại"
 }

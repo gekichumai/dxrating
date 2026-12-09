@@ -470,4 +470,33 @@ describe('SecuritySection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }))
     await waitFor(() => expect(revokeGrant).toHaveBeenCalledWith({ id: 'dgrt_active1' }))
   })
+
+  it('shows an error alert with retry when connected OAuth apps fail to load', async () => {
+    listGrants.mockRejectedValueOnce(new Error('Backend unreachable')).mockResolvedValueOnce({
+      grants: [
+        {
+          id: 'dgrt_retry1',
+          clientId: 'dxr_cli_3',
+          clientName: 'Retry Client',
+          clientUri: null,
+          registrationType: 'dcr',
+          scopes: ['scores:read'],
+          pinnedSaveId: null,
+          pinnedSaveName: null,
+          createdAt: '2026-12-08T00:00:00.000Z',
+          lastUsedAt: null,
+          revokedAt: null,
+        },
+      ],
+    })
+
+    render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    const region = screen.getByRole('region', { name: 'Connected apps (OAuth 2.1)' })
+    await waitFor(() => expect(region.textContent).toContain('Could not load connected apps'))
+    expect(region.textContent).not.toContain('No OAuth apps connected yet.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(region.textContent).toContain('Retry Client'))
+  })
 })

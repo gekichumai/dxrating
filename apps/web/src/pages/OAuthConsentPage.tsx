@@ -75,11 +75,11 @@ const ConsentDecisionForm: FC<{
 }> = ({ userId, userEmail, query, preview, saves, onRedirect }) => {
   const locale = useLocale()
   const titleId = useId()
-  const [readScope, setReadScope] = useState(() =>
-    preview.requestedScopes.some((scope) => String(scope) === 'scores:read'),
-  )
-  const [importScope, setImportScope] = useState(() =>
-    preview.requestedScopes.some((scope) => String(scope) === 'imports:trigger'),
+  const permittedSet = useMemo(() => new Set(preview.allowedScopes.map(String)), [preview.allowedScopes])
+  const requestedSet = useMemo(() => new Set(preview.requestedScopes.map(String)), [preview.requestedScopes])
+  const [readScope, setReadScope] = useState(() => permittedSet.has('scores:read') && requestedSet.has('scores:read'))
+  const [importScope, setImportScope] = useState(
+    () => permittedSet.has('imports:trigger') && requestedSet.has('imports:trigger'),
   )
   // scores:write is ALWAYS unchecked by default so the user must explicitly opt in.
   const [writeScope, setWriteScope] = useState(false)
@@ -89,11 +89,41 @@ const ConsentDecisionForm: FC<{
 
   const selectedScopes = useMemo(() => {
     const scopes: AgentScope[] = []
-    if (readScope) scopes.push('scores:read')
-    if (importScope) scopes.push('imports:trigger')
-    if (writeScope) scopes.push('scores:write')
+    if (permittedSet.has('scores:read') && readScope) scopes.push('scores:read')
+    if (permittedSet.has('imports:trigger') && importScope) scopes.push('imports:trigger')
+    if (permittedSet.has('scores:write') && writeScope) scopes.push('scores:write')
     return scopes
-  }, [readScope, importScope, writeScope])
+  }, [permittedSet, readScope, importScope, writeScope])
+
+  const scopeChoices = useMemo(
+    () =>
+      (
+        [
+          {
+            scope: 'scores:read' as const,
+            label: m.oauth_authorize_scopeRead({}, { locale }),
+            help: m.oauth_authorize_scopeReadHelp({}, { locale }),
+            checked: readScope,
+            onChange: setReadScope,
+          },
+          {
+            scope: 'imports:trigger' as const,
+            label: m.oauth_authorize_scopeImport({}, { locale }),
+            help: m.oauth_authorize_scopeImportHelp({}, { locale }),
+            checked: importScope,
+            onChange: setImportScope,
+          },
+          {
+            scope: 'scores:write' as const,
+            label: m.oauth_authorize_scopeWrite({}, { locale }),
+            help: m.oauth_authorize_scopeWriteHelp({}, { locale }),
+            checked: writeScope,
+            onChange: setWriteScope,
+          },
+        ] as const
+      ).filter((item) => permittedSet.has(item.scope)),
+    [locale, permittedSet, readScope, importScope, writeScope],
+  )
 
   const registrationBadge =
     knownServerValue(
@@ -196,42 +226,36 @@ const ConsentDecisionForm: FC<{
       <div className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-fg-2">{m.oauth_authorize_scopesLabel({}, { locale })}</span>
         <div className="flex flex-col gap-1.5">
-          <FormControlLabel
-            control={<Checkbox size="small" checked={readScope} onChange={(e) => setReadScope(e.target.checked)} />}
-            label={
-              <span className="flex flex-col">
-                <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
-                  {m.oauth_authorize_scopeRead({}, { locale })}
-                </span>
-                <span className="text-xs text-fg-2">{m.oauth_authorize_scopeReadHelp({}, { locale })}</span>
-              </span>
-            }
-            className="!items-start"
-          />
-          <FormControlLabel
-            control={<Checkbox size="small" checked={importScope} onChange={(e) => setImportScope(e.target.checked)} />}
-            label={
-              <span className="flex flex-col">
-                <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
-                  {m.oauth_authorize_scopeImport({}, { locale })}
-                </span>
-                <span className="text-xs text-fg-2">{m.oauth_authorize_scopeImportHelp({}, { locale })}</span>
-              </span>
-            }
-            className="!items-start"
-          />
-          <FormControlLabel
-            control={<Checkbox size="small" checked={writeScope} onChange={(e) => setWriteScope(e.target.checked)} />}
-            label={
-              <span className="flex flex-col">
-                <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
-                  {m.oauth_authorize_scopeWrite({}, { locale })}
-                </span>
-                <span className="text-xs text-fg-2">{m.oauth_authorize_scopeWriteHelp({}, { locale })}</span>
-              </span>
-            }
-            className="!items-start"
-          />
+          {scopeChoices.map(({ scope, label, help, checked, onChange }) => {
+            const isRequested = requestedSet.has(scope)
+            return (
+              <FormControlLabel
+                key={scope}
+                control={<Checkbox size="small" checked={checked} onChange={(e) => onChange(e.target.checked)} />}
+                label={
+                  <span className="flex flex-col">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-mono font-semibold text-fg-1" translate="no">
+                        {label}
+                      </span>
+                      <Chip
+                        label={
+                          isRequested
+                            ? m.oauth_authorize_scopeRequested({}, { locale })
+                            : m.oauth_authorize_scopeOptional({}, { locale })
+                        }
+                        size="small"
+                        variant="outlined"
+                        className="!h-4 !text-[0.65rem]"
+                      />
+                    </span>
+                    <span className="text-xs text-fg-2">{help}</span>
+                  </span>
+                }
+                className="!items-start"
+              />
+            )
+          })}
         </div>
         <p className="m-0 text-xs text-fg-3 leading-normal">{m.oauth_authorize_destructiveBanNote({}, { locale })}</p>
       </div>

@@ -2125,5 +2125,9 @@
   "developers_mcp_publicLabel": "Public catalog (no sign-in)",
   "developers_mcp_personalLabel": "Personal scores (OAuth 2.1 or PAT)",
   "developers_mcp_copyPersonal": "Copy personal MCP URL",
-  "developers_mcp_manageTokens": "Manage tokens & apps"
+  "developers_mcp_manageTokens": "Manage tokens & apps",
+  "oauth_authorize_scopeRequested": "Requested",
+  "oauth_authorize_scopeOptional": "Optional",
+  "auth_userProfile_oauthGrants_loadError": "Could not load connected apps: {error}",
+  "auth_userProfile_oauthGrants_retry": "Retry"
 }

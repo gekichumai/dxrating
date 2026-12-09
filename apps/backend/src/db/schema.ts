@@ -674,6 +674,7 @@ export const oauthGrants = pgTable(
     scopes: text('scopes').array().notNull(),
     // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens a single-save grant into an all-saves grant.
     pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    resource: text('resource'),
     revoked_at: timestamptz('revoked_at'),
     last_used_at: timestamptz('last_used_at'),
     created_at: timestamptz('created_at').defaultNow().notNull(),

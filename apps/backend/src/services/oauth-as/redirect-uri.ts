@@ -5,9 +5,14 @@ export type RedirectUriValidation =
   | { readonly ok: false; readonly reason: string }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const LOOPBACK_IP_HOSTS = new Set(['127.0.0.1', '[::1]'])
 
 function isLoopbackHost(hostname: string): boolean {
   return LOOPBACK_HOSTS.has(hostname.toLowerCase())
+}
+
+function isLoopbackIpHost(hostname: string): boolean {
+  return LOOPBACK_IP_HOSTS.has(hostname.toLowerCase())
 }
 
 function parseIpv4Octets(ip: string): [number, number, number, number] | null {
@@ -198,9 +203,9 @@ function hasExplicitPort(rawUri: string): boolean {
 
 /**
  * Matches a candidate redirect URI against a client's registered `redirect_uris`.
- * Exact match is always accepted. Per RFC 8252 §7.3, if a registered loopback HTTP URI
- * omits an explicit port (e.g. `http://127.0.0.1/callback`), any dynamic port on the same
- * loopback host, path, and query is also permitted.
+ * Exact match is always accepted. Per RFC 8252 §7.3, native loopback IP redirects (`127.0.0.1` and `[::1]`)
+ * allow the ephemeral port to vary across authorization requests even when a port was registered, while keeping
+ * scheme, loopback IP host, path, and query exact. `localhost` allows dynamic ports only when registered without a port.
  */
 export function redirectUriMatchesRegistered(registeredUris: readonly string[], candidateUri: string): boolean {
   if (registeredUris.includes(candidateUri)) return true
@@ -208,9 +213,10 @@ export function redirectUriMatchesRegistered(registeredUris: readonly string[], 
   const candidateCheck = validateRedirectUri(candidateUri)
   if (!candidateCheck.ok || !candidateCheck.isLoopback) return false
   const candidateUrl = candidateCheck.url
+  const candidateIsIp = isLoopbackIpHost(candidateUrl.hostname)
 
   for (const registered of registeredUris) {
-    if (hasExplicitPort(registered)) continue
+    if (!candidateIsIp && hasExplicitPort(registered)) continue
     const registeredCheck = validateRedirectUri(registered)
     if (!registeredCheck.ok || !registeredCheck.isLoopback) continue
     const regUrl = registeredCheck.url

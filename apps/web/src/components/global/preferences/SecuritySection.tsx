@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Checkbox,
   Chip,
@@ -1121,17 +1122,15 @@ const OAuthGrantsSubsection: FC<{
   const {
     data: grants = [],
     isLoading: loading,
+    isError,
+    error,
     refetch,
   } = useQuery({
     ...requestQuery('oauthGrants', { user: userId ?? null }, async () => {
       if (!userId) return [] as OAuthGrantDTO[]
-      try {
-        const { privateApiClientFor } = await loadPrivateApi()
-        const res = await privateApiClientFor(userId).oauth.listGrants()
-        return res.grants
-      } catch {
-        return [] as OAuthGrantDTO[]
-      }
+      const { privateApiClientFor } = await loadPrivateApi()
+      const res = await privateApiClientFor(userId).oauth.listGrants()
+      return res.grants
     }),
     enabled: Boolean(userId),
   })
@@ -1184,6 +1183,17 @@ const OAuthGrantsSubsection: FC<{
         <div className="flex justify-center py-4">
           <CircularProgress size="1.5rem" />
         </div>
+      ) : isError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={asyncHandler(() => refetch())}>
+              {m.auth_userProfile_oauthGrants_retry({}, { locale })}
+            </Button>
+          }
+        >
+          {m.auth_userProfile_oauthGrants_loadError({ error: formatErrorMessage(error) }, { locale })}
+        </Alert>
       ) : grants.length === 0 ? (
         <p className="text-sm text-fg-2 m-0">{m.auth_userProfile_oauthGrants_empty({}, { locale })}</p>
       ) : (

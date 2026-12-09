@@ -84,6 +84,7 @@ import {
   OAuthProtocolError,
   registerDcrClient,
   revokeToken,
+  takeDcrRateLimit,
   type TokenEndpointParams,
 } from './services/oauth-as/service'
 import type { AgentAuthError, AuthenticatedAgent } from './services/agent-io/principal'
@@ -116,20 +117,17 @@ class HttpAdapterError extends Data.TaggedError('HttpAdapterError')<{
 const app = new Hono<EvlogVariables>()
 
 /**
- * Refuses request bodies over `maxSize` bytes with an oRPC-shaped 413: at once when `Content-Length` says so,
- * otherwise (a chunked upload) by counting the bytes as the handler reads them and answering 413 in place of
- * whatever the handler made of the cut-off body.
+ * Refuses request bodies over `maxSize` bytes before buffering: at once when `Content-Length` says so,
+ * otherwise (a chunked upload) by counting the bytes as the handler reads them and answering with `makeTooLargeResponse`.
  */
-const cloudSaveBodyLimitOf = (maxSize: number) =>
+const bodySizeLimitOf = (maxSize: number, makeTooLargeResponse: () => Response) =>
   createMiddleware(async (c, next) => {
     const tooLarge = () => {
       // The rest of the upload is not read: close the connection after the answer (Node), so a client does not send
       // its next request on a connection the server is about to drop
       const outgoing = (c.env as { outgoing?: { shouldKeepAlive?: boolean } } | undefined)?.outgoing
       if (outgoing) outgoing.shouldKeepAlive = false
-      return orpcErrorResponse(
-        new ORPCError('PAYLOAD_TOO_LARGE', { message: `The request body is over ${maxSize} bytes` }),
-      )
+      return makeTooLargeResponse()
     }
     const body = c.req.raw.body
     if (!body) return next()
@@ -166,8 +164,20 @@ const cloudSaveBodyLimitOf = (maxSize: number) =>
       c.res = response
     }
   })
+
+const cloudSaveBodyLimitOf = (maxSize: number) =>
+  bodySizeLimitOf(maxSize, () =>
+    orpcErrorResponse(new ORPCError('PAYLOAD_TOO_LARGE', { message: `The request body is over ${maxSize} bytes` })),
+  )
 const cloudSaveBodyLimit = cloudSaveBodyLimitOf(CLOUD_SAVE_BODY_LIMIT_BYTES)
 const largeCloudSaveBodyLimit = cloudSaveBodyLimitOf(CLOUD_SAVE_LARGE_BODY_LIMIT_BYTES)
+const OAUTH_MAX_BODY_BYTES = 16 * 1024
+const oauthBodyLimit = bodySizeLimitOf(OAUTH_MAX_BODY_BYTES, () =>
+  oauthJsonResponse(
+    { error: 'invalid_request', error_description: `The request body is over ${OAUTH_MAX_BODY_BYTES} bytes.` },
+    413,
+  ),
+)
 const isLargeCloudSaveUpload = (path: string) => /^\/api\/v1\/saves\/[^/]+\/(replace|client-imports)$/.test(path)
 
 const API_CATALOG_PROFILE_URL = 'https://www.rfc-editor.org/info/rfc9727'
@@ -512,7 +522,7 @@ const handleMcpEndpoint = (c: Context, requireAuth: boolean) => {
             { 'WWW-Authenticate': wwwAuthenticate },
           )
         }
-        const authOutcome = yield* authenticateAgentBearer(bearer).pipe(
+        const authOutcome = yield* authenticateAgentBearer(bearer, 'mcp').pipe(
           Effect.map((agent) => ({ ok: true as const, agent })),
           Effect.catchTag('AgentAuthError', (error: AgentAuthError) => Effect.succeed({ ok: false as const, error })),
         )
@@ -603,7 +613,7 @@ const OAUTH_NO_STORE_HEADERS = {
 
 const oauthJsonResponse = (
   payload: unknown,
-  status: 200 | 201 | 400 | 401 | 429 | 500,
+  status: 200 | 201 | 400 | 401 | 413 | 429 | 500,
   extra: Record<string, string> = {},
 ) =>
   new Response(JSON.stringify(payload), {
@@ -617,6 +627,29 @@ const oauthJsonResponse = (
 
 const oauthErrorResponse = (error: OAuthProtocolError) =>
   oauthJsonResponse({ error: error.error, error_description: error.errorDescription }, error.status)
+
+const readOAuthParams = (request: Request, errorDescription: string) =>
+  Effect.gen(function* () {
+    const parsed = yield* Effect.tryPromise({
+      try: () => parseOAuthRequestParams(request),
+      catch: () =>
+        new OAuthProtocolError({
+          error: 'invalid_request',
+          errorDescription,
+          status: 400,
+        }),
+    })
+    if (!parsed) {
+      return yield* Effect.fail(
+        new OAuthProtocolError({
+          error: 'invalid_request',
+          errorDescription,
+          status: 400,
+        }),
+      )
+    }
+    return parsed
+  })
 
 const parseOAuthRequestParams = async (request: Request): Promise<Record<string, unknown> | null> => {
   const contentType = (request.headers.get('content-type') ?? '').toLowerCase()
@@ -646,12 +679,31 @@ const pickStringParams = (raw: Record<string, unknown>): TokenEndpointParams & {
     client_secret: str('client_secret'),
     code_verifier: str('code_verifier'),
     refresh_token: str('refresh_token'),
+    resource: str('resource'),
     token: str('token'),
   }
 }
 
+const dcrRateLimitMiddleware = createMiddleware(async (c, next) => {
+  const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
+    ?.remoteAddress
+  const address = clientAddress(c.req.raw.headers, socketAddress)
+  const retryAfter = takeDcrRateLimit(address)
+  if (retryAfter > 0) {
+    return oauthJsonResponse(
+      {
+        error: 'too_many_requests',
+        error_description: `Too many client registrations. Retry in ${retryAfter} seconds.`,
+      },
+      429,
+      { 'Retry-After': String(retryAfter) },
+    )
+  }
+  return next()
+})
+
 // Dynamic Client Registration (RFC 7591)
-app.post(OAUTH_REGISTER_PATH, (c) => {
+app.post(OAUTH_REGISTER_PATH, dcrRateLimitMiddleware, oauthBodyLimit, (c) => {
   const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
     ?.remoteAddress
   const address = clientAddress(c.req.raw.headers, socketAddress)
@@ -667,7 +719,7 @@ app.post(OAUTH_REGISTER_PATH, (c) => {
           }),
       })
       const database = yield* Database
-      const registered = yield* registerDcrClient(database, body, address)
+      const registered = yield* registerDcrClient(database, body, address, { rateLimitChecked: true })
       return oauthJsonResponse(registered, 201)
     }).pipe(
       Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error))),
@@ -689,48 +741,25 @@ app.post(OAUTH_REGISTER_PATH, (c) => {
 })
 
 // OAuth 2.1 Token Endpoint (authorization_code with PKCE S256 & rotating refresh_token)
-app.post(OAUTH_TOKEN_PATH, (c) =>
-  runApp(
+app.post(OAUTH_TOKEN_PATH, oauthBodyLimit, (c) => {
+  const origin = getRequestOrigin(c)
+  return runApp(
     Effect.gen(function* () {
-      const parsed = yield* Effect.tryPromise({
-        try: () => parseOAuthRequestParams(c.req.raw),
-        catch: () => null,
-      })
-      if (!parsed) {
-        return oauthErrorResponse(
-          new OAuthProtocolError({
-            error: 'invalid_request',
-            errorDescription: 'Malformed token request body.',
-            status: 400,
-          }),
-        )
-      }
+      const parsed = yield* readOAuthParams(c.req.raw, 'Malformed token request body.')
       const database = yield* Database
       const featureFlags = yield* FeatureFlags
-      const tokenResponse = yield* exchangeToken(database, featureFlags, pickStringParams(parsed))
+      const tokenResponse = yield* exchangeToken(database, featureFlags, pickStringParams(parsed), [origin])
       return oauthJsonResponse(tokenResponse, 200)
     }).pipe(Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error)))),
     { signal: c.req.raw.signal },
-  ),
-)
+  )
+})
 
 // OAuth 2.1 Token Revocation Endpoint (RFC 7009)
-app.post(OAUTH_REVOKE_PATH, (c) =>
+app.post(OAUTH_REVOKE_PATH, oauthBodyLimit, (c) =>
   runApp(
     Effect.gen(function* () {
-      const parsed = yield* Effect.tryPromise({
-        try: () => parseOAuthRequestParams(c.req.raw),
-        catch: () => null,
-      })
-      if (!parsed) {
-        return oauthErrorResponse(
-          new OAuthProtocolError({
-            error: 'invalid_request',
-            errorDescription: 'Malformed revocation request body.',
-            status: 400,
-          }),
-        )
-      }
+      const parsed = yield* readOAuthParams(c.req.raw, 'Malformed revocation request body.')
       const database = yield* Database
       yield* revokeToken(database, pickStringParams(parsed))
       return new Response(null, { status: 200, headers: OAUTH_NO_STORE_HEADERS })

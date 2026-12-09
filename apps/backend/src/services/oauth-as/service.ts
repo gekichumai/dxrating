@@ -20,6 +20,7 @@ import { FeatureFlags } from '../feature-flags'
 import { createRateLimiter } from '../rate-limit'
 import { pkceChallengeS256 } from '../upstream-oauth/pkce'
 import { redirectOriginOf, redirectUriMatchesRegistered, validateClientUri, validateRedirectUri } from './redirect-uri'
+import { resolveOAuthResource } from './resource'
 
 type DatabaseService = typeof Database.Service
 type FeatureFlagsService = typeof FeatureFlags.Service
@@ -43,8 +44,8 @@ const MAX_DCR_REDIRECT_URIS = 10
 
 const dcrRateLimiter = createRateLimiter({ limit: 30, windowMs: 60 * 60_000 })
 
-export function resetDcrRateLimiterForTest(): void {
-  // Re-creates nothing globally; tests that need isolated IPs use distinct client IPs.
+export function takeDcrRateLimit(clientIp?: string): number {
+  return dcrRateLimiter.take(clientIp ?? 'unknown')
 }
 
 export class OAuthProtocolError extends Data.TaggedError('OAuthProtocolError')<{
@@ -53,6 +54,7 @@ export class OAuthProtocolError extends Data.TaggedError('OAuthProtocolError')<{
     | 'invalid_client'
     | 'invalid_client_metadata'
     | 'invalid_grant'
+    | 'invalid_target'
     | 'unauthorized_client'
     | 'unsupported_grant_type'
     | 'unsupported_response_type'
@@ -202,11 +204,18 @@ function parseDcrScopes(rawScope: unknown): { ok: true; scopes: AgentScope[] } |
   return { ok: true, scopes: unique }
 }
 
-export const registerDcrClient = (database: DatabaseService, rawBody: unknown, clientIp?: string) =>
+export const registerDcrClient = (
+  database: DatabaseService,
+  rawBody: unknown,
+  clientIp?: string,
+  options?: { readonly rateLimitChecked?: boolean },
+) =>
   Effect.gen(function* () {
-    const retryAfter = dcrRateLimiter.take(clientIp ?? 'unknown')
-    if (retryAfter > 0) {
-      return yield* new OAuthRateLimitedError({ retryAfterSeconds: retryAfter })
+    if (!options?.rateLimitChecked) {
+      const retryAfter = takeDcrRateLimit(clientIp)
+      if (retryAfter > 0) {
+        return yield* new OAuthRateLimitedError({ retryAfterSeconds: retryAfter })
+      }
     }
 
     if (typeof rawBody !== 'object' || rawBody === null || Array.isArray(rawBody)) {
@@ -380,6 +389,7 @@ function validateAuthorizeParams(
     scope?: string
     resource?: string
   },
+  extraResourceOrigins: readonly (string | undefined)[] = [],
 ) {
   return Effect.gen(function* () {
     if (input.responseType !== 'code') {
@@ -403,15 +413,17 @@ function validateAuthorizeParams(
         status: 400,
       })
     }
-    if (input.resource !== undefined && input.resource.length > 0) {
-      const resourceCheck = validateRedirectUri(input.resource)
+    let normalizedResource: string | null = null
+    if (input.resource !== undefined && input.resource.trim().length > 0) {
+      const resourceCheck = resolveOAuthResource(input.resource.trim(), extraResourceOrigins)
       if (!resourceCheck.ok) {
         return yield* new OAuthProtocolError({
-          error: 'invalid_request',
-          errorDescription: 'Invalid resource indicator URL.',
+          error: 'invalid_target',
+          errorDescription: resourceCheck.reason,
           status: 400,
         })
       }
+      normalizedResource = resourceCheck.normalizedUrl
     }
 
     const client = yield* findActiveClient(database, input.clientId)
@@ -447,6 +459,7 @@ function validateAuthorizeParams(
       allowedScopes,
       requestedScopes: parsedScopes.scopes,
       redirectOrigin: redirectOriginOf(input.redirectUri),
+      normalizedResource,
     }
   })
 }
@@ -456,9 +469,10 @@ export const authorizePreview = (
   featureFlags: FeatureFlagsService,
   userId: string,
   input: OAuthAuthorizePreviewInput,
+  extraResourceOrigins: readonly (string | undefined)[] = [],
 ): Effect.Effect<OAuthAuthorizePreviewDTO, OAuthProtocolError | DatabaseError> =>
   Effect.gen(function* () {
-    const validated = yield* validateAuthorizeParams(database, input)
+    const validated = yield* validateAuthorizeParams(database, input, extraResourceOrigins)
     const cloudSaveEnabled = yield* featureFlags.isEnabled('cloud_save', userId).pipe(Effect.orElseSucceed(() => false))
 
     return {
@@ -470,6 +484,7 @@ export const authorizePreview = (
         redirectUri: input.redirectUri,
         redirectOrigin: validated.redirectOrigin,
       },
+      allowedScopes: validated.allowedScopes,
       requestedScopes: validated.requestedScopes,
       cloudSaveEnabled,
     }
@@ -490,19 +505,24 @@ export const authorizeDecision = (
   featureFlags: FeatureFlagsService,
   userId: string,
   input: OAuthAuthorizeDecisionInput,
+  extraResourceOrigins: readonly (string | undefined)[] = [],
 ): Effect.Effect<
   OAuthAuthorizeDecisionDTO,
   OAuthProtocolError | OAuthCloudSaveDisabledError | OAuthPinnedSaveNotFoundError | DatabaseError
 > =>
   Effect.gen(function* () {
-    const validated = yield* validateAuthorizeParams(database, {
-      clientId: input.clientId,
-      redirectUri: input.redirectUri,
-      responseType: input.responseType,
-      codeChallenge: input.codeChallenge,
-      codeChallengeMethod: input.codeChallengeMethod,
-      resource: input.resource,
-    })
+    const validated = yield* validateAuthorizeParams(
+      database,
+      {
+        clientId: input.clientId,
+        redirectUri: input.redirectUri,
+        responseType: input.responseType,
+        codeChallenge: input.codeChallenge,
+        codeChallengeMethod: input.codeChallengeMethod,
+        resource: input.resource,
+      },
+      extraResourceOrigins,
+    )
 
     if (input.decision === 'deny') {
       return {
@@ -571,7 +591,7 @@ export const authorizeDecision = (
         [...input.scopes],
         pinnedSaveId,
         input.codeChallenge,
-        input.resource ?? null,
+        validated.normalizedResource,
         expiresAt,
       ],
     )
@@ -634,6 +654,7 @@ export interface TokenEndpointParams {
   readonly client_secret?: string
   readonly code_verifier?: string
   readonly refresh_token?: string
+  readonly resource?: string
 }
 
 export interface TokenEndpointResponse {
@@ -664,6 +685,7 @@ interface RefreshTokenLockRow {
   revoked_at: Date | null
   client_id: string
   scopes: string[]
+  grant_resource: string | null
   grant_revoked_at: Date | null
 }
 
@@ -683,9 +705,23 @@ export const exchangeToken = (
   database: DatabaseService,
   featureFlags: FeatureFlagsService,
   params: TokenEndpointParams,
+  extraResourceOrigins: readonly (string | undefined)[] = [],
 ): Effect.Effect<TokenEndpointResponse, OAuthProtocolError | DatabaseError> =>
   Effect.gen(function* () {
     const client = yield* authenticateOAuthClient(database, params.client_id, params.client_secret)
+
+    let requestedResource: string | null = null
+    if (params.resource !== undefined && params.resource.trim().length > 0) {
+      const resourceCheck = resolveOAuthResource(params.resource.trim(), extraResourceOrigins)
+      if (!resourceCheck.ok) {
+        return yield* new OAuthProtocolError({
+          error: 'invalid_target',
+          errorDescription: resourceCheck.reason,
+          status: 400,
+        })
+      }
+      requestedResource = resourceCheck.normalizedUrl
+    }
 
     if (params.grant_type === 'authorization_code') {
       const { code, redirect_uri: redirectUri, code_verifier: codeVerifier } = params
@@ -708,6 +744,33 @@ export const exchangeToken = (
       const nowMs = yield* Clock.currentTimeMillis
       const accessExpiresAt = new Date(nowMs + OAUTH_ACCESS_TOKEN_TTL_MS)
       const refreshExpiresAt = new Date(nowMs + OAUTH_REFRESH_TOKEN_TTL_MS)
+
+      // Check cloud_save eligibility before consuming the single-use code so a disabled/failed flag check leaves it intact.
+      const { rows: preRows } = yield* database.raw<{
+        user_id: string
+        consumed_at: Date | null
+        expires_at: Date
+      }>(
+        'OAuthAs.peekAuthCode',
+        `SELECT user_id, consumed_at, expires_at
+         FROM oauth_authorization_codes
+         WHERE code_hash = $1
+         LIMIT 1`,
+        [codeHash],
+      )
+      const preCode = preRows[0]
+      if (preCode && preCode.consumed_at === null && preCode.expires_at.getTime() > nowMs) {
+        const cloudSaveEnabled = yield* featureFlags
+          .isEnabled('cloud_save', preCode.user_id)
+          .pipe(Effect.orElseSucceed(() => false))
+        if (!cloudSaveEnabled) {
+          return yield* new OAuthProtocolError({
+            error: 'invalid_grant',
+            errorDescription: 'Cloud save is disabled for this account.',
+            status: 400,
+          })
+        }
+      }
 
       // Persist code consumption + grant/token issuance atomically even if the HTTP client disconnects mid-flight.
       const txOutcome = yield* Effect.uninterruptible(
@@ -745,6 +808,17 @@ export const exchangeToken = (
               }
             }
 
+            if (authCode.resource !== null && requestedResource !== null && authCode.resource !== requestedResource) {
+              return {
+                ok: false as const,
+                error: new OAuthProtocolError({
+                  error: 'invalid_target',
+                  errorDescription: 'Requested resource does not match authorized resource.',
+                  status: 400,
+                }),
+              }
+            }
+
             const expectedChallenge = pkceChallengeS256(codeVerifier)
             if (!constantTimeEqual(expectedChallenge, authCode.code_challenge)) {
               return {
@@ -757,14 +831,15 @@ export const exchangeToken = (
               }
             }
 
+            const grantResource = authCode.resource ?? requestedResource
             const grantId = `dgrt_${nanoid()}`
             const pair = generateOAuthTokenPair()
 
             yield* database.raw(
               'OAuthAs.insertGrant',
-              `INSERT INTO oauth_grants (id, user_id, client_id, scopes, pinned_save_id, last_used_at)
-               VALUES ($1, $2, $3, $4::text[], $5, NOW())`,
-              [grantId, authCode.user_id, client.client_id, authCode.scopes, authCode.pinned_save_id],
+              `INSERT INTO oauth_grants (id, user_id, client_id, scopes, pinned_save_id, resource, last_used_at)
+               VALUES ($1, $2, $3, $4::text[], $5, $6, NOW())`,
+              [grantId, authCode.user_id, client.client_id, authCode.scopes, authCode.pinned_save_id, grantResource],
             )
 
             yield* database.raw(
@@ -787,7 +862,6 @@ export const exchangeToken = (
 
             return {
               ok: true as const,
-              userId: authCode.user_id,
               response: {
                 access_token: pair.accessToken,
                 token_type: 'Bearer' as const,
@@ -802,17 +876,6 @@ export const exchangeToken = (
 
       if (!txOutcome.ok) {
         return yield* txOutcome.error
-      }
-
-      const cloudSaveEnabled = yield* featureFlags
-        .isEnabled('cloud_save', txOutcome.userId)
-        .pipe(Effect.orElseSucceed(() => false))
-      if (!cloudSaveEnabled) {
-        return yield* new OAuthProtocolError({
-          error: 'invalid_grant',
-          errorDescription: 'Cloud save is disabled for this account.',
-          status: 400,
-        })
       }
 
       return txOutcome.response
@@ -833,6 +896,41 @@ export const exchangeToken = (
       const accessExpiresAt = new Date(nowMs + OAUTH_ACCESS_TOKEN_TTL_MS)
       const refreshExpiresAt = new Date(nowMs + OAUTH_REFRESH_TOKEN_TTL_MS)
 
+      // Check cloud_save eligibility before rotating so a disabled/failed flag check preserves the refresh token.
+      // Replayed (already rotated) tokens bypass this pre-check so the transaction still revokes the compromised grant.
+      const { rows: preRefreshRows } = yield* database.raw<{
+        user_id: string
+        rotated_at: Date | null
+        revoked_at: Date | null
+        grant_revoked_at: Date | null
+      }>(
+        'OAuthAs.peekRefreshToken',
+        `SELECT t.user_id, t.rotated_at, t.revoked_at, g.revoked_at AS grant_revoked_at
+         FROM oauth_tokens t
+         JOIN oauth_grants g ON g.id = t.grant_id
+         WHERE t.refresh_token_hash = $1
+         LIMIT 1`,
+        [refreshHash],
+      )
+      const preRefresh = preRefreshRows[0]
+      if (
+        preRefresh &&
+        preRefresh.rotated_at === null &&
+        preRefresh.revoked_at === null &&
+        preRefresh.grant_revoked_at === null
+      ) {
+        const cloudSaveEnabled = yield* featureFlags
+          .isEnabled('cloud_save', preRefresh.user_id)
+          .pipe(Effect.orElseSucceed(() => false))
+        if (!cloudSaveEnabled) {
+          return yield* new OAuthProtocolError({
+            error: 'invalid_grant',
+            errorDescription: 'Cloud save is disabled for this account.',
+            status: 400,
+          })
+        }
+      }
+
       // Serialized via FOR UPDATE and kept uninterruptible so replay detection and rotation commit cleanly.
       const txOutcome = yield* Effect.uninterruptible(
         database.transaction(() =>
@@ -840,7 +938,7 @@ export const exchangeToken = (
             const { rows } = yield* database.raw<RefreshTokenLockRow>(
               'OAuthAs.lockRefreshToken',
               `SELECT t.id, t.grant_id, t.user_id, t.refresh_expires_at, t.rotated_at, t.revoked_at,
-                      g.client_id, g.scopes, g.revoked_at AS grant_revoked_at
+                      g.client_id, g.scopes, g.resource AS grant_resource, g.revoked_at AS grant_revoked_at
                FROM oauth_tokens t
                JOIN oauth_grants g ON g.id = t.grant_id
                WHERE t.refresh_token_hash = $1
@@ -914,6 +1012,17 @@ export const exchangeToken = (
               }
             }
 
+            if (requestedResource !== null && requestedResource !== locked.grant_resource) {
+              return {
+                ok: false as const,
+                error: new OAuthProtocolError({
+                  error: 'invalid_target',
+                  errorDescription: 'Requested resource does not match grant resource.',
+                  status: 400,
+                }),
+              }
+            }
+
             const pair = generateOAuthTokenPair()
 
             yield* database.raw(
@@ -948,7 +1057,6 @@ export const exchangeToken = (
 
             return {
               ok: true as const,
-              userId: locked.user_id,
               response: {
                 access_token: pair.accessToken,
                 token_type: 'Bearer' as const,
@@ -963,17 +1071,6 @@ export const exchangeToken = (
 
       if (!txOutcome.ok) {
         return yield* txOutcome.error
-      }
-
-      const cloudSaveEnabled = yield* featureFlags
-        .isEnabled('cloud_save', txOutcome.userId)
-        .pipe(Effect.orElseSucceed(() => false))
-      if (!cloudSaveEnabled) {
-        return yield* new OAuthProtocolError({
-          error: 'invalid_grant',
-          errorDescription: 'Cloud save is disabled for this account.',
-          status: 400,
-        })
       }
 
       return txOutcome.response

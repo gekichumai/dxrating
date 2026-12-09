@@ -43,6 +43,7 @@ CREATE TABLE "oauth_grants" (
 	"client_id" text NOT NULL,
 	"scopes" text[] NOT NULL,
 	"pinned_save_id" text,
+	"resource" text,
 	"revoked_at" timestamp with time zone,
 	"last_used_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

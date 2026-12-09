@@ -2125,5 +2125,9 @@
   "developers_mcp_publicLabel": "공개 카탈로그(로그인 불필요)",
   "developers_mcp_personalLabel": "개인 기록(OAuth 2.1 또는 PAT)",
   "developers_mcp_copyPersonal": "개인 MCP URL 복사",
-  "developers_mcp_manageTokens": "토큰 및 앱 관리"
+  "developers_mcp_manageTokens": "토큰 및 앱 관리",
+  "oauth_authorize_scopeRequested": "요청됨",
+  "oauth_authorize_scopeOptional": "선택 사항",
+  "auth_userProfile_oauthGrants_loadError": "연결된 앱을 불러오지 못했습니다: {error}",
+  "auth_userProfile_oauthGrants_retry": "다시 시도"
 }

@@ -2125,5 +2125,9 @@
   "developers_mcp_publicLabel": "公開曲庫（不需登入）",
   "developers_mcp_personalLabel": "個人成績（OAuth 2.1 或 PAT）",
   "developers_mcp_copyPersonal": "複製個人 MCP URL",
-  "developers_mcp_manageTokens": "管理權杖與已連接應用"
+  "developers_mcp_manageTokens": "管理權杖與已連接應用",
+  "oauth_authorize_scopeRequested": "已請求",
+  "auth_userProfile_oauthGrants_loadError": "無法載入已連線的應用程式：{error}",
+  "oauth_authorize_scopeOptional": "選用",
+  "auth_userProfile_oauthGrants_retry": "重試"
 }

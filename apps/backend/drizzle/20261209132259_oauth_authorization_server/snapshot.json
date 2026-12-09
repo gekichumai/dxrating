@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "75f7d95b-1173-4147-94d2-0ca59f9ee4f0",
+  "id": "489f8123-0c9a-4dc2-a73c-884b625acd7f",
   "prevIds": [
     "85164d7b-31cd-43d6-9a29-d82b7ee22aaf"
   ],
@@ -4264,6 +4264,19 @@
       "generated": null,
       "identity": null,
       "name": "pinned_save_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "oauth_grants"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "resource",
       "entityType": "columns",
       "schema": "public",
       "table": "oauth_grants"
