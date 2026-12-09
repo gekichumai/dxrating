@@ -20,6 +20,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ARG USERNAME=node
 RUN echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers.d/$USERNAME
 
-RUN npm install -g pnpm@10.33.0
+RUN npm install -g pnpm@12.24.0
 
 USER $USERNAME

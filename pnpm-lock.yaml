@@ -82,9 +82,7 @@ overrides:
   effect@<4.0.0-0: 3.22.4
 
 patchedDependencies:
-  drizzle-orm@1.0.0-rc.5-5935859:
-    hash: da6e5acf797448dcdf25ef928078d5533acd034d90164ff69f64e8a5b1242320
-    path: patches/drizzle-orm@1.0.0-rc.5-5935859.patch
+  drizzle-orm@1.0.0-rc.5-5935859: da6e5acf797448dcdf25ef928078d5533acd034d90164ff69f64e8a5b1242320
 
 importers:
 

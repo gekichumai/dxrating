@@ -7,9 +7,9 @@ index ba3960d509657bb0a04d8fb223d31259f63bee01..0ee2c9fbe80641e27f85e1961353ca9d
      && rm -rf /var/lib/apt/lists/*
  
 -# Install pnpm
--RUN npm install -g pnpm@10.33.0
+-RUN npm install -g pnpm@12.24.0
 +# Enable pnpm via corepack (faster than npm install -g)
-+RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
++RUN corepack enable && corepack prepare pnpm@12.24.0 --activate
  
  WORKDIR /app
  
@@ -18,9 +18,9 @@ index ba3960d509657bb0a04d8fb223d31259f63bee01..0ee2c9fbe80641e27f85e1961353ca9d
      && rm -rf /var/lib/apt/lists/*
  
 -# Install pnpm
--RUN npm install -g pnpm@10.33.0
+-RUN npm install -g pnpm@12.24.0
 +# Enable pnpm via corepack (faster than npm install -g)
-+RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
++RUN corepack enable && corepack prepare pnpm@12.24.0 --activate
  
  WORKDIR /app
  

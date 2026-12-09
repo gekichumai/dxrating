@@ -6,7 +6,7 @@ index 0eb6f14b16cccdff5dc1647eb03dfcb3a9438e64..96940ece2fc593b6d6a60eaf08bc473d
  ARG USERNAME=node
  RUN echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers.d/$USERNAME
  
--RUN npm install -g pnpm@10.33.0
+-RUN npm install -g pnpm@12.24.0
 +RUN npm install -g pnpm@10.30.3
  
  USER $USERNAME
