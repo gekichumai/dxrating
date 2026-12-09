@@ -18,6 +18,8 @@ const {
   listTokens,
   createToken,
   revokeToken,
+  listGrants,
+  revokeGrant,
   listSaves,
 } = vi.hoisted(() => ({
   sendVerificationEmail: vi.fn(),
@@ -30,6 +32,8 @@ const {
   listTokens: vi.fn(),
   createToken: vi.fn(),
   revokeToken: vi.fn(),
+  listGrants: vi.fn(),
+  revokeGrant: vi.fn(),
   listSaves: vi.fn(),
 }))
 
@@ -39,6 +43,10 @@ vi.mock('@/lib/privateApi', () => ({
       list: listTokens,
       create: createToken,
       revoke: revokeToken,
+    },
+    oauth: {
+      listGrants,
+      revokeGrant,
     },
     cloudSave: {
       saves: {
@@ -87,6 +95,7 @@ describe('SecuritySection', () => {
     listUserPasskeys.mockResolvedValue({ data: [] })
     listSessions.mockResolvedValue({ data: [] })
     listTokens.mockResolvedValue({ tokens: [] })
+    listGrants.mockResolvedValue({ grants: [] })
     listSaves.mockResolvedValue({ saves: [] })
   })
 
@@ -411,5 +420,54 @@ describe('SecuritySection', () => {
     await Promise.resolve()
     expect(screen.queryByText(leaked)).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('lists and revokes connected OAuth 2.1 apps', async () => {
+    listGrants.mockResolvedValue({
+      grants: [
+        {
+          id: 'dgrt_active1',
+          clientId: 'dxr_cli_1',
+          clientName: 'Claude Desktop',
+          clientUri: 'https://claude.ai',
+          registrationType: 'dcr',
+          scopes: ['scores:read', 'imports:trigger'],
+          pinnedSaveId: 'dsav_1',
+          pinnedSaveName: 'Main JP',
+          createdAt: '2026-12-08T00:00:00.000Z',
+          lastUsedAt: '2026-12-09T00:00:00.000Z',
+          revokedAt: null,
+        },
+        {
+          id: 'dgrt_old1',
+          clientId: 'dxr_cli_2',
+          clientName: 'Verified Tourney Bot',
+          clientUri: 'https://bot.example.com',
+          registrationType: 'allowlisted',
+          scopes: ['scores:read'],
+          pinnedSaveId: null,
+          pinnedSaveName: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          lastUsedAt: null,
+          revokedAt: '2026-12-05T00:00:00.000Z',
+        },
+      ],
+    })
+    revokeGrant.mockResolvedValue({ revoked: true })
+
+    render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    const region = screen.getByRole('region', { name: 'Connected apps (OAuth 2.1)' })
+    await waitFor(() => expect(listGrants).toHaveBeenCalled())
+    await waitFor(() => expect(region.textContent).toContain('Claude Desktop'))
+    expect(region.textContent).toContain('Local / Dynamic Client (DCR)')
+    expect(region.textContent).toContain('Save: Main JP')
+    expect(region.textContent).toContain('Verified Tourney Bot')
+    expect(region.textContent).toContain('Verified App')
+    expect(region.textContent).toContain('Revoked')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }))
+    await waitFor(() => expect(revokeGrant).toHaveBeenCalledWith({ id: 'dgrt_active1' }))
   })
 })

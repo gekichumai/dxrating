@@ -310,10 +310,16 @@ describe('credential hygiene of the maimai NET routes', () => {
     }
   })
 
-  it('scrubs dxr_pat_ personal access tokens from strings before logging or reporting', async () => {
+  it('scrubs dxr_pat_, dxr_oat_, dxr_ort_, and dxr_oc_ tokens from strings before logging or reporting', async () => {
     const { scrubString } = await import('../lib/credential-hygiene')
-    const pat = 'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_'
-    expect(scrubString(`Authorization: Bearer ${pat}`)).toBe('Authorization: Bearer [Filtered]')
-    expect(scrubString(`Authorization: Bearer ${pat}`)).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    for (const token of [
+      'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_',
+      'dxr_oat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_',
+      'dxr_ort_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_',
+      'dxr_oc_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_',
+    ]) {
+      expect(scrubString(`Authorization: Bearer ${token}`)).toBe('Authorization: Bearer [Filtered]')
+      expect(scrubString(`Authorization: Bearer ${token}`)).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+    }
   })
 })

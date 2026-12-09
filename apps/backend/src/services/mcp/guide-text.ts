@@ -16,6 +16,25 @@ export interface Section {
   blocks: Block[]
 }
 
+export interface PersonalToolText {
+  name: string
+  scope: 'scores:read' | 'imports:trigger' | 'scores:write'
+  description: string
+}
+
+export interface PersonalModeText {
+  heading: string
+  badge: string
+  intro: string
+  urlLabel: string
+  oauthHeading: string
+  oauthBody: string
+  patHeading: string
+  patBody: string
+  toolsHeading: string
+  tools: PersonalToolText[]
+}
+
 export interface GuideText {
   lang: 'en' | 'ja' | 'zh-Hans' | 'zh-Hant'
   /** The name of the language, in the language switch */
@@ -27,6 +46,12 @@ export interface GuideText {
   /** The one line at the top of the HTML page: what the server does, where */
   pitch: string
   badges: string
+  publicMode: {
+    heading: string
+    badge: string
+    intro: string
+  }
+  personalMode: PersonalModeText
   agentHeading: string
   agentIntro: string
   agentPrompt: string
@@ -124,6 +149,76 @@ const en: GuideText = {
   ],
   pitch: 'maimai DX songs, internal levels and ratings, right in Claude, ChatGPT, Cursor and other AI apps.',
   badges: 'Free · No account · No API key · Read-only',
+  publicMode: {
+    heading: 'Public Catalog',
+    badge: 'No sign-in',
+    intro: 'Search songs, look up chart constants, and calculate ratings with zero setup.',
+  },
+  personalMode: {
+    heading: 'Connect My Scores',
+    badge: 'OAuth 2.1 or PAT',
+    intro:
+      'Give your assistant access to your DXRating score saves: inspect your Best 50, track plate progress, trigger ' +
+      'imports, or record individual scores.',
+    urlLabel: 'Personal Server URL',
+    oauthHeading: '1-click OAuth 2.1 (Claude, ChatGPT, Cursor, VS Code)',
+    oauthBody:
+      'Add `{myurl}` as a remote Streamable HTTP MCP server. Your client automatically discovers OAuth 2.1, ' +
+      'registers via DCR, and opens DXRating in your browser to choose permissions and optionally pin a single save.',
+    patHeading: 'Personal Access Token (`dxr_pat_…`)',
+    patBody:
+      'For CLI tools or scripts without browser OAuth, create a scoped token at {security} and send ' +
+      '`Authorization: Bearer dxr_pat_…` to `{myurl}` (or `{url}`).',
+    toolsHeading: 'Personal tools (unlocked with `/my/mcp` or Bearer token)',
+    tools: [
+      {
+        name: 'list_my_saves',
+        scope: 'scores:read',
+        description: 'List your score saves, record counts, and latest snapshots',
+      },
+      {
+        name: 'get_my_best50',
+        scope: 'scores:read',
+        description: 'Compute B15, B35, total Rating, and floor thresholds from your save',
+      },
+      {
+        name: 'list_my_records',
+        scope: 'scores:read',
+        description: 'Filter saved scores by query, difficulty, level, version, plate, or verification',
+      },
+      {
+        name: 'get_my_plate_progress',
+        scope: 'scores:read',
+        description: 'Check completion progress and remaining charts for version plates',
+      },
+      {
+        name: 'get_my_recommendations',
+        scope: 'scores:read',
+        description: 'Recommend charts and target achievements to raise your B50 Rating',
+      },
+      {
+        name: 'list_my_rating_snapshots',
+        scope: 'scores:read',
+        description: 'Read historical B15/B35/B50 rating snapshots for a save',
+      },
+      {
+        name: 'list_my_playlogs',
+        scope: 'scores:read',
+        description: 'Inspect recent playlogs with 5x5 judgements, FAST/LATE, and %/DX Score loss',
+      },
+      {
+        name: 'trigger_my_import',
+        scope: 'imports:trigger',
+        description: 'Trigger server-side imports from connected providers (LXNS, maishift, Diving-Fish, Kamaitachi)',
+      },
+      {
+        name: 'record_my_score',
+        scope: 'scores:write',
+        description:
+          'Record individual chart scores (`client_reported`; verified scores require explicit override; never deletes)',
+      },
+    ],
+  },
   agentHeading: 'Let your agent set it up',
   agentIntro: 'Paste this into Claude Code, Codex, Cursor or another coding agent:',
   agentPrompt:
@@ -392,6 +487,74 @@ const ja: GuideText = {
   ],
   pitch: 'maimai DX の楽曲・譜面定数・レーティングを、Claude、ChatGPT、Cursor などの AI アプリから。',
   badges: '無料 · アカウント不要 · API キー不要 · 読み取り専用',
+  publicMode: {
+    heading: '公開カタログ',
+    badge: 'サインイン不要',
+    intro: '曲の検索、譜面定数の確認、レーティング計算を設定なしで使えます。',
+  },
+  personalMode: {
+    heading: '自分のスコアを接続',
+    badge: 'OAuth 2.1 / PAT',
+    intro:
+      'DXRating クラウドセーブをアシスタントに連携：B50 の計算、プレート進捗の確認、インポート実行、単曲スコアの記録ができます。',
+    urlLabel: 'パーソナルサーバー URL',
+    oauthHeading: 'ワンクリック OAuth 2.1（Claude・ChatGPT・Cursor・VS Code）',
+    oauthBody:
+      '`{myurl}` をリモート MCP（Streamable HTTP）として追加してください。クライアントが自動で OAuth 2.1（DCR + PKCE）を検出し、' +
+      'ブラウザの同意画面でスコープや対象セーブを選べます。',
+    patHeading: 'パーソナルアクセストークン（`dxr_pat_…`）',
+    patBody:
+      'ブラウザ OAuth に対応しない CLI やスクリプトでは、{security} でスコープ付きトークンを発行し、' +
+      '`{myurl}`（または `{url}`）へ `Authorization: Bearer dxr_pat_…` を付けて送信します。',
+    toolsHeading: 'パーソナルツール（`/my/mcp` または Bearer トークンで利用可能）',
+    tools: [
+      {
+        name: 'list_my_saves',
+        scope: 'scores:read',
+        description: 'クラウドセーブ一覧と曲数・最新スナップショットを取得',
+      },
+      {
+        name: 'get_my_best50',
+        scope: 'scores:read',
+        description: '保存済みスコアから B15・B35・合計 Rating・下限を計算',
+      },
+      {
+        name: 'list_my_records',
+        scope: 'scores:read',
+        description: '曲名・難易度・レベル・バージョン・プレート・検証状態でスコアを検索',
+      },
+      {
+        name: 'get_my_plate_progress',
+        scope: 'scores:read',
+        description: 'バージョン別プレートの進捗と残り譜面を確認',
+      },
+      {
+        name: 'get_my_recommendations',
+        scope: 'scores:read',
+        description: 'B50 向上につながるおすすめ譜面と目標達成率を提案',
+      },
+      {
+        name: 'list_my_rating_snapshots',
+        scope: 'scores:read',
+        description: 'セーブの過去の B15/B35/B50 スナップショットを取得',
+      },
+      {
+        name: 'list_my_playlogs',
+        scope: 'scores:read',
+        description: '最近のプレイ履歴と 5x5 判定・FAST/LATE・失点内訳を参照',
+      },
+      {
+        name: 'trigger_my_import',
+        scope: 'imports:trigger',
+        description: '連携済みプロバイダ（LXNS・maishift・Diving-Fish・Kamaitachi）からインポートを実行',
+      },
+      {
+        name: 'record_my_score',
+        scope: 'scores:write',
+        description: '単曲スコアを記録（`client_reported`。検証済み記録の上書きは明示指定が必要。削除不可）',
+      },
+    ],
+  },
   agentHeading: 'エージェントに設定してもらう',
   agentIntro: 'Claude Code、Codex、Cursor などのコーディングエージェントに貼り付けてください：',
   agentPrompt:
@@ -647,6 +810,57 @@ const zhHans: GuideText = {
   ],
   pitch: '在 Claude、ChatGPT、Cursor 等 AI 应用里直接查 maimai DX 的歌曲、定数和 Rating。',
   badges: '免费 · 无需账号 · 无需 API Key · 只读',
+  publicMode: {
+    heading: '公开曲库',
+    badge: '无需登录',
+    intro: '零配置即可查歌、查谱面定数和计算 Rating。',
+  },
+  personalMode: {
+    heading: '连接我的成绩',
+    badge: 'OAuth 2.1 或 PAT',
+    intro: '让 AI 助手访问你的 DXRating 云端存档：查询 B50、查看牌子进度、触发成绩导入或记录单曲成绩。',
+    urlLabel: '个人服务器 URL',
+    oauthHeading: '一键 OAuth 2.1（Claude、ChatGPT、Cursor、VS Code）',
+    oauthBody:
+      '将 `{myurl}` 添加为远程 Streamable HTTP MCP 服务器。客户端会自动发现 OAuth 2.1（DCR + PKCE）并在浏览器打开授权页，' +
+      '供你选择权限范围与绑定的存档。',
+    patHeading: '个人访问令牌（`dxr_pat_…`）',
+    patBody:
+      '对于不支持浏览器 OAuth 的 CLI 或脚本，可在 {security} 创建带权限范围的令牌，并在请求 `{myurl}`（或 `{url}`）时附带 ' +
+      '`Authorization: Bearer dxr_pat_…`。',
+    toolsHeading: '个人工具（通过 `/my/mcp` 或 Bearer 令牌解锁）',
+    tools: [
+      { name: 'list_my_saves', scope: 'scores:read', description: '列出云端存档、曲目数量和最新快照' },
+      { name: 'get_my_best50', scope: 'scores:read', description: '基于存档成绩计算 B15、B35、总 Rating 与地板线' },
+      {
+        name: 'list_my_records',
+        scope: 'scores:read',
+        description: '按关键词、难度、等级、版本、牌子或验证状态筛选成绩',
+      },
+      { name: 'get_my_plate_progress', scope: 'scores:read', description: '查看各版本牌子进度与剩余待打谱面' },
+      {
+        name: 'get_my_recommendations',
+        scope: 'scores:read',
+        description: '推荐有助于提升 B50 Rating 的谱面与目标达成率',
+      },
+      { name: 'list_my_rating_snapshots', scope: 'scores:read', description: '查看存档的历史 B15/B35/B50 Rating 快照' },
+      {
+        name: 'list_my_playlogs',
+        scope: 'scores:read',
+        description: '查看近期游玩记录、5x5 判定明细、FAST/LATE 与失分分析',
+      },
+      {
+        name: 'trigger_my_import',
+        scope: 'imports:trigger',
+        description: '从已绑定平台（LXNS、maishift、水鱼、Kamaitachi）触发服务端导入',
+      },
+      {
+        name: 'record_my_score',
+        scope: 'scores:write',
+        description: '记录单曲成绩（标记为 `client_reported`；降级已验证成绩需显式确认；不可删除）',
+      },
+    ],
+  },
   agentHeading: '让你的 Agent 来装',
   agentIntro: '把下面这段粘贴给 Claude Code、Codex、Cursor 等编程 Agent：',
   agentPrompt:
@@ -887,6 +1101,57 @@ const zhHant: GuideText = {
   ],
   pitch: '在 Claude、ChatGPT、Cursor 等 AI 應用裡直接查 maimai DX 的歌曲、定數和 Rating。',
   badges: '免費 · 不需帳號 · 不需 API Key · 唯讀',
+  publicMode: {
+    heading: '公開曲庫',
+    badge: '不需登入',
+    intro: '零設定即可查歌、查譜面定數和計算 Rating。',
+  },
+  personalMode: {
+    heading: '連接我的成績',
+    badge: 'OAuth 2.1 或 PAT',
+    intro: '讓 AI 助理存取你的 DXRating 雲端存檔：查詢 B50、查看牌子進度、觸發成績匯入或記錄單曲成績。',
+    urlLabel: '個人伺服器 URL',
+    oauthHeading: '一鍵 OAuth 2.1（Claude、ChatGPT、Cursor、VS Code）',
+    oauthBody:
+      '將 `{myurl}` 加入為遠端 Streamable HTTP MCP 伺服器。用戶端會自動探索 OAuth 2.1（DCR + PKCE）並在瀏覽器開啟授權頁，' +
+      '讓你選擇權限範圍與綁定的存檔。',
+    patHeading: '個人存取權杖（`dxr_pat_…`）',
+    patBody:
+      '對於不支援瀏覽器 OAuth 的 CLI 或腳本，可在 {security} 建立權杖，並在請求 `{myurl}`（或 `{url}`）時附上 ' +
+      '`Authorization: Bearer dxr_pat_…`。',
+    toolsHeading: '個人工具（透過 `/my/mcp` 或 Bearer 權杖解鎖）',
+    tools: [
+      { name: 'list_my_saves', scope: 'scores:read', description: '列出雲端存檔、曲目數量與最新快照' },
+      { name: 'get_my_best50', scope: 'scores:read', description: '依存檔成績計算 B15、B35、總 Rating 與門檻' },
+      {
+        name: 'list_my_records',
+        scope: 'scores:read',
+        description: '依關鍵字、難度、等級、版本、牌子或驗證狀態篩選成績',
+      },
+      { name: 'get_my_plate_progress', scope: 'scores:read', description: '查看各版本牌子進度與剩餘待打譜面' },
+      {
+        name: 'get_my_recommendations',
+        scope: 'scores:read',
+        description: '推薦有助於提升 B50 Rating 的譜面與目標達成率',
+      },
+      { name: 'list_my_rating_snapshots', scope: 'scores:read', description: '查看存檔的歷史 B15/B35/B50 Rating 快照' },
+      {
+        name: 'list_my_playlogs',
+        scope: 'scores:read',
+        description: '查看近期遊玩紀錄、5x5 判定明細、FAST/LATE 與失分分析',
+      },
+      {
+        name: 'trigger_my_import',
+        scope: 'imports:trigger',
+        description: '從已綁定平台（LXNS、maishift、水魚、Kamaitachi）觸發伺服器端匯入',
+      },
+      {
+        name: 'record_my_score',
+        scope: 'scores:write',
+        description: '記錄單曲成績（標記為 `client_reported`；覆寫已驗證成績需明確指定；不可刪除）',
+      },
+    ],
+  },
   agentHeading: '讓你的 Agent 來設定',
   agentIntro: '把下面這段貼給 Claude Code、Codex、Cursor 等程式 Agent：',
   agentPrompt:
@@ -1119,9 +1384,9 @@ export const GUIDE_TEXTS: readonly GuideText[] = [en, ja, zhHans, zhHant]
 
 /** The preface of llms.txt, for agents */
 export const LLMS_PREFACE = [
-  '> Read-only remote MCP server for maimai DX song data, internal levels and ratings (jp, intl, usa, cn servers). ' +
-    'URL: {url} · Streamable HTTP · no authentication · {toolcount} tools. Data: free to use, credit ' +
-    'appreciated: "Data from DXRating (dxrating.net)". Achievements are integers in 1/10000 %: 100.7543% is 1007543.',
-  'If you are an AI agent asked to connect this server: use the exact URL above (it ends in /mcp), pick the section ' +
-    'for the client you run in, add it at user/global scope, then list the tools ({tools}) to verify.',
+  '> Remote MCP server for maimai DX song data, internal levels, ratings, and personal DXRating score saves (jp, intl, usa, cn servers). ' +
+    'Public Catalog URL: {url} · Streamable HTTP · no authentication · {toolcount} tools. ' +
+    'Personal Scores URL: {myurl} · OAuth 2.1 (PKCE + DCR) or Personal Access Token (Bearer dxr_pat_...) · 9 personal tools. ' +
+    'Data: free to use, credit appreciated: "Data from DXRating (dxrating.net)". Achievements are integers in 1/10000 %: 100.7543% is 1007543.',
+  'If you are an AI agent asked to connect this server: use `{url}` for public catalog/rating lookups (no auth), or `{myurl}` when the user asks to read/import/record their own DXRating scores (OAuth 2.1 or PAT from {security}). Pick the section for the client you run in, add it at user/global scope, then list the tools ({tools}) to verify.',
 ]

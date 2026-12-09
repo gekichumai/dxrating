@@ -25,6 +25,8 @@ const DIRECT_ROUTES_WITHOUT_CREDENTIALS = new Set([
   // MCP JSON-RPC: catalog searches and rating calculations
   'POST /mcp',
   'DELETE /mcp',
+  'POST /my/mcp',
+  'DELETE /my/mcp',
 ])
 
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE', 'ALL'])

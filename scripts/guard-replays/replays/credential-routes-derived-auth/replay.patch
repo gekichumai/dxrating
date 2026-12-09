@@ -1,8 +1,8 @@
 diff --git a/apps/backend/src/lib/credential-hygiene.ts b/apps/backend/src/lib/credential-hygiene.ts
-index 2dee653aa39199af7668cd8f084d82a47b1e5f65..09be893ef0a663c70f9146666e386e60bde6c388 100644
+index bd5f388d0bd02278f0615e067e6ec452d5c03712..b521ffb0d3f75946601e885f91233f329c32a8fa 100644
 --- a/apps/backend/src/lib/credential-hygiene.ts
 +++ b/apps/backend/src/lib/credential-hygiene.ts
-@@ -96,14 +96,12 @@ export interface CredentialRoute {
+@@ -97,14 +97,12 @@ export interface CredentialRoute {
   * credentials (`src/test/credential-routes.test.ts`).
   */
  export const DIRECT_CREDENTIAL_ROUTES: ReadonlyArray<CredentialRoute> = [
@@ -14,6 +14,6 @@ index 2dee653aa39199af7668cd8f084d82a47b1e5f65..09be893ef0a663c70f9146666e386e60
    { template: '/api/v1/io/import/diving-fish/*', kind: 'secret' },
    { template: '/api/v1/io/import/kamaitachi/*', kind: 'secret' },
 -  { template: '/api/auth/*', kind: 'secret' },
+   { template: '/oauth/*', kind: 'secret' },
  ]
  
- const isCredentialInputKey = (key: string) => {

@@ -1,20 +1,20 @@
 diff --git a/apps/backend/src/lib/credential-hygiene.ts b/apps/backend/src/lib/credential-hygiene.ts
-index 5eb5f4d569e7a71f3362304f33c8b325ac8146b3..cebb8712393ef2517c799df37a8eec02e48965b8 100644
+index bd5f388d0bd02278f0615e067e6ec452d5c03712..965081cb7b9c62c8dde1ffa30b129866bc486b41 100644
 --- a/apps/backend/src/lib/credential-hygiene.ts
 +++ b/apps/backend/src/lib/credential-hygiene.ts
 @@ -8,7 +8,6 @@ import {
    getCredentials,
    SECRET_QUERY_KEYS,
-   scrubPatTokens,
+   scrubAgentTokens,
 -  scrubSecretPathSegments,
    type CredentialKind,
  } from '@gekichumai/api-contract'
  import { appContract } from '../contract'
-@@ -217,7 +216,6 @@ export const heldCredentialCount = () => activeSecrets.size
+@@ -220,7 +219,6 @@ export const heldCredentialCount = () => activeSecrets.size
   */
  export function scrubString(value: string): string {
    let result = value.includes('=') ? value.replace(CREDENTIAL_QUERY_PATTERN, `$1$2=${FILTERED}`) : value
 -  result = scrubSecretPathSegments(result)
-   result = scrubPatTokens(result)
+   result = scrubAgentTokens(result)
    if (result.includes('\nparams: ')) result = result.replace(QUERY_PARAMETERS_PATTERN, `$1${FILTERED}`)
    if (activeSecrets.size === 0) return result

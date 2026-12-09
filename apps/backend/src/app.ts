@@ -63,13 +63,29 @@ import {
   SECRET_URL_PATH_GLOBS,
   MCP_PATH,
   MCP_SERVER_CARD_PATH,
+  MY_MCP_PATH,
+  OAUTH_AUTH_SERVER_METADATA_PATH,
+  OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH,
+  OAUTH_PROTECTED_RESOURCE_PATH,
+  OAUTH_REGISTER_PATH,
+  OAUTH_REVOKE_PATH,
+  OAUTH_TOKEN_PATH,
 } from '@gekichumai/api-contract'
 import { cors } from './cors'
 import { APP_UPDATE_CACHE_TAG } from './services/app-update'
 import { credentialHygiene, holdCredentials, isCredentialPath } from './lib/credential-hygiene'
 import { netImportHandler } from './services/cloud-save/net-import-route'
 import { McpCatalogSource } from './services/application'
-import { authenticatePat, parseBearerToken } from './services/agent-io/auth'
+import { authenticateAgentBearer, parseBearerToken } from './services/agent-io/auth'
+import {
+  buildAuthorizationServerMetadata,
+  buildProtectedResourceMetadata,
+  exchangeToken,
+  OAuthProtocolError,
+  registerDcrClient,
+  revokeToken,
+  type TokenEndpointParams,
+} from './services/oauth-as/service'
 import type { AgentAuthError, AuthenticatedAgent } from './services/agent-io/principal'
 import {
   clientKey,
@@ -451,18 +467,22 @@ app.on('HEAD', '/.well-known/api-catalog', (c) => {
   return c.body(null, 200)
 })
 
-// MCP server for AI assistants: read-only, stateless, no authentication. Its
-// catalog is in memory (McpCatalogSource), so tool calls do not query the
-// database beyond a check of the publication pointer once a minute.
+// MCP server for AI assistants: stateless Streamable HTTP.
+// /mcp serves the 5 public catalog/math tools without authentication (and unlocks personal tools if Bearer is sent).
+// /my/mcp requires Bearer authentication (OAuth 2.1 or PAT), answering 401 with RFC 9728 resource_metadata when missing.
 const mcpRateLimiter = createRateLimiter(MCP_RATE_LIMIT)
 
-app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
+const handleMcpEndpoint = (c: Context, requireAuth: boolean) => {
   const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
     ?.remoteAddress
   const headers = c.req.raw.headers
   const retryAfter = mcpRateLimiter.take(clientKey(headers, socketAddress))
   const address = clientAddress(headers, socketAddress)
   const via = sanitizeVia(c.req.query('via'))
+  const origin = getRequestOrigin(c)
+  const wwwAuthenticateBase = `Bearer resource_metadata="${origin}${OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH}"`
+  const wwwAuthenticateInvalid = `${wwwAuthenticateBase}, error="invalid_token"`
+
   return runApp(
     Effect.gen(function* () {
       const usage = yield* McpUsage
@@ -475,14 +495,24 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
         return rateLimited(retryAfter)
       }
       let personal: PersonalMcpContext | undefined
-      if (c.req.method === 'POST' && headers.has('authorization')) {
-        const bearer = parseBearerToken(headers.get('authorization'))
+      const hasAuthHeader = headers.has('authorization')
+      const shouldAuthenticate = requireAuth || (c.req.method === 'POST' && hasAuthHeader)
+      if (shouldAuthenticate) {
+        const bearer = hasAuthHeader ? parseBearerToken(headers.get('authorization')) : null
         if (!bearer) {
-          return jsonRpcError(401, -32000, 'Invalid Authorization header. Expected Bearer token.', {
-            'WWW-Authenticate': 'Bearer realm="dxrating", error="invalid_token"',
-          })
+          const wwwAuthenticate = requireAuth
+            ? hasAuthHeader
+              ? wwwAuthenticateInvalid
+              : wwwAuthenticateBase
+            : 'Bearer realm="dxrating", error="invalid_token"'
+          return jsonRpcError(
+            401,
+            -32000,
+            hasAuthHeader ? 'Invalid Authorization header. Expected Bearer token.' : 'Authentication required.',
+            { 'WWW-Authenticate': wwwAuthenticate },
+          )
         }
-        const authOutcome = yield* authenticatePat(bearer).pipe(
+        const authOutcome = yield* authenticateAgentBearer(bearer).pipe(
           Effect.map((agent) => ({ ok: true as const, agent })),
           Effect.catchTag('AgentAuthError', (error: AgentAuthError) => Effect.succeed({ ok: false as const, error })),
         )
@@ -492,7 +522,7 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
             return jsonRpcError(403, -32000, authError.message)
           }
           return jsonRpcError(401, -32000, authError.message, {
-            'WWW-Authenticate': 'Bearer realm="dxrating", error="invalid_token"',
+            'WWW-Authenticate': requireAuth ? wwwAuthenticateInvalid : 'Bearer realm="dxrating", error="invalid_token"',
           })
         }
         const agent: AuthenticatedAgent = authOutcome.agent
@@ -542,10 +572,172 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
     }),
     { signal: c.req.raw.signal },
   )
-})
+}
+
+app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => handleMcpEndpoint(c, false))
+app.on(['GET', 'POST', 'DELETE'], MY_MCP_PATH, (c) => handleMcpEndpoint(c, true))
 
 // The MCP Server Card, which clients and directories fetch before connecting
 app.on(['GET', 'HEAD'], MCP_SERVER_CARD_PATH, (c) => serverCardResponse(c.req.method))
+
+// OAuth 2.1 Discovery (RFC 9728 Protected Resource Metadata & RFC 8414 Authorization Server Metadata)
+const oauthMetadataResponse = (c: Context, payload: unknown) => {
+  c.header('Content-Type', 'application/json')
+  c.header('Cache-Control', 'public, max-age=300')
+  c.header('Vary', 'Host, X-Forwarded-Host, X-Forwarded-Proto')
+  return c.req.method === 'HEAD' ? c.body(null, 200) : c.body(JSON.stringify(payload), 200)
+}
+
+app.on(['GET', 'HEAD'], [OAUTH_PROTECTED_RESOURCE_PATH, OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH], (c) =>
+  oauthMetadataResponse(c, buildProtectedResourceMetadata(getRequestOrigin(c))),
+)
+
+app.on(['GET', 'HEAD'], OAUTH_AUTH_SERVER_METADATA_PATH, (c) =>
+  oauthMetadataResponse(c, buildAuthorizationServerMetadata(getRequestOrigin(c), config.frontendUrl)),
+)
+
+const OAUTH_NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store',
+  Pragma: 'no-cache',
+} as const
+
+const oauthJsonResponse = (
+  payload: unknown,
+  status: 200 | 201 | 400 | 401 | 429 | 500,
+  extra: Record<string, string> = {},
+) =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      ...OAUTH_NO_STORE_HEADERS,
+      ...extra,
+    },
+  })
+
+const oauthErrorResponse = (error: OAuthProtocolError) =>
+  oauthJsonResponse({ error: error.error, error_description: error.errorDescription }, error.status)
+
+const parseOAuthRequestParams = async (request: Request): Promise<Record<string, unknown> | null> => {
+  const contentType = (request.headers.get('content-type') ?? '').toLowerCase()
+  const rawText = await request.text()
+  if (!rawText) return {}
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    return Object.fromEntries(new URLSearchParams(rawText).entries())
+  }
+  try {
+    const parsed: unknown = JSON.parse(rawText)
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+const pickStringParams = (raw: Record<string, unknown>): TokenEndpointParams & { token?: string } => {
+  const str = (key: string) => (typeof raw[key] === 'string' ? (raw[key] as string) : undefined)
+  return {
+    grant_type: str('grant_type'),
+    code: str('code'),
+    redirect_uri: str('redirect_uri'),
+    client_id: str('client_id'),
+    client_secret: str('client_secret'),
+    code_verifier: str('code_verifier'),
+    refresh_token: str('refresh_token'),
+    token: str('token'),
+  }
+}
+
+// Dynamic Client Registration (RFC 7591)
+app.post(OAUTH_REGISTER_PATH, (c) => {
+  const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
+    ?.remoteAddress
+  const address = clientAddress(c.req.raw.headers, socketAddress)
+  return runApp(
+    Effect.gen(function* () {
+      const body = yield* Effect.tryPromise({
+        try: () => c.req.raw.json() as Promise<unknown>,
+        catch: () =>
+          new OAuthProtocolError({
+            error: 'invalid_client_metadata',
+            errorDescription: 'Malformed JSON body.',
+            status: 400,
+          }),
+      })
+      const database = yield* Database
+      const registered = yield* registerDcrClient(database, body, address)
+      return oauthJsonResponse(registered, 201)
+    }).pipe(
+      Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error))),
+      Effect.catchTag('OAuthRateLimitedError', (error) =>
+        Effect.succeed(
+          oauthJsonResponse(
+            {
+              error: 'too_many_requests',
+              error_description: `Too many client registrations. Retry in ${error.retryAfterSeconds} seconds.`,
+            },
+            429,
+            { 'Retry-After': String(error.retryAfterSeconds) },
+          ),
+        ),
+      ),
+    ),
+    { signal: c.req.raw.signal },
+  )
+})
+
+// OAuth 2.1 Token Endpoint (authorization_code with PKCE S256 & rotating refresh_token)
+app.post(OAUTH_TOKEN_PATH, (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const parsed = yield* Effect.tryPromise({
+        try: () => parseOAuthRequestParams(c.req.raw),
+        catch: () => null,
+      })
+      if (!parsed) {
+        return oauthErrorResponse(
+          new OAuthProtocolError({
+            error: 'invalid_request',
+            errorDescription: 'Malformed token request body.',
+            status: 400,
+          }),
+        )
+      }
+      const database = yield* Database
+      const featureFlags = yield* FeatureFlags
+      const tokenResponse = yield* exchangeToken(database, featureFlags, pickStringParams(parsed))
+      return oauthJsonResponse(tokenResponse, 200)
+    }).pipe(Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error)))),
+    { signal: c.req.raw.signal },
+  ),
+)
+
+// OAuth 2.1 Token Revocation Endpoint (RFC 7009)
+app.post(OAUTH_REVOKE_PATH, (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const parsed = yield* Effect.tryPromise({
+        try: () => parseOAuthRequestParams(c.req.raw),
+        catch: () => null,
+      })
+      if (!parsed) {
+        return oauthErrorResponse(
+          new OAuthProtocolError({
+            error: 'invalid_request',
+            errorDescription: 'Malformed revocation request body.',
+            status: 400,
+          }),
+        )
+      }
+      const database = yield* Database
+      yield* revokeToken(database, pickStringParams(parsed))
+      return new Response(null, { status: 200, headers: OAUTH_NO_STORE_HEADERS })
+    }).pipe(Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error)))),
+    { signal: c.req.raw.signal },
+  ),
+)
 
 // Build provenance endpoint
 app.get('/version', (c) =>

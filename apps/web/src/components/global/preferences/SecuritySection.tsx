@@ -23,13 +23,14 @@ import IconMdiDelete from '~icons/mdi/delete-outline'
 import IconMdiPlus from '~icons/mdi/plus'
 import IconMdiDevices from '~icons/mdi/devices'
 import IconMdiKey from '~icons/mdi/key-outline'
+import IconMdiLinkVariant from '~icons/mdi/link-variant'
 import IconMdiLock from '~icons/mdi/lock-outline'
 import IconMdiEmail from '~icons/mdi/email-outline'
 import IconPasskey from '~icons/material-symbols/passkey'
 import aaguidData from '../../../data/passkey-aaguids.json'
 import { authClient } from '../../../lib/auth-client'
 import { requestQuery } from '../../../lib/query'
-import type { PersonalAccessTokenDTO, SaveDTO } from '@/lib/serverTypes'
+import { knownServerValue, type OAuthGrantDTO, type PersonalAccessTokenDTO, type SaveDTO } from '@/lib/serverTypes'
 import { formatErrorMessage } from '../../../utils/formatErrorMessage'
 import { hasErrorCode } from '../../auth/authLinks'
 import { isAuthMailEnabled } from '../../../setup/auth-mail'
@@ -38,6 +39,9 @@ import { ConfirmDialog, useConfirmDialog } from '../ConfirmDialog'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { asyncHandler, reportRejection } from '@/lib/rejections'
+
+let privateApiPromise: Promise<typeof import('@/lib/privateApi')> | undefined
+const loadPrivateApi = () => (privateApiPromise ??= import('@/lib/privateApi'))
 
 // -- Email Subsection --
 
@@ -696,7 +700,7 @@ const CreateTokenDialog: FC<{
     activeRequestRef.current = requestToken
     setSubmitting(true)
     try {
-      const { privateApiClientFor } = await import('../../../lib/privateApi')
+      const { privateApiClientFor } = await loadPrivateApi()
       const result = await privateApiClientFor(targetUserId).tokens.create({
         name: trimmed,
         scopes: selectedScopes,
@@ -915,7 +919,7 @@ const PersonalAccessTokensSubsection: FC<{
     ...requestQuery('personalTokens', { user: userId ?? null }, async () => {
       if (!userId) return [] as PersonalAccessTokenDTO[]
       try {
-        const { privateApiClientFor } = await import('../../../lib/privateApi')
+        const { privateApiClientFor } = await loadPrivateApi()
         const res = await privateApiClientFor(userId).tokens.list()
         return res.tokens
       } catch {
@@ -929,7 +933,7 @@ const PersonalAccessTokensSubsection: FC<{
     ...requestQuery('personalTokenSaves', { user: userId ?? null }, async () => {
       if (!userId) return [] as SaveDTO[]
       try {
-        const { privateApiClientFor } = await import('../../../lib/privateApi')
+        const { privateApiClientFor } = await loadPrivateApi()
         const res = await privateApiClientFor(userId).cloudSave.saves.list()
         return res.saves
       } catch {
@@ -946,7 +950,7 @@ const PersonalAccessTokensSubsection: FC<{
     setPendingRevoke(null)
     if (!confirmed) return
     try {
-      const { privateApiClientFor } = await import('../../../lib/privateApi')
+      const { privateApiClientFor } = await loadPrivateApi()
       await privateApiClientFor(userId).tokens.revoke({ id: token.id })
       toast.success(m.auth_userProfile_tokens_revokedToast({}, { locale }))
       refetch().catch(reportRejection)
@@ -1102,6 +1106,178 @@ const PersonalAccessTokensSubsection: FC<{
   )
 }
 
+// -- Connected OAuth Apps Subsection --
+
+const OAuthGrantsSubsection: FC<{
+  headingAs: HeadingTag
+  idPrefix: string
+  userId: string | undefined
+}> = ({ headingAs: Heading, idPrefix, userId }) => {
+  const locale = useLocale()
+  const titleId = `${idPrefix}-oauth-grants-title`
+  const [pendingRevoke, setPendingRevoke] = useState<OAuthGrantDTO | null>(null)
+  const confirmRevoke = useConfirmDialog()
+
+  const {
+    data: grants = [],
+    isLoading: loading,
+    refetch,
+  } = useQuery({
+    ...requestQuery('oauthGrants', { user: userId ?? null }, async () => {
+      if (!userId) return [] as OAuthGrantDTO[]
+      try {
+        const { privateApiClientFor } = await loadPrivateApi()
+        const res = await privateApiClientFor(userId).oauth.listGrants()
+        return res.grants
+      } catch {
+        return [] as OAuthGrantDTO[]
+      }
+    }),
+    enabled: Boolean(userId),
+  })
+
+  const handleRevoke = async (grant: OAuthGrantDTO) => {
+    if (!userId) return
+    setPendingRevoke(grant)
+    const confirmed = await confirmRevoke.confirm()
+    setPendingRevoke(null)
+    if (!confirmed) return
+    try {
+      const { privateApiClientFor } = await loadPrivateApi()
+      await privateApiClientFor(userId).oauth.revokeGrant({ id: grant.id })
+      toast.success(m.auth_userProfile_oauthGrants_revokedToast({}, { locale }))
+      refetch().catch(reportRejection)
+    } catch (e: unknown) {
+      toast.error(m.auth_userProfile_oauthGrants_error({ error: formatErrorMessage(e) }, { locale }))
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby={titleId}>
+      <ConfirmDialog
+        open={confirmRevoke.open}
+        title={m.auth_userProfile_oauthGrants_confirmRevokeTitle({}, { locale })}
+        description={m.auth_userProfile_oauthGrants_confirmRevokeDescription(
+          { name: pendingRevoke?.clientName ?? '' },
+          { locale },
+        )}
+        confirmLabel={m.auth_userProfile_oauthGrants_confirmRevokeButton({}, { locale })}
+        confirmColor="error"
+        cancelLabel={m.auth_userProfile_confirmCancel({}, { locale })}
+        onConfirm={confirmRevoke.onConfirm}
+        onCancel={confirmRevoke.onCancel}
+      />
+
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <IconMdiLinkVariant className="text-lg text-fg-2" aria-hidden="true" />
+          <Heading id={titleId} className="text-base font-semibold text-fg-1 m-0">
+            {m.auth_userProfile_oauthGrants_title({}, { locale })}
+          </Heading>
+        </div>
+        <p className="m-0 text-sm text-fg-2 leading-normal text-pretty">
+          {m.auth_userProfile_oauthGrants_description({}, { locale })}
+        </p>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-4">
+          <CircularProgress size="1.5rem" />
+        </div>
+      ) : grants.length === 0 ? (
+        <p className="text-sm text-fg-2 m-0">{m.auth_userProfile_oauthGrants_empty({}, { locale })}</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {grants.map((grant) => {
+            const isRevoked = grant.revokedAt !== null
+            const clientBadge =
+              knownServerValue(
+                {
+                  dcr: m.oauth_authorize_badgeDcr({}, { locale }),
+                  allowlisted: m.oauth_authorize_badgeAllowlisted({}, { locale }),
+                },
+                grant.registrationType,
+              ) ?? m.oauth_authorize_badgeUnknown({}, { locale })
+            return (
+              <div
+                key={grant.id}
+                className={`glass-inset flex items-start gap-3 py-2.5 px-3 ${isRevoked ? 'opacity-60' : ''}`}
+              >
+                <IconMdiLinkVariant className="text-lg text-fg-2 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="flex flex-col flex-1 min-w-0 gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-fg-1 truncate">{grant.clientName}</span>
+                    <Chip label={clientBadge} size="small" variant="outlined" className="!h-5 !text-xs" />
+                    {isRevoked && (
+                      <Chip
+                        label={m.auth_userProfile_oauthGrants_revokedBadge({}, { locale })}
+                        size="small"
+                        variant="outlined"
+                        className="!h-5 !text-xs"
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {grant.scopes.map((scope) => (
+                      <Chip
+                        key={String(scope)}
+                        label={String(scope)}
+                        size="small"
+                        variant="outlined"
+                        className="!h-5 !text-xs !font-mono"
+                      />
+                    ))}
+                    <Chip
+                      label={
+                        grant.pinnedSaveId
+                          ? m.auth_userProfile_oauthGrants_pinnedSaveChip(
+                              { name: grant.pinnedSaveName ?? grant.pinnedSaveId },
+                              { locale },
+                            )
+                          : m.auth_userProfile_oauthGrants_allSaves({}, { locale })
+                      }
+                      size="small"
+                      variant="outlined"
+                      className="!h-5 !text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-3">
+                    <span>
+                      {m.auth_userProfile_oauthGrants_createdAt(
+                        { date: formatPatDate(grant.createdAt, locale) },
+                        { locale },
+                      )}
+                    </span>
+                    <span>
+                      {grant.lastUsedAt
+                        ? m.auth_userProfile_oauthGrants_lastUsed(
+                            { date: formatPatDate(grant.lastUsedAt, locale) },
+                            { locale },
+                          )
+                        : m.auth_userProfile_oauthGrants_neverUsed({}, { locale })}
+                    </span>
+                  </div>
+                </div>
+                {!isRevoked && (
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={asyncHandler(() => handleRevoke(grant))}
+                    variant="text"
+                    className="!text-xs !shrink-0"
+                  >
+                    {m.auth_userProfile_oauthGrants_revoke({}, { locale })}
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // -- Main Security Section --
 
 export const SecuritySection: FC<{
@@ -1147,6 +1323,15 @@ export const SecuritySection: FC<{
 
       <PersonalAccessTokensSubsection
         key={userId ?? 'anon'}
+        headingAs={subheading}
+        idPrefix={idPrefix}
+        userId={userId}
+      />
+
+      <div className="h-px bg-black/8" aria-hidden="true" />
+
+      <OAuthGrantsSubsection
+        key={`oauth-${userId ?? 'anon'}`}
         headingAs={subheading}
         idPrefix={idPrefix}
         userId={userId}

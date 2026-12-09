@@ -7,7 +7,16 @@ import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
 import type { ApplicationServices } from './runtime'
 import { handlerGen, type WithEffectContext } from '@orpc/experimental-effect'
-import { authenticatePat, parseBearerToken } from './services/agent-io/auth'
+import { authenticateAgentBearer, parseBearerToken } from './services/agent-io/auth'
+import {
+  authorizeDecision,
+  authorizePreview,
+  listOAuthGrants,
+  OAuthCloudSaveDisabledError,
+  OAuthPinnedSaveNotFoundError,
+  OAuthProtocolError,
+  revokeOAuthGrant,
+} from './services/oauth-as/service'
 import {
   getMyBest50,
   getMyPlateProgress,
@@ -1582,6 +1591,76 @@ const tokensHandler = {
     ),
 }
 
+const oauthHandler = {
+  authorizePreview: os.oauth.authorizePreview
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const featureFlags = yield* FeatureFlags
+        return yield* authorizePreview(database, featureFlags, context.user.id, input).pipe(
+          Effect.catchTag('OAuthProtocolError', (error: OAuthProtocolError) =>
+            Effect.fail(
+              new ORPCError('BAD_REQUEST', {
+                message: error.errorDescription,
+                data: { code: error.error, oauthError: error.error },
+              }),
+            ),
+          ),
+        )
+      }),
+    ),
+  authorizeDecision: os.oauth.authorizeDecision
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const featureFlags = yield* FeatureFlags
+        return yield* authorizeDecision(database, featureFlags, context.user.id, input).pipe(
+          Effect.catchTag('OAuthProtocolError', (error: OAuthProtocolError) =>
+            Effect.fail(
+              new ORPCError('BAD_REQUEST', {
+                message: error.errorDescription,
+                data: { code: error.error, oauthError: error.error },
+              }),
+            ),
+          ),
+          Effect.catchTag('OAuthCloudSaveDisabledError', (_error: OAuthCloudSaveDisabledError) =>
+            Effect.fail(
+              new ORPCError('FORBIDDEN', {
+                message: 'OAuth agent access requires Cloud Save access, which is not available for this account.',
+                data: { code: 'cloud_save_disabled' },
+              }),
+            ),
+          ),
+          Effect.catchTag('OAuthPinnedSaveNotFoundError', (error: OAuthPinnedSaveNotFoundError) =>
+            Effect.fail(new ORPCError('NOT_FOUND', { message: `Pinned save '${error.saveId}' was not found.` })),
+          ),
+        )
+      }),
+    ),
+  listGrants: os.oauth.listGrants
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const database = yield* Database
+        return { grants: yield* listOAuthGrants(database, context.user.id) }
+      }),
+    ),
+  revokeGrant: os.oauth.revokeGrant
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        return yield* revokeOAuthGrant(database, context.user.id, input.id)
+      }),
+    ),
+}
+
 const TOOL_STATUS_TO_ORPC = {
   400: 'BAD_REQUEST',
   403: 'FORBIDDEN',
@@ -1665,7 +1744,9 @@ const resolveAgent = handlerGen(function* ({
       new ORPCError('UNAUTHORIZED', { message: 'Invalid Authorization header.', data: { code: 'invalid_token' } }),
     )
   }
-  return yield* authenticatePat(bearer).pipe(Effect.mapError((err) => toAgentOrpcError(err, context.resHeaders)))
+  return yield* authenticateAgentBearer(bearer).pipe(
+    Effect.mapError((err) => toAgentOrpcError(err, context.resHeaders)),
+  )
 })
 
 const requireAgent = os.$context<ApiContext>().middleware(async (options, input) => {
@@ -1747,5 +1828,6 @@ export const appRouter = os.router({
   cloudSave: cloudSaveHandler,
   sessions: sessionsHandler,
   tokens: tokensHandler,
+  oauth: oauthHandler,
   me: meHandler,
 })

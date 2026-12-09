@@ -79,17 +79,19 @@ describe('Sentry scrubbing of OAuth callback parameters', () => {
     expect(scrubUrl('https://dxrating.net/rating')).toBe('https://dxrating.net/rating')
   })
 
-  it('scrubs dxr_pat_ personal access tokens from event messages, exceptions, urls, and breadcrumbs', () => {
-    const pat = 'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_'
-    const event = scrubEvent({
-      message: `Bearer ${pat} failed`,
-      exception: { values: [{ type: 'Error', value: `Authorization: Bearer ${pat}` }] },
-      request: { url: `https://dxrating.net/api/v1/me/saves?token=${pat}` },
-      breadcrumbs: [{ message: `Used ${pat}`, data: { url: `https://dxrating.net/${pat}` } }],
-    })
-    const serialized = JSON.stringify(event)
-    expect(serialized).not.toContain(pat)
-    expect(serialized).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
-    expect(serialized).toContain('[Filtered]')
+  it('scrubs dxr_pat_, dxr_oat_, dxr_ort_, and dxr_oc_ agent tokens from event messages, exceptions, urls, and breadcrumbs', () => {
+    for (const prefix of ['dxr_pat_', 'dxr_oat_', 'dxr_ort_', 'dxr_oc_']) {
+      const token = `${prefix}ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_`
+      const event = scrubEvent({
+        message: `Bearer ${token} failed`,
+        exception: { values: [{ type: 'Error', value: `Authorization: Bearer ${token}` }] },
+        request: { url: `https://dxrating.net/api/v1/me/saves?token=${token}` },
+        breadcrumbs: [{ message: `Used ${token}`, data: { url: `https://dxrating.net/${token}` } }],
+      })
+      const serialized = JSON.stringify(event)
+      expect(serialized).not.toContain(token)
+      expect(serialized).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+      expect(serialized).toContain('[Filtered]')
+    }
   })
 })

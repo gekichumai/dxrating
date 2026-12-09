@@ -1,11 +1,13 @@
 import { cloudSaveContract } from './cloud-save.ts'
 import { dailyPuzzleContract } from './daily-puzzle.ts'
 import { featuresContract } from './features.ts'
+import { oauthContract } from './oauth.ts'
 import { sessionsContract } from './sessions.ts'
 import { tokensContract } from './tokens.ts'
 
 export * from './daily-puzzle.ts'
 export * from './features.ts'
+export * from './oauth.ts'
 export * from './sessions.ts'
 export * from './tokens.ts'
 
@@ -20,5 +22,6 @@ export const privateContractRoutes = {
   cloudSave: cloudSaveContract,
   sessions: sessionsContract,
   tokens: tokensContract,
+  oauth: oauthContract,
   dailyPuzzle: dailyPuzzleContract,
 }

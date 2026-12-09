@@ -40,12 +40,16 @@ describe('privateContractRoutes', () => {
       'tokens.list',
       'tokens.create',
       'tokens.revoke',
+      'oauth.authorizePreview',
+      'oauth.authorizeDecision',
+      'oauth.listGrants',
+      'oauth.revokeGrant',
       'dailyPuzzle.today',
       'dailyPuzzle.guess',
     ])
     for (const [path, procedure] of entries) {
       const domain =
-        path.startsWith('sessions.') || path.startsWith('tokens.')
+        path.startsWith('sessions.') || path.startsWith('tokens.') || path.startsWith('oauth.')
           ? 'account'
           : path.startsWith('dailyPuzzle.')
             ? 'daily-puzzle'
