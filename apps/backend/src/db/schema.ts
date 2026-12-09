@@ -591,6 +591,126 @@ export const personalAccessTokens = pgTable(
   ],
 )
 
+// --- OAuth 2.1 Authorization Server (gekichumai/meta#126) ---
+
+export const oauthClients = pgTable(
+  'oauth_clients',
+  {
+    client_id: text('client_id').primaryKey(), // 'dxr_cli_' + nanoid
+    client_name: text('client_name').notNull(),
+    client_uri: text('client_uri'),
+    redirect_uris: text('redirect_uris').array().notNull(),
+    registration_type: text('registration_type').notNull(), // 'dcr' | 'allowlisted'
+    token_endpoint_auth_method: text('token_endpoint_auth_method').notNull(), // 'none' | 'client_secret_post'
+    client_secret_hash: text('client_secret_hash'),
+    allowed_scopes: text('allowed_scopes').array().notNull(),
+    registered_by_ip_hash: text('registered_by_ip_hash'),
+    revoked_at: timestamptz('revoked_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check('oauth_clients_name_check', sql`char_length(${table.client_name}) BETWEEN 1 AND 128`),
+    check('oauth_clients_registration_type_check', sql`${table.registration_type} IN ('dcr', 'allowlisted')`),
+    check(
+      'oauth_clients_auth_method_check',
+      sql`${table.token_endpoint_auth_method} IN ('none', 'client_secret_post')`,
+    ),
+    check('oauth_clients_redirect_uris_nonempty_check', sql`cardinality(${table.redirect_uris}) > 0`),
+    check('oauth_clients_allowed_scopes_nonempty_check', sql`cardinality(${table.allowed_scopes}) > 0`),
+    check(
+      'oauth_clients_allowed_scopes_valid_check',
+      sql`${table.allowed_scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+    check(
+      'oauth_clients_secret_consistency_check',
+      sql`(${table.token_endpoint_auth_method} = 'none' AND ${table.client_secret_hash} IS NULL) OR (${table.token_endpoint_auth_method} = 'client_secret_post' AND ${table.client_secret_hash} IS NOT NULL)`,
+    ),
+  ],
+)
+
+export const oauthAuthorizationCodes = pgTable(
+  'oauth_authorization_codes',
+  {
+    code_hash: text('code_hash').primaryKey(),
+    client_id: text('client_id')
+      .notNull()
+      .references(() => oauthClients.client_id, { onDelete: 'cascade' }),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    redirect_uri: text('redirect_uri').notNull(),
+    scopes: text('scopes').array().notNull(),
+    // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens an authorization code into all-saves access.
+    pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    code_challenge: text('code_challenge').notNull(),
+    code_challenge_method: text('code_challenge_method').default('S256').notNull(),
+    resource: text('resource'),
+    expires_at: timestamptz('expires_at').notNull(),
+    consumed_at: timestamptz('consumed_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('oauth_authorization_codes_user_idx').on(table.user_id),
+    index('oauth_authorization_codes_expires_idx').on(table.expires_at),
+    check('oauth_authorization_codes_method_check', sql`${table.code_challenge_method} = 'S256'`),
+    check('oauth_authorization_codes_scopes_nonempty_check', sql`cardinality(${table.scopes}) > 0`),
+    check(
+      'oauth_authorization_codes_scopes_valid_check',
+      sql`${table.scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+  ],
+)
+
+export const oauthGrants = pgTable(
+  'oauth_grants',
+  {
+    id: text('id').primaryKey(), // 'dgrt_' + nanoid
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    client_id: text('client_id')
+      .notNull()
+      .references(() => oauthClients.client_id, { onDelete: 'cascade' }),
+    scopes: text('scopes').array().notNull(),
+    // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens a single-save grant into an all-saves grant.
+    pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    resource: text('resource'),
+    revoked_at: timestamptz('revoked_at'),
+    last_used_at: timestamptz('last_used_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('oauth_grants_user_idx').on(table.user_id),
+    index('oauth_grants_client_idx').on(table.client_id),
+    check('oauth_grants_scopes_nonempty_check', sql`cardinality(${table.scopes}) > 0`),
+    check(
+      'oauth_grants_scopes_valid_check',
+      sql`${table.scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+  ],
+)
+
+export const oauthTokens = pgTable(
+  'oauth_tokens',
+  {
+    id: text('id').primaryKey(), // 'dtok_' + nanoid
+    grant_id: text('grant_id')
+      .notNull()
+      .references(() => oauthGrants.id, { onDelete: 'cascade' }),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    access_token_hash: text('access_token_hash').notNull().unique(),
+    refresh_token_hash: text('refresh_token_hash').notNull().unique(),
+    access_expires_at: timestamptz('access_expires_at').notNull(),
+    refresh_expires_at: timestamptz('refresh_expires_at').notNull(),
+    rotated_at: timestamptz('rotated_at'),
+    revoked_at: timestamptz('revoked_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('oauth_tokens_grant_idx').on(table.grant_id), index('oauth_tokens_user_idx').on(table.user_id)],
+)
+
 // --- Arcade Location Tables ---
 //
 // The crawler owns writes to this schema. These definitions let the API query

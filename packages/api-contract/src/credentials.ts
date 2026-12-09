@@ -68,6 +68,15 @@ export const SECRET_URL_PATH_GLOBS = SECRET_URL_PATHS.map((template) => template
 /** Personal Access Token (`dxr_pat_` + base64url secret) pattern for telemetry scrubbing */
 export const PAT_TOKEN_PATTERN = /dxr_pat_[A-Za-z0-9_-]+/g
 
-/** `text` with every `dxr_pat_...` Personal Access Token replaced by {@link FILTERED} */
-export const scrubPatTokens = (text: string) =>
-  text.includes('dxr_pat_') ? text.replace(PAT_TOKEN_PATTERN, FILTERED) : text
+/**
+ * Agent credential pattern (`dxr_pat_`, `dxr_oat_` OAuth access token, `dxr_ort_` OAuth refresh token,
+ * `dxr_oc_` OAuth authorization code) for telemetry and log scrubbing.
+ */
+export const AGENT_TOKEN_PATTERN = /dxr_(?:pat|oat|ort|oc)_[A-Za-z0-9_-]+/g
+
+/** `text` with every `dxr_pat_`, `dxr_oat_`, `dxr_ort_`, `dxr_oc_` agent credential replaced by {@link FILTERED} */
+export const scrubAgentTokens = (text: string) =>
+  text.includes('dxr_') ? text.replace(AGENT_TOKEN_PATTERN, FILTERED) : text
+
+/** Backwards-compatible alias for {@link scrubAgentTokens} */
+export const scrubPatTokens = scrubAgentTokens

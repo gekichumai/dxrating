@@ -1,4 +1,5 @@
 import { Breadcrumb } from '@/components/completion/TableChrome'
+import { InternalLink } from '@/components/global/InternalLink'
 import { Button, IconButton, Tooltip } from '@mui/material'
 import clsx from 'clsx'
 import { type ComponentType, Fragment, type ReactNode, useEffect, useState } from 'react'
@@ -13,6 +14,7 @@ import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
 
 const MCP_ENDPOINT = 'https://mcp.dxrating.net/mcp'
+const MY_MCP_ENDPOINT = 'https://mcp.dxrating.net/my/mcp'
 // ?via= tells the MCP server's analytics which link brought a visitor; the guide page ignores it.
 const MCP_GUIDE_URL = 'https://mcp.dxrating.net/?via=dxrating-developers'
 const API_BASE = 'https://miruku.dxrating.net/api/v1'
@@ -33,8 +35,13 @@ interface OptionProps {
   endpointLabel: string
   endpoint: string
   copyLabel: string
+  secondaryEndpoint?: {
+    label: string
+    endpoint: string
+    copyLabel: string
+  }
   action: { label: string; href: string }
-  links: { label: string; href: string }[]
+  links: { label: string; href: string; internalTo?: '/account/security' }[]
 }
 
 const COPIED_RESET_MS = 2000
@@ -97,6 +104,7 @@ const Option = ({
   endpointLabel,
   endpoint,
   copyLabel,
+  secondaryEndpoint,
   action,
   links,
 }: OptionProps) => (
@@ -118,16 +126,29 @@ const Option = ({
     </div>
     <p className="mt-3 text-base leading-relaxed text-fg-2 text-pretty">{description}</p>
 
-    <div className="mt-5">
-      <div className="text-sm font-semibold text-fg-2">{endpointLabel}</div>
-      {/* The URL wraps rather than scrolls, so the whole value is visible when people copy it by hand. It prefers to
-          wrap after a path slash (<wbr>) and only breaks inside a segment when one alone is wider than the box. */}
-      <div className="glass-inset mt-1.5 flex items-center gap-2 ps-3 pe-1 py-1">
-        <code className="min-w-0 flex-1 py-1 font-mono text-[0.8125rem] leading-normal text-fg-1 [overflow-wrap:anywhere]">
-          <BreakableUrl url={endpoint} />
-        </code>
-        <CopyButton value={endpoint} label={copyLabel} />
+    <div className="mt-5 flex flex-col gap-3">
+      <div>
+        <div className="text-sm font-semibold text-fg-2">{endpointLabel}</div>
+        {/* The URL wraps rather than scrolls, so the whole value is visible when people copy it by hand. It prefers to
+            wrap after a path slash (<wbr>) and only breaks inside a segment when one alone is wider than the box. */}
+        <div className="glass-inset mt-1.5 flex items-center gap-2 ps-3 pe-1 py-1">
+          <code className="min-w-0 flex-1 py-1 font-mono text-[0.8125rem] leading-normal text-fg-1 [overflow-wrap:anywhere]">
+            <BreakableUrl url={endpoint} />
+          </code>
+          <CopyButton value={endpoint} label={copyLabel} />
+        </div>
       </div>
+      {secondaryEndpoint && (
+        <div>
+          <div className="text-sm font-semibold text-fg-2">{secondaryEndpoint.label}</div>
+          <div className="glass-inset mt-1.5 flex items-center gap-2 ps-3 pe-1 py-1">
+            <code className="min-w-0 flex-1 py-1 font-mono text-[0.8125rem] leading-normal text-fg-1 [overflow-wrap:anywhere]">
+              <BreakableUrl url={secondaryEndpoint.endpoint} />
+            </code>
+            <CopyButton value={secondaryEndpoint.endpoint} label={secondaryEndpoint.copyLabel} />
+          </div>
+        </div>
+      )}
     </div>
 
     <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-6">
@@ -141,11 +162,17 @@ const Option = ({
       >
         {action.label}
       </Button>
-      {links.map((link) => (
-        <a key={link.href} href={link.href} {...externalLinkProps} className="link text-sm font-semibold">
-          {link.label}
-        </a>
-      ))}
+      {links.map((link) =>
+        link.internalTo ? (
+          <InternalLink key={link.internalTo} href={link.internalTo} className="link text-sm font-semibold">
+            {link.label}
+          </InternalLink>
+        ) : (
+          <a key={link.href} href={link.href} {...externalLinkProps} className="link text-sm font-semibold">
+            {link.label}
+          </a>
+        ),
+      )}
     </div>
   </section>
 )
@@ -234,11 +261,22 @@ export const DevelopersPage = () => {
             iconClassName="bg-white text-fg-1"
             title={m.developers_mcp_title({}, { locale })}
             description={m.developers_mcp_description({}, { locale })}
-            endpointLabel={m.developers_mcp_endpoint({}, { locale })}
+            endpointLabel={m.developers_mcp_publicLabel({}, { locale })}
             endpoint={MCP_ENDPOINT}
             copyLabel={m.developers_mcp_copy({}, { locale })}
+            secondaryEndpoint={{
+              label: m.developers_mcp_personalLabel({}, { locale }),
+              endpoint: MY_MCP_ENDPOINT,
+              copyLabel: m.developers_mcp_copyPersonal({}, { locale }),
+            }}
             action={{ label: m.developers_mcp_action({}, { locale }), href: MCP_GUIDE_URL }}
-            links={[]}
+            links={[
+              {
+                label: m.developers_mcp_manageTokens({}, { locale }),
+                href: '/account/security',
+                internalTo: '/account/security',
+              },
+            ]}
           />
           <Option
             id="developers-api"

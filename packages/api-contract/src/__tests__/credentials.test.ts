@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FILTERED, SECRET_URL_PATH_GLOBS, scrubSecretPathSegments } from '../credentials.ts'
+import { FILTERED, SECRET_URL_PATH_GLOBS, scrubAgentTokens, scrubSecretPathSegments } from '../credentials.ts'
 
 describe('secret URL paths', () => {
   it('filters the secret segment wherever the path appears, and nothing else', () => {
@@ -16,5 +16,13 @@ describe('secret URL paths', () => {
 
   it('gives the request log a glob for each path', () => {
     expect(SECRET_URL_PATH_GLOBS).toEqual(['/api/auth/reset-password/*'])
+  })
+
+  it('scrubs dxr_pat_, dxr_oat_, dxr_ort_, and dxr_oc_ agent tokens', () => {
+    for (const prefix of ['dxr_pat_', 'dxr_oat_', 'dxr_ort_', 'dxr_oc_']) {
+      const token = `${prefix}AbCdEf0123456789_-xyz`
+      expect(scrubAgentTokens(`Bearer ${token} failed`)).toBe(`Bearer ${FILTERED} failed`)
+    }
+    expect(scrubAgentTokens('no tokens here')).toBe('no tokens here')
   })
 })

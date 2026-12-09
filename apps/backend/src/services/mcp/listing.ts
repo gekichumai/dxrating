@@ -1,4 +1,4 @@
-import { MCP_PATH, MCP_SERVER_CARD_PATH } from '@gekichumai/api-contract'
+import { MCP_PATH, MCP_SERVER_CARD_PATH, MY_MCP_PATH } from '@gekichumai/api-contract'
 import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server'
 import { currentEnvironment } from '../../config'
 import { ICONS } from './output'
@@ -20,6 +20,8 @@ export const LISTING_VERSION = '1.1.0'
 export const MCP_HOST = 'mcp.dxrating.net'
 /** The public URL of the server, the remote of the listing; never a preview host */
 export const MCP_PUBLIC_URL = `https://${MCP_HOST}${MCP_PATH}`
+/** The OAuth-protected personal MCP endpoint */
+export const MY_MCP_PUBLIC_URL = `https://${MCP_HOST}${MY_MCP_PATH}`
 /** The setup guide, at the root of the host, the website of the listing */
 export const MCP_GUIDE_URL = `https://${MCP_HOST}/`
 export const MCP_SERVER_CARD_URL = `https://${MCP_HOST}${MCP_SERVER_CARD_PATH}`

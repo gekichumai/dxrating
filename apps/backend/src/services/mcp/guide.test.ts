@@ -6,7 +6,7 @@ import { buildMcpCatalog } from './catalog'
 import { APP_DOCS, CHAT_APPS, CODING_TOOLS, GUIDE_TEXTS } from './guide-text'
 import { GUIDE_CSP, GUIDE_TOOLS, guideLanguage, guideResponse, isMcpHost, renderGuide } from './guide'
 import { handleMcpRequest } from './http'
-import { MCP_PUBLIC_URL } from './listing'
+import { MCP_PUBLIC_URL, MY_MCP_PUBLIC_URL } from './listing'
 import { createMcpServer } from './server'
 import { publishedCatalog } from './test-fixture'
 
@@ -29,6 +29,7 @@ describe('guide', () => {
       for (const body of [page.html, page.markdown]) {
         expect(body, lang).not.toMatch(/\{[a-z][a-z0-9.-]*\}/)
         expect(body, lang).toContain(MCP_PUBLIC_URL)
+        expect(body, lang).toContain(MY_MCP_PUBLIC_URL)
         for (const tool of GUIDE_TOOLS) expect(body, lang).toContain(tool)
       }
       expect(page.html).toContain(`<html lang="${lang}" `)
@@ -207,10 +208,13 @@ describe('guide responses', () => {
 
     const llms = guideResponse(request('/llms.txt'))!
     expect(llms.headers.get('content-type')).toBe('text/plain; charset=utf-8')
-    expect(await llms.text()).toContain('> Read-only remote MCP server')
+    const llmsText = await llms.text()
+    expect(llmsText).toContain('> Remote MCP server')
+    expect(llmsText).toContain(MY_MCP_PUBLIC_URL)
 
     const robots = await guideResponse(request('/robots.txt'))!.text()
     expect(robots).toContain('Disallow: /mcp\n')
+    expect(robots).toContain('Disallow: /my/mcp\n')
     expect(robots).toContain('Allow: /mcp/server-card\n')
 
     expect(await guideResponse(request('/', {}, 'HEAD'))!.text()).toBe('')

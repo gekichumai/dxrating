@@ -6,6 +6,9 @@ import { cleanDatabase, setupTestServer, signUp, teardownTestServer } from './se
 const CLOUD_SAVE_TABLES = [
   'feature_flag_overrides',
   'personal_access_tokens',
+  'oauth_authorization_codes',
+  'oauth_grants',
+  'oauth_tokens',
   'score_saves',
   'score_import_jobs',
   'score_records',
@@ -220,6 +223,43 @@ describe('Account deletion database relationships', () => {
         scopes: ['scores:read'],
         pinned_save_id: saveId,
       })
+      const clientId = `dxr_cli_${randomUUID()}`
+      const grantId = `dgrt_${randomUUID()}`
+      await insert('oauth_clients', {
+        client_id: clientId,
+        client_name: 'Test MCP Client',
+        redirect_uris: ['http://127.0.0.1:41234/callback'],
+        registration_type: 'dcr',
+        token_endpoint_auth_method: 'none',
+        allowed_scopes: ['scores:read', 'imports:trigger'],
+      })
+      await insert('oauth_authorization_codes', {
+        code_hash: `code_${randomUUID()}`,
+        client_id: clientId,
+        user_id: userId,
+        redirect_uri: 'http://127.0.0.1:41234/callback',
+        scopes: ['scores:read'],
+        pinned_save_id: saveId,
+        code_challenge: 'a'.repeat(43),
+        code_challenge_method: 'S256',
+        expires_at: new Date(Date.now() + 300_000),
+      })
+      await insert('oauth_grants', {
+        id: grantId,
+        user_id: userId,
+        client_id: clientId,
+        scopes: ['scores:read'],
+        pinned_save_id: saveId,
+      })
+      await insert('oauth_tokens', {
+        id: `dtok_${randomUUID()}`,
+        grant_id: grantId,
+        user_id: userId,
+        access_token_hash: `at_${randomUUID()}`,
+        refresh_token_hash: `rt_${randomUUID()}`,
+        access_expires_at: new Date(Date.now() + 3_600_000),
+        refresh_expires_at: new Date(Date.now() + 30 * 86_400_000),
+      })
     }
     const counts = async (userId: string) => {
       const result: Record<string, number> = {}
@@ -241,6 +281,9 @@ describe('Account deletion database relationships', () => {
       const seeded = {
         feature_flag_overrides: 1,
         personal_access_tokens: 1,
+        oauth_authorization_codes: 1,
+        oauth_grants: 1,
+        oauth_tokens: 1,
         score_saves: 1,
         score_import_jobs: 2,
         score_records: 3,

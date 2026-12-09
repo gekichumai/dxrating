@@ -36,6 +36,22 @@ const ACCOUNTLESS_ROUTES = new Set(['dailyPuzzle.today', 'dailyPuzzle.guess'])
 const VALID_INPUTS: Record<string, unknown> = {
   'features.optInCloudSave': { consentVersion: '2026-11-01' },
   'tokens.create': { name: 'test-token', scopes: ['scores:read'] },
+  'oauth.authorizePreview': {
+    clientId: 'dxr_cli_missing',
+    redirectUri: 'http://127.0.0.1:41234/callback',
+    responseType: 'code',
+    codeChallenge: 'a'.repeat(43),
+    codeChallengeMethod: 'S256',
+  },
+  'oauth.authorizeDecision': {
+    clientId: 'dxr_cli_missing',
+    redirectUri: 'http://127.0.0.1:41234/callback',
+    responseType: 'code',
+    codeChallenge: 'a'.repeat(43),
+    codeChallengeMethod: 'S256',
+    decision: 'deny',
+    scopes: ['scores:read'],
+  },
 }
 
 interface PrivateRoute {
