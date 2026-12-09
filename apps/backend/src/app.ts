@@ -77,6 +77,7 @@ import { credentialHygiene, holdCredentials, isCredentialPath } from './lib/cred
 import { netImportHandler } from './services/cloud-save/net-import-route'
 import { McpCatalogSource } from './services/application'
 import { authenticateAgentBearer, parseBearerToken } from './services/agent-io/auth'
+import { requestOriginFromHeaders } from './services/oauth-as/resource'
 import {
   buildAuthorizationServerMetadata,
   buildProtectedResourceMetadata,
@@ -215,34 +216,9 @@ const PUBLIC_LIST_RETAINED_304_HEADERS = [
   'access-control-expose-headers',
 ]
 
-const getFirstHeaderValue = (value: string | undefined) => value?.split(',')[0]?.trim() || undefined
-
-const getValidProtocol = (value: string | undefined) => {
-  const protocol = value?.toLowerCase()
-  return protocol === 'http' || protocol === 'https' ? protocol : undefined
-}
-
-const isValidHost = (host: string | undefined) => {
-  if (!host || /[\s/@\\]/.test(host)) return false
-
-  try {
-    const url = new URL(`https://${host}`)
-    return url.hostname.length > 0 && url.pathname === '/' && !url.search && !url.hash
-  } catch {
-    return false
-  }
-}
-
 const getRequestOrigin = (c: Context) => {
   const requestUrl = new URL(c.req.url)
-  const forwardedProtocol = getValidProtocol(getFirstHeaderValue(c.req.header('x-forwarded-proto')))
-  const forwardedHost = getFirstHeaderValue(c.req.header('x-forwarded-host'))
-  const hostHeader = getFirstHeaderValue(c.req.header('host'))
-
-  const protocol = forwardedProtocol ?? requestUrl.protocol.replace(/:$/, '')
-  const host = isValidHost(forwardedHost) ? forwardedHost : isValidHost(hostHeader) ? hostHeader : requestUrl.host
-
-  return `${protocol}://${host}`
+  return requestOriginFromHeaders(c.req.raw.headers, requestUrl.origin) ?? requestUrl.origin
 }
 
 const buildApiCatalog = (origin: string) => ({

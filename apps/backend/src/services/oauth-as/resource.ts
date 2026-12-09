@@ -56,24 +56,86 @@ export function trustedResourceOriginsFrom(extraOrigins: readonly (string | unde
   return allowed
 }
 
+export function isHttpsOnlyProductionHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  return lower === 'dxrating.net' || lower.endsWith('.dxrating.net')
+}
+
+function cfVisitorScheme(headers: Headers): 'https' | undefined {
+  const raw = headers.get('cf-visitor')
+  if (!raw) return undefined
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed === 'object' && parsed !== null && (parsed as { scheme?: unknown }).scheme === 'https') {
+      return 'https'
+    }
+  } catch {
+    // Ignore malformed proxy headers
+  }
+  return undefined
+}
+
+function validHostFrom(candidate: string | undefined): { host: string; hostname: string } | undefined {
+  if (!candidate || /[\s/@\\]/.test(candidate)) return undefined
+  try {
+    const parsed = new URL(`https://${candidate}`)
+    if (parsed.hostname.length > 0 && parsed.pathname === '/' && !parsed.search && !parsed.hash) {
+      return { host: parsed.host, hostname: parsed.hostname }
+    }
+  } catch {
+    // Ignore invalid host candidates
+  }
+  return undefined
+}
+
 export function requestOriginFromHeaders(headers: Headers | undefined, fallbackUrl?: string): string | undefined {
-  if (!headers) return fallbackUrl
-  const first = (v: string | null) => v?.split(',')[0]?.trim() || undefined
-  const protoRaw = first(headers.get('x-forwarded-proto'))?.toLowerCase()
-  const proto = protoRaw === 'http' || protoRaw === 'https' ? protoRaw : undefined
-  const hostCandidate = first(headers.get('x-forwarded-host')) ?? first(headers.get('host'))
-  if (hostCandidate && !/[\s/@\\]/.test(hostCandidate)) {
+  let fallbackParsed: URL | undefined
+  if (fallbackUrl) {
     try {
-      const check = new URL(`https://${hostCandidate}`)
-      if (check.hostname.length > 0 && check.pathname === '/' && !check.search && !check.hash) {
-        const resolvedProto = proto ?? (LOOPBACK_HOSTS.has(check.hostname.toLowerCase()) ? 'http' : 'https')
-        return `${resolvedProto}://${hostCandidate}`
-      }
+      fallbackParsed = new URL(fallbackUrl)
     } catch {
-      // Fall back below
+      fallbackParsed = undefined
     }
   }
-  return fallbackUrl
+
+  if (!headers) {
+    if (!fallbackParsed) return fallbackUrl
+    const proto = isHttpsOnlyProductionHostname(fallbackParsed.hostname)
+      ? 'https'
+      : fallbackParsed.protocol.replace(/:$/, '')
+    return `${proto}://${fallbackParsed.host}`
+  }
+
+  const first = (v: string | null) => v?.split(',')[0]?.trim() || undefined
+  const protoRaw = first(headers.get('x-forwarded-proto'))?.toLowerCase()
+  const forwardedProto = protoRaw === 'http' || protoRaw === 'https' ? protoRaw : undefined
+
+  const resolvedHost =
+    validHostFrom(first(headers.get('x-forwarded-host'))) ??
+    validHostFrom(first(headers.get('host'))) ??
+    (fallbackParsed ? { host: fallbackParsed.host, hostname: fallbackParsed.hostname } : undefined)
+
+  if (!resolvedHost) return fallbackUrl
+
+  // Cloudflare terminates TLS and forwards over HTTP to Coolify/Traefik, which overwrites
+  // X-Forwarded-Proto to 'http'. Production *.dxrating.net hosts (and CF-Visitor https requests)
+  // are always public HTTPS origins so discovery metadata never leaks plain http:// URLs.
+  let protocol: string
+  if (isHttpsOnlyProductionHostname(resolvedHost.hostname)) {
+    protocol = 'https'
+  } else if (cfVisitorScheme(headers) === 'https' || forwardedProto === 'https') {
+    protocol = 'https'
+  } else {
+    protocol =
+      forwardedProto ??
+      (fallbackParsed
+        ? fallbackParsed.protocol.replace(/:$/, '')
+        : LOOPBACK_HOSTS.has(resolvedHost.hostname.toLowerCase())
+          ? 'http'
+          : 'https')
+  }
+
+  return `${protocol}://${resolvedHost.host}`
 }
 
 /**
