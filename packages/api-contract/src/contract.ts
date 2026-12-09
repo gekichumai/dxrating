@@ -699,7 +699,6 @@ export const publicContractRoutes = {
       .input(z.object({ handle: z.string().trim().min(1).max(64), region: MaishiftRegionSchema }))
       .output(MaishiftStartOutputSchema),
   },
-<<<<<<< HEAD
   divingFish: {
     authorize: oc
       .meta(

@@ -19,8 +19,8 @@ export const MeComboFlagSchema = z.enum(['fc', 'fcp', 'ap', 'app'])
 export const MeSyncFlagSchema = z.enum(['fs', 'fsp', 'fsd', 'fsdp', 'sync'])
 export const MeVerificationSchema = z.enum(['verified', 'client_reported', 'user_edited'])
 
-/** Import providers supported by `trigger_my_import` / `POST /me/imports/trigger`. Extensible for Wave 2 Lane A. */
-export const AGENT_IMPORT_PROVIDERS = ['lxns', 'maishift'] as const
+/** Import providers supported by `trigger_my_import` / `POST /me/imports/trigger`. */
+export const AGENT_IMPORT_PROVIDERS = ['lxns', 'maishift', 'diving-fish', 'kamaitachi'] as const
 export type AgentImportProvider = (typeof AGENT_IMPORT_PROVIDERS)[number]
 export const MeImportProviderSchema = z.enum(AGENT_IMPORT_PROVIDERS)
 

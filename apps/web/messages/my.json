@@ -64,13 +64,8 @@
   "sheet_chartDiscovery_recent_title": "နောက်ဆုံး chart များ",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "မကြာသေးမီက ထည့်သွင်းထားသော chart {count} ခု။ BASIC နှင့် ADVANCED chart များ မပါဝင်ပါ။",
         "countPlural=*": "မကြာသေးမီက ထည့်သွင်းထားသော chart {count} ခု၊ အသစ်ဆုံးမှ စတင်ပြသည်။ BASIC နှင့် ADVANCED chart များ မပါဝင်ပါ။"
@@ -80,13 +75,8 @@
   "sheet_chartDiscovery_trending_title": "ခေတ်စားနေသော chart များ",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ယခု DXRating တွင် လူအများဆုံး ကြည့်နေသော chart {count} ခု။",
         "countPlural=*": "ယခု DXRating တွင် လူအများဆုံး ကြည့်နေသော chart {count} ခု။"
@@ -95,15 +85,8 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": [
-        "input count",
-        "input dateFrom",
-        "input dateTo",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{dateFrom} မှ {dateTo} အထိ DXRating တွင် လူအများဆုံး ကြည့်ခဲ့သော chart {count} ခု။",
         "countPlural=*": "{dateFrom} မှ {dateTo} အထိ DXRating တွင် လူအများဆုံး ကြည့်ခဲ့သော chart {count} ခု။"
@@ -229,13 +212,8 @@
   "sheet_aliases_addNew": "Alias အသစ် ထည့်ရန်",
   "sheet_aliases_showAll": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Alias {count} ခု ပြရန်",
         "countPlural=*": "Alias {count} ခုလုံး ပြရန်"
@@ -691,14 +669,8 @@
   "ratingCalculator_io_export_toKamaitachi": "Kamaitachi သို့ ထုတ်ယူရန် (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "UTAGE chart {countNumber} ခုကို ထုတ်ယူမှုမှ ချန်လှပ်ထားပါသည်။"
       }
@@ -706,14 +678,8 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "chart နှင့် မကိုက်ညီသော မှတ်တမ်း {countNumber} ခုကို ထုတ်ယူမှုမှ ချန်လှပ်ထားပါသည်။"
       }
@@ -736,13 +702,8 @@
   "ratingCalculator_io_import_divingFish_loading": "diving-fish မှ တင်သွင်းနေသည်…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "diving-fish မှ မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ။",
         "countPlural=*": "diving-fish မှ မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ။"
@@ -773,13 +734,8 @@
   "ratingCalculator_io_import_lxns_disconnected": "LXNS အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ။",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "LXNS မှ မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ။",
         "countPlural=*": "LXNS မှ မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ။"
@@ -804,13 +760,8 @@
   "ratingCalculator_io_import_aquaDx_title": "AquaDX မှ ထုတ်ထားသော JSON မှ တင်သွင်းရန်…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ",
         "countPlural=*": "မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ"
@@ -821,13 +772,8 @@
   "ratingCalculator_io_import_muNet_title": "MuNET မှ ထုတ်ထားသော JSON မှ တင်သွင်းရန်…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ",
         "countPlural=*": "မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ"
@@ -838,13 +784,8 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Aqua SQLite database မှ တင်သွင်းရန်…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ",
         "countPlural=*": "မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ"
@@ -865,13 +806,8 @@
   "ratingCalculator_io_import_json_title": "DXRating JSON မှ တင်သွင်းရန်…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ",
         "countPlural=*": "မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ"
@@ -903,13 +839,8 @@
   "ratingCalculator_io_import_netRecords_title": "maimai NET မှ တင်သွင်းရန်…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ",
         "countPlural=*": "မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ"
@@ -921,14 +852,8 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "သိမ်းထားသော SEGA ID မရှိပါ။ SEGA ID နှင့် စကားဝှက် ထည့်ရန် အောက်ရှိ \"အလိုအလျောက် တင်သွင်းမှု ဆက်တင်\" ကို ရွေးပါ။",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": [
-        "input count",
-        "input region",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input region", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{region} NET မှ မှတ်တမ်း 1 ခု တင်သွင်းပြီးပါပြီ။",
         "countPlural=*": "{region} NET မှ မှတ်တမ်း {count} ခု တင်သွင်းပြီးပါပြီ။"
@@ -998,13 +923,8 @@
   "ratingCalculator_io_import_review_automaticHeld": "သင့်အလိုအလျောက် တင်သွင်းမှုက သိမ်းထားသော score များကို လျှော့ချ သို့မဟုတ် ဖယ်ရှားမည် ဖြစ်သောကြောင့် သင်စစ်ဆေးရန် စောင့်နေပါသည်။",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ဤတင်သွင်းမှုရှိ မှတ်တမ်း 1 ခုက သင်သိမ်းထားသော score များကို အစားထိုးပါမည်။",
         "countPlural=*": "ဤတင်သွင်းမှုရှိ မှတ်တမ်း {count} ခုက သင်သိမ်းထားသော score များကို အစားထိုးပါမည်။"
@@ -1013,13 +933,8 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ဤတင်သွင်းမှုရှိ မှတ်တမ်း 1 ခုကို သင်သိမ်းထားသော score များနှင့် ပေါင်းစည်းပါမည်။ ပိုမြင့်သော score သာ သိမ်းထားသည်ကို အစားထိုးပါမည်။",
         "countPlural=*": "ဤတင်သွင်းမှုရှိ မှတ်တမ်း {count} ခုကို သင်သိမ်းထားသော score များနှင့် ပေါင်းစည်းပါမည်။ ပိုမြင့်သော score များသာ သိမ်းထားသည်များကို အစားထိုးပါမည်။"
@@ -1033,13 +948,8 @@
   "ratingCalculator_io_import_review_count_removed": "ဖယ်ရှား",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Chart 1 ခု၏ score ကျဆင်းမည် သို့မဟုတ် ဖယ်ရှားခံရမည်",
         "countPlural=*": "Chart {count} ခု၏ score ကျဆင်းမည် သို့မဟုတ် ဖယ်ရှားခံရမည်"
@@ -1052,13 +962,8 @@
   "ratingCalculator_io_import_review_noChanges": "ဤတင်သွင်းမှုက သိမ်းထားသော score တစ်ခုမှ မပြောင်းလဲပါ။",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ဤတင်သွင်းမှုကို 1 နာရီအတွင်း ပြန်ဖျက်နိုင်ပါသည်။",
         "countPlural=*": "ဤတင်သွင်းမှုကို {count} နာရီအတွင်း ပြန်ဖျက်နိုင်ပါသည်။"
@@ -1078,15 +983,8 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "DXRating ဖိုင်",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "input time",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "input time", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{time} တွင် {source} မှ မှတ်တမ်း 1 ခု တင်သွင်းခဲ့သည်",
         "countPlural=*": "{time} တွင် {source} မှ မှတ်တမ်း {count} ခု တင်သွင်းခဲ့သည်"
@@ -1102,14 +1000,8 @@
   "ratingCalculator_io_import_undo_confirm_title": "ဤတင်သွင်းမှုကို ပြန်ဖျက်မလား?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{source} တင်သွင်းမှု မတိုင်မီက သင့်မှတ်တမ်း 1 ခုကို ပြန်ယူပါမည်။",
         "countPlural=*": "{source} တင်သွင်းမှု မတိုင်မီက သင့်မှတ်တမ်း {count} ခုကို ပြန်ယူပါမည်။"
@@ -1123,13 +1015,8 @@
   "ratingCalculator_io_clear_dialog_title": "မှတ်တမ်းအားလုံး ရှင်းမလား?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ဤ browser မှ သင့်မှတ်တမ်း 1 ခုကို အပြီးတိုင် ဖယ်ရှားပါမည်။ Backup လိုပါက အရင် ထုတ်ယူထားပါ။",
         "countPlural=*": "ဤ browser မှ မှတ်တမ်း {count} ခုလုံးကို အပြီးတိုင် ဖယ်ရှားပါမည်။ Backup လိုပါက အရင် ထုတ်ယူထားပါ။"
@@ -1313,13 +1200,8 @@
   "toplists_level_all": "Level အားလုံး",
   "toplists_count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Chart {count} ခု",
         "countPlural=*": "Chart {count} ခု"
@@ -1366,13 +1248,8 @@
   "tools_tolerance_noResults": "Chart မတွေ့ပါ",
   "tools_tolerance_resultCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Chart 1 ခု တွေ့သည်",
         "countPlural=*": "Chart {count} ခု တွေ့သည်"
@@ -1443,13 +1320,8 @@
   "random_roll": "လှည့်ရန်",
   "random_poolSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Chart {count} ခု ကိုက်ညီသည်",
         "countPlural=*": "Chart {count} ခု ကိုက်ညီသည်"
@@ -1460,13 +1332,8 @@
   "random_placeholder_title": "သင့် chart ဤနေရာတွင် ပေါ်လာမည်",
   "random_placeholder_hint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ကိုက်ညီသော chart တစ်ခုကို ရယူရန် လှည့်ရန် ကို နှိပ်ပါ။",
         "countPlural=*": "ကိုက်ညီသော chart {count} ခုအနက် တစ်ခုကို ရွေးရန် လှည့်ရန် ကို နှိပ်ပါ။"
@@ -1566,13 +1433,8 @@
   "ratingCalculator_cloudSave_status_error": "ယခု sync မလုပ်နိုင်ပါ",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "sync ရန် စောင့်နေသော ပြောင်းလဲမှု {count} ခု"
       }
@@ -1580,13 +1442,8 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "sync ပြဿနာ {count} ခု"
       }
@@ -1609,14 +1466,8 @@
   "ratingCalculator_cloudSave_saves_error": "သင့် save များကို မဖွင့်နိုင်ပါ။",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "မှတ်တမ်း {formatted} ခု"
       }
@@ -1635,10 +1486,7 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "ဤ browser မှ ရွှေ့ထားသည်",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} အသစ်"
@@ -1647,10 +1495,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} တိုးတက်"
@@ -1659,10 +1504,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} အတည်ပြုပြီး"
@@ -1671,10 +1513,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} မပြောင်းလဲ"
@@ -1683,10 +1522,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} သင့်ပြင်ဆင်မှုကို ထားခဲ့သည်"
@@ -1695,10 +1531,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} ကျော်ထားသည် (ဖျက်ပြီး)"
@@ -1707,10 +1540,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} လက်မခံ"
@@ -1725,13 +1555,8 @@
   "ratingCalculator_cloudSave_retry": "ထပ်စမ်းရန်",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Score {count} ခုကို သင့် cloud save ထဲ တင်သွင်းမလား?"
       }
@@ -1748,14 +1573,8 @@
   "ratingCalculator_cloudSave_unreachable": "သင့် cloud save ကို မချိတ်ဆက်နိုင်သေးပါ။ ယခု ပြောင်းလဲသမျှသည် ဤ browser တွင်သာ ကျန်နေမည်။",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} မှတ်တမ်းသည် chart နှင့် မကိုက်ညီသဖြင့် မတင်သွင်းခဲ့ပါ။"
       }
@@ -1764,14 +1583,8 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "ဤမှတ်တမ်းများထဲမှ တစ်ခုမျှ တင်သွင်း၍ မရပါ: chart နှင့် မကိုက်ညီခြင်း သို့မဟုတ် တန်ဖိုးများ အကွာအဝေးပြင် ဖြစ်နေခြင်း ဖြစ်သည်။ သင့် cloud save ကို မပြောင်းလဲခဲ့ပါ။",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} မှတ်တမ်းတွင် DX Score အကွာအဝေးပြင် ဖြစ်နေခြင်းကဲ့သို့ သိမ်း၍မရသော တန်ဖိုးရှိသဖြင့် မတင်သွင်းခဲ့ပါ။"
       }
@@ -1779,14 +1592,8 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} မှတ်တမ်းကို Diving-Fish ရှိ ကစားသူ၏ ကိုယ်ရေးလုံခြုံမှု ဆက်တင်ဖြင့် ဝှက်ထားသဖြင့် တင်သွင်း၍မရပါ။"
       }
@@ -1794,14 +1601,8 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} မှတ်တမ်းသည် chart နှင့် မကိုက်ညီခြင်း သို့မဟုတ် တန်ဖိုး အကွာအဝေးပြင် ဖြစ်နေခြင်းကြောင့် တင်သွင်း၍ မရပါ။ ၎င်းကို ချန်ထားမည်။"
       }
@@ -1816,14 +1617,8 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "မပြီးစီးပါ: အသုံးပြုနိုင်သော Aime card မရှိပါ",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "မသိသော chart {countNumber} ခု"
       }
@@ -1831,14 +1626,8 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "ကိုယ်ရေးလုံခြုံမှု ဆက်တင်ကြောင့် ဝှက်ထားသည် {countNumber} ခု"
       }
@@ -1859,14 +1648,8 @@
   "ratingCalculator_cloudSave_migration_title": "Cloud သို့ backup လုပ်ရန်",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "ဤစက်ရှိ မှတ်တမ်း {formatted} ခုကို သင့်အကောင့်သို့ backup လုပ်မလား?"
       }
@@ -1876,14 +1659,8 @@
   "ratingCalculator_cloudSave_migration_notNow": "ယခု မလုပ်သေးပါ",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "ဤ browser တွင် ဤစက်ပေါ်သိမ်းထားသော မှတ်တမ်း {countNumber} ခု ရှိသည်။ သင့်စက်များအကြား sync ဖြစ်စေရန် backup လုပ်ပါ။"
       }
@@ -1892,14 +1669,8 @@
   "ratingCalculator_cloudSave_migration_saveName": "ကျွန်ုပ်၏ score များ",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "သင့်မှတ်တမ်း {formatted} ခုကို သင့်အကောင့်တွင် သိမ်းပြီး စက်များအကြား sync လုပ်ပါမည်။"
       }
@@ -1908,14 +1679,8 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "သင့်တွင် cloud save ရှိပြီးသား ဖြစ်သည်",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "မှတ်တမ်း {formatted} ခု"
       }
@@ -1931,9 +1696,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "“{name}” ({region}) တွင် {cloudRecords} ရှိသည်။ ဤစက်တွင် မှတ်တမ်း {formatted} ခု ရှိသည်။"
       }
@@ -1959,9 +1722,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "“{name}” ထဲရှိ {cloudRecords} ကို ဤစက်ရှိ မှတ်တမ်း {formatted} ခုဖြင့် အစားထိုးမည်။ သင့်အခြားစက်များတွင်လည်း ပြောင်းလဲမှု ရောက်ရှိမည်။ ပြန်ပြင်၍ မရပါ။"
       }
@@ -1969,15 +1730,8 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "“{name}” တွင် မှတ်တမ်း မရှိပါ။ ဤစက်ရှိ မှတ်တမ်း {formatted} ခုကို ရရှိမည်ဖြစ်ပြီး သင့်အခြားစက်များတွင်လည်း ပြောင်းလဲမှု ရောက်ရှိမည်။"
       }
@@ -1992,14 +1746,8 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "သင့် cloud save ကို သုံးနေပါပြီ",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "မှတ်တမ်း {formatted} ခုသည် ယခု သင့် cloud save ထဲတွင် ရှိပါပြီ။"
       }
@@ -2042,14 +1790,8 @@
   "share_image_footerCaption": "DXRating တွင် ဖွင့်ရန် စကင်ဖတ်ပါ",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "တကယ့်ကစားမှုမှ မဖြစ်နိုင်သော ရမှတ် {countNumber} ခုကို ချန်လှပ်ထားပါသည်။",
         "countPlural=*": "တကယ့်ကစားမှုမှ မဖြစ်နိုင်သော ရမှတ် {countNumber} ခုကို ချန်လှပ်ထားပါသည်။"
@@ -2058,14 +1800,8 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ချန်လှပ်ထားသော မဖြစ်နိုင်သည့် ရမှတ် {countNumber} ခု",
         "countPlural=*": "ချန်လှပ်ထားသော မဖြစ်နိုင်သည့် ရမှတ် {countNumber} ခု"
@@ -2075,14 +1811,8 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "မသိသော chart",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "ပထမ {countNumber} ခုကိုသာ ပြထားသည်",
         "countPlural=*": "ပထမ {countNumber} ခုကိုသာ ပြထားသည်"
@@ -2102,13 +1832,8 @@
   "sessionRecap_lastSession": "နောက်ဆုံး ကစားချိန်",
   "sessionRecap_playCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} ပုဒ်",
         "countPlural=*": "{count} ပုဒ်"
@@ -2119,13 +1844,8 @@
   "sessionRecap_newBests": "စံချိန်သစ်များ",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "နောက်ထပ် {count} ခု",
         "countPlural=*": "နောက်ထပ် {count} ခု"

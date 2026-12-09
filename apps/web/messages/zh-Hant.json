@@ -64,13 +64,8 @@
   "sheet_chartDiscovery_recent_title": "最新譜面",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "共 {count} 張最近新增的譜面，依上線日期由新到舊排列，不含 BASIC 與 ADVANCED。",
         "countPlural=*": "共 {count} 張最近新增的譜面，依上線日期由新到舊排列，不含 BASIC 與 ADVANCED。"
@@ -80,13 +75,8 @@
   "sheet_chartDiscovery_trending_title": "熱門趨勢譜面",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "DXRating 上目前最受關注的譜面頁面，共 {count} 個。",
         "countPlural=*": "DXRating 上目前最受關注的譜面頁面，共 {count} 個。"
@@ -95,15 +85,8 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": [
-        "input count",
-        "input dateFrom",
-        "input dateTo",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{dateFrom} 至 {dateTo} 期間 DXRating 上最受關注的譜面頁面，共 {count} 個。",
         "countPlural=*": "{dateFrom} 至 {dateTo} 期間 DXRating 上最受關注的譜面頁面，共 {count} 個。"
@@ -229,13 +212,8 @@
   "sheet_aliases_addNew": "添加新別名",
   "sheet_aliases_showAll": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "顯示全部 {count} 個別名",
         "countPlural=*": "顯示全部 {count} 個別名"
@@ -691,14 +669,8 @@
   "ratingCalculator_io_export_toKamaitachi": "匯出為 Kamaitachi (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "有 {countNumber} 筆宴譜面紀錄未包含在匯出中。",
         "countPlural=*": "有 {countNumber} 筆宴譜面紀錄未包含在匯出中。"
@@ -707,14 +679,8 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "有 {countNumber} 筆未對應譜面的紀錄未包含在匯出中。",
         "countPlural=*": "有 {countNumber} 筆未對應譜面的紀錄未包含在匯出中。"
@@ -738,13 +704,8 @@
   "ratingCalculator_io_import_divingFish_loading": "正在從水魚查分器匯入…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已從水魚查分器匯入 {count} 條記錄",
         "countPlural=*": "已從水魚查分器匯入 {count} 條記錄"
@@ -775,13 +736,8 @@
   "ratingCalculator_io_import_lxns_disconnected": "已中斷落雪咖啡屋帳戶。",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已從落雪咖啡屋匯入 {count} 筆記錄。",
         "countPlural=*": "已從落雪咖啡屋匯入 {count} 筆記錄。"
@@ -806,13 +762,8 @@
   "ratingCalculator_io_import_aquaDx_title": "從 AquaDX 匯出的 JSON 匯入…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "成功匯入 {count} 條記錄",
         "countPlural=*": "成功匯入 {count} 條記錄"
@@ -823,13 +774,8 @@
   "ratingCalculator_io_import_muNet_title": "從 MuNET 匯出的 JSON 匯入…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "成功匯入 {count} 條記錄",
         "countPlural=*": "成功匯入 {count} 條記錄"
@@ -840,13 +786,8 @@
   "ratingCalculator_io_import_aquaSqlite_title": "從 Aqua SQLite 資料庫匯入…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "成功匯入 {count} 條記錄",
         "countPlural=*": "成功匯入 {count} 條記錄"
@@ -867,13 +808,8 @@
   "ratingCalculator_io_import_json_title": "從 DXRating 匯出的 JSON 匯入…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "成功匯入 {count} 條記錄",
         "countPlural=*": "成功匯入 {count} 條記錄"
@@ -905,13 +841,8 @@
   "ratingCalculator_io_import_netRecords_title": "從 maimai NET 匯入…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已匯入 {count} 條記錄",
         "countPlural=*": "已匯入 {count} 條記錄"
@@ -923,14 +854,8 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "未儲存 SEGA ID。請在下方「自動匯入設定」中新增您的 SEGA ID 和密碼。",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": [
-        "input count",
-        "input region",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input region", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已從 {region} NET 匯入 {count} 條記錄。",
         "countPlural=*": "已從 {region} NET 匯入 {count} 條記錄。"
@@ -1000,13 +925,8 @@
   "ratingCalculator_io_import_review_automaticHeld": "自動匯入會降低或刪除已儲存的成績，因此正在等待你確認。",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "此次匯入的 {count} 條記錄將取代你已儲存的成績。",
         "countPlural=*": "此次匯入的 {count} 條記錄將取代你已儲存的成績。"
@@ -1015,13 +935,8 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "此次匯入的 {count} 條記錄將合併到你已儲存的成績中，只有更高的成績會覆蓋原有成績。",
         "countPlural=*": "此次匯入的 {count} 條記錄將合併到你已儲存的成績中，只有更高的成績會覆蓋原有成績。"
@@ -1035,13 +950,8 @@
   "ratingCalculator_io_import_review_count_removed": "刪除",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} 張譜面的成績會降低或被刪除",
         "countPlural=*": "{count} 張譜面的成績會降低或被刪除"
@@ -1054,13 +964,8 @@
   "ratingCalculator_io_import_review_noChanges": "此次匯入不會改變任何已儲存的成績。",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "匯入後 {count} 小時內可以撤銷。",
         "countPlural=*": "匯入後 {count} 小時內可以撤銷。"
@@ -1080,15 +985,8 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "DXRating 檔案",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": [
-        "input count",
-        "input time",
-        "input source",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input time", "input source", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已於 {time} 從 {source} 匯入 {count} 條記錄",
         "countPlural=*": "已於 {time} 從 {source} 匯入 {count} 條記錄"
@@ -1104,14 +1002,8 @@
   "ratingCalculator_io_import_undo_confirm_title": "撤銷此次匯入？",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "將恢復從 {source} 匯入之前的 {count} 條記錄。",
         "countPlural=*": "將恢復從 {source} 匯入之前的 {count} 條記錄。"
@@ -1125,13 +1017,8 @@
   "ratingCalculator_io_clear_dialog_title": "清空所有記錄？",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "這將從此瀏覽器永久刪除全部 {count} 條記錄。如需備份，請先匯出。",
         "countPlural=*": "這將從此瀏覽器永久刪除全部 {count} 條記錄。如需備份，請先匯出。"
@@ -1315,13 +1202,8 @@
   "toplists_level_all": "全部等級",
   "toplists_count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} 張譜面",
         "countPlural=*": "{count} 張譜面"
@@ -1368,13 +1250,8 @@
   "tools_tolerance_noResults": "找不到譜面",
   "tools_tolerance_resultCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "找到 {count} 張譜面",
         "countPlural=*": "找到 {count} 張譜面"
@@ -1445,13 +1322,8 @@
   "random_roll": "抽一首",
   "random_poolSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "符合 {count} 張譜面",
         "countPlural=*": "符合 {count} 張譜面"
@@ -1462,13 +1334,8 @@
   "random_placeholder_title": "抽到的譜面會顯示在這裡",
   "random_placeholder_hint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "點擊「抽一首」，從 {count} 張符合條件的譜面中抽取。",
         "countPlural=*": "點擊「抽一首」，從 {count} 張符合條件的譜面中抽取。"
@@ -1568,13 +1435,8 @@
   "ratingCalculator_cloudSave_status_error": "暫時無法同步",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} 項變更等待同步",
         "countPlural=*": "{count} 項變更等待同步"
@@ -1583,13 +1445,8 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} 個同步問題",
         "countPlural=*": "{count} 個同步問題"
@@ -1613,14 +1470,8 @@
   "ratingCalculator_cloudSave_saves_error": "無法載入存檔。",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{formatted} 筆紀錄",
         "countPlural=*": "{formatted} 筆紀錄"
@@ -1640,10 +1491,7 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "從此瀏覽器遷移",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "新增 {countNumber}"
@@ -1652,10 +1500,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "提升 {countNumber}"
@@ -1664,10 +1509,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "轉為已驗證 {countNumber}"
@@ -1676,10 +1518,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "未變 {countNumber}"
@@ -1688,10 +1527,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "保留你的編輯 {countNumber}"
@@ -1700,10 +1536,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "已刪除而略過 {countNumber}"
@@ -1712,10 +1545,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "被拒絕 {countNumber}"
@@ -1730,13 +1560,8 @@
   "ratingCalculator_cloudSave_retry": "再試一次",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "要將 {count} 筆成績匯入雲端存檔嗎？",
         "countPlural=*": "要將 {count} 筆成績匯入雲端存檔嗎？"
@@ -1754,14 +1579,8 @@
   "ratingCalculator_cloudSave_unreachable": "暫時連不上雲端存檔。現在做的修改只會儲存在此瀏覽器中。",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "有 {countNumber} 筆紀錄沒有對應的譜面，未匯入。",
         "countPlural=*": "有 {countNumber} 筆紀錄沒有對應的譜面，未匯入。"
@@ -1771,14 +1590,8 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "這些紀錄都無法匯入：沒有對應的譜面或含有超出範圍的值。雲端存檔未作變更。",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "有 {countNumber} 筆紀錄含有無法儲存的值（例如超出範圍的 DX 分數），未匯入。",
         "countPlural=*": "有 {countNumber} 筆紀錄含有無法儲存的值（例如超出範圍的 DX 分數），未匯入。"
@@ -1787,14 +1600,8 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "有 {countNumber} 筆紀錄因對方在水魚（Diving-Fish）設定了隱私而被隱藏，無法匯入。",
         "countPlural=*": "有 {countNumber} 筆紀錄因對方在水魚（Diving-Fish）設定了隱私而被隱藏，無法匯入。"
@@ -1803,14 +1610,8 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "有 {countNumber} 筆紀錄沒有對應的譜面或含有超出範圍的值，無法匯入，將被略過。",
         "countPlural=*": "有 {countNumber} 筆紀錄沒有對應的譜面或含有超出範圍的值，無法匯入，將被略過。"
@@ -1826,14 +1627,8 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "未完成：沒有可用的 Aime 卡",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "未知譜面 {countNumber}",
         "countPlural=*": "未知譜面 {countNumber}"
@@ -1842,14 +1637,8 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "因隱私設定隱藏 {countNumber}",
         "countPlural=*": "因隱私設定隱藏 {countNumber}"
@@ -1871,14 +1660,8 @@
   "ratingCalculator_cloudSave_migration_title": "備份到雲端",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "要把這台裝置上的 {formatted} 筆紀錄備份到你的帳號嗎？",
         "countPlural=*": "要把這台裝置上的 {formatted} 筆紀錄備份到你的帳號嗎？"
@@ -1889,14 +1672,8 @@
   "ratingCalculator_cloudSave_migration_notNow": "稍後再說",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "這個瀏覽器中有 {countNumber} 筆儲存在本裝置上的紀錄。備份後即可在你的裝置之間同步。",
         "countPlural=*": "這個瀏覽器中有 {countNumber} 筆儲存在本裝置上的紀錄。備份後即可在你的裝置之間同步。"
@@ -1906,14 +1683,8 @@
   "ratingCalculator_cloudSave_migration_saveName": "我的成績",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "你的 {formatted} 筆紀錄會儲存到帳號，並在所有裝置間同步。",
         "countPlural=*": "你的 {formatted} 筆紀錄會儲存到帳號，並在所有裝置間同步。"
@@ -1923,14 +1694,8 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "你已經有一個雲端存檔",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{formatted} 筆紀錄",
         "countPlural=*": "{formatted} 筆紀錄"
@@ -1947,9 +1712,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "「{name}」（{region}）中有 {cloudRecords}，這台裝置上有 {formatted} 筆。",
         "countPlural=*": "「{name}」（{region}）中有 {cloudRecords}，這台裝置上有 {formatted} 筆。"
@@ -1976,9 +1739,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "「{name}」中的 {cloudRecords}將全部刪除，取代為這台裝置上的 {formatted} 筆紀錄，並同步到你所有的裝置。此操作無法復原。",
         "countPlural=*": "「{name}」中的 {cloudRecords}將全部刪除，取代為這台裝置上的 {formatted} 筆紀錄，並同步到你所有的裝置。此操作無法復原。"
@@ -1987,15 +1748,8 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "「{name}」中沒有紀錄。這台裝置上的 {formatted} 筆紀錄將寫入其中，並同步到你所有的裝置。",
         "countPlural=*": "「{name}」中沒有紀錄。這台裝置上的 {formatted} 筆紀錄將寫入其中，並同步到你所有的裝置。"
@@ -2011,14 +1765,8 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "已切換到雲端存檔",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{formatted} 筆紀錄已在你的雲端存檔中。",
         "countPlural=*": "{formatted} 筆紀錄已在你的雲端存檔中。"
@@ -2062,14 +1810,8 @@
   "share_image_footerCaption": "掃碼在 DXRating 開啟",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已排除 {countNumber} 筆不可能由真實遊玩得到的成績。",
         "countPlural=*": "已排除 {countNumber} 筆不可能由真實遊玩得到的成績。"
@@ -2078,14 +1820,8 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "已排除 {countNumber} 筆不可能的成績",
         "countPlural=*": "已排除 {countNumber} 筆不可能的成績"
@@ -2095,14 +1831,8 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "未知譜面",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "僅列出前 {countNumber} 筆",
         "countPlural=*": "僅列出前 {countNumber} 筆"
@@ -2122,13 +1852,8 @@
   "sessionRecap_lastSession": "最近一次遊玩",
   "sessionRecap_playCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} 首",
         "countPlural=*": "{count} 首"
@@ -2139,13 +1864,8 @@
   "sessionRecap_newBests": "刷新最佳成績",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "還有 {count} 個",
         "countPlural=*": "還有 {count} 個"

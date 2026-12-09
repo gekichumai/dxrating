@@ -64,13 +64,8 @@
   "sheet_chartDiscovery_recent_title": "Mga pinakabagong chart",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} kamakailang idinagdag na chart, pinakabago muna. Hindi kasama ang mga BASIC at ADVANCED chart.",
         "countPlural=*": "{count} kamakailang idinagdag na chart, pinakabago muna. Hindi kasama ang mga BASIC at ADVANCED chart."
@@ -80,13 +75,8 @@
   "sheet_chartDiscovery_trending_title": "Mga trending na chart",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart na pinakatinitingnan sa DXRating ngayon.",
         "countPlural=*": "{count} chart na pinakatinitingnan sa DXRating ngayon."
@@ -95,15 +85,8 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": [
-        "input count",
-        "input dateFrom",
-        "input dateTo",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart na pinakatiningnan sa DXRating mula {dateFrom} hanggang {dateTo}.",
         "countPlural=*": "{count} chart na pinakatiningnan sa DXRating mula {dateFrom} hanggang {dateTo}."
@@ -229,13 +212,8 @@
   "sheet_aliases_addNew": "Magdagdag ng bagong alias",
   "sheet_aliases_showAll": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Ipakita lahat ng {count} alias",
         "countPlural=*": "Ipakita lahat ng {count} alias"
@@ -691,14 +669,8 @@
   "ratingCalculator_io_export_toKamaitachi": "I-export sa Kamaitachi (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} chart ng UTAGE ang hindi isinama sa pag-export.",
         "countPlural=*": "{countNumber} chart ng UTAGE ang hindi isinama sa pag-export."
@@ -707,14 +679,8 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} hindi tumugmang record ang hindi isinama sa pag-export.",
         "countPlural=*": "{countNumber} hindi tumugmang record ang hindi isinama sa pag-export."
@@ -738,13 +704,8 @@
   "ratingCalculator_io_import_divingFish_loading": "Nag-i-import mula sa diving-fish…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record mula sa diving-fish.",
         "countPlural=*": "Na-import ang {count} record mula sa diving-fish."
@@ -775,13 +736,8 @@
   "ratingCalculator_io_import_lxns_disconnected": "Na-disconnect ang LXNS account.",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record mula sa LXNS.",
         "countPlural=*": "Na-import ang {count} record mula sa LXNS."
@@ -806,13 +762,8 @@
   "ratingCalculator_io_import_aquaDx_title": "Mag-import mula sa na-export na JSON ng AquaDX…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record",
         "countPlural=*": "Na-import ang {count} record"
@@ -823,13 +774,8 @@
   "ratingCalculator_io_import_muNet_title": "Mag-import mula sa na-export na JSON ng MuNET…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record",
         "countPlural=*": "Na-import ang {count} record"
@@ -840,13 +786,8 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Mag-import mula sa Aqua SQLite database…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record",
         "countPlural=*": "Na-import ang {count} record"
@@ -867,13 +808,8 @@
   "ratingCalculator_io_import_json_title": "Mag-import mula sa DXRating JSON…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record",
         "countPlural=*": "Na-import ang {count} record"
@@ -905,13 +841,8 @@
   "ratingCalculator_io_import_netRecords_title": "Mag-import mula sa maimai NET…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record",
         "countPlural=*": "Na-import ang {count} record"
@@ -923,14 +854,8 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "Walang naka-save na SEGA ID. Piliin ang \"Settings ng auto-import\" sa ibaba para idagdag ang iyong SEGA ID at password.",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": [
-        "input count",
-        "input region",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input region", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record mula sa {region} NET.",
         "countPlural=*": "Na-import ang {count} record mula sa {region} NET."
@@ -1000,13 +925,8 @@
   "ratingCalculator_io_import_review_automaticHeld": "Bababa o maaalis ang ilang naka-save na score sa iyong automatic import, kaya hinihintay nitong tingnan mo muna.",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Papalitan ng {count} record sa import na ito ang iyong mga naka-save na score.",
         "countPlural=*": "Papalitan ng {count} record sa import na ito ang iyong mga naka-save na score."
@@ -1015,13 +935,8 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Isasama ang {count} record sa import na ito sa iyong mga naka-save na score. Ang mas matataas na score lang ang papalit sa mga naka-save.",
         "countPlural=*": "Isasama ang {count} record sa import na ito sa iyong mga naka-save na score. Ang mas matataas na score lang ang papalit sa mga naka-save."
@@ -1035,13 +950,8 @@
   "ratingCalculator_io_import_review_count_removed": "Inalis",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart ang bababa ang score o maaalis",
         "countPlural=*": "{count} chart ang bababa ang score o maaalis"
@@ -1054,13 +964,8 @@
   "ratingCalculator_io_import_review_noChanges": "Walang binabagong naka-save na score ang import na ito.",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Puwede mong i-undo ang import na ito sa loob ng {count} oras.",
         "countPlural=*": "Puwede mong i-undo ang import na ito sa loob ng {count} oras."
@@ -1080,15 +985,8 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "DXRating file",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "input time",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "input time", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Na-import ang {count} record mula sa {source} noong {time}",
         "countPlural=*": "Na-import ang {count} record mula sa {source} noong {time}"
@@ -1104,14 +1002,8 @@
   "ratingCalculator_io_import_undo_confirm_title": "I-undo ang import na ito?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Maibabalik ang iyong {count} record mula bago ang import mula sa {source}.",
         "countPlural=*": "Maibabalik ang iyong {count} record mula bago ang import mula sa {source}."
@@ -1125,13 +1017,8 @@
   "ratingCalculator_io_clear_dialog_title": "I-clear lahat ng record?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Permanente nitong aalisin ang lahat ng {count} record sa browser na ito. I-export muna ang mga ito kung gusto mo ng backup.",
         "countPlural=*": "Permanente nitong aalisin ang lahat ng {count} record sa browser na ito. I-export muna ang mga ito kung gusto mo ng backup."
@@ -1315,13 +1202,8 @@
   "toplists_level_all": "Lahat ng level",
   "toplists_count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart",
         "countPlural=*": "{count} chart"
@@ -1368,13 +1250,8 @@
   "tools_tolerance_noResults": "Walang nahanap na chart",
   "tools_tolerance_resultCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart ang nahanap",
         "countPlural=*": "{count} chart ang nahanap"
@@ -1445,13 +1322,8 @@
   "random_roll": "I-roll",
   "random_poolSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart ang tugma",
         "countPlural=*": "{count} chart ang tugma"
@@ -1462,13 +1334,8 @@
   "random_placeholder_title": "Dito lalabas ang chart mo",
   "random_placeholder_hint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Pindutin ang I-roll para pumili ng isa sa {count} tugmang chart.",
         "countPlural=*": "Pindutin ang I-roll para pumili ng isa sa {count} tugmang chart."
@@ -1568,13 +1435,8 @@
   "ratingCalculator_cloudSave_status_error": "Hindi makapag-sync ngayon",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pagbabagong naghihintay ma-sync",
         "countPlural=*": "{count} pagbabagong naghihintay ma-sync"
@@ -1583,13 +1445,8 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} isyu sa sync",
         "countPlural=*": "{count} isyu sa sync"
@@ -1613,14 +1470,8 @@
   "ratingCalculator_cloudSave_saves_error": "Hindi ma-load ang iyong mga save.",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} record"
       }
@@ -1639,10 +1490,7 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "Inilipat mula sa browser na ito",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} bago"
@@ -1651,10 +1499,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} bumuti"
@@ -1663,10 +1508,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} na verified na ngayon"
@@ -1675,10 +1517,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} walang pagbabago"
@@ -1687,10 +1526,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} pinanatili ang edit mo"
@@ -1699,10 +1535,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} nilaktawan (na-delete)"
@@ -1711,10 +1544,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} tinanggihan"
@@ -1729,13 +1559,8 @@
   "ratingCalculator_cloudSave_retry": "Subukang muli",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "I-import ang {count} score sa iyong cloud save?",
         "countPlural=*": "I-import ang {count} score sa iyong cloud save?"
@@ -1753,14 +1578,8 @@
   "ratingCalculator_cloudSave_unreachable": "Hindi pa maabot ang iyong cloud save. Mananatili sa browser na ito ang mga pagbabagong gagawin mo ngayon.",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} record ang hindi tumugma sa anumang chart kaya hindi na-import.",
         "countPlural=*": "{countNumber} record ang hindi tumugma sa anumang chart kaya hindi na-import."
@@ -1770,14 +1589,8 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "Walang record dito ang puwedeng i-import: walang tumutugmang chart o wala sa saklaw ang mga value. Hindi nagbago ang iyong cloud save.",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} record ang may value na hindi mase-save, gaya ng DX Score na wala sa saklaw, kaya hindi na-import.",
         "countPlural=*": "{countNumber} record ang may value na hindi mase-save, gaya ng DX Score na wala sa saklaw, kaya hindi na-import."
@@ -1786,14 +1599,8 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} record ang nakatago dahil sa privacy settings ng player sa Diving-Fish, kaya hindi ito ma-import.",
         "countPlural=*": "{countNumber} record ang nakatago dahil sa privacy settings ng player sa Diving-Fish, kaya hindi ito ma-import."
@@ -1802,14 +1609,8 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} record ang hindi ma-import dahil walang tumutugmang chart o wala sa saklaw ang value. Hindi ito isasama.",
         "countPlural=*": "{countNumber} record ang hindi ma-import dahil walang tumutugmang chart o wala sa saklaw ang value. Hindi ito isasama."
@@ -1825,14 +1626,8 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "Hindi natapos: walang magagamit na Aime card",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} hindi kilalang chart",
         "countPlural=*": "{countNumber} hindi kilalang chart"
@@ -1841,14 +1636,8 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} nakatago dahil sa privacy settings",
         "countPlural=*": "{countNumber} nakatago dahil sa privacy settings"
@@ -1870,14 +1659,8 @@
   "ratingCalculator_cloudSave_migration_title": "I-back up sa cloud",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "I-back up sa iyong account ang {formatted} record sa device na ito?"
       }
@@ -1887,14 +1670,8 @@
   "ratingCalculator_cloudSave_migration_notNow": "Huwag muna",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "May {countNumber} record na naka-save sa device na ito ang browser na ito. I-back up ito para ma-sync sa lahat ng iyong device.",
         "countPlural=*": "May {countNumber} record na naka-save sa device na ito ang browser na ito. I-back up ito para ma-sync sa lahat ng iyong device."
@@ -1904,14 +1681,8 @@
   "ratingCalculator_cloudSave_migration_saveName": "Mga score ko",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Ise-save sa iyong account ang {formatted} record mo at isi-sync ito sa lahat ng iyong device."
       }
@@ -1920,14 +1691,8 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "May cloud save ka na",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} record"
       }
@@ -1943,9 +1708,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Ang “{name}” ({region}) ay may {cloudRecords}. Ang device na ito ay may {formatted} record."
       }
@@ -1971,9 +1734,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Papalitan ng {formatted} record mula sa device na ito ang {cloudRecords} sa “{name}”. Makukuha rin ng iyong ibang device ang pagbabago. Hindi na ito mababawi."
       }
@@ -1981,15 +1742,8 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Walang record ang “{name}”. Makukuha nito ang {formatted} record mula sa device na ito, at makukuha rin ng iyong ibang device ang pagbabago."
       }
@@ -2004,14 +1758,8 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "Gamit na ang iyong cloud save",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} record ang nasa iyong cloud save na ngayon."
       }
@@ -2054,14 +1802,8 @@
   "share_image_footerCaption": "I-scan para buksan sa DXRating",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} score ang hindi isinama dahil hindi ito maaaring manggaling sa totoong laro.",
         "countPlural=*": "{countNumber} na score ang hindi isinama dahil hindi maaaring manggaling ang mga ito sa totoong laro."
@@ -2070,14 +1812,8 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{countNumber} imposibleng score ang hindi isinama",
         "countPlural=*": "{countNumber} na imposibleng score ang hindi isinama"
@@ -2087,14 +1823,8 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "Hindi kilalang chart",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Ang unang {countNumber} lang ang nakalista",
         "countPlural=*": "Ang unang {countNumber} lang ang nakalista"
@@ -2114,13 +1844,8 @@
   "sessionRecap_lastSession": "Huling session",
   "sessionRecap_playCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} kanta",
         "countPlural=*": "{count} kanta"
@@ -2131,13 +1856,8 @@
   "sessionRecap_newBests": "Mga bagong best",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "at {count} pa",
         "countPlural=*": "at {count} pa"

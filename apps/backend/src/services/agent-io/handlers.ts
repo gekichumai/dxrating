@@ -48,8 +48,15 @@ import {
 } from '../cloud-save/records'
 import { listSnapshots, lockSave, saveTransaction } from '../cloud-save/saves'
 import { acquireServerImport, replayOutcome, runServerImport } from '../cloud-save/server-imports'
-import { fetchLxnsImport, fetchMaishiftOauthImport } from '../cloud-save/upstream-imports'
+import {
+  fetchDivingFishOauthImport,
+  fetchKamaitachiOauthImport,
+  fetchLxnsImport,
+  fetchMaishiftOauthImport,
+} from '../cloud-save/upstream-imports'
+import { getConnectionStatus as getDivingFishConnectionStatus } from '../diving-fish/viewer'
 import { FeatureFlags } from '../feature-flags'
+import { getConnectionStatus as getKamaitachiConnectionStatus } from '../kamaitachi/viewer'
 import { getConnectionStatus as getLxnsConnectionStatus } from '../lxns/viewer'
 import { getConnectionStatus as getMaishiftConnectionStatus } from '../maishift/viewer'
 import { searchKey, type McpCatalog } from '../mcp/catalog'
@@ -716,6 +723,27 @@ export const listMyPlaylogs = (
     return { saveId: save.id, playlogs }
   })
 
+const verifyProviderConnected = <E, R>(label: string, check: Effect.Effect<{ readonly connected: boolean }, E, R>) =>
+  Effect.gen(function* () {
+    const status = yield* check.pipe(
+      Effect.mapError(
+        () =>
+          new AgentToolError({
+            code: 'provider_not_connected',
+            status: 409,
+            message: `${label} account status could not be verified. Connect ${label} in DXRating account settings.`,
+          }),
+      ),
+    )
+    if (!status.connected) {
+      return yield* new AgentToolError({
+        code: 'provider_not_connected',
+        status: 409,
+        message: `${label} account is not connected. Connect ${label} in DXRating account settings first.`,
+      })
+    }
+  })
+
 const prepareAgentImport = (
   agent: AuthenticatedAgent,
   provider: AgentImportProvider,
@@ -725,28 +753,9 @@ const prepareAgentImport = (
   switch (provider) {
     case 'lxns':
       return withViewer(agent.viewer, (named, proof) =>
-        Effect.gen(function* () {
-          const status = yield* getLxnsConnectionStatus(named, proof).pipe(
-            Effect.mapError(
-              () =>
-                new AgentToolError({
-                  code: 'provider_not_connected',
-                  status: 409,
-                  message: 'LXNS account status could not be verified. Connect LXNS in DXRating account settings.',
-                }),
-            ),
-          )
-          if (!status.connected) {
-            return yield* new AgentToolError({
-              code: 'provider_not_connected',
-              status: 409,
-              message: 'LXNS account is not connected. Connect LXNS in DXRating account settings first.',
-            })
-          }
-          return {
-            source: 'lxns' as const,
-            fetch: withViewer(agent.viewer, (innerNamed, innerProof) => fetchLxnsImport(innerNamed, innerProof)),
-          }
+        Effect.as(verifyProviderConnected('LXNS', getLxnsConnectionStatus(named, proof)), {
+          source: 'lxns' as const,
+          fetch: withViewer(agent.viewer, (innerNamed, innerProof) => fetchLxnsImport(innerNamed, innerProof)),
         }),
       )
     case 'maishift': {
@@ -762,34 +771,32 @@ const prepareAgentImport = (
       }
       const maishiftRegion = effective
       return withViewer(agent.viewer, (named, proof) =>
-        Effect.gen(function* () {
-          const status = yield* getMaishiftConnectionStatus(named, proof).pipe(
-            Effect.mapError(
-              () =>
-                new AgentToolError({
-                  code: 'provider_not_connected',
-                  status: 409,
-                  message:
-                    'maishift account status could not be verified. Connect maishift in DXRating account settings.',
-                }),
-            ),
-          )
-          if (!status.connected) {
-            return yield* new AgentToolError({
-              code: 'provider_not_connected',
-              status: 409,
-              message: 'maishift account is not connected. Connect maishift in DXRating account settings first.',
-            })
-          }
-          return {
-            source: maishiftRegion === 'jp' ? ('maishift-jp' as const) : ('maishift-intl' as const),
-            fetch: withViewer(agent.viewer, (innerNamed, innerProof) =>
-              fetchMaishiftOauthImport(innerNamed, innerProof, maishiftRegion),
-            ),
-          }
+        Effect.as(verifyProviderConnected('maishift', getMaishiftConnectionStatus(named, proof)), {
+          source: maishiftRegion === 'jp' ? ('maishift-jp' as const) : ('maishift-intl' as const),
+          fetch: withViewer(agent.viewer, (innerNamed, innerProof) =>
+            fetchMaishiftOauthImport(innerNamed, innerProof, maishiftRegion),
+          ),
         }),
       )
     }
+    case 'diving-fish':
+      return withViewer(agent.viewer, (named, proof) =>
+        Effect.as(verifyProviderConnected('Diving-Fish', getDivingFishConnectionStatus(named, proof)), {
+          source: 'diving-fish' as const,
+          fetch: withViewer(agent.viewer, (innerNamed, innerProof) =>
+            fetchDivingFishOauthImport(innerNamed, innerProof),
+          ),
+        }),
+      )
+    case 'kamaitachi':
+      return withViewer(agent.viewer, (named, proof) =>
+        Effect.as(verifyProviderConnected('Kamaitachi', getKamaitachiConnectionStatus(named, proof)), {
+          source: 'kamaitachi' as const,
+          fetch: withViewer(agent.viewer, (innerNamed, innerProof) =>
+            fetchKamaitachiOauthImport(innerNamed, innerProof),
+          ),
+        }),
+      )
   }
 }
 

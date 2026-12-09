@@ -5,6 +5,31 @@ vi.hoisted(() => {
   process.env.CLOUD_SAVE_MODE = 'optin'
   process.env.CLOUD_SAVE_ALLOWLIST_EMAILS = ''
   process.env.SERVER_IMPORTS = 'on'
+  process.env.LXNS_CLIENT_ID = 'synthetic-client'
+  process.env.LXNS_CLIENT_SECRET = 'synthetic-secret'
+  process.env.MAISHIFT_API_KEY = 'synthetic-maishift-api-key'
+  process.env.MAISHIFT_CLIENT_ID = 'synthetic-maishift-client-id'
+  process.env.DIVING_FISH_CLIENT_ID = 'synthetic-df-client-id'
+  process.env.DIVING_FISH_CLIENT_SECRET = 'synthetic-df-client-secret'
+  process.env.KAMAITACHI_CLIENT_ID = 'synthetic-tachi-client-id'
+  process.env.KAMAITACHI_CLIENT_SECRET = 'synthetic-tachi-client-secret'
+})
+
+const upstream = vi.hoisted(() => {
+  const realFetch = globalThis.fetch
+  const state = {
+    http: undefined as
+      | undefined
+      | ((url: URL, init?: RequestInit) => Promise<Response | undefined> | Response | undefined),
+  }
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return realFetch(input, init)
+    const response = await state.http?.(url, init)
+    if (response) return response
+    throw new Error(`Unexpected upstream request ${url.href}`)
+  }) as typeof fetch
+  return state
 })
 
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
@@ -125,12 +150,14 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
   })
 
   afterAll(async () => {
+    await cleanDatabase()
     await pool.query('DROP SCHEMA IF EXISTS dxdata CASCADE')
     await teardownTestServer()
     await pool.end()
   })
 
   beforeEach(async () => {
+    upstream.http = undefined
     await cleanDatabase()
   })
 
@@ -487,10 +514,12 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
     const deniedImport = await meApi(readOnlyToken, 'POST', '/me/imports/trigger', { provider: 'lxns' })
     expect(deniedImport.status).toBe(403)
 
-    // trigger_my_import without connected LXNS OAuth credentials -> 409 provider_not_connected.
-    const notConnected = await meApi(writeToken, 'POST', '/me/imports/trigger', { provider: 'lxns' })
-    expect(notConnected.status).toBe(409)
-    expect(notConnected.body.data.code).toBe('provider_not_connected')
+    // trigger_my_import without connected OAuth credentials -> 409 provider_not_connected across all 4 providers.
+    for (const provider of ['lxns', 'maishift', 'diving-fish', 'kamaitachi'] as const) {
+      const notConnected = await meApi(writeToken, 'POST', '/me/imports/trigger', { provider })
+      expect(notConnected.status).toBe(409)
+      expect(notConnected.body.data.code).toBe('provider_not_connected')
+    }
 
     // Impossible score (AP+ at 99.0%) rejected with 422.
     const impossible = await meApi(writeToken, 'POST', '/me/records', {
@@ -659,5 +688,201 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
     expect(spec.paths['/me/records']).toHaveProperty('get')
     expect(spec.paths['/me/records']).toHaveProperty('post')
     expect(spec.paths['/me/tokens']).toBeUndefined()
+  })
+
+  it('triggers server imports for all 4 connected OAuth providers (lxns, maishift, diving-fish, kamaitachi) and checks server_imports flag', async () => {
+    const user = await session(pool, `pat-imports-${randomUUID().slice(0, 8)}@example.com`)
+    const save = (await api<{ id: string }>(user.cookie, 'POST', '/saves', { name: 'JP Import', region: 'jp' })).body
+    const importPat = (
+      await createTokenApi(user.cookie, user.userId, {
+        name: 'Importer',
+        scopes: ['scores:read', 'imports:trigger'],
+      })
+    ).body.plaintextToken
+
+    const future = new Date(Date.now() + 3_600_000)
+    await pool.query(
+      `INSERT INTO lxns_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope)
+       VALUES ($1, 'lxns-acc', 'lxns-ref', $2, 'read_user_profile read_player')`,
+      [user.userId, future],
+    )
+    await pool.query(
+      `INSERT INTO maishift_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope, handle)
+       VALUES ($1, 'ms-acc', 'ms-ref', $2, 'records offline.access', 'alice')`,
+      [user.userId, future],
+    )
+    await pool.query(
+      `INSERT INTO diving_fish_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope, df_username)
+       VALUES ($1, 'df-acc', 'df-ref', $2, 'openid profile prober.records.read', 'df_alice')`,
+      [user.userId, future],
+    )
+    await pool.query(
+      `INSERT INTO kamaitachi_oauth_tokens (user_id, access_token, tachi_user_id, tachi_username)
+       VALUES ($1, 'tachi-acc', '101', 'tachi_alice')`,
+      [user.userId],
+    )
+
+    upstream.http = async (url) => {
+      // LXNS
+      if (url.pathname === '/api/v0/user/maimai/player') {
+        return Response.json({ success: true, code: 200, data: { name: 'SYNTH', friend_code: 123456789 } })
+      }
+      if (url.pathname === '/api/v0/user/maimai/player/scores') {
+        return Response.json({
+          success: true,
+          code: 200,
+          data: [
+            {
+              id: 417,
+              song_name: 'ウミユリ海底譚',
+              level: '13',
+              level_index: 3,
+              achievements: 100.5,
+              fc: 'ap',
+              fs: null,
+              type: 'standard',
+              dx_score: 2100,
+            },
+          ],
+        })
+      }
+      // maishift
+      if (url.href === 'https://maimai.shiftpsh.com/api/v1/songs?region=jp') {
+        return Response.json({ region: 'jp', songs: [] })
+      }
+      if (url.href === 'https://maimai.shiftpsh.com/api/v1/me/records?region=jp') {
+        return Response.json({
+          handle: 'alice',
+          region: 'jp',
+          version: 1,
+          syncedAt: '2026-12-01T00:00:00Z',
+          records: [
+            {
+              chartId: 101,
+              title: 'ウミユリ海底譚',
+              type: 'STANDARD',
+              difficulty: 'MASTER',
+              level: '13',
+              internalLevel: 130,
+              achievement: 1006000,
+              combo: 'ALL_PERFECT',
+              sync: 'NONE',
+              dxScore: 2150,
+              dxScoreMax: 2277,
+            },
+          ],
+          best: { new: [], old: [101] },
+        })
+      }
+      // Diving-Fish
+      if (url.href === 'https://www.diving-fish.com/api/maimaidxprober/player/records') {
+        return Response.json({
+          username: 'df_alice',
+          nickname: 'Alice',
+          rating: 15500,
+          additional_rating: 10,
+          plate: null,
+          records: [
+            {
+              song_id: 417,
+              title: 'ウミユリ海底譚',
+              type: 'SD',
+              level: '13',
+              level_index: 3,
+              achievements: 100.7,
+              fc: 'ap',
+              fs: '',
+              dxScore: 2180,
+            },
+          ],
+        })
+      }
+      if (url.href === 'https://www.diving-fish.com/api/maimaidxprober/query/player') {
+        return Response.json({ charts: { dx: [], sd: [] } })
+      }
+      // Kamaitachi
+      if (url.href === 'https://kamai.tachi.ac/api/v1/users/101/games/maimaidx/pbs/all') {
+        return Response.json({
+          success: true,
+          body: {
+            pbs: [
+              {
+                chartID: 'c-umi',
+                songID: 1,
+                scoreData: { percent: 100.8, lamp: 'ALL PERFECT', dxScore: 2200 },
+                isPrimary: true,
+              },
+            ],
+            charts: [
+              {
+                chartID: 'c-umi',
+                songID: 1,
+                difficulty: 'Master',
+                level: '13',
+                levelNum: 13.4,
+                isPrimary: true,
+                data: { inGameID: 417 },
+              },
+            ],
+            songs: [{ id: 1, title: 'ウミユリ海底譚', artist: 'n-buna', altTitles: [] }],
+          },
+        })
+      }
+      return undefined
+    }
+
+    for (const [provider, expectedSource] of [
+      ['lxns', 'lxns'],
+      ['maishift', 'maishift-jp'],
+      ['diving-fish', 'diving-fish'],
+      ['kamaitachi', 'kamaitachi'],
+    ] as const) {
+      const res = await meApi<{
+        saveId: string
+        job: { source: string; status: string }
+      }>(importPat, 'POST', '/me/imports/trigger', { saveId: save.id, provider })
+      expect(res.status).toBe(200)
+      expect(res.body.saveId).toBe(save.id)
+      expect(res.body.job.source).toBe(expectedSource)
+      expect(res.body.job.status).toBe('succeeded')
+    }
+
+    // Triggering via Personal MCP tool works identically (`trigger_my_import`).
+    const mcpImport = await mcpCall(
+      {
+        jsonrpc: '2.0',
+        id: 77,
+        method: 'tools/call',
+        params: { name: 'trigger_my_import', arguments: { saveId: save.id, provider: 'kamaitachi' } },
+      },
+      importPat,
+    )
+    expect(mcpImport.status).toBe(200)
+    const mcpBody = await mcpImport.json()
+    expect(mcpBody.result.isError).toBeFalsy()
+    expect(mcpBody.result.structuredContent.job.source).toBe('kamaitachi')
+    expect(mcpBody.result.structuredContent.job.status).toBe('succeeded')
+
+    // Per-user server_imports disable blocks trigger_my_import with 403 feature_disabled.
+    // Use a fresh user so FeatureFlags's 60s per-user cache isn't pre-warmed from earlier imports.
+    const disabledUser = await rawUserWithoutCloudSave(pool, `pat-si-off-${randomUUID().slice(0, 8)}@example.com`)
+    const disabledCreated = await createTokenApi(disabledUser.cookie, disabledUser.userId, {
+      name: 'Disabled Imports PAT',
+      scopes: ['imports:trigger'],
+    })
+    expect(disabledCreated.status).toBe(200)
+    await pool.query(
+      `INSERT INTO feature_flag_overrides (flag, user_id, enabled, source) VALUES ('server_imports', $1, false, 'admin')
+       ON CONFLICT (flag, user_id) DO UPDATE SET enabled = false`,
+      [disabledUser.userId],
+    )
+    const disabledImport = await meApi<{ data: { code: string } }>(
+      disabledCreated.body.plaintextToken,
+      'POST',
+      '/me/imports/trigger',
+      { provider: 'diving-fish' },
+    )
+    expect(disabledImport.status).toBe(403)
+    expect(disabledImport.body.data.code).toBe('feature_disabled')
   })
 })

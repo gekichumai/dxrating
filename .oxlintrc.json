@@ -899,6 +899,14 @@
                 "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
               },
               {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
                 "importNames": ["viewerFromSession"],
                 "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."

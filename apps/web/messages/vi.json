@@ -64,13 +64,8 @@
   "sheet_chartDiscovery_recent_title": "Chart mới nhất",
   "sheet_chartDiscovery_recent_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart được thêm gần đây. Không liệt kê chart BASIC và ADVANCED.",
         "countPlural=*": "{count} chart được thêm gần đây, mới nhất ở trên. Không liệt kê chart BASIC và ADVANCED."
@@ -80,13 +75,8 @@
   "sheet_chartDiscovery_trending_title": "Chart thịnh hành",
   "sheet_chartDiscovery_trending_description": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart được xem nhiều nhất trên DXRating lúc này.",
         "countPlural=*": "{count} chart được xem nhiều nhất trên DXRating lúc này."
@@ -95,15 +85,8 @@
   ],
   "sheet_chartDiscovery_trending_descriptionWithDates": [
     {
-      "declarations": [
-        "input count",
-        "input dateFrom",
-        "input dateTo",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input dateFrom", "input dateTo", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart được xem nhiều nhất trên DXRating từ {dateFrom} đến {dateTo}.",
         "countPlural=*": "{count} chart được xem nhiều nhất trên DXRating từ {dateFrom} đến {dateTo}."
@@ -229,13 +212,8 @@
   "sheet_aliases_addNew": "Thêm tên gọi khác",
   "sheet_aliases_showAll": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Hiện {count} tên gọi khác",
         "countPlural=*": "Hiện cả {count} tên gọi khác"
@@ -691,14 +669,8 @@
   "ratingCalculator_io_export_toKamaitachi": "Xuất ra Kamaitachi (BATCH-MANUAL JSON)",
   "ratingCalculator_io_export_omittedUtage": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} chart UTAGE đã bị bỏ qua khi xuất."
       }
@@ -706,14 +678,8 @@
   ],
   "ratingCalculator_io_export_omittedUnmapped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} bản ghi không khớp chart đã bị bỏ qua khi xuất."
       }
@@ -736,13 +702,8 @@
   "ratingCalculator_io_import_divingFish_loading": "Đang nhập từ diving-fish…",
   "ratingCalculator_io_import_divingFish_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi từ diving-fish.",
         "countPlural=*": "Đã nhập {count} bản ghi từ diving-fish."
@@ -773,13 +734,8 @@
   "ratingCalculator_io_import_lxns_disconnected": "Đã ngắt kết nối tài khoản LXNS.",
   "ratingCalculator_io_import_lxns_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi từ LXNS.",
         "countPlural=*": "Đã nhập {count} bản ghi từ LXNS."
@@ -804,13 +760,8 @@
   "ratingCalculator_io_import_aquaDx_title": "Nhập từ file JSON xuất từ AquaDX…",
   "ratingCalculator_io_import_aquaDx_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi",
         "countPlural=*": "Đã nhập {count} bản ghi"
@@ -821,13 +772,8 @@
   "ratingCalculator_io_import_muNet_title": "Nhập từ file JSON xuất từ MuNET…",
   "ratingCalculator_io_import_muNet_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi",
         "countPlural=*": "Đã nhập {count} bản ghi"
@@ -838,13 +784,8 @@
   "ratingCalculator_io_import_aquaSqlite_title": "Nhập từ cơ sở dữ liệu Aqua SQLite…",
   "ratingCalculator_io_import_aquaSqlite_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi",
         "countPlural=*": "Đã nhập {count} bản ghi"
@@ -865,13 +806,8 @@
   "ratingCalculator_io_import_json_title": "Nhập từ JSON của DXRating…",
   "ratingCalculator_io_import_json_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi",
         "countPlural=*": "Đã nhập {count} bản ghi"
@@ -903,13 +839,8 @@
   "ratingCalculator_io_import_netRecords_title": "Nhập từ maimai NET…",
   "ratingCalculator_io_import_netRecords_success": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi",
         "countPlural=*": "Đã nhập {count} bản ghi"
@@ -921,14 +852,8 @@
   "ratingCalculator_io_import_netRecords_noCredentials": "Chưa lưu SEGA ID. Chọn \"Cài đặt tự động nhập\" bên dưới để thêm SEGA ID và mật khẩu.",
   "ratingCalculator_io_import_netRecords_imported": [
     {
-      "declarations": [
-        "input count",
-        "input region",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input region", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi từ NET {region}.",
         "countPlural=*": "Đã nhập {count} bản ghi từ NET {region}."
@@ -998,13 +923,8 @@
   "ratingCalculator_io_import_review_automaticHeld": "Lần tự động nhập sẽ làm giảm hoặc xóa điểm đã lưu, nên đang chờ bạn kiểm tra.",
   "ratingCalculator_io_import_review_mode_replace": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "1 bản ghi trong lần nhập này sẽ thay thế điểm đã lưu của bạn.",
         "countPlural=*": "{count} bản ghi trong lần nhập này sẽ thay thế điểm đã lưu của bạn."
@@ -1013,13 +933,8 @@
   ],
   "ratingCalculator_io_import_review_mode_merge": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "1 bản ghi trong lần nhập này sẽ được gộp vào điểm đã lưu. Chỉ điểm cao hơn mới thay thế điểm đã lưu.",
         "countPlural=*": "{count} bản ghi trong lần nhập này sẽ được gộp vào điểm đã lưu. Chỉ điểm cao hơn mới thay thế điểm đã lưu."
@@ -1033,13 +948,8 @@
   "ratingCalculator_io_import_review_count_removed": "Bị xóa",
   "ratingCalculator_io_import_review_risky_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "1 chart sẽ bị giảm điểm hoặc bị xóa",
         "countPlural=*": "{count} chart sẽ bị giảm điểm hoặc bị xóa"
@@ -1052,13 +962,8 @@
   "ratingCalculator_io_import_review_noChanges": "Lần nhập này không thay đổi điểm đã lưu nào.",
   "ratingCalculator_io_import_review_undoHint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Bạn có thể hoàn tác lần nhập này trong 1 giờ.",
         "countPlural=*": "Bạn có thể hoàn tác lần nhập này trong {count} giờ."
@@ -1078,15 +983,8 @@
   "ratingCalculator_io_import_review_source_dxratingJson": "File DXRating",
   "ratingCalculator_io_import_undo_title": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "input time",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "input time", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã nhập 1 bản ghi từ {source} lúc {time}",
         "countPlural=*": "Đã nhập {count} bản ghi từ {source} lúc {time}"
@@ -1102,14 +1000,8 @@
   "ratingCalculator_io_import_undo_confirm_title": "Hoàn tác lần nhập này?",
   "ratingCalculator_io_import_undo_confirm_description": [
     {
-      "declarations": [
-        "input count",
-        "input source",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input source", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "1 bản ghi của bạn từ trước lần nhập {source} sẽ được khôi phục.",
         "countPlural=*": "{count} bản ghi của bạn từ trước lần nhập {source} sẽ được khôi phục."
@@ -1123,13 +1015,8 @@
   "ratingCalculator_io_clear_dialog_title": "Xóa tất cả bản ghi?",
   "ratingCalculator_io_clear_dialog_message": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Thao tác này sẽ xóa vĩnh viễn 1 bản ghi của bạn khỏi trình duyệt này. Hãy xuất trước nếu muốn sao lưu.",
         "countPlural=*": "Thao tác này sẽ xóa vĩnh viễn toàn bộ {count} bản ghi khỏi trình duyệt này. Hãy xuất trước nếu muốn sao lưu."
@@ -1313,13 +1200,8 @@
   "toplists_level_all": "Mọi level",
   "toplists_count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart",
         "countPlural=*": "{count} chart"
@@ -1366,13 +1248,8 @@
   "tools_tolerance_noResults": "Không tìm thấy chart",
   "tools_tolerance_resultCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Tìm thấy 1 chart",
         "countPlural=*": "Tìm thấy {count} chart"
@@ -1443,13 +1320,8 @@
   "random_roll": "Quay",
   "random_poolSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} chart phù hợp",
         "countPlural=*": "{count} chart phù hợp"
@@ -1460,13 +1332,8 @@
   "random_placeholder_title": "Chart của bạn sẽ hiện ở đây",
   "random_placeholder_hint": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Nhấn Quay để lấy chart phù hợp duy nhất.",
         "countPlural=*": "Nhấn Quay để chọn một trong {count} chart phù hợp."
@@ -1566,13 +1433,8 @@
   "ratingCalculator_cloudSave_status_error": "Hiện không thể đồng bộ",
   "ratingCalculator_cloudSave_status_pending": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{count} thay đổi đang chờ đồng bộ"
       }
@@ -1580,13 +1442,8 @@
   ],
   "ratingCalculator_cloudSave_status_issues": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{count} sự cố đồng bộ"
       }
@@ -1609,14 +1466,8 @@
   "ratingCalculator_cloudSave_saves_error": "Không tải được các bản lưu của bạn.",
   "ratingCalculator_cloudSave_saves_records": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} bản ghi"
       }
@@ -1635,10 +1486,7 @@
   "ratingCalculator_cloudSave_history_trigger_migration": "Chuyển từ trình duyệt này",
   "ratingCalculator_cloudSave_history_counts_inserted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} mới"
@@ -1647,10 +1495,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_improved": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} được cải thiện"
@@ -1659,10 +1504,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_provenanceUpgraded": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} đã được xác minh"
@@ -1671,10 +1513,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_unchanged": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} không đổi"
@@ -1683,10 +1522,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_keptUserEdit": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} giữ chỉnh sửa của bạn"
@@ -1695,10 +1531,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedDeleted": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} bị bỏ qua (đã xóa)"
@@ -1707,10 +1540,7 @@
   ],
   "ratingCalculator_cloudSave_history_counts_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countNumber = count: number"
-      ],
+      "declarations": ["input count", "local countNumber = count: number"],
       "selectors": [],
       "match": {
         "*": "{countNumber} bị từ chối"
@@ -1725,13 +1555,8 @@
   "ratingCalculator_cloudSave_retry": "Thử lại",
   "ratingCalculator_cloudSave_importConfirm_title": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Nhập {count} điểm vào bản lưu đám mây của bạn?"
       }
@@ -1748,14 +1573,8 @@
   "ratingCalculator_cloudSave_unreachable": "Chưa kết nối được với bản lưu đám mây của bạn. Các thay đổi bạn thực hiện lúc này sẽ ở lại trong trình duyệt này.",
   "ratingCalculator_cloudSave_import_skipped": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} bản ghi không khớp với chart nào và không được nhập."
       }
@@ -1764,14 +1583,8 @@
   "ratingCalculator_cloudSave_import_errors_nothingToImport": "Không có bản ghi nào nhập được: chúng không khớp với chart nào hoặc có giá trị ngoài phạm vi. Bản lưu đám mây của bạn không thay đổi.",
   "ratingCalculator_cloudSave_import_rejected": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} bản ghi có giá trị không thể lưu, chẳng hạn DX Score ngoài phạm vi, và không được nhập."
       }
@@ -1779,14 +1592,8 @@
   ],
   "ratingCalculator_cloudSave_import_divingFishMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} bản ghi bị ẩn do cài đặt quyền riêng tư của người chơi trên Diving-Fish và không thể nhập."
       }
@@ -1794,14 +1601,8 @@
   ],
   "ratingCalculator_cloudSave_importConfirm_leftOut": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} bản ghi không thể nhập vì không khớp với chart nào hoặc có giá trị ngoài phạm vi. Chúng sẽ bị bỏ qua."
       }
@@ -1816,14 +1617,8 @@
   "ratingCalculator_cloudSave_history_failure_aimeCardUnavailable": "Chưa hoàn tất: không có thẻ Aime dùng được",
   "ratingCalculator_cloudSave_history_counts_skippedUnknownSheet": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} chart không xác định"
       }
@@ -1831,14 +1626,8 @@
   ],
   "ratingCalculator_cloudSave_history_counts_skippedMasked": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{countNumber} bị ẩn do cài đặt quyền riêng tư"
       }
@@ -1859,14 +1648,8 @@
   "ratingCalculator_cloudSave_migration_title": "Sao lưu lên đám mây",
   "ratingCalculator_cloudSave_migration_prompt": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Sao lưu {formatted} bản ghi trên thiết bị này vào tài khoản của bạn?"
       }
@@ -1876,14 +1659,8 @@
   "ratingCalculator_cloudSave_migration_notNow": "Để sau",
   "ratingCalculator_cloudSave_migration_sectionDescription": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "Trình duyệt này có {countNumber} bản ghi lưu trên thiết bị. Hãy sao lưu để đồng bộ giữa các thiết bị của bạn."
       }
@@ -1892,14 +1669,8 @@
   "ratingCalculator_cloudSave_migration_saveName": "Điểm của tôi",
   "ratingCalculator_cloudSave_migration_freshDescription": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} bản ghi của bạn sẽ được lưu vào tài khoản và đồng bộ giữa các thiết bị."
       }
@@ -1908,14 +1679,8 @@
   "ratingCalculator_cloudSave_migration_existingTitle": "Bạn đã có một bản lưu đám mây",
   "ratingCalculator_cloudSave_migration_cloudRecords": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} bản ghi"
       }
@@ -1931,9 +1696,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "“{name}” ({region}) có {cloudRecords}. Thiết bị này có {formatted} bản ghi."
       }
@@ -1959,9 +1722,7 @@
         "input formatted",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{cloudRecords} trong “{name}” sẽ được thay bằng {formatted} bản ghi từ thiết bị này. Các thiết bị khác của bạn cũng sẽ nhận thay đổi này. Không thể hoàn tác."
       }
@@ -1969,15 +1730,8 @@
   ],
   "ratingCalculator_cloudSave_migration_replaceWarningEmpty": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "“{name}” chưa có bản ghi nào. Nó sẽ nhận {formatted} bản ghi từ thiết bị này, và các thiết bị khác của bạn cũng sẽ nhận thay đổi này."
       }
@@ -1992,14 +1746,8 @@
   "ratingCalculator_cloudSave_migration_switchedTitle": "Đang dùng bản lưu đám mây",
   "ratingCalculator_cloudSave_migration_done": [
     {
-      "declarations": [
-        "input count",
-        "input formatted",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input formatted", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=*": "{formatted} bản ghi đã nằm trong bản lưu đám mây của bạn."
       }
@@ -2042,14 +1790,8 @@
   "share_image_footerCaption": "Quét để mở trên DXRating",
   "ratingCalculator_io_import_impossibleScores": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã bỏ qua {countNumber} điểm vì không thể đến từ một lượt chơi thật.",
         "countPlural=*": "Đã bỏ qua {countNumber} điểm vì không thể đến từ một lượt chơi thật."
@@ -2058,14 +1800,8 @@
   ],
   "ratingCalculator_cloudSave_history_rejections": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Đã bỏ qua {countNumber} điểm không thể có",
         "countPlural=*": "Đã bỏ qua {countNumber} điểm không thể có"
@@ -2075,14 +1811,8 @@
   "ratingCalculator_cloudSave_history_rejections_unknownChart": "Chart không xác định",
   "ratingCalculator_cloudSave_history_rejections_truncated": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural",
-        "local countNumber = count: number"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural", "local countNumber = count: number"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Chỉ liệt kê {countNumber} điểm đầu tiên",
         "countPlural=*": "Chỉ liệt kê {countNumber} điểm đầu tiên"
@@ -2102,13 +1832,8 @@
   "sessionRecap_lastSession": "Lần chơi gần nhất",
   "sessionRecap_playCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} bài",
         "countPlural=*": "{count} bài"
@@ -2119,13 +1844,8 @@
   "sessionRecap_newBests": "Kỷ lục mới",
   "sessionRecap_moreNewBests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "và {count} khác",
         "countPlural=*": "và {count} khác"
