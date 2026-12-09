@@ -35,4 +35,20 @@ describe('API catalog discovery', () => {
     expect(response.headers.get('link')).toContain('rel="api-catalog"')
     expect(await response.text()).toBe('')
   })
+
+  it('preserves https origin for dxrating.net hosts even when an upstream proxy sends X-Forwarded-Proto: http', async () => {
+    const response = await app.request('http://mcp.dxrating.net/.well-known/api-catalog', {
+      headers: {
+        Host: 'mcp.dxrating.net',
+        'X-Forwarded-Proto': 'http',
+        'CF-Visitor': '{"scheme":"https"}',
+      },
+    })
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body.linkset[0]).toMatchObject({
+      anchor: 'https://mcp.dxrating.net/api/v1',
+      'service-desc': [{ href: 'https://mcp.dxrating.net/spec.json', type: 'application/vnd.oai.openapi+json' }],
+    })
+  })
 })

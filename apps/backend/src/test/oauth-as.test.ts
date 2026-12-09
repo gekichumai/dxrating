@@ -213,6 +213,33 @@ describe('OAuth 2.1 Authorization Server and /my/mcp', () => {
       scopes_supported: ['scores:read', 'imports:trigger', 'scores:write'],
     })
     expect(String(asBody.authorization_endpoint)).toMatch(/\/oauth\/authorize$/)
+
+    // Behind Cloudflare + Traefik, X-Forwarded-Proto may arrive as 'http'; production *.dxrating.net
+    // and CF-Visitor: {"scheme":"https"} requests still advertise https:// URLs in discovery & 401 headers.
+    const proxiedHeaders = {
+      'X-Forwarded-Host': 'mcp.dxrating.net',
+      'X-Forwarded-Proto': 'http',
+      'CF-Visitor': '{"scheme":"https"}',
+    }
+    const proxiedPr = await fetch(`${base}/.well-known/oauth-protected-resource/my/mcp`, { headers: proxiedHeaders })
+    expect(proxiedPr.status).toBe(200)
+    expect(await proxiedPr.json()).toMatchObject({
+      resource: 'https://mcp.dxrating.net/my/mcp',
+      authorization_servers: ['https://mcp.dxrating.net'],
+    })
+    const proxiedAs = await fetch(`${base}/.well-known/oauth-authorization-server`, { headers: proxiedHeaders })
+    expect(proxiedAs.status).toBe(200)
+    expect(await proxiedAs.json()).toMatchObject({
+      issuer: 'https://mcp.dxrating.net',
+      token_endpoint: 'https://mcp.dxrating.net/oauth/token',
+      registration_endpoint: 'https://mcp.dxrating.net/oauth/register',
+      revocation_endpoint: 'https://mcp.dxrating.net/oauth/revoke',
+    })
+    const proxiedMcp = await fetch(`${base}/my/mcp`, { headers: proxiedHeaders })
+    expect(proxiedMcp.status).toBe(401)
+    expect(proxiedMcp.headers.get('www-authenticate')).toContain(
+      'resource_metadata="https://mcp.dxrating.net/.well-known/oauth-protected-resource/my/mcp"',
+    )
   })
 
   it('validates DCR metadata, rejects confidential/SSRF redirect URIs, and rate limits per IP', async () => {
