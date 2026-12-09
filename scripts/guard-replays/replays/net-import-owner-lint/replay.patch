@@ -1,16 +1,17 @@
 diff --git a/apps/backend/src/router.ts b/apps/backend/src/router.ts
-index 755565ef7fe03ef6d7028492721f471abc0c6fd5..8b199e3cfb89042bdc6d44d556dc97ad21eadef8 100644
+index 92a29f53d0668e9a9c807e67919ac3686c99d419..808ab872eb7467abbce47c6dbb79f5084f27ac16 100644
 --- a/apps/backend/src/router.ts
 +++ b/apps/backend/src/router.ts
-@@ -431,6 +431,7 @@ import {
-   MAX_NET_IMAGE_BYTES,
-   netGatewayStatusEffect,
-   NetRequestError,
-+  withMaimaiNETClient,
-   type NetGatewayStatus,
- } from './lib/functions/client'
- import { netAssetFromSource, type NetAssetReference } from './lib/functions/parsePlayerProfile'
-@@ -924,22 +925,16 @@ const songOgImageHandler = {
+@@ -427,7 +427,7 @@ const aliasesHandler = {
+   ),
+ }
+ 
+-import { fetchPublicNetAssetEffect, netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
++import { fetchPublicNetAssetEffect, netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
+ import { netAssetFromSource } from './lib/functions/parsePlayerProfile'
+ import { shippedNetAssetIndex } from './services/net-assets/asset-index'
+ import { loadHostedAssetEffect, PLAYER_PROFILE_ASSETS_TIMEOUT } from './services/net-assets/player-profile'
+@@ -919,22 +919,16 @@ const songOgImageHandler = {
  
  const maimaiHandler = {
    fetchRecords: os.maimai.fetchRecords.handler(
