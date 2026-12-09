@@ -81,8 +81,8 @@ COPY packages/maimai-domain/package.json ./packages/maimai-domain/
 COPY packages/oneshot-renderer/package.json ./packages/oneshot-renderer/
 COPY apps/backend/package.json ./apps/backend/
 
-# Install production dependencies only
-RUN pnpm install --filter @gekichumai/backend --prod --frozen-lockfile
+# Install production dependencies only (include workspace deps such as @gekichumai/oneshot-renderer)
+RUN pnpm install --filter @gekichumai/backend... --prod --frozen-lockfile
 
 # Copy built application from builder
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
