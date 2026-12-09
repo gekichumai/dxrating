@@ -33,7 +33,10 @@ const UNBOUND_WRITES = new Set(['sessions.revoke'])
 const ACCOUNTLESS_ROUTES = new Set(['dailyPuzzle.today', 'dailyPuzzle.guess'])
 
 /** Bodies for the writes that check the binding in their handler, after the input is parsed */
-const VALID_INPUTS: Record<string, unknown> = { 'features.optInCloudSave': { consentVersion: '2026-11-01' } }
+const VALID_INPUTS: Record<string, unknown> = {
+  'features.optInCloudSave': { consentVersion: '2026-11-01' },
+  'tokens.create': { name: 'test-token', scopes: ['scores:read'] },
+}
 
 interface PrivateRoute {
   name: string

@@ -7,6 +7,7 @@ import {
   FILTERED,
   getCredentials,
   SECRET_QUERY_KEYS,
+  scrubPatTokens,
   scrubSecretPathSegments,
   type CredentialKind,
 } from '@gekichumai/api-contract'
@@ -219,6 +220,7 @@ export const heldCredentialCount = () => activeSecrets.size
 export function scrubString(value: string): string {
   let result = value.includes('=') ? value.replace(CREDENTIAL_QUERY_PATTERN, `$1$2=${FILTERED}`) : value
   result = scrubSecretPathSegments(result)
+  result = scrubPatTokens(result)
   if (result.includes('\nparams: ')) result = result.replace(QUERY_PARAMETERS_PATTERN, `$1${FILTERED}`)
   if (activeSecrets.size === 0) return result
   // longest first, so a password containing the SEGA ID is replaced whole

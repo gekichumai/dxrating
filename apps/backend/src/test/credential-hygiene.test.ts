@@ -309,4 +309,11 @@ describe('credential hygiene of the maimai NET routes', () => {
       vi.useRealTimers()
     }
   })
+
+  it('scrubs dxr_pat_ personal access tokens from strings before logging or reporting', async () => {
+    const { scrubString } = await import('../lib/credential-hygiene')
+    const pat = 'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_'
+    expect(scrubString(`Authorization: Bearer ${pat}`)).toBe('Authorization: Bearer [Filtered]')
+    expect(scrubString(`Authorization: Bearer ${pat}`)).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+  })
 })

@@ -5,6 +5,7 @@ import { announcementsContract } from './announcements.ts'
 import { appUpdateContract } from './app-update.ts'
 import { credentials } from './credentials.ts'
 import { SUPPORTED_LOCALES } from './locales.ts'
+import { meContract } from './me.ts'
 
 const oc = contractBuilder.errors({})
 
@@ -841,6 +842,7 @@ export const publicContractRoutes = {
       .input(z.object({ user: z.string().trim().min(1).max(64) }))
       .output(KamaitachiStartOutputSchema),
   },
+  me: meContract,
 }
 
 export const publicAppContract = oc.router(publicContractRoutes)

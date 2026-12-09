@@ -69,7 +69,17 @@ import { APP_UPDATE_CACHE_TAG } from './services/app-update'
 import { credentialHygiene, holdCredentials, isCredentialPath } from './lib/credential-hygiene'
 import { netImportHandler } from './services/cloud-save/net-import-route'
 import { McpCatalogSource } from './services/application'
-import { clientKey, createRateLimiter, handleMcpRequest, MCP_RATE_LIMIT, rateLimited } from './services/mcp/http'
+import { authenticatePat, parseBearerToken } from './services/agent-io/auth'
+import type { AgentAuthError, AuthenticatedAgent } from './services/agent-io/principal'
+import {
+  clientKey,
+  createRateLimiter,
+  handleMcpRequest,
+  jsonRpcError,
+  MCP_RATE_LIMIT,
+  rateLimited,
+} from './services/mcp/http'
+import type { PersonalMcpContext } from './services/mcp/personal-tools'
 import { guideResponse, guideView, isMcpHost } from './services/mcp/guide'
 import { API_DOCS_CSP, API_DOCS_HTML, API_JSON_CSP, isJsonContentType } from './services/api-docs'
 import { serverCardResponse } from './services/mcp/listing'
@@ -464,16 +474,51 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
         yield* usage.record(telemetry)
         return rateLimited(retryAfter)
       }
+      let personal: PersonalMcpContext | undefined
+      if (c.req.method === 'POST' && headers.has('authorization')) {
+        const bearer = parseBearerToken(headers.get('authorization'))
+        if (!bearer) {
+          return jsonRpcError(401, -32000, 'Invalid Authorization header. Expected Bearer token.', {
+            'WWW-Authenticate': 'Bearer realm="dxrating", error="invalid_token"',
+          })
+        }
+        const authOutcome = yield* authenticatePat(bearer).pipe(
+          Effect.map((agent) => ({ ok: true as const, agent })),
+          Effect.catchTag('AgentAuthError', (error: AgentAuthError) => Effect.succeed({ ok: false as const, error })),
+        )
+        if (!authOutcome.ok) {
+          const authError = authOutcome.error
+          if (authError.code === 'cloud_save_disabled') {
+            return jsonRpcError(403, -32000, authError.message)
+          }
+          return jsonRpcError(401, -32000, authError.message, {
+            'WWW-Authenticate': 'Bearer realm="dxrating", error="invalid_token"',
+          })
+        }
+        const agent: AuthenticatedAgent = authOutcome.agent
+        personal = {
+          agent,
+          run: (effect) => runApp(effect, { signal: c.req.raw.signal }),
+        }
+      }
       // Before the first catalog is loaded the server still answers, and its
       // tools say that the data is loading.
       const catalog = yield* Effect.flatMap(McpCatalogSource, (source) => source.current).pipe(
         Effect.orElseSucceed(() => undefined),
       )
       const { response, telemetry, requestBody, responseBody } = yield* Effect.tryPromise({
-        try: () => observeMcpRequest(c.req.raw, (request) => handleMcpRequest(request, catalog)),
+        try: () => observeMcpRequest(c.req.raw, (request) => handleMcpRequest(request, catalog, personal)),
         catch: (cause) => new HttpAdapterError({ operation: 'Handle MCP request', cause }),
       })
-      c.get('log')?.set(mcpLogFields({ headers, clientAddress: address, via, requestBody }))
+      c.get('log')?.set(
+        mcpLogFields({
+          headers,
+          clientAddress: address,
+          via,
+          requestBody,
+          omitToolArguments: personal !== undefined,
+        }),
+      )
       if (telemetry) {
         c.get('log')?.set(telemetry.event)
         yield* usage.record(telemetry)
@@ -486,6 +531,7 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
             via,
             durationMs: telemetry.durationMs,
             status: response.status,
+            authenticated: personal !== undefined,
             deployment: config.nodeEnv,
           },
           requestBody,

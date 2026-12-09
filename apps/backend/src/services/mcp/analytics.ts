@@ -185,6 +185,7 @@ export interface McpAnalyticsContext {
   readonly durationMs: number
   readonly status: number
   readonly rateLimited?: boolean
+  readonly authenticated?: boolean
   readonly deployment: string
 }
 
@@ -291,7 +292,9 @@ export function buildMcpAnalyticsEvents(
     if (method === 'tools/call') {
       const tool = boundedToolName(params?.name)
       properties.tool = tool
-      Object.assign(properties, argumentProperties(tool, params?.arguments))
+      if (!context.authenticated) {
+        Object.assign(properties, argumentProperties(tool, params?.arguments))
+      }
       if (isObject(result?.structuredContent)) {
         const list = Object.values(result.structuredContent).find(Array.isArray)
         if (list) properties.result_count = list.length
@@ -505,12 +508,15 @@ export function mcpLogFields(input: {
   readonly clientAddress: string | undefined
   readonly via: string | undefined
   readonly requestBody?: unknown
+  readonly omitToolArguments?: boolean
 }): JsonObject {
   const { headers } = input
   const messages = (Array.isArray(input.requestBody) ? input.requestBody : [input.requestBody]).filter(isObject)
-  const calls = messages
-    .filter((m) => m.method === 'tools/call' && isObject(m.params))
-    .map((m) => truncateBytes(JSON.stringify((m.params as JsonObject).arguments ?? null), MAX_LOG_ARGUMENT_BYTES))
+  const calls = input.omitToolArguments
+    ? []
+    : messages
+        .filter((m) => m.method === 'tools/call' && isObject(m.params))
+        .map((m) => truncateBytes(JSON.stringify((m.params as JsonObject).arguments ?? null), MAX_LOG_ARGUMENT_BYTES))
   const asn = header(headers, 'cf-ipasn') ?? header(headers, 'x-asn')
   const country = header(headers, 'cf-ipcountry')
   return {

@@ -30,7 +30,7 @@ import {
   listSnapshots,
   updateSave,
 } from './services/cloud-save/saves'
-import { cloudSaveRateLimits } from './services/rate-limit'
+import { cloudSaveRateLimits, serverImportConcurrency } from './services/rate-limit'
 import { applyClientImportChunk } from './services/cloud-save/client-imports'
 import { importCatalog } from './services/cloud-save/import-catalog'
 import {
@@ -222,7 +222,7 @@ const recordsHandler = {
 /** Server imports (LXNS and Diving-Fish) one user may run at a time (§11.4) */
 export const SERVER_IMPORT_CONCURRENCY = 1
 // LXNS and Diving-Fish share one slot per user; they hold no write slot while they wait for the upstream
-const serverImportSlot = writeConcurrency(SERVER_IMPORT_CONCURRENCY)
+const serverImportSlot = writeConcurrency(SERVER_IMPORT_CONCURRENCY, serverImportConcurrency)
 const serverImports = requireFeature('server_imports')
 
 /** How long an LXNS or Diving-Fish fetch may take before the job fails (`timeout`) */

@@ -1713,9 +1713,14 @@ describe('server import flags and provenance', () => {
   })
 
   it('keeps the server import routes out of the public spec', async () => {
-    const spec = JSON.stringify(await (await fetch(`${getBaseUrl()}/spec.json`)).json())
-    expect(spec).not.toMatch(
-      /\/saves|imports\/lxns|imports\/diving-fish|imports\/maishift|imports\/kamaitachi|client-imports|\/imports\//,
+    const spec = (await (await fetch(`${getBaseUrl()}/spec.json`)).json()) as {
+      paths?: Record<string, unknown>
+    }
+    for (const path of Object.keys(spec.paths ?? {})) {
+      expect(path).not.toMatch(/^\/saves(?:\/|$)|imports\/(?:lxns|diving-fish|maishift|kamaitachi)|client-imports/)
+    }
+    expect(JSON.stringify(spec)).not.toMatch(
+      /imports\/lxns|imports\/diving-fish|imports\/maishift|imports\/kamaitachi|client-imports/,
     )
   })
 })

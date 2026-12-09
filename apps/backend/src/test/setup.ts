@@ -172,6 +172,8 @@ export async function cleanDatabase() {
   await pool.query('DELETE FROM score_record_events')
   await pool.query('DELETE FROM score_records')
   await pool.query('DELETE FROM score_import_jobs')
+  await pool.query('DELETE FROM score_playlogs')
+  await pool.query('DELETE FROM personal_access_tokens')
   await pool.query('DELETE FROM score_saves')
   await pool.query('DELETE FROM feature_flag_overrides')
   await pool.query('DELETE FROM profiles')

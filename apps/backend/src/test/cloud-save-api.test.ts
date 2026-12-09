@@ -103,7 +103,7 @@ describe('cloud save API (design §5)', () => {
       for (const path of paths) {
         expect(path).not.toMatch(/^\/(saves|imports|me\/export|me\/features)(\/|$)/)
       }
-      expect(JSON.stringify(spec)).not.toMatch(/cloud-save|cloudSave|\/saves|client-imports|me\/export/)
+      expect(JSON.stringify(spec)).not.toMatch(/cloud-save|cloudSave|(?<!\/me)\/saves|client-imports|me\/export/)
 
       const catalog = await (await fetch(`${getBaseUrl()}/.well-known/api-catalog`)).text()
       expect(catalog).not.toMatch(/saves|imports|export|features/)

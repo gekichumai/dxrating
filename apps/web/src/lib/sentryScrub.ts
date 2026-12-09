@@ -1,4 +1,9 @@
-import { FILTERED as REDACTED, SECRET_QUERY_KEYS, scrubSecretPathSegments } from '@gekichumai/api-contract'
+import {
+  FILTERED as REDACTED,
+  SECRET_QUERY_KEYS,
+  scrubPatTokens,
+  scrubSecretPathSegments,
+} from '@gekichumai/api-contract'
 
 /**
  * Some pages are opened with a credential in the query: OAuth callbacks (`/io/import/lxns/oauth_callback?code=…&state=…`)
@@ -11,7 +16,7 @@ import { FILTERED as REDACTED, SECRET_QUERY_KEYS, scrubSecretPathSegments } from
 const SECRET_QUERY_PARAMS: readonly string[] = SECRET_QUERY_KEYS
 
 export function scrubUrl(input: string): string {
-  const url = scrubSecretPathSegments(input)
+  const url = scrubPatTokens(scrubSecretPathSegments(input))
   if (!SECRET_QUERY_PARAMS.some((name) => url.includes(`${name}=`))) return url
   try {
     const isAbsolute = /^[a-z][a-z\d+.-]*:\/\//i.test(url)
@@ -37,20 +42,27 @@ type QueryString = string | Record<string, string> | Array<[string, string]>
 function scrubQueryString(query: QueryString): QueryString {
   if (typeof query === 'string') return scrubUrl(`/?${query.replace(/^\?/, '')}`).replace(/^\/\?/, '')
   if (Array.isArray(query)) {
-    return query.map(([key, value]): [string, string] => [key, isSecret(key) ? REDACTED : value])
+    return query.map(([key, value]): [string, string] => [key, isSecret(key) ? REDACTED : scrubPatTokens(value)])
   }
-  return Object.fromEntries(Object.entries(query).map(([key, value]) => [key, isSecret(key) ? REDACTED : value]))
+  return Object.fromEntries(
+    Object.entries(query).map(([key, value]) => [key, isSecret(key) ? REDACTED : scrubPatTokens(value)]),
+  )
 }
 
-type ScrubbableBreadcrumb = { data?: Record<string, unknown> }
+type ScrubbableBreadcrumb = { message?: string; data?: Record<string, unknown> }
 
 export function scrubBreadcrumb<B extends ScrubbableBreadcrumb>(breadcrumb: B): B {
-  if (!breadcrumb.data) return breadcrumb
-  const data = { ...breadcrumb.data }
-  for (const key of ['url', 'from', 'to']) {
-    if (typeof data[key] === 'string') data[key] = scrubUrl(data[key])
+  const next = {
+    ...breadcrumb,
+    ...(typeof breadcrumb.message === 'string' ? { message: scrubPatTokens(breadcrumb.message) } : {}),
   }
-  return { ...breadcrumb, data }
+  if (!next.data) return next
+  const data = { ...next.data }
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value !== 'string') continue
+    data[key] = key === 'url' || key === 'from' || key === 'to' ? scrubUrl(value) : scrubPatTokens(value)
+  }
+  return { ...next, data }
 }
 
 /** Span and trace attributes (`url.full`, `url.query`, `http.target`, `http.query`, …) carry the request URL too */
@@ -66,7 +78,7 @@ function scrubData(data: Record<string, unknown>): Record<string, unknown> {
 
 /** Transaction names and span descriptions look like `GET /path?query`: scrub only the URL part */
 const scrubText = (text: string) => {
-  const scrubbed = scrubSecretPathSegments(text)
+  const scrubbed = scrubPatTokens(scrubSecretPathSegments(text))
   return scrubbed.includes('?') ? scrubbed.replace(/\S*\?\S*/g, scrubUrl) : scrubbed
 }
 
@@ -82,7 +94,9 @@ export function scrubSpan<S extends ScrubbableSpan>(span: S): S {
 }
 
 type ScrubbableEvent = {
-  request?: { url?: string; query_string?: QueryString }
+  message?: string
+  exception?: { values?: Array<{ type?: string; value?: string }> }
+  request?: { url?: string; query_string?: QueryString; headers?: Record<string, string> }
   breadcrumbs?: ScrubbableBreadcrumb[]
   transaction?: string
   tags?: Record<string, unknown>
@@ -93,6 +107,16 @@ type ScrubbableEvent = {
 /** For `beforeSend` and `beforeSendTransaction` */
 export function scrubEvent<E extends ScrubbableEvent>(event: E): E {
   const scrubbed = { ...event }
+  if (typeof scrubbed.message === 'string') scrubbed.message = scrubPatTokens(scrubbed.message)
+  if (scrubbed.exception?.values) {
+    scrubbed.exception = {
+      ...scrubbed.exception,
+      values: scrubbed.exception.values.map((entry) => ({
+        ...entry,
+        ...(typeof entry.value === 'string' ? { value: scrubPatTokens(entry.value) } : {}),
+      })),
+    }
+  }
   if (scrubbed.request) {
     scrubbed.request = {
       ...scrubbed.request,
