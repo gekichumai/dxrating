@@ -21,6 +21,10 @@ export class PatPinnedSaveNotFound extends Data.TaggedError('PatPinnedSaveNotFou
   readonly saveId: string
 }> {}
 
+export class PatCloudSaveUnavailable extends Data.TaggedError('PatCloudSaveUnavailable')<{
+  readonly userId: string
+}> {}
+
 interface PatRow {
   id: string
   name: string
@@ -71,6 +75,13 @@ export const createPersonalAccessToken = (
   input: CreatePersonalAccessTokenInput,
 ) =>
   Effect.gen(function* () {
+    // S1 #118 AC4: creating a PAT implicitly records Cloud Save opt-in when opt-in mode is active.
+    yield* featureFlags.recordImplicitOptIn(userId, 'agent-pat-v1')
+    const cloudSaveEnabled = yield* featureFlags.isEnabled('cloud_save', userId)
+    if (!cloudSaveEnabled) {
+      return yield* new PatCloudSaveUnavailable({ userId })
+    }
+
     const pinnedSaveId = input.pinnedSaveId ?? null
     let pinnedSaveName: string | null = null
     if (pinnedSaveId !== null) {
@@ -79,9 +90,6 @@ export const createPersonalAccessToken = (
       )
       pinnedSaveName = save.name
     }
-
-    // S1 #118 AC4: creating a PAT implicitly records Cloud Save opt-in when opt-in mode is active.
-    yield* featureFlags.recordImplicitOptIn(userId, 'agent-pat-v1')
 
     const generated = generatePatToken()
     const id = newPatId()

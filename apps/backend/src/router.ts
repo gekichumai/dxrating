@@ -23,6 +23,7 @@ import { AgentAuthError, AgentSaveError, AgentToolError, type AuthenticatedAgent
 import {
   createPersonalAccessToken,
   listPersonalAccessTokens,
+  PatCloudSaveUnavailable,
   PatPinnedSaveNotFound,
   revokePersonalAccessToken,
 } from './services/agent-io/tokens'
@@ -1556,6 +1557,14 @@ const tokensHandler = {
         const database = yield* Database
         const featureFlags = yield* FeatureFlags
         return yield* createPersonalAccessToken(database, featureFlags, context.user.id, input).pipe(
+          Effect.catchTag('PatCloudSaveUnavailable', () =>
+            Effect.fail(
+              new ORPCError('FORBIDDEN', {
+                message: 'Personal access tokens require Cloud Save access, which is not available for this account.',
+                data: { code: 'cloud_save_disabled' },
+              }),
+            ),
+          ),
           Effect.catchTag('PatPinnedSaveNotFound', (error: PatPinnedSaveNotFound) =>
             Effect.fail(new ORPCError('NOT_FOUND', { message: `Pinned save '${error.saveId}' was not found.` })),
           ),

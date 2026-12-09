@@ -225,7 +225,11 @@ export const MePlaylogTypeBreakdownSchema = z.object({
   total: z.number().int().nonnegative(),
   judgements: MePlaylogJudgementRowSchema,
   dxScoreLost: z.number().int().nonnegative(),
-  achievementLossPct: z.number().nonnegative(),
+  achievementLossPct: z.number().nonnegative().nullable(),
+  achievementLossPctRange: z.object({
+    min: z.number().nonnegative(),
+    max: z.number().nonnegative(),
+  }),
 })
 
 export const MePlaylogItemSchema = z.object({

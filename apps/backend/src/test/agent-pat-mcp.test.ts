@@ -33,11 +33,17 @@ const upstream = vi.hoisted(() => {
 })
 
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
+import { Effect } from 'effect'
+import { appRuntime } from '../runtime'
+import { FeatureFlags } from '../services/feature-flags'
 import { HIBANA_MASTER, publishedCatalog, UMIYURI, UMIYURI_EXPERT, UMIYURI_MASTER } from '../services/mcp/test-fixture'
 import { api, importRecords, session, setMutation, testPool } from './cloud-save-helpers'
 import { cleanDatabase, getBaseUrl, setupTestServer, signIn, signUp, teardownTestServer } from './setup'
 import { bindCookieToUser, extractSessionCookie } from './setup'
 import type pg from 'pg'
+
+const invalidateFeatureFlags = (userId: string) =>
+  appRuntime.runPromise(Effect.flatMap(FeatureFlags, (ff) => ff.invalidate(userId)))
 
 const setupPublishedCatalog = async (pool: pg.Pool, body: string) => {
   await pool.query('DROP SCHEMA IF EXISTS dxdata CASCADE')
@@ -258,10 +264,23 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
       `UPDATE feature_flag_overrides SET enabled = false, source = 'admin' WHERE flag = 'cloud_save' AND user_id = $1`,
       [user.userId],
     )
+    await invalidateFeatureFlags(user.userId)
     const disabledRest = await meApi(plaintextToken, 'GET', '/me/saves')
     expect(disabledRest.status).toBe(403)
     const disabledMcp = await mcpCall({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, plaintextToken)
     expect(disabledMcp.status).toBe(403)
+
+    // Issuing a new token while cloud_save is unavailable returns 403 and inserts no token row.
+    const disabledCreate = await createTokenApi(user.cookie, user.userId, {
+      name: 'Blocked Token',
+      scopes: ['scores:read'],
+    })
+    expect(disabledCreate.status).toBe(403)
+    const { rows: blockedRows } = await pool.query(
+      `SELECT id FROM personal_access_tokens WHERE user_id = $1 AND name = 'Blocked Token'`,
+      [user.userId],
+    )
+    expect(blockedRows).toHaveLength(0)
   })
 
   it('enforces pinned_save_id isolation and cascades on pinned save deletion (never widens to all saves)', async () => {
@@ -474,14 +493,32 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
         sheetId: string
         maxDxScore: number
         fastLateRatio: { fast: number; late: number; fastRatio: number } | null
-        breakdown: { totalNotes: number; dxScoreLost: number; achievementLossPct: number } | null
+        breakdown: {
+          totalNotes: number
+          dxScoreLost: number
+          achievementLossPct: number
+          byType: {
+            tap: { achievementLossPct: number | null; achievementLossPctRange: { min: number; max: number } }
+            break: { achievementLossPct: number | null; achievementLossPctRange: { min: number; max: number } }
+          }
+        } | null
       }>
     }>(pat, 'GET', `/me/playlogs?sheetId=${UMIYURI_MASTER}`)
     expect(playlogs.status).toBe(200)
     expect(playlogs.body.playlogs).toHaveLength(1)
     expect(playlogs.body.playlogs[0]!.maxDxScore).toBe(759 * 3)
     expect(playlogs.body.playlogs[0]!.fastLateRatio).toMatchObject({ fast: 12, late: 8, fastRatio: 0.6 })
-    expect(playlogs.body.playlogs[0]!.breakdown).toMatchObject({ totalNotes: 759, dxScoreLost: 20 })
+    const breakdown = playlogs.body.playlogs[0]!.breakdown!
+    expect(breakdown).toMatchObject({ totalNotes: 759, dxScoreLost: 20 })
+    // Total loss derived from recorded achievement (100.7500% -> 101 - 100.75 = 0.25%)
+    expect(breakdown.achievementLossPct).toBe(0.25)
+    expect(breakdown.byType.tap.achievementLossPct).not.toBeNull()
+    expect(breakdown.byType.tap.achievementLossPctRange.min).toBe(breakdown.byType.tap.achievementLossPctRange.max)
+    // Fixture has break.perfect=1, so BREAK loss is reported as a range with exact scalar null.
+    expect(breakdown.byType.break.achievementLossPct).toBeNull()
+    expect(breakdown.byType.break.achievementLossPctRange.max).toBeGreaterThan(
+      breakdown.byType.break.achievementLossPctRange.min,
+    )
   })
 
   it('enforces scope permissions, rejects impossible scores, protects verified baselines, and bans destructive actions', async () => {
@@ -495,6 +532,9 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
 
     const readOnlyToken = (
       await createTokenApi(user.cookie, user.userId, { name: 'ReadOnly', scopes: ['scores:read'] })
+    ).body.plaintextToken
+    const writeOnlyToken = (
+      await createTokenApi(user.cookie, user.userId, { name: 'WriteOnly', scopes: ['scores:write'] })
     ).body.plaintextToken
     const writeToken = (
       await createTokenApi(user.cookie, user.userId, {
@@ -529,27 +569,51 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
     })
     expect(impossible.status).toBe(422)
 
-    // New record writes client_reported.
-    const createdScore = await meApi<{ status: string; record: { verification: string; achievement: number } }>(
-      writeToken,
-      'POST',
-      '/me/records',
-      { sheetId: UMIYURI_EXPERT, achievement: 1002500, comboFlag: 'fc' },
-    )
+    // New record writes client_reported and preserves supplied dxScore, plus DX-score-only updates apply.
+    const createdScore = await meApi<{
+      status: string
+      record: { verification: string; achievement: number; dxScore: number | null }
+    }>(writeToken, 'POST', '/me/records', {
+      sheetId: UMIYURI_EXPERT,
+      achievement: 1002500,
+      comboFlag: 'fc',
+      dxScore: 1500,
+    })
     expect(createdScore.status).toBe(200)
     expect(createdScore.body.status).toBe('applied')
     expect(createdScore.body.record.verification).toBe('client_reported')
+    expect(createdScore.body.record.dxScore).toBe(1500)
 
-    // Verified downgrade without overrideVerified returns 409 conflict with currentRevision.
-    const verifiedBlocked = await meApi<{ data: { code: string; currentRevision: number } }>(
-      writeToken,
-      'POST',
-      '/me/records',
-      { sheetId: UMIYURI_MASTER, achievement: 995000 },
-    )
+    const dxOnlyUpdate = await meApi<{
+      status: string
+      record: { achievement: number; dxScore: number | null }
+    }>(writeToken, 'POST', '/me/records', {
+      sheetId: UMIYURI_EXPERT,
+      achievement: 1002500,
+      comboFlag: 'fc',
+      dxScore: 1550,
+    })
+    expect(dxOnlyUpdate.status).toBe(200)
+    expect(dxOnlyUpdate.body.status).toBe('applied')
+    expect(dxOnlyUpdate.body.record.dxScore).toBe(1550)
+
+    // Write-only token conflict omits currentRecord (requires scores:read), while read+write includes it.
+    const writeOnlyConflict = await meApi<{
+      data: { code: string; currentRevision: number; currentRecord?: unknown }
+    }>(writeOnlyToken, 'POST', '/me/records', { sheetId: UMIYURI_MASTER, achievement: 995000 })
+    expect(writeOnlyConflict.status).toBe(409)
+    expect(writeOnlyConflict.body.data.code).toBe('verified_conflict')
+    expect(writeOnlyConflict.body.data.currentRevision).toBe(1)
+    expect(writeOnlyConflict.body.data.currentRecord).toBeUndefined()
+
+    // Verified downgrade without overrideVerified returns 409 conflict with currentRevision + currentRecord.
+    const verifiedBlocked = await meApi<{
+      data: { code: string; currentRevision: number; currentRecord?: { achievement: number } }
+    }>(writeToken, 'POST', '/me/records', { sheetId: UMIYURI_MASTER, achievement: 995000 })
     expect(verifiedBlocked.status).toBe(409)
     expect(verifiedBlocked.body.data.code).toBe('verified_conflict')
     expect(verifiedBlocked.body.data.currentRevision).toBe(1)
+    expect(verifiedBlocked.body.data.currentRecord?.achievement).toBe(1006000)
 
     // overrideVerified: true with stale baseRevision returns 409.
     const staleOverride = await meApi(writeToken, 'POST', '/me/records', {
@@ -876,6 +940,7 @@ describe('Personal Access Tokens, /api/v1/me/*, and Personal MCP', () => {
        ON CONFLICT (flag, user_id) DO UPDATE SET enabled = false`,
       [disabledUser.userId],
     )
+    await invalidateFeatureFlags(disabledUser.userId)
     const disabledImport = await meApi<{ data: { code: string } }>(
       disabledCreated.body.plaintextToken,
       'POST',

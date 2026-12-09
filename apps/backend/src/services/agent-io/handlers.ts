@@ -9,6 +9,7 @@ import {
   getSongCatalog,
   LATEST_REGION_VERSIONS,
   listPlates,
+  manualVerification,
   NOTE_BASE_SCORE,
   PLATE_KIND_LABELS,
   playlogRowTotal,
@@ -550,27 +551,38 @@ function computeTypeBreakdown(
 ) {
   const total = playlogRowTotal(row)
   const dxScoreLost = row.perfect + row.great * 2 + (row.good + row.miss) * 3
-  let achievementLossPct = 0
+  let minPct = 0
+  let maxPct = 0
+  let isExact = true
   if (totalBase > 0) {
     if (noteType === 'break') {
-      const baseLoss = (row.great * 0.4 + row.good * 0.6 + row.miss) * NOTE_BASE_SCORE.break
-      const bonusLoss =
-        breakCount > 0 ? (row.perfect * 0.25 + row.great * 0.6 + row.good * 0.7 + row.miss) / breakCount : 0
-      achievementLossPct = (baseLoss / totalBase) * 100 + bonusLoss
+      if (breakCount > 0) {
+        // 5-column playlogs merge BREAK 2000/1500/1250 greats and 75%/50% perfects, so report a range when grouped.
+        const minBaseLoss = (row.great * 0.2 + row.good * 0.6 + row.miss) * NOTE_BASE_SCORE.break
+        const maxBaseLoss = (row.great * 0.5 + row.good * 0.6 + row.miss) * NOTE_BASE_SCORE.break
+        const minBonusLoss = (row.perfect * 0.25 + row.great * 0.6 + row.good * 0.7 + row.miss) / breakCount
+        const maxBonusLoss = (row.perfect * 0.5 + row.great * 0.6 + row.good * 0.7 + row.miss) / breakCount
+        minPct = Number(((minBaseLoss / totalBase) * 100 + minBonusLoss).toFixed(4))
+        maxPct = Number(((maxBaseLoss / totalBase) * 100 + maxBonusLoss).toFixed(4))
+        isExact = row.perfect === 0 && row.great === 0
+      }
     } else {
       const baseLoss = (row.great * 0.2 + row.good * 0.5 + row.miss) * NOTE_BASE_SCORE[noteType]
-      achievementLossPct = (baseLoss / totalBase) * 100
+      const exact = Number(((baseLoss / totalBase) * 100).toFixed(4))
+      minPct = exact
+      maxPct = exact
     }
   }
   return {
     total,
     judgements: row,
     dxScoreLost,
-    achievementLossPct: Number(achievementLossPct.toFixed(4)),
+    achievementLossPct: isExact ? minPct : null,
+    achievementLossPctRange: { min: minPct, max: maxPct },
   }
 }
 
-function buildPlaylogBreakdown(detail: PlaylogDetail) {
+function buildPlaylogBreakdown(detail: PlaylogDetail, achievementInt: number) {
   const j = detail.judgements
   const totalNotes = playlogTotalNotes(j)
   const tapCount = playlogRowTotal(j.tap)
@@ -593,15 +605,9 @@ function buildPlaylogBreakdown(detail: PlaylogDetail) {
 
   const dxScoreLost =
     tap.dxScoreLost + hold.dxScoreLost + slide.dxScoreLost + (touch?.dxScoreLost ?? 0) + brk.dxScoreLost
-  const achievementLossPct = Number(
-    (
-      tap.achievementLossPct +
-      hold.achievementLossPct +
-      slide.achievementLossPct +
-      (touch?.achievementLossPct ?? 0) +
-      brk.achievementLossPct
-    ).toFixed(4),
-  )
+  const maxAchievementPct = breakCount > 0 ? 101 : 100
+  const achievementLossPct =
+    totalBase > 0 ? Math.max(0, Number((maxAchievementPct - achievementInt / 10_000).toFixed(4))) : 0
 
   return {
     totalNotes,
@@ -714,7 +720,7 @@ export const listMyPlaylogs = (
         lateCount,
         fastLateRatio,
         playlogDetail: sanitizedDetail,
-        breakdown: sanitizedDetail ? buildPlaylogBreakdown(sanitizedDetail) : null,
+        breakdown: sanitizedDetail ? buildPlaylogBreakdown(sanitizedDetail, row.achievement) : null,
         verification: row.verification as RecordDTO['provenance']['verification'],
         source: row.source,
       }
@@ -986,6 +992,12 @@ export const recordMyScore = (agent: AuthenticatedAgent, input: RecordMyScoreInp
         const existing = before === null ? null : toExistingRecord(before)
         const isLiveVerified =
           existing !== null && existing.deletedAt === null && existing.provenance.verification === 'verified'
+        const canReadScore = agent.principal.scopes.has('scores:read')
+        const conflictData = (currentRevision: number) => ({
+          sheetId: input.sheetId,
+          currentRevision,
+          ...(canReadScore && before ? { currentRecord: toRecordDTO(before) } : {}),
+        })
 
         if (isLiveVerified && input.overrideVerified === true) {
           if (input.baseRevision === undefined || input.baseRevision !== existing.revision) {
@@ -993,11 +1005,7 @@ export const recordMyScore = (agent: AuthenticatedAgent, input: RecordMyScoreInp
               code: 'verified_conflict',
               status: 409,
               message: `Override requires matching baseRevision (current record revision is ${existing.revision}).`,
-              data: {
-                sheetId: input.sheetId,
-                currentRevision: existing.revision,
-                currentRecord: toRecordDTO(before!),
-              },
+              data: conflictData(existing.revision),
             })
           }
         }
@@ -1032,21 +1040,73 @@ export const recordMyScore = (agent: AuthenticatedAgent, input: RecordMyScoreInp
             code: 'verified_conflict',
             status: 409,
             message: `Sheet ${input.sheetId} has a higher/equal verified record (revision ${existing?.revision ?? 0}). Pass overrideVerified=true with baseRevision=${existing?.revision ?? 0} to overwrite it.`,
-            data: {
-              sheetId: input.sheetId,
-              currentRevision: existing?.revision ?? 0,
-              currentRecord: before ? toRecordDTO(before) : null,
-            },
+            data: conflictData(existing?.revision ?? 0),
           })
         }
 
         if (decision.status === 'noop') {
+          const requestedDxScore = input.dxScore
+          const dxScoreChanged =
+            existing !== null && requestedDxScore !== undefined && requestedDxScore !== existing.dxScore
+          if (!dxScoreChanged) {
+            const best50 = new Map<string, 'b15' | 'b35'>()
+            return {
+              saveId: locked.id,
+              revision: locked.revision,
+              status: 'noop' as const,
+              record: formatRecordItem(before!, songCatalog, best50),
+            }
+          }
+
+          if (isLiveVerified && input.overrideVerified !== true) {
+            return yield* new AgentToolError({
+              code: 'verified_conflict',
+              status: 409,
+              message: `Sheet ${input.sheetId} has a higher/equal verified record (revision ${existing.revision}). Pass overrideVerified=true with baseRevision=${existing.revision} to overwrite it.`,
+              data: conflictData(existing.revision),
+            })
+          }
+
+          const { verification, editedFromJobId } = manualVerification(existing)
+          const state = writer.apply(input.sheetId, {
+            before,
+            next: {
+              achievement: existing.achievement,
+              comboFlag: existing.comboFlag,
+              syncFlag: existing.syncFlag,
+              dxScore: requestedDxScore,
+              best50Bucket: null,
+              providerRecordId: null,
+              provenance: {
+                source: 'manual',
+                claimedSource: null,
+                fetchedBy: 'client',
+                verification,
+                entryMethod,
+                sourceAccountId: null,
+                importJobId: null,
+                rawPayloadSha256: null,
+                fetchedAt: null,
+                editedFromJobId,
+              },
+              deleted: false,
+            },
+            bumpRevision: true,
+            valueChanged: true,
+            liveDelta: 0,
+            eventKind: 'manual_set',
+            clientMutationId: null,
+            clientEditedAt: null,
+          })
+
+          yield* writer.finish()
+
           const best50 = new Map<string, 'b15' | 'b35'>()
           return {
             saveId: locked.id,
             revision: locked.revision,
-            status: 'noop' as const,
-            record: formatRecordItem(before!, songCatalog, best50),
+            status: 'applied' as const,
+            record: formatRecordItem(state, songCatalog, best50),
           }
         }
 
@@ -1060,7 +1120,10 @@ export const recordMyScore = (agent: AuthenticatedAgent, input: RecordMyScoreInp
 
         const state = writer.apply(input.sheetId, {
           before,
-          next: decision.next!,
+          next: {
+            ...decision.next!,
+            dxScore: input.dxScore ?? null,
+          },
           bumpRevision: decision.bumpRevision,
           valueChanged: decision.valueChanged,
           liveDelta: decision.liveDelta,

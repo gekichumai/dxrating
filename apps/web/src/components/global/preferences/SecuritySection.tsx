@@ -663,8 +663,12 @@ const CreateTokenDialog: FC<{
   const [submitting, setSubmitting] = useState(false)
   const [createdPlaintext, setCreatedPlaintext] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const activeRequestRef = useRef<symbol | null>(null)
+  const latestUserIdRef = useRef(userId)
+  latestUserIdRef.current = userId
 
   const resetAndClose = () => {
+    activeRequestRef.current = null
     setName('')
     setReadScope(true)
     setImportScope(true)
@@ -687,21 +691,29 @@ const CreateTokenDialog: FC<{
   const handleSubmit = async () => {
     const trimmed = name.trim()
     if (!trimmed || selectedScopes.length === 0) return
+    const targetUserId = userId
+    const requestToken = Symbol()
+    activeRequestRef.current = requestToken
     setSubmitting(true)
     try {
       const { privateApiClientFor } = await import('../../../lib/privateApi')
-      const result = await privateApiClientFor(userId).tokens.create({
+      const result = await privateApiClientFor(targetUserId).tokens.create({
         name: trimmed,
         scopes: selectedScopes,
         pinnedSaveId: pinnedSaveId || null,
         expiresInDays: expiresInDays === 0 ? null : expiresInDays,
       })
+      if (activeRequestRef.current !== requestToken || latestUserIdRef.current !== targetUserId) return
       setCreatedPlaintext(result.plaintextToken)
       await onCreated()
     } catch (e: unknown) {
+      if (activeRequestRef.current !== requestToken || latestUserIdRef.current !== targetUserId) return
       toast.error(m.auth_userProfile_tokens_error({ error: formatErrorMessage(e) }, { locale }))
     } finally {
-      setSubmitting(false)
+      if (activeRequestRef.current === requestToken) {
+        activeRequestRef.current = null
+        setSubmitting(false)
+      }
     }
   }
 
@@ -716,7 +728,16 @@ const CreateTokenDialog: FC<{
   }
 
   return (
-    <Dialog open={open} onClose={resetAndClose} maxWidth="sm" fullWidth aria-labelledby={titleId}>
+    <Dialog
+      open={open}
+      onClose={(_event, reason) => {
+        if (submitting && (reason === 'backdropClick' || reason === 'escapeKeyDown')) return
+        resetAndClose()
+      }}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby={titleId}
+    >
       <DialogTitle id={titleId} className="!text-lg !font-semibold !leading-snug !text-fg-1">
         {createdPlaintext
           ? m.auth_userProfile_tokens_createdTitle({}, { locale })
@@ -882,6 +903,7 @@ const PersonalAccessTokensSubsection: FC<{
   const locale = useLocale()
   const titleId = `${idPrefix}-tokens-title`
   const [createOpen, setCreateOpen] = useState(false)
+  const [dialogEpoch, setDialogEpoch] = useState(0)
   const [pendingRevoke, setPendingRevoke] = useState<PersonalAccessTokenDTO | null>(null)
   const confirmRevoke = useConfirmDialog()
 
@@ -949,8 +971,9 @@ const PersonalAccessTokensSubsection: FC<{
         onCancel={confirmRevoke.onCancel}
       />
 
-      {userId && (
+      {userId && createOpen && (
         <CreateTokenDialog
+          key={`${userId}-${dialogEpoch}`}
           open={createOpen}
           userId={userId}
           saves={saves}
@@ -1064,7 +1087,10 @@ const PersonalAccessTokensSubsection: FC<{
 
       {userId && (
         <Button
-          onClick={() => setCreateOpen(true)}
+          onClick={() => {
+            setDialogEpoch((epoch) => epoch + 1)
+            setCreateOpen(true)
+          }}
           variant="outlined"
           startIcon={<IconMdiPlus />}
           className="!self-start"
@@ -1119,7 +1145,12 @@ export const SecuritySection: FC<{
 
       <div className="h-px bg-black/8" aria-hidden="true" />
 
-      <PersonalAccessTokensSubsection headingAs={subheading} idPrefix={idPrefix} userId={userId} />
+      <PersonalAccessTokensSubsection
+        key={userId ?? 'anon'}
+        headingAs={subheading}
+        idPrefix={idPrefix}
+        userId={userId}
+      />
     </div>
   )
 }

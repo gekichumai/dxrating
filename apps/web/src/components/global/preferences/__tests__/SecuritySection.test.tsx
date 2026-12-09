@@ -372,4 +372,44 @@ describe('SecuritySection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke token' }))
     await waitFor(() => expect(revokeToken).toHaveBeenCalledWith({ id: 'dpat_active1' }))
   })
+
+  it('clears the one-time token reveal on account switch and ignores stale submissions', async () => {
+    let resolvePending: ((value: unknown) => void) | undefined
+    createToken.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePending = resolve
+        }),
+    )
+    const { rerender } = render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Create token' }))
+    fireEvent.change(await screen.findByLabelText('Token name'), { target: { value: 'Account 1 Key' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate token' }))
+
+    // Switch account while creation is still in flight; dialog closes and resets.
+    rerender(<SecuritySection userId="u2" />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // Resolving the stale request for u1 must never reveal u1's token inside u2's UI.
+    const leaked = 'dxr_pat_LeakedFromAccountOne0123456789012345678901'
+    resolvePending?.({
+      token: {
+        id: 'dpat_u1',
+        name: 'Account 1 Key',
+        tokenPrefix: leaked.slice(0, 16),
+        scopes: ['scores:read'],
+        pinnedSaveId: null,
+        pinnedSaveName: null,
+        expiresAt: null,
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: '2026-12-07T00:00:00.000Z',
+      },
+      plaintextToken: leaked,
+    })
+    await Promise.resolve()
+    expect(screen.queryByText(leaked)).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
