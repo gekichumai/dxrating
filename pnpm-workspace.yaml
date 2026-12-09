@@ -27,3 +27,92 @@ catalog:
   ts-pattern: ^5.9.2
   typescript: ^5.9.3
   vitest: 5.0.2
+
+# Moved from .npmrc and package.json "pnpm" for pnpm 12, which reads
+# neither. https://pnpm.io/settings
+autoInstallPeers: true
+nodeLinker: hoisted
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+# Older releases published before these packages adopted provenance; pnpm 10
+# never enforced the policy (.npmrc had the invalid value "no-upgrade").
+trustPolicyExclude:
+  - chokidar@4.0.3
+  - semver@6.3.1
+  - why-is-node-running@3.2.2
+minimumReleaseAge: 7200
+minimumReleaseAgeExclude:
+  - '@types/node@25.9.0'
+  - '@effect/tsgo@0.46.1'
+  - 'effect@4.0.0-rc.118'
+  - 'drizzle-orm@1.0.0-rc.5-5935859'
+  - 'drizzle-kit@1.0.0-rc.5-5935859'
+  - '@effect/platform-node@4.0.0-rc.118'
+  - '@effect/platform-node-shared@4.0.0-rc.118'
+  - '@effect/sql-pg@4.0.0-rc.118'
+  - '@effect/opentelemetry@4.0.0-rc.118'
+  - '@orpc/client@2.0.0-beta.40'
+  - '@orpc/contract@2.0.0-beta.40'
+  - '@orpc/openapi@2.0.0-beta.40'
+  - '@orpc/server@2.0.0-beta.40'
+  - '@orpc/tanstack-query@2.0.0-beta.40'
+  - '@orpc/zod@2.0.0-beta.40'
+  - '@orpc/experimental-effect@2.0.0-beta.40'
+  - '@orpc/shared@2.0.0-beta.40'
+  - '@orpc/json-schema@2.0.0-beta.40'
+  - '@orpc/standard-server@2.0.0-beta.40'
+  - '@orpc/standard-server-fetch@2.0.0-beta.40'
+  - '@orpc/standard-server-node@2.0.0-beta.40'
+  - '@orpc/standard-server-aws-lambda@2.0.0-beta.40'
+  - '@orpc/standard-server-fastify@2.0.0-beta.40'
+  - '@orpc/standard-server-peer@2.0.0-beta.40'
+  - '@orpc/standard-server-message-port@2.0.0-beta.40'
+  - '@orpc/interop@2.0.0-beta.40'
+  - 'undici@8.11.2'
+  - '@effect/tsgo-linux-arm@0.46.1'
+  - '@effect/tsgo-linux-x64@0.46.1'
+  - '@effect/tsgo-win32-x64@0.46.1'
+  - '@effect/tsgo-darwin-x64@0.46.1'
+  - '@effect/tsgo-linux-arm64@0.46.1'
+  - '@effect/tsgo-win32-arm64@0.46.1'
+  - '@effect/tsgo-darwin-arm64@0.46.1'
+  - 'ws@8.22.0'
+  - '@effect/vitest@4.0.0-rc.118'
+  - 'vitest@5.0.2'
+  - '@vitest/mocker@5.0.2'
+  - '@vitest/spy@5.0.2'
+  - '@vitest/expect@5.0.2'
+  - '@vitest/runner@5.0.2'
+  - '@vitest/snapshot@5.0.2'
+  - '@vitest/utils@5.0.2'
+  - '@vitest/pretty-format@5.0.2'
+  - 'zod@4.6.5'
+  - '@opentelemetry/core@2.11.0'
+  - '@vitest/ui@5.0.2'
+  - 'effect@3.22.2'
+  - '@opentelemetry/api-logs@0.222.0'
+  - '@opentelemetry/resources@2.11.0'
+  - '@opentelemetry/sdk-logs@0.222.0'
+  - '@opentelemetry/sdk-metrics@2.11.0'
+  - '@opentelemetry/sdk-trace-base@2.11.0'
+  - '@opentelemetry/sdk-trace@2.11.0'
+
+overrides:
+  happy-dom: '>=20.9.0'
+  flatted: '>=3.4.4'
+  'effect@<4.0.0-0': 3.22.4
+
+patchedDependencies:
+  'drizzle-orm@1.0.0-rc.5-5935859': patches/drizzle-orm@1.0.0-rc.5-5935859.patch
+
+allowBuilds:
+  bcrypt: true
+  esbuild: true
+  '@sentry/cli': true
+  sharp: true
+  core-js: false
+  prisma: false
+  '@prisma/engines': false
+  protobufjs: false
+  react-grab: false
+  workerd: false
