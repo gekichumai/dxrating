@@ -260,4 +260,34 @@ describe('credential hygiene', () => {
     expect(serialized).not.toContain('V1')
     expect(serialized).not.toContain('C1')
   })
+
+  it('scrubs Diving-Fish and Kamaitachi OAuth callback paths and credentials', () => {
+    for (const path of [
+      '/api/v1/io/import/diving-fish/complete',
+      '/api/v1/io/import/diving-fish/oauth_callback',
+      '/api/v1/io/import/diving-fish/start',
+      '/api/v1/saves/dsav_x/imports/diving-fish',
+      '/api/v1/io/import/kamaitachi/complete',
+      '/api/v1/io/import/kamaitachi/oauth_callback',
+      '/api/v1/io/import/kamaitachi/start',
+      '/api/v1/saves/dsav_x/imports/kamaitachi',
+    ]) {
+      expect(isCredentialPath(path), path).toBe(true)
+    }
+
+    const cbUrl = scrubUrl('/api/v1/io/import/kamaitachi/oauth_callback?code=TACHICODE&context=CTXVAL')
+    expect(cbUrl).not.toContain('TACHICODE')
+
+    const event = scrubSentryEvent({
+      transaction: 'POST /api/v1/io/import/diving-fish/complete',
+      request: {
+        url: 'https://miruku.dxrating.net/api/v1/io/import/diving-fish/complete?code=DFCODE&state=DFSTATE',
+        data: { code: 'DFCODE', state: 'DFSTATE', access_token: 'DFAT' },
+      },
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain('DFCODE')
+    expect(serialized).not.toContain('DFSTATE')
+    expect(serialized).not.toContain('DFAT')
+  })
 })

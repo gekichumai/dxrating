@@ -112,6 +112,7 @@ const IMPORT_PROVIDERS: readonly string[] = [
   'maimai-net',
   'diving-fish',
   'maishift',
+  'kamaitachi',
   'aqua-dx',
   'mu-net',
   'aqua-sqlite',

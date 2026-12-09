@@ -585,12 +585,43 @@ export const DivingFishImportInputSchema = z
     ...SaveIdParamSchema,
     idempotencyKey: IdempotencyKeySchema,
     trigger: ServerImportTriggerSchema,
+    mode: z.literal('oauth').optional(),
     username: PgText.trim().min(1).max(64).optional(),
     qq: PgText.regex(/^\d{5,12}$/).optional(),
   })
-  .refine((input) => (input.username === undefined) !== (input.qq === undefined), {
-    message: 'Provide exactly one of username and qq',
+  .superRefine((input, ctx) => {
+    if (input.mode === 'oauth') {
+      if (input.username !== undefined || input.qq !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Do not provide username or qq when mode is oauth',
+        })
+      }
+      return
+    }
+    if ((input.username === undefined) === (input.qq === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Provide exactly one of username and qq',
+      })
+    }
   })
+
+export const KamaitachiImportInputSchema = z.discriminatedUnion('mode', [
+  z.strictObject({
+    ...SaveIdParamSchema,
+    idempotencyKey: IdempotencyKeySchema,
+    trigger: ServerImportTriggerSchema,
+    mode: z.literal('oauth'),
+  }),
+  z.strictObject({
+    ...SaveIdParamSchema,
+    idempotencyKey: IdempotencyKeySchema,
+    trigger: ServerImportTriggerSchema,
+    mode: z.literal('public'),
+    user: PgText.trim().min(1).max(64),
+  }),
+])
 
 export const MaishiftImportInputSchema = z.discriminatedUnion('mode', [
   z.strictObject({
@@ -817,7 +848,10 @@ export const cloudSaveContract = {
       .input(LxnsImportInputSchema)
       .output(ImportResultDTOSchema),
     divingFish: oc
-      .meta(route('POST', '/saves/{id}/imports/diving-fish', 'Import from Diving-Fish on the server'))
+      .meta(
+        route('POST', '/saves/{id}/imports/diving-fish', 'Import from Diving-Fish on the server'),
+        credentials('secret'),
+      )
       .errors(importErrors)
       .input(DivingFishImportInputSchema)
       .output(ImportResultDTOSchema),
@@ -825,6 +859,14 @@ export const cloudSaveContract = {
       .meta(route('POST', '/saves/{id}/imports/maishift', 'Import from maishift on the server'), credentials('secret'))
       .errors(importErrors)
       .input(MaishiftImportInputSchema)
+      .output(ImportResultDTOSchema),
+    kamaitachi: oc
+      .meta(
+        route('POST', '/saves/{id}/imports/kamaitachi', 'Import from Kamaitachi on the server'),
+        credentials('secret'),
+      )
+      .errors(importErrors)
+      .input(KamaitachiImportInputSchema)
       .output(ImportResultDTOSchema),
     get: oc
       .meta(route('GET', '/imports/{jobId}', 'Get an import job'))

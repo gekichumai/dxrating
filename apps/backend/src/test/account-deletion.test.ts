@@ -108,6 +108,12 @@ describe('Account deletion', () => {
         aliases: string
         lxns_states: string
         lxns_tokens: string
+        maishift_states: string
+        maishift_tokens: string
+        diving_fish_states: string
+        diving_fish_tokens: string
+        kamaitachi_states: string
+        kamaitachi_tokens: string
         verifications: string
       }>(
         `SELECT
@@ -124,6 +130,10 @@ describe('Account deletion', () => {
           (SELECT count(*) FROM lxns_oauth_tokens WHERE user_id = $1) AS lxns_tokens,
           (SELECT count(*) FROM maishift_oauth_states WHERE user_id = $1) AS maishift_states,
           (SELECT count(*) FROM maishift_oauth_tokens WHERE user_id = $1) AS maishift_tokens,
+          (SELECT count(*) FROM diving_fish_oauth_states WHERE user_id = $1) AS diving_fish_states,
+          (SELECT count(*) FROM diving_fish_oauth_tokens WHERE user_id = $1) AS diving_fish_tokens,
+          (SELECT count(*) FROM kamaitachi_oauth_states WHERE user_id = $1) AS kamaitachi_states,
+          (SELECT count(*) FROM kamaitachi_oauth_tokens WHERE user_id = $1) AS kamaitachi_tokens,
           (SELECT count(*) FROM verification WHERE value = $1) AS verifications`,
         [deletedUserId],
       )
@@ -141,6 +151,10 @@ describe('Account deletion', () => {
         lxns_tokens: '0',
         maishift_states: '0',
         maishift_tokens: '0',
+        diving_fish_states: '0',
+        diving_fish_tokens: '0',
+        kamaitachi_states: '0',
+        kamaitachi_tokens: '0',
         verifications: '0',
       })
 
@@ -295,6 +309,25 @@ async function seedUserData(pool: pg.Pool, deletedUserId: string, survivorId: st
     `INSERT INTO lxns_oauth_tokens
       (user_id, access_token, refresh_token, expires_at, scope)
      VALUES ($1, 'lxns-access', 'lxns-refresh', now() + interval '1 hour', 'read')`,
+    [deletedUserId],
+  )
+  await pool.query(
+    `INSERT INTO diving_fish_oauth_states (state, user_id, code_verifier) VALUES ('df-delete-state', $1, 'df-verifier')`,
+    [deletedUserId],
+  )
+  await pool.query(
+    `INSERT INTO diving_fish_oauth_tokens
+      (user_id, access_token, refresh_token, expires_at, scope)
+     VALUES ($1, 'df-access', 'df-refresh', now() + interval '1 hour', 'openid profile prober.records.read')`,
+    [deletedUserId],
+  )
+  await pool.query(`INSERT INTO kamaitachi_oauth_states (state, user_id) VALUES ('tachi-delete-state', $1)`, [
+    deletedUserId,
+  ])
+  await pool.query(
+    `INSERT INTO kamaitachi_oauth_tokens
+      (user_id, access_token, tachi_user_id, tachi_username)
+     VALUES ($1, 'tachi-access', '123', 'tachi_del')`,
     [deletedUserId],
   )
   await pool.query(

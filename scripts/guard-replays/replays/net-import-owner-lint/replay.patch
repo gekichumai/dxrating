@@ -1,20 +1,22 @@
 diff --git a/apps/backend/src/router.ts b/apps/backend/src/router.ts
-index 8cb834f74cdedd977aa4a167cccbd4dd0487ff6e..6804f2e3c58be24d58189f5269b07ea8ed69eecf 100644
+index 92a29f53d0668e9a9c807e67919ac3686c99d419..808ab872eb7467abbce47c6dbb79f5084f27ac16 100644
 --- a/apps/backend/src/router.ts
 +++ b/apps/backend/src/router.ts
-@@ -423,7 +423,7 @@ const aliasesHandler = {
+@@ -427,7 +427,7 @@ const aliasesHandler = {
    ),
  }
  
--import { netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
-+import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
- import { netImportOrpcError } from './services/functions/fetch-net-records/answer'
- import { runNetImport } from './services/functions/fetch-net-records/run'
- import { detectRequestLocale } from './lib/auth-locale'
-@@ -892,20 +892,14 @@ const maimaiHandler = {
+-import { fetchPublicNetAssetEffect, netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
++import { fetchPublicNetAssetEffect, netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
+ import { netAssetFromSource } from './lib/functions/parsePlayerProfile'
+ import { shippedNetAssetIndex } from './services/net-assets/asset-index'
+ import { loadHostedAssetEffect, PLAYER_PROFILE_ASSETS_TIMEOUT } from './services/net-assets/player-profile'
+@@ -919,22 +919,16 @@ const songOgImageHandler = {
+ 
+ const maimaiHandler = {
    fetchRecords: os.maimai.fetchRecords.handler(
-     handlerGen(function* ({ input, context }) {
-       const { id, password, region, playlogDetails } = input
+-    handlerGen(function* ({ input, context }) {
+-      const { id, password, region, playlogDetails } = input
 -      // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise,
 -      // with a sentence in the request's language (gekichumai/dxrating-ios#242)
 -      return yield* runNetImport(
@@ -29,6 +31,8 @@ index 8cb834f74cdedd977aa4a167cccbd4dd0487ff6e..6804f2e3c58be24d58189f5269b07ea8
 -        },
 -        { locale: detectRequestLocale(context.reqHeaders) },
 -      ).pipe(Effect.mapError((error) => netImportOrpcError(error, context.resHeaders)))
++    handlerGen(function* ({ input }) {
++      const { id, password, region } = input
 +      return yield* withMaimaiNETClient(region, (client) =>
 +        Effect.gen(function* () {
 +          yield* client.loginEffect({ id, password })

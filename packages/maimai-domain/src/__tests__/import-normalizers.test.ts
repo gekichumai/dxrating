@@ -4,6 +4,7 @@ import {
   normalizeAquaDxRows,
   normalizeAquaSqliteRows,
   normalizeDivingFishRows,
+  normalizeKamaitachiPbs,
   normalizeLxnsScores,
   normalizeMaimaiNetRecords,
   normalizeMaishiftRecords,
@@ -989,6 +990,418 @@ describe('maishift normalizer', () => {
       { code: 'impossible-score', rules: ['R6'] },
       { code: 'impossible-score', rules: ['R2'] },
       { code: 'impossible-score', rules: ['R3'] },
+    ])
+  })
+})
+
+describe('Diving-Fish full-catalog B50 hint overlay and masked rows', () => {
+  it('overlays b15/b35 buckets onto full records and counts masked rows cleanly when skipMasked is enabled', () => {
+    const stdCatalog = buildSongCatalog(
+      {
+        ...data,
+        songs: [
+          {
+            ...data.songs[0]!,
+            sheets: [
+              { ...data.songs[0]!.sheets[0]!, id: SONG_A_MASTER, internalId: 10001, type: TypeEnum.DX },
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_stdmasterx',
+                internalId: 8,
+                type: TypeEnum.STD,
+                difficulty: DifficultyEnum.Master,
+              },
+            ],
+          },
+        ],
+      },
+      VersionEnum.CiRCLEPLUS,
+    )
+
+    const result = normalizeDivingFishRows(
+      stdCatalog,
+      [
+        {
+          achievements: 100.5,
+          fc: 'ap',
+          fs: null,
+          level_index: 3,
+          title: 'Song A',
+          type: 'DX',
+          song_id: 10001,
+          dxScore: 1500,
+        },
+        {
+          achievements: 99.1234,
+          fc: null,
+          fs: 'fs',
+          level_index: 3,
+          title: 'Song A',
+          type: 'SD',
+          song_id: 8,
+          dxScore: 1200,
+        },
+        {
+          achievements: 101,
+          fc: 'ap',
+          fs: null,
+          level_index: 2,
+          title: 'Song A',
+          type: 'DX',
+          song_id: 10001,
+          dxScore: 0,
+        },
+      ],
+      {
+        b50: {
+          dx: [{ song_id: 10001, title: 'Song A', type: 'DX', level_index: 3 }],
+          sd: [{ song_id: 8, title: 'Song A', type: 'SD', level_index: 3 }],
+        },
+        skipMasked: true,
+      },
+    )
+
+    expect(result.entries).toHaveLength(2)
+    expect(result.entries[0]).toMatchObject({
+      sheetId: SONG_A_MASTER,
+      source: { best50Bucket: 'b15' },
+    })
+    expect(result.entries[1]).toMatchObject({
+      sheetId: 'dsht_stdmasterx',
+      source: { best50Bucket: 'b35' },
+    })
+    expect(result.warnings).toEqual([
+      expect.objectContaining({
+        provider: 'diving-fish',
+        code: 'masked-score',
+      }),
+    ])
+  })
+})
+
+describe('Kamaitachi PB normalizer', () => {
+  const stdAndDxCatalog = buildSongCatalog(
+    {
+      ...data,
+      songs: [
+        {
+          ...data.songs[0]!,
+          id: 'dsng_std_and_dx0',
+          title: 'Song StdDx',
+          artist: 'Artist One',
+          sheets: [
+            ...[
+              DifficultyEnum.Basic,
+              DifficultyEnum.Advanced,
+              DifficultyEnum.Expert,
+              DifficultyEnum.Master,
+              DifficultyEnum.ReMaster,
+            ].map((difficulty, idx) => ({
+              ...data.songs[0]!.sheets[0]!,
+              id: `dsht_std_${idx}xxxxx`,
+              internalId: 8,
+              type: TypeEnum.STD,
+              difficulty,
+            })),
+            ...[
+              DifficultyEnum.Basic,
+              DifficultyEnum.Advanced,
+              DifficultyEnum.Expert,
+              DifficultyEnum.Master,
+              DifficultyEnum.ReMaster,
+            ].map((difficulty, idx) => ({
+              ...data.songs[0]!.sheets[0]!,
+              id: `dsht_dx_${idx}xxxxxx`,
+              internalId: 10030,
+              type: TypeEnum.DX,
+              difficulty,
+            })),
+          ],
+        },
+      ],
+    },
+    VersionEnum.CiRCLEPLUS,
+  )
+
+  it('matches primary charts by inGameID + type + difficulty and maps lamps, dxScore, and percent', () => {
+    const result = normalizeKamaitachiPbs(stdAndDxCatalog, {
+      songs: [{ id: 1, title: 'Different Title', artist: 'Someone' }],
+      charts: [
+        {
+          chartID: 'c-std-basic',
+          songID: 1,
+          difficulty: 'Basic',
+          level: '5',
+          levelNum: 5.0,
+          isPrimary: true,
+          data: { inGameID: 8 },
+        },
+        {
+          chartID: 'c-std-adv',
+          songID: 1,
+          difficulty: 'Advanced',
+          isPrimary: true,
+          data: { inGameID: 8 },
+        },
+        {
+          chartID: 'c-std-exp',
+          songID: 1,
+          difficulty: 'Expert',
+          isPrimary: true,
+          data: { inGameID: 8 },
+        },
+        {
+          chartID: 'c-std-mas',
+          songID: 1,
+          difficulty: 'Master',
+          isPrimary: true,
+          data: { inGameID: 8 },
+        },
+        {
+          chartID: 'c-std-remas',
+          songID: 1,
+          difficulty: 'Re:Master',
+          isPrimary: true,
+          data: { inGameID: 8 },
+        },
+        {
+          chartID: 'c-dx-mas',
+          songID: 1,
+          difficulty: 'DX Master',
+          isPrimary: true,
+          data: { inGameID: 10030 },
+        },
+        {
+          chartID: 'c-dx-remas',
+          songID: 1,
+          difficulty: 'DX Re:Master',
+          isPrimary: true,
+          data: { inGameID: 10030 },
+        },
+      ],
+      pbs: [
+        {
+          chartID: 'c-std-basic',
+          songID: 1,
+          scoreData: { percent: 75.5, lamp: 'FAILED' },
+        },
+        {
+          chartID: 'c-std-adv',
+          songID: 1,
+          scoreData: { percent: 95.1234, lamp: 'CLEAR' },
+        },
+        {
+          chartID: 'c-std-exp',
+          songID: 1,
+          scoreData: { percent: 99.0, lamp: 'FULL COMBO' },
+        },
+        {
+          chartID: 'c-std-mas',
+          songID: 1,
+          scoreData: { percent: 100.1, lamp: 'FULL COMBO+' },
+        },
+        {
+          chartID: 'c-std-remas',
+          songID: 1,
+          scoreData: { percent: 100.6, lamp: 'ALL PERFECT', optional: { dxScore: 2400 } },
+        },
+        {
+          chartID: 'c-dx-mas',
+          songID: 1,
+          scoreData: { percent: 101.0, lamp: 'ALL PERFECT+', dxScore: 2500 },
+        },
+        {
+          chartID: 'c-dx-remas',
+          songID: 1,
+          scoreData: { percent: 100.5, lamp: 'ALL PERFECT' },
+        },
+      ],
+    })
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries).toHaveLength(7)
+    expect(result.entries[0]).toMatchObject({
+      sheetId: 'dsht_std_0xxxxx',
+      achievementRate: 75.5,
+      comboFlag: null,
+      syncFlag: null,
+      source: { provider: 'kamaitachi', providerId: 'c-std-basic' },
+    })
+    expect(result.entries[0]).not.toHaveProperty('dxScore')
+    expect(result.entries[1]!.comboFlag).toBeNull()
+    expect(result.entries[2]!.comboFlag).toBe('fc')
+    expect(result.entries[3]!.comboFlag).toBe('fcp')
+    expect(result.entries[4]).toMatchObject({ comboFlag: 'ap', dxScore: 2400 })
+    expect(result.entries[5]).toMatchObject({ sheetId: 'dsht_dx_3xxxxxx', comboFlag: 'app', dxScore: 2500 })
+    expect(result.entries[6]).toMatchObject({ sheetId: 'dsht_dx_4xxxxxx', comboFlag: 'ap' })
+  })
+
+  it('skips non-primary PBs/charts and unknown difficulties', () => {
+    const result = normalizeKamaitachiPbs(stdAndDxCatalog, {
+      songs: [{ id: 1, title: 'Song StdDx' }],
+      charts: [
+        { chartID: 'c-non-primary', songID: 1, difficulty: 'DX Master', isPrimary: false, data: { inGameID: 10030 } },
+        { chartID: 'c-unknown-diff', songID: 1, difficulty: 'UTAGE', isPrimary: true, data: { inGameID: 10030 } },
+        { chartID: 'c-ok', songID: 1, difficulty: 'DX Basic', isPrimary: true, data: { inGameID: 10030 } },
+      ],
+      pbs: [
+        { chartID: 'c-non-primary', songID: 1, scoreData: { percent: 100, lamp: 'CLEAR' } },
+        { chartID: 'c-unknown-diff', songID: 1, scoreData: { percent: 100, lamp: 'CLEAR' } },
+        { chartID: 'c-ok', songID: 1, isPrimary: false, scoreData: { percent: 100, lamp: 'CLEAR' } },
+      ],
+    })
+
+    expect(result.entries).toEqual([])
+    expect(result.warnings).toEqual([])
+  })
+
+  it('falls back to song title / altTitles disambiguated by artist, level, and levelNum', () => {
+    const multiCatalog = buildSongCatalog(
+      {
+        ...data,
+        songs: [
+          {
+            ...data.songs[0]!,
+            id: 'dsng_linka00000',
+            title: 'Link',
+            artist: 'Circle A',
+            sheets: [
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_linka00000',
+                internalId: undefined,
+                type: TypeEnum.STD,
+                level: '12',
+                internalLevelValue: 12.4,
+              },
+            ],
+          },
+          {
+            ...data.songs[0]!,
+            id: 'dsng_linkb00000',
+            title: 'Link',
+            artist: 'Circle B',
+            sheets: [
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_linkb00000',
+                internalId: undefined,
+                type: TypeEnum.STD,
+                level: '13+',
+                internalLevelValue: 13.7,
+              },
+            ],
+          },
+          {
+            ...data.songs[0]!,
+            id: 'dsng_alt0000000',
+            title: 'Canonical Title',
+            artist: 'Alt Artist',
+            sheets: [
+              {
+                ...data.songs[0]!.sheets[0]!,
+                id: 'dsht_alt0000000',
+                internalId: undefined,
+                type: TypeEnum.DX,
+                level: '14',
+                internalLevelValue: 14.2,
+              },
+            ],
+          },
+        ],
+      },
+      VersionEnum.CiRCLEPLUS,
+    )
+
+    const result = normalizeKamaitachiPbs(multiCatalog, {
+      songs: [
+        { id: 1, title: 'Link', artist: 'Circle B' },
+        { id: 2, title: 'Romanized Title', altTitles: ['Canonical Title'], artist: 'Alt Artist' },
+      ],
+      charts: [
+        { chartID: 'c1', songID: 1, difficulty: 'Master', level: '13+', levelNum: 13.7, data: {} },
+        { chartID: 'c2', songID: 2, difficulty: 'DX Master', level: '14', levelNum: 14.2, data: {} },
+      ],
+      pbs: [
+        { chartID: 'c1', songID: 1, scoreData: { percent: 100.2, lamp: 'FULL COMBO+' } },
+        { chartID: 'c2', songID: 2, scoreData: { percent: 99.8, lamp: 'CLEAR' } },
+      ],
+    })
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries.map((entry) => entry.sheetId)).toEqual(['dsht_linkb00000', 'dsht_alt0000000'])
+  })
+
+  it('rejects impossible Kamaitachi scores via validateScore', () => {
+    const result = normalizeKamaitachiPbs(stdAndDxCatalog, {
+      songs: [{ id: 1, title: 'Song StdDx' }],
+      charts: [{ chartID: 'c1', songID: 1, difficulty: 'DX Master', data: { inGameID: 10030 } }],
+      pbs: [
+        { chartID: 'c1', songID: 1, scoreData: { percent: 101.5, lamp: 'ALL PERFECT+' } },
+        { chartID: 'c1', songID: 1, scoreData: { percent: 100.2, lamp: 'ALL PERFECT' } },
+        { chartID: 'c1', songID: 1, scoreData: { percent: 100.0, lamp: 'UNKNOWN_LAMP' } },
+        { chartID: 'c1', songID: 1, scoreData: { percent: 100.5, lamp: 'ALL PERFECT', dxScore: 3500 } },
+      ],
+    })
+
+    expect(result.entries).toEqual([])
+    expect(result.warnings.map((w) => ({ code: w.code, rules: w.rules }))).toEqual([
+      { code: 'impossible-score', rules: ['R1'] },
+      { code: 'impossible-score', rules: ['R6'] },
+      { code: 'impossible-score', rules: ['R2'] },
+      { code: 'impossible-score', rules: ['R3'] },
+    ])
+  })
+
+  it('normalizes live Kamaitachi v3 payloads with opaque string songIDs and embedded chart.song', () => {
+    const song = {
+      id: 'S19d35e0d483de1de978',
+      title: 'Song StdDx',
+      artist: 'Artist One',
+      altTitles: [] as string[],
+    }
+    const result = normalizeKamaitachiPbs(stdAndDxCatalog, {
+      songs: [song],
+      charts: [
+        {
+          chartID: 'c-v3-dx-master',
+          song,
+          difficulty: 'DX Master',
+          level: '13+',
+          levelNum: 13.7,
+          isPrimary: true,
+          data: { inGameID: 10030 },
+        },
+        {
+          chartID: 'c-v3-title-fallback',
+          song: { id: 'S999', title: 'Song StdDx', artist: 'Artist One', altTitles: [] },
+          difficulty: 'Basic',
+          level: '7',
+          levelNum: 7.0,
+          isPrimary: true,
+          data: {},
+        },
+      ],
+      pbs: [
+        {
+          chartID: 'c-v3-dx-master',
+          songID: 'S19d35e0d483de1de978',
+          scoreData: { percent: 101.0, lamp: 'ALL PERFECT+', dxScore: 2500 },
+          isPrimary: true,
+        },
+        {
+          chartID: 'c-v3-title-fallback',
+          songID: 'S-not-in-songs-array',
+          scoreData: { percent: 99.5, lamp: 'FULL COMBO' },
+          isPrimary: true,
+        },
+      ],
+    })
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries).toMatchObject([
+      { sheetId: 'dsht_dx_3xxxxxx', achievementRate: 101.0, comboFlag: 'app', dxScore: 2500 },
+      { sheetId: 'dsht_std_0xxxxx', achievementRate: 99.5, comboFlag: 'fc' },
     ])
   })
 })

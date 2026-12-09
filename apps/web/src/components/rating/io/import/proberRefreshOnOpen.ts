@@ -10,10 +10,12 @@ import { type DivingFishImportOutcome, importFromDivingFish, storedDivingFishPro
 import { importSourceLabel } from './importSourceLabel'
 import { importFromLxns, type LxnsImportOutcome } from './lxnsImport'
 import { importFromMaishift, type MaishiftImportOutcome, storedMaishiftProfile } from './maishiftImport'
+import { importFromKamaitachi, type KamaitachiImportOutcome, storedKamaitachiProfile } from './kamaitachiImport'
 import {
   autoProberImportKey,
   decideProberRefresh,
   divingFishAccount,
+  kamaitachiAccount,
   maishiftAccount,
   proberAccount,
   proberFailureOf,
@@ -28,13 +30,13 @@ export interface ProberRefreshContext {
   repository: WebScoreRepository
   /** The cloud save's ID, for the server import's key; `null` for the local save */
   saveId: string | null
-  /** The signed-in DXRating user; LXNS refreshes only for them */
+  /** The signed-in DXRating user; OAuth sources refresh only for them */
   userId: string | null
   locale: Locale
   now?: number
 }
 
-type RefreshOutcome = DivingFishImportOutcome | LxnsImportOutcome | MaishiftImportOutcome
+type RefreshOutcome = DivingFishImportOutcome | LxnsImportOutcome | MaishiftImportOutcome | KamaitachiImportOutcome
 
 const TOAST_DURATION = 6000
 
@@ -42,6 +44,7 @@ const ANALYTICS_SOURCE: Record<ProberSource, RatingImportSource> = {
   'diving-fish': 'diving_fish',
   lxns: 'lxns',
   maishift: 'maishift',
+  kamaitachi: 'kamaitachi',
 }
 
 /** Whether this visit may refresh the source; reports a skip the policy chose (not a cooldown, the common case) */
@@ -85,6 +88,14 @@ function pausedMessage(source: ProberSource, locale: Locale): string {
       ? m.ratingCalculator_io_import_maishift_reconnectRequired({}, { locale })
       : m.ratingCalculator_io_import_maishift_notPublic({}, { locale })
   }
+  if (source === 'kamaitachi') {
+    return storedKamaitachiProfile.get()?.mode === 'oauth'
+      ? m.ratingCalculator_io_import_kamaitachi_reconnectRequired({}, { locale })
+      : m.ratingCalculator_io_import_kamaitachi_notPublic({}, { locale })
+  }
+  if (storedDivingFishProfile.get()?.mode === 'oauth') {
+    return m.ratingCalculator_io_import_divingFish_reconnectRequired({}, { locale })
+  }
   return m.ratingCalculator_io_import_divingFish_error({ error: '' }, { locale }).trim()
 }
 
@@ -125,10 +136,11 @@ export async function refreshProbersOnOpen(context: ProberRefreshContext) {
   const profile = storedDivingFishProfile.get()
   await refreshSource(
     'diving-fish',
-    divingFishAccount(profile),
+    divingFishAccount(profile, userId),
     () =>
       importFromDivingFish(catalog, profile, repository, {
         trigger: 'automatic',
+        userId,
         idempotencyKey: cloud
           ? autoProberImportKey('diving-fish', saveId, proberRefreshAttempt('diving-fish'), now)
           : undefined,
@@ -164,6 +176,25 @@ export async function refreshProbersOnOpen(context: ProberRefreshContext) {
           : { mode: 'handle', handle: maishiftProfile?.handle?.trim() ?? '' }),
         idempotencyKey: cloud
           ? autoProberImportKey('maishift', saveId, proberRefreshAttempt('maishift'), now)
+          : undefined,
+      }),
+    { ...context, now },
+  ).catch(reportRejection)
+
+  const kamaitachiProfile = storedKamaitachiProfile.get()
+  const kamaitachiMode = kamaitachiProfile?.mode ?? (kamaitachiProfile?.user?.trim() ? 'public' : 'oauth')
+  await refreshSource(
+    'kamaitachi',
+    kamaitachiAccount(userId, kamaitachiProfile),
+    () =>
+      importFromKamaitachi(async () => catalog, repository, {
+        trigger: 'automatic',
+        userId,
+        ...(kamaitachiMode === 'oauth'
+          ? { mode: 'oauth' }
+          : { mode: 'public', user: kamaitachiProfile?.user?.trim() ?? '' }),
+        idempotencyKey: cloud
+          ? autoProberImportKey('kamaitachi', saveId, proberRefreshAttempt('kamaitachi'), now)
           : undefined,
       }),
     { ...context, now },

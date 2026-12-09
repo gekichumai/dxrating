@@ -27,6 +27,7 @@ describe('privateContractRoutes', () => {
       'cloudSave.imports.lxns',
       'cloudSave.imports.divingFish',
       'cloudSave.imports.maishift',
+      'cloudSave.imports.kamaitachi',
       'cloudSave.imports.get',
       'cloudSave.imports.list',
       'cloudSave.snapshots.create',

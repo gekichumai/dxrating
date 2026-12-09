@@ -1,16 +1,18 @@
 diff --git a/apps/backend/src/lib/credential-hygiene.ts b/apps/backend/src/lib/credential-hygiene.ts
-index c1dba7409df86c6c3c10b9f77641bd020c5ff7f2..10a093bad49570548ea189d0fe12a33324b5c562 100644
+index 2dee653aa39199af7668cd8f084d82a47b1e5f65..09be893ef0a663c70f9146666e386e60bde6c388 100644
 --- a/apps/backend/src/lib/credential-hygiene.ts
 +++ b/apps/backend/src/lib/credential-hygiene.ts
-@@ -96,12 +96,10 @@ export interface CredentialRoute {
+@@ -96,14 +96,12 @@ export interface CredentialRoute {
   * credentials (`src/test/credential-routes.test.ts`).
   */
  export const DIRECT_CREDENTIAL_ROUTES: ReadonlyArray<CredentialRoute> = [
 -  { template: '/functions/fetch-net-records/*', kind: 'sega' },
    { template: CLOUD_SAVE_NET_IMPORT_ROUTE.path, kind: 'sega' },
-   // every LXNS and maishift route: the direct OAuth callback, and routes added without a `credentials` mark
+   // every LXNS, maishift, Diving-Fish, and Kamaitachi route: the direct OAuth callback, and routes added without a `credentials` mark
    { template: '/api/v1/io/import/lxns/*', kind: 'secret' },
    { template: '/api/v1/io/import/maishift/*', kind: 'secret' },
+   { template: '/api/v1/io/import/diving-fish/*', kind: 'secret' },
+   { template: '/api/v1/io/import/kamaitachi/*', kind: 'secret' },
 -  { template: '/api/auth/*', kind: 'secret' },
  ]
  

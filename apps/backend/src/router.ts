@@ -427,12 +427,19 @@ const aliasesHandler = {
   ),
 }
 
-import { netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
+import { fetchPublicNetAssetEffect, netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
+import { netAssetFromSource } from './lib/functions/parsePlayerProfile'
+import { shippedNetAssetIndex } from './services/net-assets/asset-index'
+import { loadHostedAssetEffect, PLAYER_PROFILE_ASSETS_TIMEOUT } from './services/net-assets/player-profile'
+import { resolveVerifiedNetAssetOutcome } from './services/net-assets/vocabulary'
 import { netImportOrpcError } from './services/functions/fetch-net-records/answer'
 import { runNetImport } from './services/functions/fetch-net-records/run'
 import { detectRequestLocale } from './lib/auth-locale'
 import * as lxnsService from './services/lxns/viewer'
 import * as maishiftService from './services/maishift/viewer'
+import * as divingFishService from './services/diving-fish/viewer'
+import * as kamaitachiService from './services/kamaitachi/viewer'
+import { UpstreamOAuthStateInvalid, UpstreamOAuthStateMismatch } from './services/upstream-oauth/connection'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
 import { getAppUpdatePolicy } from './services/app-update'
@@ -967,6 +974,32 @@ const maimaiNetHandler = {
       return { intl: withDailyWindow('intl', intl), jp: withDailyWindow('jp', jp) }
     }),
   ),
+  resolveIcon: os.maimaiNet.resolveIcon.handler(
+    handlerGen(function* ({ input }) {
+      const asset = netAssetFromSource(`/maimai-mobile/img/Icon/${input.iconKey}.png`, 'icon', input.region)
+      if (!asset) return { iconUrl: null }
+      const outcome = yield* resolveVerifiedNetAssetOutcome(asset, {
+        index: shippedNetAssetIndex(),
+        loadNetImage: (ref) => fetchPublicNetAssetEffect(input.region, ref),
+        loadHostedAsset: loadHostedAssetEffect,
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: PLAYER_PROFILE_ASSETS_TIMEOUT,
+          orElse: () => Effect.succeed({ outcome: 'timeout' as const }),
+        }),
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            reportFailure(error, {
+              level: 'warning',
+              tags: { component: 'net-assets', 'net_asset.kind': 'icon' },
+            })
+            return { outcome: 'error' as const }
+          }),
+        ),
+      )
+      return { iconUrl: 'url' in outcome ? (outcome.url ?? null) : null }
+    }),
+  ),
 }
 
 const lxnsHandler = {
@@ -1048,7 +1081,11 @@ const lxnsHandler = {
   ),
 }
 
-const mapMaishiftError = (error: maishiftService.MaishiftError) => {
+const mapUpstreamImportError = (error: {
+  readonly message: string
+  readonly reason?: string
+  readonly retryAfter?: number
+}) => {
   const reason = error.reason ?? 'upstream_error'
   const data = {
     reason,
@@ -1073,6 +1110,28 @@ const mapMaishiftError = (error: maishiftService.MaishiftError) => {
       return new ORPCError('BAD_GATEWAY', { message: error.message, data })
   }
 }
+
+const catchOAuthStateErrors = <A, E, R>(
+  effect: Effect.Effect<A, E | UpstreamOAuthStateInvalid | UpstreamOAuthStateMismatch, R>,
+) =>
+  effect.pipe(
+    Effect.catchIf(
+      (error): error is UpstreamOAuthStateInvalid => error instanceof UpstreamOAuthStateInvalid,
+      (error) =>
+        Effect.fail(new ORPCError('BAD_REQUEST', { message: error.message, data: { reason: 'invalid_state' } })),
+    ),
+    Effect.catchIf(
+      (error): error is UpstreamOAuthStateMismatch => error instanceof UpstreamOAuthStateMismatch,
+      (error) =>
+        Effect.fail(
+          error.signedIn
+            ? new ORPCError('FORBIDDEN', { message: error.message, data: { reason: 'session_mismatch' } })
+            : new ORPCError('UNAUTHORIZED', { message: error.message, data: { reason: 'not_signed_in' } }),
+        ),
+    ),
+  )
+
+const mapMaishiftError = (error: maishiftService.MaishiftError) => mapUpstreamImportError(error)
 
 const withMaishiftErrors = <A, E extends maishiftService.MaishiftError, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.mapError(mapMaishiftError))
@@ -1156,6 +1215,146 @@ const maishiftHandler = {
         best: { new: [...payload.best.new], old: [...payload.best.old] },
         songs: [...payload.songs],
       }
+    }),
+  ),
+}
+
+const divingFishHandler = {
+  authorize: os.divingFish.authorize.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const url = yield* withViewer(viewer, (named, proof) =>
+        divingFishService.generateAuthorizationUrl(named, proof),
+      ).pipe(Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { url }
+    }),
+  ),
+  complete: os.divingFish.complete.handler(
+    handlerGen(function* ({ input, context }) {
+      const viewer = context.viewer
+      yield* catchOAuthStateErrors(
+        viewer
+          ? withViewer(viewer, (named, proof) =>
+              divingFishService.completeAuthorization(named, proof, input.code, input.state),
+            )
+          : divingFishService.discardAuthorization(input.code, input.state),
+      ).pipe(Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { success: true as const }
+    }),
+  ),
+  status: os.divingFish.status.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      return yield* withViewer(viewer, (named, proof) => divingFishService.getConnectionStatus(named, proof))
+    }),
+  ),
+  start: os.divingFish.start.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const payload = yield* withViewer(viewer, (named, proof) => divingFishService.fetchMyRecords(named, proof)).pipe(
+        Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))),
+      )
+      const parsedRecords = payload.records.flatMap((row) => {
+        const parsed = divingFishService.DivingFishRecordSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+      const parseChartsList = (items: ReadonlyArray<unknown>) =>
+        items.flatMap((row) => {
+          const parsed = divingFishService.DivingFishRecordSchema.safeParse(row)
+          return parsed.success ? [parsed.data] : []
+        })
+      return {
+        username: payload.username,
+        nickname: payload.nickname,
+        rating: payload.rating,
+        additional_rating: payload.additional_rating,
+        plate: payload.plate,
+        records: parsedRecords,
+        charts: payload.charts
+          ? {
+              dx: parseChartsList(payload.charts.dx),
+              sd: parseChartsList(payload.charts.sd),
+            }
+          : null,
+      }
+    }),
+  ),
+  disconnect: os.divingFish.disconnect.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      yield* withViewer(viewer, (named, proof) => divingFishService.disconnect(named, proof))
+      return { success: true }
+    }),
+  ),
+}
+
+const toKamaitachiResponse = (payload: kamaitachiService.KamaitachiRecordsPayload) => ({
+  userId: payload.userId,
+  username: payload.username,
+  pbs: [...payload.pbs],
+  charts: [...payload.charts],
+  songs: [...payload.songs],
+})
+
+const kamaitachiHandler = {
+  authorize: os.kamaitachi.authorize.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const url = yield* withViewer(viewer, (named, proof) =>
+        kamaitachiService.generateAuthorizationUrl(named, proof),
+      ).pipe(Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { url }
+    }),
+  ),
+  complete: os.kamaitachi.complete.handler(
+    handlerGen(function* ({ input, context }) {
+      const viewer = context.viewer
+      yield* catchOAuthStateErrors(
+        viewer
+          ? withViewer(viewer, (named, proof) =>
+              kamaitachiService.completeAuthorization(named, proof, input.code, input.state),
+            )
+          : kamaitachiService.discardAuthorization(input.code, input.state),
+      ).pipe(Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { success: true as const }
+    }),
+  ),
+  status: os.kamaitachi.status.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      return yield* withViewer(viewer, (named, proof) => kamaitachiService.getConnectionStatus(named, proof))
+    }),
+  ),
+  start: os.kamaitachi.start.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const payload = yield* withViewer(viewer, (named, proof) => kamaitachiService.fetchMyRecords(named, proof)).pipe(
+        Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))),
+      )
+      return toKamaitachiResponse(payload)
+    }),
+  ),
+  disconnect: os.kamaitachi.disconnect.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      yield* withViewer(viewer, (named, proof) => kamaitachiService.disconnect(named, proof))
+      return { success: true }
+    }),
+  ),
+  publicRecords: os.kamaitachi.publicRecords.handler(
+    handlerGen(function* ({ input }) {
+      const payload = yield* kamaitachiService
+        .fetchPublicRecords(input.user)
+        .pipe(Effect.mapError(mapUpstreamImportError))
+      return toKamaitachiResponse(payload)
     }),
   ),
 }
@@ -1335,6 +1534,8 @@ export const appRouter = os.router({
   maimaiNet: maimaiNetHandler,
   lxns: lxnsHandler,
   maishift: maishiftHandler,
+  divingFish: divingFishHandler,
+  kamaitachi: kamaitachiHandler,
   features: featuresHandler,
   cloudSave: cloudSaveHandler,
   sessions: sessionsHandler,

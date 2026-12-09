@@ -76,7 +76,7 @@ export interface ImportResult {
   job?: ImportJobDTO
 }
 
-export type ServerImportKind = 'maimai-net' | 'lxns' | 'diving-fish' | 'maishift'
+export type ServerImportKind = 'maimai-net' | 'lxns' | 'diving-fish' | 'maishift' | 'kamaitachi'
 
 /** What every server import accepts */
 interface ServerImportCommonArgs {
@@ -92,11 +92,17 @@ interface ServerImportCommonArgs {
 export interface ServerImportArgs {
   'maimai-net': ServerImportCommonArgs & { region: 'jp' | 'intl'; id: string; password: string }
   lxns: ServerImportCommonArgs
-  'diving-fish': ServerImportCommonArgs & ({ username: string; qq?: never } | { qq: string; username?: never })
+  'diving-fish': ServerImportCommonArgs &
+    (
+      | { mode: 'oauth'; username?: never; qq?: never }
+      | { mode?: 'public'; username: string; qq?: never }
+      | { mode?: 'public'; qq: string; username?: never }
+    )
   maishift: ServerImportCommonArgs & { region: 'jp' | 'intl' } & (
       | { mode: 'oauth'; handle?: never }
       | { mode: 'handle'; handle: string }
     )
+  kamaitachi: ServerImportCommonArgs & ({ mode: 'oauth'; user?: never } | { mode: 'public'; user: string })
 }
 
 export interface ImportProgress {

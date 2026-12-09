@@ -137,6 +137,10 @@ class FakeImportsServer {
         this.runServerJob(input.idempotencyKey, input.region === 'jp' ? 'maishift-jp' : 'maishift-intl', input.trigger),
       )
     },
+    kamaitachi: async (input) => {
+      this.call('kamaitachi', input)
+      return this.result(this.runServerJob(input.idempotencyKey, 'kamaitachi', input.trigger))
+    },
     get: async (input) => {
       this.call('get', input)
       const job = this.jobs.get(input.jobId)!
@@ -1074,6 +1078,29 @@ describe('CloudScoreRepository import job reports (analytics, §12.3)', () => {
     ])
     // Never an account, a credential or a job ID
     expect(JSON.stringify(reports)).not.toMatch(/sega-id|secret|demo|dimp_/)
+  })
+
+  it('dispatches Diving-Fish OAuth and Kamaitachi OAuth/public server imports and reports completion', async () => {
+    const reports: unknown[] = []
+    const repository = await openRepository({ onImportJobFinished: (report) => reports.push(report) })
+
+    await collect(repository.runServerImport('diving-fish', { mode: 'oauth' }))
+    await collect(repository.runServerImport('kamaitachi', { mode: 'oauth' }))
+    await collect(repository.runServerImport('kamaitachi', { mode: 'public', user: 'tachi_alice' }))
+
+    expect(imports.calls).toEqual([
+      expect.objectContaining({ route: 'divingFish', input: expect.objectContaining({ mode: 'oauth' }) }),
+      expect.objectContaining({ route: 'kamaitachi', input: expect.objectContaining({ mode: 'oauth' }) }),
+      expect.objectContaining({
+        route: 'kamaitachi',
+        input: expect.objectContaining({ mode: 'public', user: 'tachi_alice' }),
+      }),
+    ])
+    expect(reports).toEqual([
+      { status: 'succeeded', source: 'diving-fish', fetchedBy: 'server' },
+      { status: 'succeeded', source: 'kamaitachi', fetchedBy: 'server' },
+      { status: 'succeeded', source: 'kamaitachi', fetchedBy: 'server' },
+    ])
   })
 
   it('reports nothing for an upload that never left the device', async () => {

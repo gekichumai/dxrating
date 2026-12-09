@@ -249,9 +249,66 @@ export interface DivingFishRow {
   dxScore?: number
 }
 
-export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRow[]): NormalizedImport {
+export interface DivingFishB50ChartHint {
+  song_id?: number
+  title?: string
+  type: string
+  level_index: number
+}
+
+export interface DivingFishB50Charts {
+  dx?: readonly DivingFishB50ChartHint[]
+  sd?: readonly DivingFishB50ChartHint[]
+}
+
+export interface NormalizeDivingFishOptions {
+  /** Best 50 `charts` (`dx` -> `'b15'`, `sd` -> `'b35'`) overlaid onto full-catalog records when rows lack `bucket`. */
+  b50?: DivingFishB50Charts | null
+  /** Omit rows without a positive `dxScore` as `masked-score` warnings (used for server verified imports). */
+  skipMasked?: boolean
+}
+
+function buildDivingFishBucketLookup(b50: DivingFishB50Charts | null | undefined) {
+  const bySongId = new Map<string, Best50Bucket>()
+  const byTitle = new Map<string, Best50Bucket>()
+  if (!b50) return { bySongId, byTitle }
+
+  for (const [bucket, charts] of [
+    ['b15', b50.dx ?? []],
+    ['b35', b50.sd ?? []],
+  ] as const) {
+    for (const chart of charts) {
+      const normalizedType = chart.type.toLowerCase()
+      if (typeof chart.song_id === 'number' && Number.isInteger(chart.song_id) && chart.song_id > 0) {
+        bySongId.set(`${chart.song_id}\u0000${normalizedType}\u0000${chart.level_index}`, bucket)
+      }
+      if (typeof chart.title === 'string' && chart.title.length > 0) {
+        byTitle.set(`${chart.title}\u0000${normalizedType}\u0000${chart.level_index}`, bucket)
+      }
+    }
+  }
+  return { bySongId, byTitle }
+}
+
+export function normalizeDivingFishRows(
+  catalog: SongCatalog,
+  rows: DivingFishRow[],
+  options?: NormalizeDivingFishOptions,
+): NormalizedImport {
+  const buckets = buildDivingFishBucketLookup(options?.b50)
+  const skipMasked = options?.skipMasked === true
+
   return finalizeImport(
     rows.map((row) => {
+      if (skipMasked && (!row.dxScore || row.dxScore <= 0)) {
+        return missing(
+          'diving-fish',
+          null,
+          'masked-score',
+          'Diving-Fish row without a DX score (score mask): the achievement may be rounded',
+        )
+      }
+
       const difficulty = difficultyFromLevelIndex(row.level_index)
       const type = normalizeDivingFishType(row.type)
       if (!difficulty) {
@@ -269,6 +326,14 @@ export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRo
         return missing('diving-fish', row, 'sheet-not-found', `No sheet found for ${row.title} (${type}/${difficulty})`)
       }
 
+      const normalizedType = row.type.toLowerCase()
+      const best50Bucket =
+        row.bucket ??
+        (row.song_id > 0
+          ? buckets.bySongId.get(`${row.song_id}\u0000${normalizedType}\u0000${row.level_index}`)
+          : undefined) ??
+        buckets.byTitle.get(`${row.title}\u0000${normalizedType}\u0000${row.level_index}`)
+
       return checked('diving-fish', row, catalog, sheet, {
         entry: {
           sheetId: sheet.id,
@@ -281,7 +346,7 @@ export function normalizeDivingFishRows(catalog: SongCatalog, rows: DivingFishRo
             provider: 'diving-fish',
             providerId: row.song_id,
             providerSongName: row.title,
-            best50Bucket: row.bucket,
+            best50Bucket,
           },
         },
         raw: { comboFlag: row.fc, syncFlag: row.fs },
@@ -952,4 +1017,227 @@ function resolveMaishiftSheet(
   }
 
   return matches.length === 1 ? matches[0]! : null
+}
+
+export interface KamaitachiSong {
+  id: string | number
+  title: string
+  artist?: string | null
+  altTitles?: readonly string[] | null
+}
+
+export interface KamaitachiPb {
+  chartID: string
+  songID: string | number
+  scoreData: {
+    percent: number
+    lamp: string
+    dxScore?: number | null
+    optional?: {
+      dxScore?: number | null
+    } | null
+  }
+  isPrimary?: boolean
+}
+
+export interface KamaitachiChart {
+  chartID: string
+  songID?: string | number
+  song?: KamaitachiSong | null
+  difficulty: string
+  level?: string | null
+  levelNum?: number | null
+  isPrimary?: boolean
+  data?: {
+    inGameID?: number | string | null
+  } | null
+}
+
+export interface KamaitachiPbsPayload {
+  pbs: readonly KamaitachiPb[]
+  charts: readonly KamaitachiChart[]
+  songs: readonly KamaitachiSong[]
+}
+
+const KAMAITACHI_DIFFICULTY_MAP: Readonly<
+  Record<string, { type: typeof TypeEnum.STD | typeof TypeEnum.DX; difficulty: DifficultyEnum }>
+> = {
+  Basic: { type: TypeEnum.STD, difficulty: DifficultyEnum.Basic },
+  Advanced: { type: TypeEnum.STD, difficulty: DifficultyEnum.Advanced },
+  Expert: { type: TypeEnum.STD, difficulty: DifficultyEnum.Expert },
+  Master: { type: TypeEnum.STD, difficulty: DifficultyEnum.Master },
+  'Re:Master': { type: TypeEnum.STD, difficulty: DifficultyEnum.ReMaster },
+  'DX Basic': { type: TypeEnum.DX, difficulty: DifficultyEnum.Basic },
+  'DX Advanced': { type: TypeEnum.DX, difficulty: DifficultyEnum.Advanced },
+  'DX Expert': { type: TypeEnum.DX, difficulty: DifficultyEnum.Expert },
+  'DX Master': { type: TypeEnum.DX, difficulty: DifficultyEnum.Master },
+  'DX Re:Master': { type: TypeEnum.DX, difficulty: DifficultyEnum.ReMaster },
+}
+
+function normalizeKamaitachiLamp(value: string): ComboFlag | undefined {
+  switch (value) {
+    case 'ALL PERFECT+':
+      return 'app'
+    case 'ALL PERFECT':
+      return 'ap'
+    case 'FULL COMBO+':
+      return 'fcp'
+    case 'FULL COMBO':
+      return 'fc'
+    case 'CLEAR':
+    case 'FAILED':
+      return null
+    default:
+      return undefined
+  }
+}
+
+function resolveKamaitachiSheet(
+  catalog: SongCatalog,
+  index: MaishiftCatalogIndex,
+  chart: KamaitachiChart,
+  song: KamaitachiSong | undefined,
+  type: typeof TypeEnum.STD | typeof TypeEnum.DX,
+  difficulty: DifficultyEnum,
+): VersionedSheet | null {
+  const rawInGameId = chart.data?.inGameID
+  if (rawInGameId !== undefined && rawInGameId !== null && rawInGameId !== '') {
+    const internalId = typeof rawInGameId === 'number' ? rawInGameId : Number(String(rawInGameId).trim())
+    if (Number.isSafeInteger(internalId) && internalId >= 0) {
+      const resolved = catalog.resolveReference({ kind: 'internal-id', internalId, type, difficulty })
+      if (
+        resolved &&
+        resolved.internalId === internalId &&
+        resolved.type === type &&
+        resolved.difficulty === difficulty
+      ) {
+        return resolved
+      }
+    }
+  }
+
+  if (!song) return null
+
+  const candidateTitles = [song.title, ...(song.altTitles ?? [])].filter((title) => title.length > 0)
+  let matches: VersionedSheet[] = []
+  for (const title of candidateTitles) {
+    const exact = index.byExact.get(maishiftChartKey(title, type, difficulty))
+    if (exact && exact.length > 0) {
+      matches = exact
+      break
+    }
+  }
+  if (matches.length === 0) {
+    for (const title of candidateTitles) {
+      const loose = index.byLoose.get(maishiftChartKey(maishiftLooseKey(title), type, difficulty))
+      if (loose && loose.length > 0) {
+        matches = loose
+        break
+      }
+    }
+  }
+  if (matches.length === 0) return null
+
+  const narrowers: Array<(candidate: VersionedSheet) => boolean> = [
+    (candidate) => {
+      if (!song.artist) return true
+      return maishiftLooseKey(candidate.artist) === maishiftLooseKey(song.artist)
+    },
+    (candidate) => {
+      if (!chart.level) return true
+      return candidate.level === chart.level
+    },
+    (candidate) => {
+      if (typeof chart.levelNum !== 'number' || !Number.isFinite(chart.levelNum)) return true
+      return Math.abs(candidate.internalLevelValue - chart.levelNum) < 0.05
+    },
+  ]
+
+  for (const narrower of narrowers) {
+    if (matches.length <= 1) break
+    const narrowed = matches.filter(narrower)
+    if (narrowed.length > 0) matches = narrowed
+  }
+
+  return matches.length === 1 ? matches[0]! : null
+}
+
+/**
+ * Normalizes Tachi v3 `GET /api/v1/users/{user}/games/maimaidx/pbs/all` (`{ pbs, charts, songs }`) onto catalog
+ * charts: primary match via `chart.data.inGameID` + type + difficulty, fallback via `song.title` / `song.altTitles`
+ * disambiguated by `song.artist`, `chart.level`, and `chart.levelNum`.
+ */
+export function normalizeKamaitachiPbs(catalog: SongCatalog, payload: KamaitachiPbsPayload): NormalizedImport {
+  const chartsById = new Map<string, KamaitachiChart>()
+  for (const chart of payload.charts) chartsById.set(chart.chartID, chart)
+
+  const songsById = new Map<string, KamaitachiSong>()
+  for (const song of payload.songs) songsById.set(String(song.id), song)
+
+  const index = buildMaishiftCatalogIndex(catalog)
+
+  return finalizeImport(
+    payload.pbs.map((pb) => {
+      if (pb.isPrimary === false) return skipped()
+
+      const chart = chartsById.get(pb.chartID)
+      if (!chart) {
+        return missing('kamaitachi', pb, 'sheet-not-found', `No Kamaitachi chart metadata for chartID ${pb.chartID}`)
+      }
+      if (chart.isPrimary === false) return skipped()
+
+      const mappedDifficulty = Object.hasOwn(KAMAITACHI_DIFFICULTY_MAP, chart.difficulty)
+        ? KAMAITACHI_DIFFICULTY_MAP[chart.difficulty]
+        : undefined
+      if (!mappedDifficulty) return skipped()
+
+      const achievement = validateAchievement('kamaitachi', pb, pb.scoreData.percent, 1)
+      if ('warning' in achievement) return achievement
+
+      const song =
+        songsById.get(String(pb.songID)) ??
+        chart.song ??
+        (chart.songID !== undefined ? songsById.get(String(chart.songID)) : undefined) ??
+        undefined
+      const sheet = resolveKamaitachiSheet(
+        catalog,
+        index,
+        chart,
+        song,
+        mappedDifficulty.type,
+        mappedDifficulty.difficulty,
+      )
+      if (!sheet) {
+        const label = song?.title ?? `songID ${pb.songID}`
+        return missing(
+          'kamaitachi',
+          pb,
+          'sheet-not-found',
+          `No sheet found for ${label} (${mappedDifficulty.type}/${mappedDifficulty.difficulty})`,
+        )
+      }
+
+      const comboFlag = normalizeKamaitachiLamp(pb.scoreData.lamp)
+      const dxScore = pb.scoreData.optional?.dxScore ?? pb.scoreData.dxScore
+
+      return checked('kamaitachi', pb, catalog, sheet, {
+        entry: {
+          sheetId: sheet.id,
+          identity: sheet.identity,
+          achievementRate: achievement.rate,
+          comboFlag: comboFlag ?? null,
+          syncFlag: null,
+          ...dxScoreField(dxScore),
+          source: {
+            provider: 'kamaitachi',
+            providerId: pb.chartID,
+            providerSongName: song?.title,
+          },
+        },
+        raw: {
+          comboFlag: comboFlag === undefined ? pb.scoreData.lamp : null,
+        },
+      })
+    }),
+  )
 }

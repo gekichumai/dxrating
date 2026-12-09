@@ -173,6 +173,51 @@ export const maishiftOauthTokens = pgTable('maishift_oauth_tokens', {
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
+// --- Diving-Fish OAuth Tables ---
+
+export const divingFishOauthStates = pgTable('diving_fish_oauth_states', {
+  state: text('state').primaryKey(),
+  user_id: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  code_verifier: text('code_verifier').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const divingFishOauthTokens = pgTable('diving_fish_oauth_tokens', {
+  user_id: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  access_token: text('access_token').notNull(),
+  refresh_token: text('refresh_token').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  scope: text('scope').notNull(),
+  df_username: text('df_username'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// --- Kamaitachi OAuth Tables ---
+
+export const kamaitachiOauthStates = pgTable('kamaitachi_oauth_states', {
+  state: text('state').primaryKey(),
+  user_id: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const kamaitachiOauthTokens = pgTable('kamaitachi_oauth_tokens', {
+  user_id: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  access_token: text('access_token').notNull(),
+  tachi_user_id: text('tachi_user_id').notNull(),
+  tachi_username: text('tachi_username'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 // --- Feature Flags ---
 
 // Per-user overrides of the cloud save rollout. `CLOUD_SAVE_MODE=off` still
@@ -267,12 +312,12 @@ export const scoreImportJobs = pgTable(
   (table) => [
     check(
       'score_import_jobs_source_check',
-      sql`${table.source} IN ('maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'maishift-jp', 'maishift-intl', 'aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local')`,
+      sql`${table.source} IN ('maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'maishift-jp', 'maishift-intl', 'kamaitachi', 'aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local')`,
     ),
     check('score_import_jobs_fetched_by_check', sql`${table.fetched_by} IN ('server', 'client')`),
     check(
       'score_import_jobs_source_account_kind_check',
-      sql`${table.source_account_kind} IN ('friend_code', 'lxns_friend_code', 'df_username', 'df_qq', 'segaid_hash', 'claimed', 'maishift_handle')`,
+      sql`${table.source_account_kind} IN ('friend_code', 'lxns_friend_code', 'df_username', 'df_qq', 'df_oauth', 'segaid_hash', 'claimed', 'maishift_handle', 'kamaitachi_user_id')`,
     ),
     check('score_import_jobs_trigger_check', sql`${table.trigger} IN ('user', 'auto', 'migration')`),
     check('score_import_jobs_status_check', sql`${table.status} IN ('running', 'succeeded', 'failed')`),

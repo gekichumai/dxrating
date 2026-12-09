@@ -6,6 +6,7 @@ import {
   DivingFishRequestError,
   divingFishAccount,
   forgetProberSource,
+  kamaitachiAccount,
   maishiftAccount,
   PROBER_REFRESH_INTERVAL,
   proberAccount,
@@ -156,6 +157,31 @@ describe('what a failure means for the next refresh', () => {
     expect(proberFailureOf('lxns', new ImportAlreadyRunningError(null))).toBeNull()
     expect(proberFailureOf('diving-fish', new ImportAlreadyRunningError(null))).toBeNull()
     expect(proberFailureOf('maishift', new ImportAlreadyRunningError(null))).toBeNull()
+    expect(proberFailureOf('kamaitachi', new ImportAlreadyRunningError(null))).toBeNull()
+  })
+
+  it('distinguishes Diving-Fish OAuth and Kamaitachi OAuth/public accounts and classifies failures', () => {
+    expect(divingFishAccount({ mode: 'oauth' }, null)).toBeNull()
+    expect(divingFishAccount({ mode: 'oauth' }, 'user-1')).not.toBeNull()
+    expect(divingFishAccount({ mode: 'oauth' }, 'user-1')).not.toBe(divingFishAccount({ username: 'alice' }))
+
+    expect(kamaitachiAccount(null, { mode: 'oauth' })).toBeNull()
+    expect(kamaitachiAccount('user-1', { mode: 'oauth' })).not.toBe(
+      kamaitachiAccount('user-1', { mode: 'public', user: 'alice' }),
+    )
+    expect(kamaitachiAccount(null, { mode: 'public', user: ' alice ' })).toBe(
+      kamaitachiAccount(null, { mode: 'public', user: 'alice' }),
+    )
+
+    expect(proberFailureOf('diving-fish', new ServerImportFailedError('connection_expired', null))).toBe(
+      'invalidCredentials',
+    )
+    expect(proberFailureOf('kamaitachi', new ServerImportFailedError('connection_expired', null))).toBe(
+      'invalidCredentials',
+    )
+    expect(proberFailureOf('kamaitachi', new ServerImportFailedError('not_public', null))).toBe('invalidCredentials')
+    expect(proberFailureOf('kamaitachi', new ServerImportFailedError('not_found', null))).toBe('invalidCredentials')
+    expect(proberFailureOf('kamaitachi', new ServerImportFailedError('rate_limited', null))).toBe('unavailable')
   })
 })
 

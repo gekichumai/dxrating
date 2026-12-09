@@ -13,6 +13,7 @@ export const SERVER_IMPORT_SOURCES = [
   'diving-fish',
   'maishift-jp',
   'maishift-intl',
+  'kamaitachi',
 ] as const
 /** Sources whose data a client uploads (files, JSON, local migration); always `client_reported` */
 export const CLIENT_IMPORT_SOURCES = ['aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local'] as const
@@ -55,9 +56,11 @@ export const SOURCE_ACCOUNT_KINDS = [
   'lxns_friend_code',
   'df_username',
   'df_qq',
+  'df_oauth',
   'segaid_hash',
   'claimed',
   'maishift_handle',
+  'kamaitachi_user_id',
 ] as const
 export const SourceAccountKindSchema = z.enum(SOURCE_ACCOUNT_KINDS)
 export type SourceAccountKind = z.infer<typeof SourceAccountKindSchema>

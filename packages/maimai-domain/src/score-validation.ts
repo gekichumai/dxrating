@@ -161,6 +161,7 @@ export const DXDATA_NOTE_COUNT_PROVIDERS: readonly string[] = [
   'maishift',
   'maishift-jp',
   'maishift-intl',
+  'kamaitachi',
   'aqua-dx',
   'mu-net',
   'aqua-sqlite',

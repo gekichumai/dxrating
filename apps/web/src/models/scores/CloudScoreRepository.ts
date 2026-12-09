@@ -110,13 +110,17 @@ export interface CloudSaveImportsApi {
     records: ImportRecordInput[]
   }): Promise<ImportResultDTO>
   lxns(input: { id: string; idempotencyKey: string; trigger: 'user' | 'auto' }): Promise<ImportResultDTO>
-  divingFish(input: {
-    id: string
-    idempotencyKey: string
-    trigger: 'user' | 'auto'
-    username?: string
-    qq?: string
-  }): Promise<ImportResultDTO>
+  divingFish(
+    input:
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth' }
+      | {
+          id: string
+          idempotencyKey: string
+          trigger: 'user' | 'auto'
+          username?: string
+          qq?: string
+        },
+  ): Promise<ImportResultDTO>
   maishift(
     input:
       | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth'; region: 'jp' | 'intl' }
@@ -128,6 +132,11 @@ export interface CloudSaveImportsApi {
           handle: string
           region: 'jp' | 'intl'
         },
+  ): Promise<ImportResultDTO>
+  kamaitachi(
+    input:
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth' }
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'public'; user: string },
   ): Promise<ImportResultDTO>
   get(input: { jobId: string }): Promise<ImportJobDTO>
   list(input: { id: string; limit: number }): Promise<ImportJobDTO[]>
@@ -616,7 +625,22 @@ export class CloudScoreRepository implements WebScoreRepository {
                 region: msArgs.region,
               })
         }
+        if (kind === 'kamaitachi') {
+          const tachiArgs = args as ServerImportArgs['kamaitachi']
+          return tachiArgs.mode === 'oauth'
+            ? imports.kamaitachi({ id: this.saveId, idempotencyKey, trigger, mode: 'oauth' })
+            : imports.kamaitachi({
+                id: this.saveId,
+                idempotencyKey,
+                trigger,
+                mode: 'public',
+                user: tachiArgs.user,
+              })
+        }
         const dfArgs = args as ServerImportArgs['diving-fish']
+        if ('mode' in dfArgs && dfArgs.mode === 'oauth') {
+          return imports.divingFish({ id: this.saveId, idempotencyKey, trigger, mode: 'oauth' })
+        }
         return imports.divingFish({
           id: this.saveId,
           idempotencyKey,
@@ -1469,8 +1493,15 @@ async function serverImportIdentity<K extends ServerImportKind>(
     const normalized = msArgs.handle.trim().replace(/^@/, '').trim()
     return { trigger, account: normalized ? { kind: 'maishift_handle', id: normalized } : null }
   }
+  if (kind === 'kamaitachi') {
+    const tachiArgs = args as ServerImportArgs['kamaitachi']
+    if (tachiArgs.mode === 'oauth') return { trigger, account: null }
+    const normalized = tachiArgs.user.trim()
+    return { trigger, account: normalized ? { kind: 'kamaitachi_user_id', id: normalized } : null }
+  }
   if (kind === 'diving-fish') {
     const dfArgs = args as ServerImportArgs['diving-fish']
+    if ('mode' in dfArgs && dfArgs.mode === 'oauth') return { trigger, account: null }
     return {
       trigger,
       account: dfArgs.username
