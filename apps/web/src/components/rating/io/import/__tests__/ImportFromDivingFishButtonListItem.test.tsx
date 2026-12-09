@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MenuList } from '@mui/material'
+import { Menu, MenuList } from '@mui/material'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { authClient } from '@/lib/auth-client'
 import { ImportFromDivingFishButtonListItem } from '../ImportFromDivingFishButtonListItem'
@@ -106,5 +106,29 @@ describe('Diving-Fish import menu item', () => {
     })
     expect(screen.getByRole('button', { name: 'Import full records' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy()
+  })
+
+  it('keeps the dialog open when pressing Tab inside a parent Menu and closes on Escape', () => {
+    stubSessionAndNetwork({ signedIn: false })
+    const onMenuClose = vi.fn()
+    const anchorEl = document.createElement('button')
+    document.body.appendChild(anchorEl)
+
+    render(
+      <Menu open anchorEl={anchorEl} onClose={onMenuClose}>
+        <ImportFromDivingFishButtonListItem onClose={onMenuClose} />
+      </Menu>,
+    )
+
+    fireEvent.click(screen.getByRole('menuitem', { name: /diving-fish/ }))
+    const input = screen.getByLabelText('diving-fish username')
+    fireEvent.keyDown(input, { key: 'Tab', code: 'Tab' })
+
+    expect(onMenuClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' })
+    expect(onMenuClose).toHaveBeenCalledTimes(1)
+    anchorEl.remove()
   })
 })

@@ -198,9 +198,16 @@ export const DivingFishStartOutputSchema = z.object({
     .optional(),
 })
 
+export const KamaitachiSongSchema = z.object({
+  id: z.union([z.string(), z.number()]),
+  title: z.string(),
+  artist: z.string().nullable().optional(),
+  altTitles: z.array(z.string()).nullable().optional(),
+})
+
 export const KamaitachiPbSchema = z.object({
   chartID: z.string(),
-  songID: z.number(),
+  songID: z.union([z.string(), z.number()]),
   scoreData: z.object({
     percent: z.number(),
     lamp: z.string(),
@@ -217,7 +224,8 @@ export const KamaitachiPbSchema = z.object({
 
 export const KamaitachiChartSchema = z.object({
   chartID: z.string(),
-  songID: z.number(),
+  songID: z.union([z.string(), z.number()]).optional(),
+  song: KamaitachiSongSchema.nullable().optional(),
   difficulty: z.string(),
   level: z.string().nullable().optional(),
   levelNum: z.number().nullable().optional(),
@@ -228,13 +236,6 @@ export const KamaitachiChartSchema = z.object({
     })
     .nullable()
     .optional(),
-})
-
-export const KamaitachiSongSchema = z.object({
-  id: z.number(),
-  title: z.string(),
-  artist: z.string().nullable().optional(),
-  altTitles: z.array(z.string()).nullable().optional(),
 })
 
 export const KamaitachiStartOutputSchema = z.object({

@@ -1352,4 +1352,56 @@ describe('Kamaitachi PB normalizer', () => {
       { code: 'impossible-score', rules: ['R3'] },
     ])
   })
+
+  it('normalizes live Kamaitachi v3 payloads with opaque string songIDs and embedded chart.song', () => {
+    const song = {
+      id: 'S19d35e0d483de1de978',
+      title: 'Song StdDx',
+      artist: 'Artist One',
+      altTitles: [] as string[],
+    }
+    const result = normalizeKamaitachiPbs(stdAndDxCatalog, {
+      songs: [song],
+      charts: [
+        {
+          chartID: 'c-v3-dx-master',
+          song,
+          difficulty: 'DX Master',
+          level: '13+',
+          levelNum: 13.7,
+          isPrimary: true,
+          data: { inGameID: 10030 },
+        },
+        {
+          chartID: 'c-v3-title-fallback',
+          song: { id: 'S999', title: 'Song StdDx', artist: 'Artist One', altTitles: [] },
+          difficulty: 'Basic',
+          level: '7',
+          levelNum: 7.0,
+          isPrimary: true,
+          data: {},
+        },
+      ],
+      pbs: [
+        {
+          chartID: 'c-v3-dx-master',
+          songID: 'S19d35e0d483de1de978',
+          scoreData: { percent: 101.0, lamp: 'ALL PERFECT+', dxScore: 2500 },
+          isPrimary: true,
+        },
+        {
+          chartID: 'c-v3-title-fallback',
+          songID: 'S-not-in-songs-array',
+          scoreData: { percent: 99.5, lamp: 'FULL COMBO' },
+          isPrimary: true,
+        },
+      ],
+    })
+
+    expect(result.warnings).toEqual([])
+    expect(result.entries).toMatchObject([
+      { sheetId: 'dsht_dx_3xxxxxx', achievementRate: 101.0, comboFlag: 'app', dxScore: 2500 },
+      { sheetId: 'dsht_std_0xxxxx', achievementRate: 99.5, comboFlag: 'fc' },
+    ])
+  })
 })

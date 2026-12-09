@@ -1629,13 +1629,19 @@ describe('server import flags and provenance', () => {
         })
       }
       if (url.href === 'https://kamai.tachi.ac/api/v1/users/tachi_bob/games/maimaidx/pbs/all') {
+        const song = {
+          id: 'S19d35e0d483de1de978',
+          title: CHARTS.kiminoStdMaster.title,
+          artist: 'supercell',
+          altTitles: [],
+        }
         return Response.json({
           success: true,
           body: {
             pbs: [
               {
                 chartID: 'c-std-master',
-                songID: 1,
+                songID: 'S19d35e0d483de1de978',
                 scoreData: { percent: 99.25, lamp: 'FULL COMBO+' },
                 isPrimary: true,
               },
@@ -1643,7 +1649,7 @@ describe('server import flags and provenance', () => {
             charts: [
               {
                 chartID: 'c-std-master',
-                songID: 1,
+                song,
                 difficulty: 'Master',
                 level: '12',
                 levelNum: 12.5,
@@ -1651,7 +1657,7 @@ describe('server import flags and provenance', () => {
                 data: { inGameID: CHARTS.kiminoStdMaster.internalId },
               },
             ],
-            songs: [{ id: 1, title: CHARTS.kiminoStdMaster.title, artist: 'supercell', altTitles: [] }],
+            songs: [song],
           },
         })
       }

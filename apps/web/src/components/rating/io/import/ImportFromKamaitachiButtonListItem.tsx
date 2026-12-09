@@ -390,7 +390,7 @@ export const ImportFromKamaitachiButtonListItem: FC<{
       )}
 
       {open && (
-        <Dialog open={open} onClose={handleClose}>
+        <Dialog open={open} onClose={handleClose} onKeyDown={(event) => event.stopPropagation()}>
           <KamaitachiImportDialogContent
             onClose={handleClose}
             userId={user?.id ?? null}

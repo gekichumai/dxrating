@@ -311,12 +311,50 @@ describe('Kamaitachi OAuth & public profile integration', () => {
       if (target === 'https://kamai.tachi.ac/api/v1/users/private_u/games/maimaidx/pbs/all') {
         return Response.json({ success: false, description: 'Private profile' }, { status: 403 })
       }
+      if (target === 'https://kamai.tachi.ac/api/v1/users/tachi_v3/games/maimaidx/pbs/all') {
+        return Response.json({
+          success: true,
+          body: {
+            pbs: [
+              {
+                chartID: 'c-v3',
+                songID: 'S19d35e0d556b5cb4879',
+                scoreData: { percent: 100.75, lamp: 'ALL PERFECT+' },
+                isPrimary: true,
+              },
+            ],
+            charts: [
+              {
+                chartID: 'c-v3',
+                song: { id: 'S19d35e0d556b5cb4879', title: 'Song', artist: 'Artist', altTitles: [] },
+                difficulty: 'DX Master',
+                level: '13+',
+                levelNum: 13.7,
+                isPrimary: true,
+                data: { inGameID: 10030 },
+              },
+            ],
+            songs: [{ id: 'S19d35e0d556b5cb4879', title: 'Song', artist: 'Artist', altTitles: [] }],
+          },
+        })
+      }
       throw new Error(`Unexpected upstream URL: ${target}`)
     }
 
     const okRes = await fetch(`${getBaseUrl()}/api/v1/io/import/kamaitachi/public-records?user=alice`)
     expect(okRes.status).toBe(200)
     expect(await okRes.json()).toMatchObject({ userId: 'alice', username: 'alice', pbs: [] })
+
+    // Live Tachi v3 wire format uses opaque string songIDs and chart.song instead of numeric chart.songID
+    const v3Res = await fetch(`${getBaseUrl()}/api/v1/io/import/kamaitachi/public-records?user=tachi_v3`)
+    expect(v3Res.status).toBe(200)
+    expect(await v3Res.json()).toMatchObject({
+      userId: 'tachi_v3',
+      username: 'tachi_v3',
+      pbs: [{ chartID: 'c-v3', songID: 'S19d35e0d556b5cb4879' }],
+      charts: [{ chartID: 'c-v3', song: { id: 'S19d35e0d556b5cb4879', title: 'Song' } }],
+      songs: [{ id: 'S19d35e0d556b5cb4879', title: 'Song' }],
+    })
 
     const noPlayRes = await fetch(`${getBaseUrl()}/api/v1/io/import/kamaitachi/public-records?user=noplay`)
     expect(noPlayRes.status).toBe(200)

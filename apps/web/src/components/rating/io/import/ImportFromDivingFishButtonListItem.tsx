@@ -500,7 +500,7 @@ export const ImportFromDivingFishButtonListItem: FC<{
       )}
 
       {open && (
-        <Dialog onClose={handleClose} open={open}>
+        <Dialog onClose={handleClose} open={open} onKeyDown={(event) => event.stopPropagation()}>
           <ImportDivingFishDialogContent
             onClose={handleClose}
             userId={user?.id ?? null}

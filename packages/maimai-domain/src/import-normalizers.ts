@@ -1019,9 +1019,16 @@ function resolveMaishiftSheet(
   return matches.length === 1 ? matches[0]! : null
 }
 
+export interface KamaitachiSong {
+  id: string | number
+  title: string
+  artist?: string | null
+  altTitles?: readonly string[] | null
+}
+
 export interface KamaitachiPb {
   chartID: string
-  songID: number
+  songID: string | number
   scoreData: {
     percent: number
     lamp: string
@@ -1035,7 +1042,8 @@ export interface KamaitachiPb {
 
 export interface KamaitachiChart {
   chartID: string
-  songID: number
+  songID?: string | number
+  song?: KamaitachiSong | null
   difficulty: string
   level?: string | null
   levelNum?: number | null
@@ -1043,13 +1051,6 @@ export interface KamaitachiChart {
   data?: {
     inGameID?: number | string | null
   } | null
-}
-
-export interface KamaitachiSong {
-  id: number
-  title: string
-  artist?: string | null
-  altTitles?: readonly string[] | null
 }
 
 export interface KamaitachiPbsPayload {
@@ -1170,8 +1171,8 @@ export function normalizeKamaitachiPbs(catalog: SongCatalog, payload: Kamaitachi
   const chartsById = new Map<string, KamaitachiChart>()
   for (const chart of payload.charts) chartsById.set(chart.chartID, chart)
 
-  const songsById = new Map<number, KamaitachiSong>()
-  for (const song of payload.songs) songsById.set(song.id, song)
+  const songsById = new Map<string, KamaitachiSong>()
+  for (const song of payload.songs) songsById.set(String(song.id), song)
 
   const index = buildMaishiftCatalogIndex(catalog)
 
@@ -1193,7 +1194,11 @@ export function normalizeKamaitachiPbs(catalog: SongCatalog, payload: Kamaitachi
       const achievement = validateAchievement('kamaitachi', pb, pb.scoreData.percent, 1)
       if ('warning' in achievement) return achievement
 
-      const song = songsById.get(pb.songID) ?? songsById.get(chart.songID)
+      const song =
+        songsById.get(String(pb.songID)) ??
+        chart.song ??
+        (chart.songID !== undefined ? songsById.get(String(chart.songID)) : undefined) ??
+        undefined
       const sheet = resolveKamaitachiSheet(
         catalog,
         index,

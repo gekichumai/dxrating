@@ -126,6 +126,61 @@ export const resolveNetAssetOutcome = Effect.fn('NetAssets.resolve')(function* <
 })
 
 /**
+ * Looks up a NET asset in `net_asset_vocabulary` without inserting an unverified sighting row. When no resolved CDN
+ * path exists yet, fetches and matches the image against `resolver.index`; only a verified `'matched'` result writes a
+ * resolved row to `net_asset_vocabulary`, so public/unauthenticated misses cannot pollute the table.
+ */
+export const resolveVerifiedNetAssetOutcome = Effect.fn('NetAssets.resolveVerified')(function* <R>(
+  asset: NetAssetReference,
+  resolver: NetAssetResolver<R>,
+) {
+  const database = yield* Database
+  const [existing] = yield* database.query('NetAssets.lookup', (db) =>
+    db
+      .select({ cdn_path: netAssetVocabulary.cdn_path })
+      .from(netAssetVocabulary)
+      .where(and(eq(netAssetVocabulary.kind, asset.kind), eq(netAssetVocabulary.source_key, asset.sourceKey)))
+      .limit(1),
+  )
+  if (existing?.cdn_path) return resolution('cached', existing.cdn_path)
+
+  const result = yield* resolver.loadNetImage(asset).pipe(
+    Effect.flatMap((image) => compareNetImage(resolver.index, asset.kind, image, resolver.loadHostedAsset)),
+    Effect.catch(() => Effect.succeed({ kind: 'failed' } as const)),
+  )
+  if (result.kind === 'failed' || result.kind === 'incomplete') {
+    const outcome = result.kind === 'incomplete' && result.reason === 'timeout' ? 'timeout' : 'error'
+    return resolution(outcome)
+  }
+  if (result.kind !== 'matched') return resolution(result.kind)
+
+  const { match } = result
+  const [resolved] = yield* database.query('NetAssets.recordVerifiedMatch', (db) =>
+    db
+      .insert(netAssetVocabulary)
+      .values({
+        id: newNetAssetId(),
+        kind: asset.kind,
+        source_key: asset.sourceKey,
+        source_url: asset.sourceUrl,
+        cdn_path: match.path,
+        resolved_by: 'index',
+        resolved_at: sql`now()`,
+      })
+      .onConflictDoUpdate({
+        target: [netAssetVocabulary.kind, netAssetVocabulary.source_key],
+        set: {
+          cdn_path: sql`COALESCE(${netAssetVocabulary.cdn_path}, EXCLUDED.cdn_path)`,
+          resolved_by: sql`COALESCE(${netAssetVocabulary.resolved_by}, EXCLUDED.resolved_by)`,
+          resolved_at: sql`COALESCE(${netAssetVocabulary.resolved_at}, EXCLUDED.resolved_at)`,
+        },
+      })
+      .returning({ cdn_path: netAssetVocabulary.cdn_path }),
+  )
+  return resolved?.cdn_path ? resolution('matched', resolved.cdn_path) : resolution('error')
+})
+
+/**
  * Claims the attempt to match a row that is not resolved yet: answers false when another import holds it or it was
  * tried recently. Only {@link resolveNetAssetOutcome} takes a claim, together with the release in {@link settleClaim}.
  */

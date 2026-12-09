@@ -803,3 +803,10 @@ export const gatewayStatusEffect = (client: MaimaiNETJpClient | MaimaiNETIntlCli
 
 export const netGatewayStatusEffect = (region: 'jp' | 'intl') =>
   withMaimaiNETClient(region, (client) => gatewayStatusEffect(client, region))
+
+/**
+ * Fetches a public maimai NET asset (icon or nameplate) unauthenticated through the NET client's TLS configuration
+ * (including SEGA's intermediate certificates) and byte-size cap.
+ */
+export const fetchPublicNetAssetEffect = (region: 'jp' | 'intl', asset: NetAssetReference) =>
+  withMaimaiNETClient(region, (client) => client.fetchImageEffect(asset))

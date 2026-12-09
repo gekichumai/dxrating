@@ -427,16 +427,11 @@ const aliasesHandler = {
   ),
 }
 
-import {
-  MAX_NET_IMAGE_BYTES,
-  netGatewayStatusEffect,
-  NetRequestError,
-  type NetGatewayStatus,
-} from './lib/functions/client'
-import { netAssetFromSource, type NetAssetReference } from './lib/functions/parsePlayerProfile'
+import { fetchPublicNetAssetEffect, netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
+import { netAssetFromSource } from './lib/functions/parsePlayerProfile'
 import { shippedNetAssetIndex } from './services/net-assets/asset-index'
 import { loadHostedAssetEffect, PLAYER_PROFILE_ASSETS_TIMEOUT } from './services/net-assets/player-profile'
-import { resolveNetAssetOutcome } from './services/net-assets/vocabulary'
+import { resolveVerifiedNetAssetOutcome } from './services/net-assets/vocabulary'
 import { netImportOrpcError } from './services/functions/fetch-net-records/answer'
 import { runNetImport } from './services/functions/fetch-net-records/run'
 import { detectRequestLocale } from './lib/auth-locale'
@@ -983,34 +978,9 @@ const maimaiNetHandler = {
     handlerGen(function* ({ input }) {
       const asset = netAssetFromSource(`/maimai-mobile/img/Icon/${input.iconKey}.png`, 'icon', input.region)
       if (!asset) return { iconUrl: null }
-      const http = yield* HttpClient
-      const outcome = yield* resolveNetAssetOutcome(asset, {
+      const outcome = yield* resolveVerifiedNetAssetOutcome(asset, {
         index: shippedNetAssetIndex(),
-        loadNetImage: (ref: NetAssetReference) =>
-          Effect.gen(function* () {
-            const response = yield* http
-              .get(ref.sourceUrl)
-              .pipe(Effect.mapError((cause) => new NetRequestError({ operation: 'fetch maimai NET icon', cause })))
-            const contentType = response.headers['content-type'] ?? ''
-            const contentLength = Number(response.headers['content-length'] ?? 0)
-            if (response.status !== 200 || !contentType.startsWith('image/') || contentLength > MAX_NET_IMAGE_BYTES) {
-              yield* response.text.pipe(Effect.ignore)
-              return yield* new NetRequestError({
-                operation: 'fetch maimai NET icon',
-                cause: new Error(`maimai NET answered ${response.status} ${contentType}`),
-              })
-            }
-            const bytes = yield* response.arrayBuffer.pipe(
-              Effect.mapError((cause) => new NetRequestError({ operation: 'read maimai NET icon', cause })),
-            )
-            if (bytes.byteLength > MAX_NET_IMAGE_BYTES) {
-              return yield* new NetRequestError({
-                operation: 'fetch maimai NET icon',
-                cause: new Error('image too large'),
-              })
-            }
-            return new Uint8Array(bytes)
-          }).pipe(Effect.scoped),
+        loadNetImage: (ref) => fetchPublicNetAssetEffect(input.region, ref),
         loadHostedAsset: loadHostedAssetEffect,
       }).pipe(
         Effect.timeoutOrElse({
