@@ -112182,7 +112182,7 @@
                         "total": 205
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": false,
                         "usa": false,
                         "cn": false
@@ -112210,7 +112210,7 @@
                         "total": 395
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": false,
                         "usa": false,
                         "cn": false
@@ -112253,7 +112253,7 @@
                         "total": 524
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": false,
                         "usa": false,
                         "cn": false
@@ -112288,7 +112288,7 @@
                         "total": 686
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": false,
                         "usa": false,
                         "cn": false
@@ -114057,7 +114057,7 @@
                         "total": 212
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -114092,7 +114092,7 @@
                         "total": 274
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -114143,7 +114143,7 @@
                         "total": 443
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -114178,7 +114178,7 @@
                         "total": 682
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -160257,7 +160257,7 @@
                         "total": 101
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": true,
                         "cn": true
@@ -160290,7 +160290,7 @@
                         "total": 189
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": true,
                         "cn": true
@@ -160318,7 +160318,7 @@
                         "total": 369
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": true,
                         "cn": true
@@ -160346,7 +160346,7 @@
                         "total": 548
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": true,
                         "cn": true
@@ -160530,7 +160530,7 @@
                         "total": 91
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -160558,7 +160558,7 @@
                         "total": 177
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -160586,7 +160586,7 @@
                         "total": 210
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -160614,7 +160614,7 @@
                         "total": 432
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -169270,7 +169270,7 @@
                         "total": 139
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -169302,7 +169302,7 @@
                         "total": 286
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -169330,7 +169330,7 @@
                         "total": 534
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -169358,7 +169358,7 @@
                         "total": 844
                     },
                     "regions": {
-                        "jp": true,
+                        "jp": false,
                         "intl": true,
                         "usa": false,
                         "cn": true
@@ -268361,7 +268361,7 @@
             "bpm": 200.0,
             "imageName": "5d1c6000bb32f7efbc8274cfdd93deeb28ae0bc34f4d4f94fa9c636e012080a2",
             "isNew": false,
-            "isLocked": true,
+            "isLocked": false,
             "sheets": [
                 {
                     "type": "dx",
@@ -268482,7 +268482,7 @@
             "bpm": 186.0,
             "imageName": "e4384b9ab75be9161170d97d272be1c23ab7bd6688fdca79af3df1fcfd2345ed",
             "isNew": false,
-            "isLocked": true,
+            "isLocked": false,
             "sheets": [
                 {
                     "type": "dx",
@@ -270143,7 +270143,7 @@
             "artist": "DECO*27",
             "bpm": 192.0,
             "imageName": "3c62496c37ca8b894bdf28fab15ce2bc3e3df0bbfa96b2b4da80d4fff92491b8",
-            "isNew": true,
+            "isNew": false,
             "isLocked": false,
             "sheets": [
                 {
@@ -270264,7 +270264,7 @@
             "artist": "DECO*27",
             "bpm": 132.0,
             "imageName": "989924d47d9f6e934fa89f76a4836ca66e2251c0220d39509184bdbebd69f07f",
-            "isNew": true,
+            "isNew": false,
             "isLocked": false,
             "sheets": [
                 {
@@ -270385,7 +270385,7 @@
             "artist": "山本",
             "bpm": 120.0,
             "imageName": "c94424e824eb1c571b6d7c401bf0d2ec6f6130bd31b2931c0529aaa0db196422",
-            "isNew": true,
+            "isNew": false,
             "isLocked": false,
             "sheets": [
                 {
@@ -270506,7 +270506,7 @@
             "artist": "かてらざわ",
             "bpm": 152.0,
             "imageName": "3a7771156b1722af35be03d8be87d6b019186dda9de020bd8944c8282851df22",
-            "isNew": true,
+            "isNew": false,
             "isLocked": false,
             "sheets": [
                 {
@@ -270619,6 +270619,496 @@
                 }
             ],
             "searchAcronyms": []
+        },
+        {
+            "songId": "メッちゅう殴打",
+            "category": "オンゲキ＆CHUNITHM",
+            "title": "メッちゅう殴打",
+            "artist": "STEAKA feat.山田じぇみ子",
+            "bpm": null,
+            "imageName": "92fddc2979a4b08c4219105e451f41a019c594f91f26a3c33a5ba50209313106",
+            "isNew": true,
+            "isLocked": false,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "3",
+                    "internalLevelValue": 3.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "6",
+                    "internalLevelValue": 6.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "11",
+                    "internalLevelValue": 11.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "13+",
+                    "internalLevelValue": 13.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                }
+            ],
+            "searchAcronyms": [
+                "lock on rush"
+            ]
+        },
+        {
+            "songId": "Elusive Enforcer",
+            "category": "オンゲキ＆CHUNITHM",
+            "title": "Elusive Enforcer",
+            "artist": "K-forest vs. Reku Mochizuki",
+            "bpm": null,
+            "imageName": "423e04e239e7fa710dc2c8b1c9f7db5c408c1da560e074156ce2802cd4a39d93",
+            "isNew": true,
+            "isLocked": true,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "4",
+                    "internalLevelValue": 4.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "8",
+                    "internalLevelValue": 8.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "11+",
+                    "internalLevelValue": 11.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "13+",
+                    "internalLevelValue": 13.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                }
+            ],
+            "searchAcronyms": []
+        },
+        {
+            "songId": "うたかたのせかいで",
+            "category": "オンゲキ＆CHUNITHM",
+            "title": "うたかたのせかいで",
+            "artist": "DJ Raisei vs. Setca. feat.nayuta",
+            "bpm": null,
+            "imageName": "00fd52899999dae0f43d1ee90d76fd17e4b35186bb7c3ba2cf4337bf71696e5a",
+            "isNew": true,
+            "isLocked": true,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "5",
+                    "internalLevelValue": 5.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "8+",
+                    "internalLevelValue": 8.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "12",
+                    "internalLevelValue": 12.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "14",
+                    "internalLevelValue": 14.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                }
+            ],
+            "searchAcronyms": [
+                "Utakata no Sekaide"
+            ]
+        },
+        {
+            "songId": "ガチ恋ラビリンス",
+            "category": "オンゲキ＆CHUNITHM",
+            "title": "ガチ恋ラビリンス",
+            "artist": "森羅万象",
+            "bpm": null,
+            "imageName": "e267eb44c5fc9df0aa0c0fa644688839ae6fedd01e80485879ce8b3033eea8f3",
+            "isNew": true,
+            "isLocked": true,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "4",
+                    "internalLevelValue": 4.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "7",
+                    "internalLevelValue": 7.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "11+",
+                    "internalLevelValue": 11.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "13+",
+                    "internalLevelValue": 13.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                }
+            ],
+            "searchAcronyms": [
+                "Gachi Koi Labyrinth"
+            ]
         }
     ],
     "categories": [
@@ -270852,5 +271342,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-06T16:00:52.149471563+00:00"
+    "updateTime": "2026-12-10T02:00:57.446493101+00:00"
 }
