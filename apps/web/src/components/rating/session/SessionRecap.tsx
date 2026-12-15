@@ -3,6 +3,7 @@ import type { SongCatalog, VersionedSheet } from '@gekichumai/maimai-domain'
 import { Link } from '@tanstack/react-router'
 import { type FC, type ReactNode, useEffect, useId, useMemo } from 'react'
 import { buildSheetPath } from '@/components/sheet/sheetLinks'
+import { PracticeButton } from '@/components/practice/PracticeButton'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { type AnalyticsEventProperties, captureAnalyticsEvent, type RatingImportSource } from '@/lib/analytics'
@@ -205,6 +206,9 @@ export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog
               }
             />
           </Link>
+          <div className="self-start">
+            <PracticeButton sheet={recap.nextTarget.sheet} target={recap.nextTarget.targetAchievement} />
+          </div>
         </div>
       )}
 

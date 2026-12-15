@@ -3,6 +3,7 @@ import { CircularProgress } from '@mui/material'
 import { RatingViewContext, type RatingView } from '@/components/rating/useRatingEntries'
 import { RatingExplainer } from '@/components/rating/RatingExplainer'
 import { RatingCalculator } from '@/pages/RatingCalculator'
+import { PracticePlan } from '@/components/practice/PracticePlan'
 import { buildRatingSeo, resolveSeoLocale } from '@/utils/seo'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
@@ -42,6 +43,7 @@ function RatingRouteComponent() {
           }
         >
           <RatingViewContext.Provider value={view}>
+            <PracticePlan />
             <RatingCalculator />
           </RatingViewContext.Provider>
         </ClientOnly>

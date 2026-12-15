@@ -40,6 +40,7 @@ import { buildSheetPath, songHubPath } from './sheetLinks'
 import { InternalLink } from '@/components/global/InternalLink'
 import { GenreLink, NameSearchLink } from '@/components/song/SongFactLink'
 import { linkableDesigner } from '@/components/song/songFactPaths'
+import { QuickScoreEntry } from '@/components/song/QuickScoreEntry'
 import { SheetTags } from './tags/SheetTags'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
@@ -257,6 +258,8 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
 
         {/* Opened from a saved score of a cloud save: where that score came from */}
         {currentAchievementRate !== undefined && <RecordProvenanceBadge sheetId={sheet.id} className="self-start" />}
+
+        <QuickScoreEntry sheet={sheet} />
 
         <div className="flex flex-wrap items-center gap-2">
           <IconMdiSearchWeb aria-hidden="true" className="text-fg-2" />

@@ -323,10 +323,16 @@ export const ImportDivingFishDialogContent: FC<{
           {m.ratingCalculator_io_import_divingFish_description({}, { locale })}
         </div>
 
-        <Alert severity="warning" className="w-full">
-          <AlertTitle>{m.ratingCalculator_io_import_divingFish_warning_title({}, { locale })}</AlertTitle>
-          {m.ratingCalculator_io_import_divingFish_warning_description({}, { locale })}
-        </Alert>
+        {repository.kind === 'cloud' ? (
+          <Alert severity="info" className="w-full">
+            {m.ratingCalculator_io_import_divingFish_cloudMerge({}, { locale })}
+          </Alert>
+        ) : (
+          <Alert severity="warning" className="w-full">
+            <AlertTitle>{m.ratingCalculator_io_import_divingFish_warning_title({}, { locale })}</AlertTitle>
+            {m.ratingCalculator_io_import_divingFish_warning_description({}, { locale })}
+          </Alert>
+        )}
 
         <TextField
           fullWidth

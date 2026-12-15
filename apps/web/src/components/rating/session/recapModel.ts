@@ -3,7 +3,6 @@ import {
   calculateBest50,
   calculateRatingAward,
   comboFlagRank,
-  recommendRatingRaises,
   toRatingEntries,
   type RatingRecommendation,
   type Region,
@@ -12,6 +11,7 @@ import {
   type VersionedSheet,
 } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
+import { reachableRecommendations } from '@/components/practice/model'
 import { diffEntries, type ChartScore } from '@/models/scores/importPlan'
 import { groupUserRecords } from '@/models/userRecords'
 
@@ -96,7 +96,7 @@ export function latestSession(recent: readonly RecentPlay[] | undefined): Sessio
   return { playCount, atLeast: playCount === times.length && recent.length >= RECENT_PLAY_LIMIT, lastPlayedAt }
 }
 
-/** A step within reach on a chart already played, else the largest gain */
+/** Prefer a small step on a familiar chart, then take the highest-ranked suggestion. */
 export function pickNextTarget(recommendations: readonly RatingRecommendation[]): RatingRecommendation | null {
   return (
     recommendations.find(
@@ -184,13 +184,12 @@ export function buildSessionRecap({
   const records = new Map(
     [...groupUserRecords(nextEntries, (id) => catalog.getById(id))].map(([sheetId, record]) => [sheetId, record.best]),
   )
-  const recommendations = recommendRatingRaises({
+  const recommendations = reachableRecommendations({
     sheets: catalog.sheets,
     best50: after,
     records,
     version,
     region,
-    limit: Number.POSITIVE_INFINITY,
   })
 
   return {

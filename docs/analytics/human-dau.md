@@ -6,6 +6,9 @@ work by this number, never by PostHog's raw daily persons.
 The daily growth review in gekichumai/meta (`docs/research/growth-daily-review.md`, meta#99) reads this number every
 day and runs the same queries.
 
+For [chart lookup, repeat score updates and shared practice lists](practice.md) (gekichumai/meta#127), count the
+actions directly. A daily visitor can read a chart without changing a score.
+
 ## Why raw persons mislead
 
 From 2026-11-20 to 2026-12-02, raw daily web persons swung between 668 and 2,097. Most of the swing is automated
@@ -39,7 +42,7 @@ identify their users.
 | Rule | A web person-day counts when | Status |
 |---|---|---|
 | v1 | 2 or more `$pageview`s, or any event whose name does not start with `$`, or any event from a `Mobile` or `Tablet` `$device_type` | The headline |
-| v2 | `engaged`, or 2 or more `$pageview`s, or a custom event that fires only after input (any event not starting with `$`, except `engaged` and the [events that fire with no input](#events-that-fire-with-no-input)). No `Mobile` or `Tablet` clause. | Reported beside v1 |
+| v2 | `engaged`, or 2 or more `$pageview`s, or a custom event outside the [short exclusion list](#events-that-fire-with-no-input). No `Mobile` or `Tablet` clause. | Reported beside v1 |
 
 Both rules then drop the person-days that match a fleet exclusion clause in [Known fleets](#known-fleets).
 
@@ -73,11 +76,17 @@ v2 does not count these as signs of a person, because a page load alone can send
 | `storage_persist_requested` | after load, when the browser answers the storage persistence request |
 | `session_recap_viewed` | after an import, including the automatic import on open |
 | `auto_import_skipped` | on open, when an automatic import is skipped |
+| `chart_entry_exposed` | on an eligible chart view in either arm of the optional holdout |
 
 Other view events also fire once their page's data is ready, with no input: `plate_viewed`, `toplist_viewed`,
 `recommend_viewed`, `daily_puzzle_viewed` and `level_progress_viewed`. v2 still counts them. Excluding them as well
 lowers v2 by 1-7 person-days a day (2026-11-28 to 12-05), within the day-to-day noise, so v2 keeps the shorter list. If
 the fingerprint check finds a fleet that loads those pages, add them to the list in the query below.
+
+The same caveat applies to a valid practice link. Its preview can emit `practice_share` with `action = 'opened'`
+on load. The v2 query counts custom events outside the exclusions above, including automatic
+import events. Keep that definition fixed when comparing periods. The [practice queries](practice.md)
+separate those events from deliberate score updates.
 
 ## Where the v1 rule leaks
 
@@ -93,6 +102,22 @@ The v1 rule counts two kinds of page loads whether or not anybody touched them:
    numbered 11-77 a day from 2026-11-20 to 12-05, mostly with no referrer. They were 77 on both 11-21 and 11-27, against
    11-49 on the other days, which makes those two days look high in the v1 baseline. None of them fired `engaged` before
    it shipped; on 12-04 and 12-05, 10 of 33 and 4 of 41 did, and v2 keeps those. v2 removes the rest.
+
+### Mobile spike on 10 and 11 December 2026
+
+The 2026-12-16 review found **349 person-days** on iOS or Android at 375 × 812 with exactly one pageview,
+no `engaged` and no other qualifying v2 event. These accounted for much of the v1 spike. Some could be real readers.
+Never block a screen size or drop every visit at that size. Check the whole person-day before classifying it.
+
+| Singapore day | Web v1 without Linux | Of those, single page with no input signal at 375 × 812 | v1 sensitivity check | Web v2 |
+|---|---:|---:|---:|---:|
+| 2026-12-10 | 750 | 223 | 517 | 456 |
+| 2026-12-11 | 676 | 126 | 542 | 480 |
+
+To reproduce the table, run the human DAU query below from `2026-12-10 00:00:00` through the exclusive end
+`2026-12-12 00:00:00`. The sensitivity column removes both known fingerprints and just the 375 × 812 person-days
+described above. v2 already excludes those single-page visits by behaviour. Keep the sensitivity check separate
+from the headline. Compare v2 on matched weekdays from 2026-12-04 onward, when `engaged` was available.
 
 ## Known fleets
 
@@ -131,9 +156,9 @@ the fingerprint check shows its row changing (a new screen size, another country
 
 ## Queries
 
-Run them in PostHog's SQL editor or through the API. Change the dates; end dates are exclusive. `toDate(timestamp)` and
-`toDateTime(...)` are already in the project time zone. Each query below ran against project 65078 on 2026-12-05; the
-human DAU query with its Android CN columns ran on 2026-12-06.
+Run them in PostHog's SQL editor or through the API. End dates are exclusive. `toDate(timestamp)` and
+`toDateTime(...)` are already in the project time zone. The original queries ran against project 65078 on 2026-12-05.
+The Android CN check dates from 2026-12-06 and the 375 × 812 sensitivity check from 2026-12-16.
 
 ### Human DAU per surface
 
@@ -144,6 +169,8 @@ human DAU query with its Android CN columns ran on 2026-12-06.
 - `web_v2`: the v2 rule, Linux fleet excluded.
 - `linux_fleet_passing`: the Linux fleet's person-days that pass v1.
 - `android_cn_passing`: the Android CN fingerprint's person-days that pass v1. They are inside `web_v1_nofleet`.
+- `single_pv_375` counts the person-days behind the December spike within `web_v1_nofleet`.
+  `web_v1_sensitivity` drops those person-days from `web_v1_nofleets` only for the sensitivity check.
 - The `*_cut` columns count only events before minute 1270 (21:10). Use them only to compare a partial day with the same
   time on earlier days, and change 1270 to the current minute minus 10. A full day ends 16-20% above its 21:00 count.
 
@@ -152,6 +179,8 @@ SELECT d,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob)) AS web_v1,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf) AS web_v1_nofleet,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf AND NOT af) AS web_v1_nofleets,
+  uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf AND quiet_375) AS single_pv_375,
+  uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf AND NOT af AND NOT quiet_375) AS web_v1_sensitivity,
   uniqExactIf(pid, s = 'web' AND (eng OR pv >= 2 OR oc_nomount > 0) AND NOT lf) AS web_v2,
   uniqExactIf(pid, s = 'web' AND (pv_c >= 2 OR cust_c > 0 OR mob_c) AND NOT lf) AS web_v1_nofleet_cut,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND lf) AS linux_fleet_passing,
@@ -170,10 +199,12 @@ FROM (
     sum(event = '$pageview') AS pv,
     sum(NOT startsWith(event, '$')) AS cust,
     max(event = 'engaged') AS eng,
-    sum(NOT startsWith(event, '$') AND event NOT IN ('engaged','song_hub_viewed','storage_persist_requested','session_recap_viewed','auto_import_skipped')) AS oc_nomount,
+    sum(NOT startsWith(event, '$') AND event NOT IN ('engaged','song_hub_viewed','storage_persist_requested','session_recap_viewed','auto_import_skipped','chart_entry_exposed')) AS oc_nomount,
     max(properties.$device_type IN ('Mobile','Tablet')) AS mob,
     max(properties.$os = 'Linux' AND properties.$device_type = 'Desktop' AND properties.$screen_width = 1920 AND properties.$geoip_country_code = 'US') AS lf,
     max(properties.$os = 'Android' AND properties.$screen_width = 1600 AND properties.$screen_height = 1200 AND properties.$geoip_country_code = 'CN') AS af,
+    max(properties.$screen_width = 375 AND properties.$screen_height = 812 AND properties.$os IN ('iOS','Android'))
+      AND pv = 1 AND NOT eng AND oc_nomount = 0 AS quiet_375,
     sumIf(1, event = '$pageview' AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS pv_c,
     sumIf(1, NOT startsWith(event, '$') AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS cust_c,
     maxIf(properties.$device_type IN ('Mobile','Tablet'), toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS mob_c,
