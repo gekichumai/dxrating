@@ -1,15 +1,16 @@
 import { VersionEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { getSongCatalog } from '@gekichumai/maimai-domain'
+import { collapsePlays, getSongCatalog } from '@gekichumai/maimai-domain'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setLoadedCatalogDocumentForTests } from '@/catalog/clientCatalog'
+import { buildDemoScores } from '@/fixtures/demoScores'
 import { AppContextProvider } from '@/models/context/AppContext'
 import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import { ScoreRepositoryContext } from '@/models/scores/useScoreRepository'
-import { addGoals, goalProgress, nextPracticeTarget, practiceSheet } from '../model'
+import { addGoals, goalProgress, nextPracticeTarget, platePracticeTarget, practiceSheet } from '../model'
 import { PracticeButton } from '../PracticeButton'
 import { practiceStore, usePractice } from '../usePractice'
 
@@ -24,6 +25,7 @@ describe('planning the next visit', () => {
   afterEach(() => {
     cleanup()
     window.localStorage.clear()
+    window.history.replaceState(null, '', '/')
     setLoadedCatalogDocumentForTests(null)
   })
 
@@ -33,6 +35,40 @@ describe('planning the next visit', () => {
     expect(nextPracticeTarget(99.5)).toBe(100)
     expect(nextPracticeTarget(100.42)).toBe(100.5)
     expect(nextPracticeTarget(100.5)).toBe(101)
+  })
+
+  it.each([
+    ['sho', 100],
+    ['hasha', 80],
+  ] as const)('keeps the exact achievement required for %s', (kind, required) => {
+    const pin = { sheetId: first!.id, target: platePracticeTarget(kind) }
+    const goal = { sheetId: first!.id, baseline: null, target: required }
+    expect(addGoals([], [pin], () => null)).toEqual([goal])
+    expect(goalProgress(goal, required - 0.0001).reached).toBe(false)
+    expect(goalProgress(goal, required).reached).toBe(true)
+  })
+
+  it.each([
+    ['kiwami', 'fc', null],
+    ['shin', 'ap', null],
+    ['maimai', null, 'fsd'],
+  ] as const)('requires the saved flag for %s even with a high achievement', (kind, comboFlag, syncFlag) => {
+    const pin = { sheetId: first!.id, target: platePracticeTarget(kind) }
+    const goal = { sheetId: first!.id, baseline: 100.4, target: kind }
+    expect(addGoals([], [pin], () => 100.4)).toEqual([goal])
+    const score = { achievementRate: 100.5, best50Bucket: null }
+    expect(goalProgress(goal, 100.5).reached).toBe(false)
+    expect(goalProgress(goal, 100.5, collapsePlays([score], null)).reached).toBe(false)
+    const flagged = collapsePlays([{ ...score, comboFlag, syncFlag }], null)
+    expect(goalProgress(goal, 100.5, flagged).reached).toBe(true)
+  })
+
+  it('uses the demo flags and achievement together', () => {
+    window.history.replaceState(null, '', '/?demoScores=1')
+    const demo = buildDemoScores(catalog).find(({ syncFlag }) => syncFlag === 'fsd')!
+    const { result } = renderHook(() => usePractice(), { wrapper: AppContextProvider })
+    expect(result.current.score(demo.sheetId)).toBe(demo.achievementRate)
+    expect(result.current.record(demo.sheetId)?.syncFlag).toBe('fsd')
   })
 
   it('retains existing baselines when copying a list and refuses a partial fourth addition', () => {
@@ -109,16 +145,20 @@ describe('planning the next visit', () => {
     expect(goal).toEqual({ ...target, baseline: 100.42 })
     expect(goalProgress(goal, result.current.score(first!.id))).toEqual({ reached: false, improvement: null })
     await act(async () => {
-      await repository.applyImport([{ sheetId: first!.id, achievementRate: 100.49999 }], {
+      await repository.applyImport([{ sheetId: first!.id, achievementRate: 100.49999, comboFlag: 'fcp' }], {
         source: 'maimai-net',
         mode: 'merge',
       })
     })
     expect(result.current.score(first!.id)).toBe(100.5)
+    const record = result.current.record(first!.id)
+    expect(goalProgress({ ...goal, target: 'kiwami' }, 100.5, record).reached).toBe(true)
+    expect(goalProgress({ ...goal, target: 'shin' }, 100.5, record).reached).toBe(false)
     const progress = goalProgress(goal, result.current.score(first!.id))
     expect(progress.reached).toBe(true)
     expect(progress.improvement).toBeCloseTo(0.08)
     act(() => repository.clear())
+    expect(result.current.record(first!.id)).toBeUndefined()
     expect(goalProgress(goal, result.current.score(first!.id))).toEqual({ reached: false, improvement: null })
     act(() => result.current.remove(first!.id))
     expect(result.current.goals).toEqual([])

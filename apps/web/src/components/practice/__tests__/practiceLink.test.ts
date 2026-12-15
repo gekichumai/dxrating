@@ -14,6 +14,17 @@ describe('practice challenge links', () => {
     expect(practiceLink('null', goals, 'ja')).toBe(link.replace('/me/', '/ja/me/'))
   })
 
+  it('shares a combo or sync condition without the sender’s combo and sync flags', () => {
+    const goals = [
+      { sheetId: 'dsht_a', target: 'kiwami', comboFlag: 'ap' },
+      { sheetId: 'dsht_b', target: 'maimai', syncFlag: 'fdxp' },
+    ] as const
+    const link = practiceLink('https://dxrating.net', goals)
+    expect(new URL(link).hash).toBe('#practice=v1/dsht_a~kiwami,dsht_b~maimai')
+    expect(readPracticeLink(new URL(link).hash)).toEqual(goals.map(({ sheetId, target }) => ({ sheetId, target })))
+    expect(readPracticeLink('practice=v1/dsht_a~unknown')).toEqual([])
+  })
+
   it.each([
     '',
     'v2/dsht_a~97',

@@ -1,7 +1,10 @@
 import {
+  meetsPlateCondition,
   recommendRatingRaises,
   resolveBest50Bucket,
   SCORE_COEFFICIENT_TABLE,
+  type PlateKind,
+  type PlateRecord,
   type RatingRecommendation,
   type Region,
   type SongCatalog,
@@ -16,17 +19,25 @@ export const PRACTICE_TARGETS: readonly number[] = [
   101,
 ]
 
-export interface PracticeTarget {
-  sheetId: string
-  target: number
+const objectiveSchema = z.union([
+  z.number().refine((value) => PRACTICE_TARGETS.includes(value)),
+  z.enum(['kiwami', 'shin', 'maimai']),
+])
+export type PracticeObjective = z.infer<typeof objectiveSchema>
+
+export function platePracticeTarget(kind: PlateKind): PracticeObjective {
+  if (kind === 'sho') return 100
+  if (kind === 'hasha') return 80
+  return kind
 }
 
 const goalSchema = z.object({
   sheetId: z.string().regex(/^dsht_[A-Za-z0-9]{1,32}$/),
-  target: z.number().refine((value) => PRACTICE_TARGETS.includes(value)),
+  target: objectiveSchema,
   baseline: z.number().min(0).max(101).nullable(),
 })
 export type PracticeGoal = z.infer<typeof goalSchema>
+export type PracticeTarget = Pick<PracticeGoal, 'sheetId' | 'target'>
 export const practiceSchema = z
   .array(goalSchema)
   .max(PRACTICE_LIMIT)
@@ -67,9 +78,9 @@ export function addGoals(
 }
 
 /** With best scores alone, an unchanged score cannot tell us whether the player tried the chart. */
-export function goalProgress({ baseline, target }: PracticeGoal, current: number | null) {
+export function goalProgress({ baseline, target }: PracticeGoal, current: number | null, record?: PlateRecord) {
   return {
-    reached: current !== null && current >= target,
+    reached: typeof target === 'number' ? current !== null && current >= target : meetsPlateCondition(target, record),
     improvement: current !== null && baseline !== null && current > baseline ? current - baseline : null,
   }
 }

@@ -6,6 +6,7 @@ import { useCompleteCatalogDocument } from '@/catalog/CatalogContext'
 import { Breadcrumb, FilterChip, SegmentedNav } from '@/components/completion/TableChrome'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { ShareImageButton } from '@/components/global/ShareImageButton'
+import { PLATE_CONDITION_SHORT } from '@/components/plates/plateConditionShort'
 import {
   buildPlatePageData,
   evaluatePlatePage,
@@ -86,14 +87,6 @@ const PLATE_CONDITIONS = {
   shin: m.plates_condition_shin,
   maimai: m.plates_condition_maimai,
   hasha: m.plates_condition_hasha,
-} satisfies Record<PlateKind, PlainMessage>
-
-const PLATE_CONDITION_SHORT = {
-  kiwami: m.plates_conditionShort_kiwami,
-  sho: m.plates_conditionShort_sho,
-  shin: m.plates_conditionShort_shin,
-  maimai: m.plates_conditionShort_maimai,
-  hasha: m.plates_conditionShort_hasha,
 } satisfies Record<PlateKind, PlainMessage>
 
 /** Empty until mounted, so the first client render matches the user-agnostic server (and edge-cached) HTML */
@@ -537,6 +530,7 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
                         </div>
                       </div>
                       <PlateDifficulties
+                        kind={data.kind}
                         sheets={sheets}
                         met={status.met}
                         practice={data.region === practice.region && practice.ready ? practice : null}

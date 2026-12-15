@@ -1,8 +1,9 @@
 import { DifficultyEnum } from '@gekichumai/dxdata'
+import type { PlateKind } from '@gekichumai/maimai-domain'
 import { useState } from 'react'
 import { difficultyTextClassName, difficultyTextStyle } from '@/components/completion/TableChrome'
 import { PracticeAction } from '@/components/practice/PracticeButton'
-import { practiceSheet } from '@/components/practice/model'
+import { platePracticeTarget, practiceSheet } from '@/components/practice/model'
 import type { usePractice } from '@/components/practice/usePractice'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { DIFFICULTIES } from '@/models/difficulties'
@@ -11,10 +12,12 @@ import type { PlateChartStatus, PlatePageSheet } from './plateData'
 
 /** Selecting a difficulty only expands this row. All rows share the page's single save subscription. */
 export function PlateDifficulties({
+  kind,
   sheets,
   met,
   practice,
 }: {
+  kind: PlateKind
   sheets: readonly PlatePageSheet[]
   met: PlateChartStatus['met']
   practice: ReturnType<typeof usePractice> | null
@@ -62,7 +65,12 @@ export function PlateDifficulties({
       {active && current && practice && (
         <div className="flex basis-full flex-wrap items-center justify-end gap-x-2 text-sm text-fg-2">
           <span>{DIFFICULTIES[current.difficulty]?.title ?? current.difficulty}</span>
-          <PracticeAction sheet={active} practice={practice} />
+          <PracticeAction
+            sheet={active}
+            practice={practice}
+            target={met.get(current.id) ? undefined : platePracticeTarget(kind)}
+            showTarget
+          />
         </div>
       )}
     </>

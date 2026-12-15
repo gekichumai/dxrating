@@ -1,4 +1,4 @@
-import { fromAchievementInt, type Region } from '@gekichumai/maimai-domain'
+import { collapsePlays, fromAchievementInt, type PlateRecord, type Region } from '@gekichumai/maimai-domain'
 import { useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
@@ -14,6 +14,7 @@ import {
   useScoreReadState,
   useScoreRepository,
 } from '@/models/scores/useScoreRepository'
+import { groupUserRecords } from '@/models/userRecords'
 import { m } from '@/paraglide/messages'
 import { persisted, usePersisted } from '@/utils/persisted'
 import { addGoals, type PracticeGoal, practiceSchema, practiceSheet, type PracticeTarget } from './model'
@@ -57,18 +58,21 @@ export function usePractice() {
   const ready = hydrated && decided && userId !== undefined && scoresReady && catalog !== null && mode !== null
   const demo = mode === 'scores-demo'
   const demoScores = useMemo(
-    () =>
-      demo && catalog ? new Map(buildDemoScores(catalog).map((entry) => [entry.sheetId, entry.achievementRate])) : null,
+    () => (demo && catalog ? groupUserRecords(buildDemoScores(catalog), catalog.getById) : null),
     [catalog, demo],
   )
   const store = practiceStore(userId ?? null, saveId, region, mode === 'cloud-demo' ? 'cloud' : demo)
   const [stored] = usePersisted(store)
   const goals = ready ? stored : EMPTY
-  const score = (sheetId: string) => {
-    if (demoScores) return demoScores.get(sheetId) ?? null
-    const record = repository.get(sheetId)
-    return record ? fromAchievementInt(record.achievement) : null
+  const record = (sheetId: string): PlateRecord | undefined => {
+    if (!ready) return undefined
+    if (demoScores) return demoScores.get(sheetId)?.best
+    const saved = repository.get(sheetId)
+    if (!saved) return undefined
+    // The repository already keeps each field at its best. Retain the flags and use the canonical score.
+    return collapsePlays([{ ...saved, achievementRate: fromAchievementInt(saved.achievement) }], null)
   }
+  const score = (sheetId: string) => record(sheetId)?.achievementRate ?? null
 
   const commit = (next: PracticeGoal[], action: 'add' | 'remove') => {
     if (!store.set(next)) toast.error(m.practice_temporary({}, { locale }))
@@ -92,5 +96,5 @@ export function usePractice() {
     if (next.length !== current.length) commit(next, 'remove')
   }
 
-  return { goals, ready, add, remove, score, catalog, region }
+  return { goals, ready, add, remove, score, record, catalog, region }
 }

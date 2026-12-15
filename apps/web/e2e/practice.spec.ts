@@ -12,6 +12,7 @@ test('a local score sets a goal and a second browser can accept it without recei
     !baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname),
     'Only use disposable local profiles',
   )
+  await page.addInitScript(() => localStorage.setItem('chart-entry-experiment:v1', 'entry'))
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const errors = collectPageErrors(page)
   await page.goto(path)
@@ -54,4 +55,33 @@ test('a local score sets a goal and a second browser can accept it without recei
   await plan.locator('[data-attr="practice-remove"]').click()
   await expect(plan).toHaveCount(0)
   expect([...errors, ...guestErrors]).toEqual([])
+})
+
+test('a plate challenge keeps the actual rank and combo requirements', async ({ page, baseURL }) => {
+  test.skip(
+    !baseURL || !['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname),
+    'Only use disposable local profiles',
+  )
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  for (const [plate, goal] of [
+    ['akatsuki-sho', '100%'],
+    ['geki-kiwami', 'FULL COMBO'],
+  ] as const) {
+    await page.goto('/plates/' + plate + '?region=jp')
+    await page.locator('[data-attr="plate-practice-sheet"]:enabled').first().click()
+    const pin = page.locator('[data-attr="practice-pin"]').first()
+    await expect(pin).toContainText(goal)
+    await pin.click()
+  }
+  await page.goto('/')
+  const plan = page.locator('[data-attr="practice-plan"]')
+  await expect(plan.locator('li')).toHaveCount(2)
+  await plan.locator('[data-attr="practice-copy"]').click()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  expect(new URL(link).hash).toMatch(/^#practice=v1\/dsht_[a-z0-9]+~100,dsht_[a-z0-9]+~kiwami$/i)
+  await page.goto(link)
+  const preview = page.locator('[data-attr="practice-preview"]')
+  await expect(preview).toContainText('FULL COMBO')
+  await expect(preview).toContainText('100%')
+  await expect(preview.locator('[data-attr="practice-accept"]')).toHaveCount(0)
 })

@@ -11,12 +11,13 @@ import { m } from '@/paraglide/messages'
 import { difficultyInkClassName, difficultyInkStyle } from '@/utils/difficultyInk'
 import { goalProgress, PRACTICE_LIMIT, practiceSheet } from './model'
 import { SharePractice } from './SharePractice'
+import { targetLabel } from './targetLabel'
 import { usePractice } from './usePractice'
 
 export function PracticePlan() {
   const locale = useLocale()
   const titleId = useId()
-  const { goals, ready, catalog, region, remove, score } = usePractice()
+  const { goals, ready, catalog, region, remove, score, record } = usePractice()
   if (!ready || !catalog || !goals.length) return null
 
   // A retired chart can still be removed. Only send available chart IDs and targets to the sharing surface.
@@ -39,7 +40,7 @@ export function PracticePlan() {
       <MaterialSurface as="ol" className="m-0 list-none p-1">
         {rows.map(({ goal, sheet }) => {
           const current = score(goal.sheetId)
-          const { reached, improvement } = goalProgress(goal, current)
+          const { reached, improvement } = goalProgress(goal, current, record(goal.sheetId))
           const title = sheet?.title ?? m.practice_unavailable({}, { locale })
           return (
             <li key={goal.sheetId} className="flex items-center">
@@ -75,7 +76,7 @@ export function PracticePlan() {
                       <span className="text-fg-2">
                         {current === null ? m.recommend_unplayed({}, { locale }) : `${current.toFixed(4)}%`}
                         {' → '}
-                        <strong className="text-fg-1">{goal.target}%</strong>
+                        <strong className="text-fg-1">{targetLabel(goal.target, locale)}</strong>
                       </span>
                       {(reached || improvement !== null) && (
                         <span className="flex flex-wrap gap-x-1.5 font-semibold text-status-positive">

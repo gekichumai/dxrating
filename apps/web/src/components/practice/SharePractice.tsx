@@ -14,6 +14,7 @@ import { DIFFICULTIES } from '@/models/difficulties'
 import { m } from '@/paraglide/messages'
 import { PRACTICE_LIMIT, practiceSheet, type PracticeTarget } from './model'
 import { practiceLink, readPracticeLink } from './practiceLink'
+import { targetLabel } from './targetLabel'
 import { usePractice } from './usePractice'
 
 const linkStyle =
@@ -121,7 +122,7 @@ function Preview({ targets }: { targets: readonly PracticeTarget[] }) {
                         {DIFFICULTIES[sheet.difficulty as DifficultyEnum]?.title ?? sheet.difficulty}
                       </span>
                     </Link>
-                    <span className="num font-semibold">{target}%</span>
+                    <span className="num font-semibold text-right">{targetLabel(target, locale)}</span>
                   </li>
                 ),
             )}
