@@ -30747,10 +30747,6 @@
                         "intl": {
                             "level": "8",
                             "levelValue": 8.3
-                        },
-                        "cn": {
-                            "level": "8",
-                            "levelValue": 8.3
                         }
                     },
                     "isSpecial": false,
@@ -45349,7 +45345,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -45377,7 +45373,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -45405,7 +45401,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -45433,7 +45429,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -54522,7 +54518,7 @@
                             "levelValue": 14.2
                         },
                         "cn": {
-                            "levelValue": 14.0
+                            "levelValue": 14.2
                         }
                     },
                     "isSpecial": false,
@@ -102794,7 +102790,7 @@
                             "level": "7"
                         },
                         "cn": {
-                            "level": "7"
+                            "levelValue": 7.7
                         }
                     },
                     "isSpecial": false,
@@ -102842,7 +102838,7 @@
                             "level": "9"
                         },
                         "cn": {
-                            "level": "9"
+                            "levelValue": 10.7
                         }
                     },
                     "isSpecial": false,
@@ -102888,7 +102884,7 @@
                     "regionOverrides": {
                         "intl": {},
                         "cn": {
-                            "levelValue": 13.0
+                            "levelValue": 13.3
                         }
                     },
                     "isSpecial": false,
@@ -147174,8 +147170,7 @@
                             "levelValue": 12.7
                         },
                         "cn": {
-                            "level": "12",
-                            "levelValue": 12.5
+                            "levelValue": 12.7
                         }
                     },
                     "isSpecial": false,
@@ -226393,7 +226388,7 @@
                             "levelValue": 14.0
                         },
                         "cn": {
-                            "levelValue": 14.1
+                            "levelValue": 14.0
                         }
                     },
                     "isSpecial": false,
@@ -226528,7 +226523,7 @@
                             "levelValue": 14.2
                         },
                         "cn": {
-                            "levelValue": 14.0
+                            "levelValue": 14.2
                         }
                     },
                     "isSpecial": false,
@@ -226663,7 +226658,7 @@
                             "levelValue": 14.1
                         },
                         "cn": {
-                            "levelValue": 14.2
+                            "levelValue": 14.1
                         }
                     },
                     "isSpecial": false,
@@ -226953,7 +226948,7 @@
                             "levelValue": 13.8
                         },
                         "cn": {
-                            "levelValue": 13.9
+                            "levelValue": 13.8
                         }
                     },
                     "isSpecial": false,
@@ -227793,7 +227788,7 @@
                             "levelValue": 13.7
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.7
                         }
                     },
                     "isSpecial": false,
@@ -228522,7 +228517,7 @@
                             "levelValue": 13.6
                         },
                         "cn": {
-                            "levelValue": 13.7
+                            "levelValue": 13.6
                         }
                     },
                     "isSpecial": false,
@@ -228911,7 +228906,7 @@
                             "levelValue": 14.6
                         },
                         "cn": {
-                            "levelValue": 14.7
+                            "levelValue": 14.6
                         }
                     },
                     "isSpecial": false,
@@ -229171,7 +229166,7 @@
                             "levelValue": 13.6
                         },
                         "cn": {
-                            "levelValue": 13.7
+                            "levelValue": 13.6
                         }
                     },
                     "isSpecial": false,
@@ -229556,7 +229551,7 @@
                             "levelValue": 13.9
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.9
                         }
                     },
                     "isSpecial": false,
@@ -230261,7 +230256,7 @@
                             "levelValue": 13.6
                         },
                         "cn": {
-                            "levelValue": 13.7
+                            "levelValue": 13.6
                         }
                     },
                     "isSpecial": false,
@@ -230614,10 +230609,7 @@
                         "cn": true
                     },
                     "regionOverrides": {
-                        "intl": {},
-                        "cn": {
-                            "levelValue": 9.8
-                        }
+                        "intl": {}
                     },
                     "isSpecial": false,
                     "version": "PRiSM",
@@ -230654,7 +230646,7 @@
                             "levelValue": 13.2
                         },
                         "cn": {
-                            "levelValue": 13.1
+                            "levelValue": 13.2
                         }
                     },
                     "isSpecial": false,
@@ -231262,7 +231254,7 @@
                             "levelValue": 14.1
                         },
                         "cn": {
-                            "levelValue": 14.2
+                            "levelValue": 14.1
                         }
                     },
                     "isSpecial": false,
@@ -233178,7 +233170,7 @@
                             "levelValue": 14.5
                         },
                         "cn": {
-                            "levelValue": 14.4
+                            "levelValue": 14.5
                         }
                     },
                     "isSpecial": false,
@@ -233688,7 +233680,7 @@
                             "levelValue": 13.7
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.7
                         }
                     },
                     "isSpecial": false,
@@ -234782,7 +234774,7 @@
                             "levelValue": 13.8
                         },
                         "cn": {
-                            "levelValue": 13.9
+                            "levelValue": 13.8
                         }
                     },
                     "isSpecial": false,
@@ -234917,7 +234909,7 @@
                             "levelValue": 13.9
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.9
                         }
                     },
                     "isSpecial": false,
@@ -235052,7 +235044,7 @@
                             "levelValue": 14.6
                         },
                         "cn": {
-                            "levelValue": 14.7
+                            "levelValue": 14.6
                         }
                     },
                     "isSpecial": false,
@@ -235812,7 +235804,7 @@
                             "levelValue": 14.4
                         },
                         "cn": {
-                            "levelValue": 14.3
+                            "levelValue": 14.4
                         }
                     },
                     "isSpecial": false,
@@ -238034,7 +238026,7 @@
                             "levelValue": 13.9
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.9
                         }
                     },
                     "isSpecial": false,
@@ -238296,8 +238288,7 @@
                             "levelValue": 13.7
                         },
                         "cn": {
-                            "level": "13",
-                            "levelValue": 13.4
+                            "levelValue": 13.7
                         }
                     },
                     "isSpecial": false,
@@ -238598,7 +238589,7 @@
                             "levelValue": 13.6
                         },
                         "cn": {
-                            "levelValue": 13.7
+                            "levelValue": 13.6
                         }
                     },
                     "isSpecial": false,
@@ -238732,7 +238723,7 @@
                             "levelValue": 14.2
                         },
                         "cn": {
-                            "levelValue": 14.1
+                            "levelValue": 14.2
                         }
                     },
                     "isSpecial": false,
@@ -239087,11 +239078,7 @@
                         "cn": true
                     },
                     "regionOverrides": {
-                        "intl": {},
-                        "cn": {
-                            "level": "10",
-                            "levelValue": 10.0
-                        }
+                        "intl": {}
                     },
                     "isSpecial": false,
                     "version": "PRiSM PLUS",
@@ -240388,7 +240375,7 @@
                             "levelValue": 14.3
                         },
                         "cn": {
-                            "levelValue": 14.2
+                            "levelValue": 14.3
                         }
                     },
                     "isSpecial": false,
@@ -241252,10 +241239,7 @@
                         "cn": true
                     },
                     "regionOverrides": {
-                        "intl": {},
-                        "cn": {
-                            "levelValue": 10.5
-                        }
+                        "intl": {}
                     },
                     "isSpecial": false,
                     "version": "PRiSM PLUS",
@@ -241694,7 +241678,7 @@
                             "levelValue": 13.9
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.9
                         }
                     },
                     "isSpecial": false,
@@ -241828,8 +241812,7 @@
                             "levelValue": 14.0
                         },
                         "cn": {
-                            "level": "13+",
-                            "levelValue": 13.8
+                            "levelValue": 14.0
                         }
                     },
                     "isSpecial": false,
@@ -241963,7 +241946,7 @@
                             "levelValue": 13.4
                         },
                         "cn": {
-                            "levelValue": 13.5
+                            "levelValue": 13.4
                         }
                     },
                     "isSpecial": false,
@@ -243631,7 +243614,7 @@
                             "levelValue": 13.7
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.7
                         }
                     },
                     "isSpecial": false,
@@ -244015,7 +243998,7 @@
                             "levelValue": 14.3
                         },
                         "cn": {
-                            "levelValue": 14.2
+                            "levelValue": 14.3
                         }
                     },
                     "isSpecial": false,
@@ -244649,7 +244632,7 @@
                             "levelValue": 13.7
                         },
                         "cn": {
-                            "levelValue": 13.8
+                            "levelValue": 13.7
                         }
                     },
                     "isSpecial": false,
@@ -245716,7 +245699,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245744,7 +245727,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245772,7 +245755,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245800,7 +245783,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245841,7 +245824,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245869,7 +245852,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245897,7 +245880,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -245925,10 +245908,13 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {
+                            "levelValue": 13.8
+                        },
+                        "cn": {
                             "levelValue": 13.8
                         }
                     },
@@ -245972,7 +245958,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246000,7 +245986,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246028,7 +246014,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246056,7 +246042,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246097,7 +246083,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246125,7 +246111,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246153,7 +246139,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246181,10 +246167,13 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {
+                            "levelValue": 13.8
+                        },
+                        "cn": {
                             "levelValue": 13.8
                         }
                     },
@@ -246230,7 +246219,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246258,7 +246247,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246286,7 +246275,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246314,7 +246303,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246355,7 +246344,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246383,7 +246372,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246411,7 +246400,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246439,7 +246428,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246467,10 +246456,13 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {
+                            "levelValue": 14.1
+                        },
+                        "cn": {
                             "levelValue": 14.1
                         }
                     },
@@ -246513,7 +246505,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246541,7 +246533,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246569,7 +246561,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246597,7 +246589,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246640,7 +246632,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246668,7 +246660,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246696,7 +246688,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246724,7 +246716,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246765,7 +246757,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246793,7 +246785,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246821,7 +246813,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -246849,7 +246841,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247015,7 +247007,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": false,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247043,7 +247035,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": false,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247071,7 +247063,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": false,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247099,7 +247091,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": false,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247140,7 +247132,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247168,7 +247160,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247196,7 +247188,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247224,7 +247216,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247265,7 +247257,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247293,7 +247285,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247321,7 +247313,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247349,7 +247341,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247377,7 +247369,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247418,7 +247410,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247446,7 +247438,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247474,7 +247466,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247502,7 +247494,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247530,7 +247522,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247573,7 +247565,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247601,7 +247593,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247629,7 +247621,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247657,7 +247649,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247700,7 +247692,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247728,7 +247720,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247756,7 +247748,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247784,10 +247776,13 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {
+                            "levelValue": 14.1
+                        },
+                        "cn": {
                             "levelValue": 14.1
                         }
                     },
@@ -247831,7 +247826,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247859,7 +247854,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247887,7 +247882,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247915,7 +247910,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247960,7 +247955,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -247988,7 +247983,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248016,7 +248011,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248044,10 +248039,14 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {
+                            "level": "13",
+                            "levelValue": 13.0
+                        },
+                        "cn": {
                             "level": "13",
                             "levelValue": 13.0
                         }
@@ -248092,7 +248091,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248134,7 +248133,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248176,7 +248175,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248218,7 +248217,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248260,7 +248259,7 @@
                         "jp": true,
                         "intl": true,
                         "usa": true,
-                        "cn": false
+                        "cn": true
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -248393,7 +248392,7 @@
                             "levelValue": 13.6
                         },
                         "cn": {
-                            "levelValue": 13.7
+                            "levelValue": 13.6
                         }
                     },
                     "isSpecial": false,
@@ -271344,5 +271343,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-15T16:01:11.882760844+00:00"
+    "updateTime": "2026-12-15T20:01:03.942586121+00:00"
 }
