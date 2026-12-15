@@ -3,7 +3,7 @@
 // synthetic maimai NET (no SEGA request, no real account).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { URLS } from '../lib/functions/URLS'
 import { createFakeNet } from './server-import-fixtures'
 import { getBaseUrl, setupTestServer, teardownTestServer } from './setup'
@@ -54,6 +54,12 @@ beforeAll(setupTestServer)
 afterAll(teardownTestServer)
 beforeEach(() => {
   upstream.net = undefined
+  // Noon JST is outside both daily windows. Otherwise the same failed connection can mean maintenance.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T03:00:00.000Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('NET import failures', () => {
@@ -62,44 +68,29 @@ describe('NET import failures', () => {
     ['the emergency maintenance page (503)', () => html(emergencyPage, 503)],
     ['a redirect to the maintenance page', () => redirect('https://maimaidx.jp/maimai-mobile/maintenance/')],
   ])('answers 503 NET_MAINTENANCE for %s', async (_, answer) => {
-    // 12:00 JST, outside the daily window: the end is unknown, so no retryAfter and no Retry-After (the pinned-clock
-    // case below covers the window). Only Date is faked, so I/O still runs.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-11-30T03:00:00.000Z'))
-    try {
-      downNet(answer)
-      const result = await importNet('jp')
-      expect(result.status).toBe(503)
-      expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
-      expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
-      expect(result.text).not.toMatch(/internal server error/i)
-      expect(result.body.data.retryAfter).toBeUndefined()
-      expect(result.headers.get('retry-after')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
+    downNet(answer)
+    const result = await importNet('jp')
+    expect(result.status).toBe(503)
+    expect(result.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE', status: 503, data: { code: 'NET_MAINTENANCE' } })
+    expect(result.body.message).toMatch(/^maimai NET.*メンテナンス中/)
+    expect(result.text).not.toMatch(/internal server error/i)
+    expect(result.body.data.retryAfter).toBeUndefined()
+    expect(result.headers.get('retry-after')).toBeNull()
   })
 
   it("sends the end of Japan's daily window as retryAfter and Retry-After inside it", async () => {
-    // 05:26 JST, when the owner tapped import (gekichumai/dxrating-ios#242); only Date is faked, so I/O still runs
-    vi.useFakeTimers({ toFake: ['Date'] })
+    // 05:26 JST, when the owner tapped import (gekichumai/dxrating-ios#242).
     vi.setSystemTime(new Date('2026-11-29T20:26:00.000Z'))
-    try {
-      downNet(() => html(scheduledPage))
-      const result = await importNet('jp')
-      expect(result.status).toBe(503)
-      expect(result.body.data).toEqual({
-        code: 'NET_MAINTENANCE',
-        retryAfter: '2026-11-29T22:00:00.000Z',
-        retryAfterSeconds: 5640,
-      })
-      expect(result.headers.get('retry-after')).toBe('5640')
-      expect(result.body.message).toBe(
-        'maimai NETは日本時間7:00までメンテナンス中です。終了後にもう一度お試しください。',
-      )
-    } finally {
-      vi.useRealTimers()
-    }
+    downNet(() => html(scheduledPage))
+    const result = await importNet('jp')
+    expect(result.status).toBe(503)
+    expect(result.body.data).toEqual({
+      code: 'NET_MAINTENANCE',
+      retryAfter: '2026-11-29T22:00:00.000Z',
+      retryAfterSeconds: 5640,
+    })
+    expect(result.headers.get('retry-after')).toBe('5640')
+    expect(result.body.message).toBe('maimai NETは日本時間7:00までメンテナンス中です。終了後にもう一度お試しください。')
   })
 
   it("speaks the request's language, English when it has none of ours", async () => {
