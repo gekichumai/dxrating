@@ -26887,7 +26887,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -26928,7 +26928,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -26971,7 +26971,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160257,7 +160257,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": true,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160290,7 +160290,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": true,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160318,7 +160318,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": true,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160346,7 +160346,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": true,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {
@@ -160530,7 +160530,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160558,7 +160558,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160586,7 +160586,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -160614,7 +160614,7 @@
                         "jp": false,
                         "intl": true,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {
@@ -210244,7 +210244,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -210272,7 +210272,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -210300,7 +210300,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -210328,7 +210328,7 @@
                         "jp": false,
                         "intl": false,
                         "usa": false,
-                        "cn": true
+                        "cn": false
                     },
                     "regionOverrides": {
                         "intl": {}
@@ -271343,5 +271343,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-15T20:01:03.942586121+00:00"
+    "updateTime": "2026-12-16T05:01:08.357458933+00:00"
 }
