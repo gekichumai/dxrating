@@ -4,6 +4,7 @@ import { type FC, useEffect, useId, useState } from 'react'
 import clsx from 'clsx'
 import { SheetImage } from '@/components/sheet/SheetListItem'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
+import { PracticePlan } from '@/components/practice/PracticePlan'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
 import { readDailyPuzzleState } from '@/components/daily/dailyPuzzleState'
@@ -207,6 +208,7 @@ export const HomeHub: FC<{ recentSongs: readonly HomeRecentSong[] }> = ({ recent
   return (
     <div className="page-stack" data-testid="home-hub">
       {mounted && <QuickStats />}
+      {mounted && <PracticePlan />}
 
       {recentSongs.length > 0 && (
         <section className="section-stack" aria-labelledby="home-recent">

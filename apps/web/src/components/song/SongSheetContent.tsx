@@ -35,6 +35,7 @@ import { SheetDifficulty } from '../sheet/SheetListItem'
 import { SHEET_TYPE_IMAGES, getSheetTypeAltText } from '../sheet/sheetTypeAssets'
 import { ConstantLink, GenreLink, NameSearchLink, VersionLink } from './SongFactLink'
 import { linkableDesigner } from './songFactPaths'
+import { QuickScoreEntry } from './QuickScoreEntry'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
@@ -428,6 +429,8 @@ export const SongSheetContent: FC<{ sheet: FlattenedSheet; isActive?: boolean }>
 
     return (
       <>
+        <QuickScoreEntry sheet={sheet} />
+
         {!sheet.isTypeUtage && (
           <Section title={m.sheet_internalLevelHistory_title({}, { locale })}>
             <InternalLevelHistory sheet={sheet} />

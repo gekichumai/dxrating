@@ -174,9 +174,14 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
   }
   rating_calculator_entry_saved: SheetProperties & {
     action: 'added' | 'updated'
+    source?: 'calculator' | 'chart'
     achievement_rate_band: string
     entry_count: number
   }
+  chart_score_undone: { action: 'added' | 'updated' }
+  chart_entry_exposed: { variant: 'control' | 'entry' }
+  practice_goal_changed: { action: 'add' | 'remove'; goal_count: number }
+  practice_share: { action: 'copied' | 'opened' | 'accepted'; goal_count: number }
   rating_calculator_remove_entry_button_clicked: {
     entry_count_before: number
     sheet_id: string

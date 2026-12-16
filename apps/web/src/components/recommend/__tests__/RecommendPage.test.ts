@@ -29,6 +29,45 @@ const run = (entries: PlayEntry[], region: 'jp' | 'cn') => {
 }
 
 describe('computeRecommendations baseline parity with the calculator', () => {
+  it('suggests only the next rank on a first lower-level chart', () => {
+    const sheet = catalog.sheets.find(
+      (chart) =>
+        chart.isRatingEligible &&
+        chart.version === 'FiNALE' &&
+        chart.internalLevelValue >= 9 &&
+        chart.internalLevelValue <= 10 &&
+        chart.serverIds.includes('jp'),
+    )!
+    const { result } = run([{ sheetId: sheet.id, achievementRate: 89.5 }], 'jp')
+    expect(result.b35.map(({ sheet, targetAchievement }) => [sheet.id, targetAchievement])).toEqual([[sheet.id, 90]])
+    expect(result.b15).toEqual([])
+  })
+
+  it('uses the B50 level range and typical achievement for charts without a record', () => {
+    const charts = catalog.sheets
+      .filter(
+        (chart) =>
+          chart.isRatingEligible &&
+          chart.version === 'FiNALE' &&
+          chart.internalLevelValue <= 10 &&
+          chart.serverIds.includes('jp'),
+      )
+      .slice(0, 10)
+    const { result } = run(
+      charts.map(({ id }) => ({ sheetId: id, achievementRate: 97.8 })),
+      'jp',
+    )
+    const unseen = result.b35.filter((item) => item.currentAchievement === null)
+    const highest = Math.max(...charts.map((chart) => chart.internalLevelValue))
+    expect(result.b35[0]?.currentAchievement).toBe(97.8)
+    expect(unseen.length).toBeGreaterThan(0)
+    expect(
+      unseen.every(
+        ({ sheet, targetAchievement }) => sheet.internalLevelValue <= highest + 0.2 && targetAchievement <= 98,
+      ),
+    ).toBe(true)
+  })
+
   it('lets B50 pick a lower-achievement AP duplicate', () => {
     const sheet = catalog.sheets.find(
       (s) => s.isRatingEligible && s.internalLevelValue >= 13 && s.serverIds.includes('jp'),
