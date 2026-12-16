@@ -241,7 +241,7 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     session_play_count?: number
     has_next_target: boolean
   }
-  /** A link in the import recap: its next target chart, or the daily song puzzle (with its flag on) */
+  /** A link in the import recap to the next target chart or the daily song puzzle */
   session_recap_link_clicked: {
     target: 'next_target' | 'daily_puzzle'
   }
