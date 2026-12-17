@@ -4,17 +4,20 @@ import type { PlaylogDTO } from '@/lib/serverTypes'
 
 const PAGE_LIMIT = 1000
 
-/** Every playlog of a cloud save: pages from revision 0 while the server says there are more */
+/**
+ * Every playlog of a cloud save: pages from revision 0 while the server says there are more. A playlog upgraded
+ * between two pages comes back again at its new revision, so the later copy replaces the earlier one.
+ */
 export async function fetchAllPlaylogs(userId: string, saveId: string): Promise<PlaylogDTO[]> {
   const { privateApiClientFor } = await import('@/lib/privateApi')
   const client = privateApiClientFor(userId)
-  const playlogs: PlaylogDTO[] = []
+  const playlogs = new Map<PlaylogDTO['id'], PlaylogDTO>()
   let since = 0
   for (;;) {
     const page = await client.cloudSave.playlogs.changes({ id: saveId, since, limit: PAGE_LIMIT })
-    playlogs.push(...page.playlogs)
+    for (const playlog of page.playlogs) playlogs.set(playlog.id, playlog)
     // A page that does not move the cursor would repeat forever
-    if (!page.hasMore || page.nextSince <= since) return playlogs
+    if (!page.hasMore || page.nextSince <= since) return [...playlogs.values()]
     since = page.nextSince
   }
 }
