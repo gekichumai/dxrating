@@ -32,6 +32,7 @@ export const PAGES: Record<string, string> = {
   'tools/tolerance.tsx': '/tools/tolerance',
   'random.tsx': '/random',
   'daily.tsx': '/daily',
+  'me/history.tsx': '/me/history',
   'me/progress.tsx': '/me/progress',
   'me/records.tsx': '/me/records',
   'me/recommend.tsx': '/me/recommend',
