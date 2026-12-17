@@ -855,6 +855,13 @@ export function buildProgressSummarySeo(locale: SupportedLocale) {
   }
 }
 
+/** Per-user play history (`/me/history`): titled but never indexed */
+export function buildPlayHistorySeo(locale: SupportedLocale) {
+  return {
+    meta: [{ title: formatSeoTitle(m.history_title({}, { locale })) }, { name: 'robots', content: 'noindex' }],
+  }
+}
+
 /** Per-user top lists (`/me/records`): titled but never indexed */
 export function buildToplistsSeo(locale: SupportedLocale) {
   return {

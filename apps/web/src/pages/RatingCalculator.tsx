@@ -298,6 +298,9 @@ export const RatingCalculator = () => {
           <Button component={Link} to="/me/records" size="small" variant="text">
             {m.toplists_entryLink({}, { locale })}
           </Button>
+          <Button component={Link} to="/me/history" size="small" variant="text">
+            {m.history_title({}, { locale })}
+          </Button>
         </div>
         {ratingView === 'ap50' && (
           <Alert severity="info" className="mb-2">
