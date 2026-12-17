@@ -7,6 +7,7 @@ import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
 import { FixedWidthText } from '@/components/global/FixedWidthText'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetDifficulty } from '@/components/sheet/SheetListItem'
+import { songHubChartAnchor } from '@/components/sheet/sheetLinks'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { PlainMessage } from '@/i18n/message'
@@ -46,7 +47,11 @@ const TYPE_LABEL_CLASSES: Record<TypeEnum, { label: string; text?: string }> = {
   [TypeEnum.UTAGE2P]: { label: 'text-fg-2' },
 }
 
-/** Every chart of a song in one table, with the user's own score and the next rating step (client only) */
+/**
+ * Every chart of a song in one table, with the user's own score and the next rating step (client only). Each row's id
+ * is its chart's anchor (`songHubChartAnchor`), so a link to `/songs/<id>#chart-dx-master` scrolls to that row, and
+ * `activeSheetId` (the chart that hash names) is highlighted.
+ */
 export const SongChartsTable: FC<{
   songId: string
   sheets: readonly FlattenedSheet[]
@@ -124,10 +129,14 @@ export const SongChartsTable: FC<{
               return (
                 <tr
                   key={sheet.id}
+                  id={songHubChartAnchor(sheet)}
                   className={clsx(
-                    // The whole row is the link target (stretched link below); hover tints the row where hover exists
-                    'relative border-t border-solid border-0 border-black/8 transition-[background-color] duration-150 hover:bg-black/4',
-                    sheet.id === activeSheetId && 'bg-accent-subtle',
+                    // The whole row is the link target (stretched link below); hover tints the row where hover exists.
+                    // A hash scroll stops with the row half way down the screen, so a row already in the top half (most
+                    // songs) leaves the page where it is, with the song's title still in view
+                    'relative scroll-mt-[50vh] border-t border-solid border-0 border-black/8 transition-[background-color] duration-150 hover:bg-black/4',
+                    // The server never sees the URL's hash, so the highlight waits for mount to match the SSR markup
+                    mounted && sheet.id === activeSheetId && 'bg-accent-subtle',
                   )}
                 >
                   <td className="px-1 py-1.5 whitespace-nowrap">
