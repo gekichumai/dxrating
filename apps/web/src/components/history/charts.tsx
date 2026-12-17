@@ -103,7 +103,10 @@ export const BandBarChart: FC<{
 }> = ({ data, locale, label, yTitle, height = 260 }) => (
   <Frame label={label} height={height}>
     {(width) => {
-      const margin = { top: 8, right: 8, bottom: 28, left: 52 }
+      const step = (width - 60) / data.length
+      // A label wider than its band wraps at its spaces
+      const wraps = data.some((d) => d.label.length * FONT_SIZE * 0.6 > step && d.label.includes(' '))
+      const margin = { top: 8, right: 8, bottom: wraps ? 44 : 28, left: 52 }
       const max = Math.max(1, ...data.map((d) => d.value))
       const y = scaleLinear()
         .domain([0, max])
@@ -137,7 +140,11 @@ export const BandBarChart: FC<{
                 x={(x(d.key) ?? 0) + x.bandwidth() / 2}
                 y={height - margin.bottom + 16}
               >
-                {d.label}
+                {(d.label.length * FONT_SIZE * 0.6 > x.step() ? d.label.split(' ') : [d.label]).map((line, index) => (
+                  <tspan key={line} x={(x(d.key) ?? 0) + x.bandwidth() / 2} dy={index === 0 ? 0 : 13}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}
@@ -241,7 +248,9 @@ export const HorizontalBarChart: FC<{
   formatTick: (value: number) => string
   /** The x scale starts at 0 and ends at least here */
   minMax?: number
-}> = ({ data, label, formatValue, formatTick, minMax = 1 }) => {
+  /** Ends the x scale exactly here instead of at a rounded tick */
+  fixedMax?: number
+}> = ({ data, label, formatValue, formatTick, minMax = 1, fixedMax }) => {
   const height = data.length * ROW + 28
   return (
     <Frame label={label} height={height}>
@@ -250,9 +259,9 @@ export const HorizontalBarChart: FC<{
         const margin = { top: 2, right: 44, bottom: 24, left: labelWidth }
         const max = Math.max(minMax, ...data.map((d) => d.value))
         const x = scaleLinear()
-          .domain([0, max])
-          .nice(4)
+          .domain([0, fixedMax ?? max])
           .range([margin.left, width - margin.right])
+        if (fixedMax === undefined) x.nice(4)
         const y = scaleBand()
           .domain(data.map((d) => d.key))
           .range([margin.top, height - margin.bottom])

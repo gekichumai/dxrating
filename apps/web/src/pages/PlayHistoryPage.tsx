@@ -194,7 +194,7 @@ const Dashboard: FC<{ rows: readonly PlayRow[] }> = ({ rows }) => {
             label={m.history_highestAchievement({}, { locale })}
             formatValue={(value) => percent(locale, value, 2)}
             formatTick={(value) => value.toLocaleString(locale)}
-            minMax={MAX_ACHIEVEMENT}
+            fixedMax={MAX_ACHIEVEMENT}
           />
         </Panel>
       </div>
