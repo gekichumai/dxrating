@@ -336,7 +336,9 @@ export const PlayHistoryPage: FC = () => {
       m.history_error({}, { locale }),
       <button
         type="button"
-        onClick={() => playlogs.refetch().catch(reportRejection)}
+        onClick={() => {
+          playlogs.refetch().catch(reportRejection)
+        }}
         className="link cursor-pointer border-0 bg-transparent p-0 font-semibold"
       >
         {m.history_retry({}, { locale })}
