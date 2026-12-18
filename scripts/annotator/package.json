@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@types/he": "^1.2.3",
-    "@types/lodash": "^4.17.27",
+    "@types/lodash": "^4.17.28",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "pg": "catalog:"
