@@ -16,7 +16,7 @@
     "esno": "catalog:",
     "fuse.js": "catalog:",
     "he": "^1.2.0",
-    "lodash": "^4.17.23",
+    "lodash": "^4.18.1",
     "pg": "catalog:"
   },
   "devDependencies": {
