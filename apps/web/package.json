@@ -93,7 +93,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "^19.2.3",
-    "@types/sql.js": "^1.4.11",
+    "@types/sql.js": "^1.16.1",
     "@unocss/preset-typography": "^66.6.8",
     "@vitejs/plugin-react": "^6.1.2",
     "@vitest/ui": "5.0.2",
