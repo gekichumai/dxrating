@@ -1,8 +1,9 @@
-import { getRouteApi } from '@tanstack/react-router'
+import { getRouteApi, useLocation } from '@tanstack/react-router'
 import type { FC, ReactNode } from 'react'
 import { NotFoundContent } from '@/components/global/NotFoundContent'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetImage } from '@/components/sheet/SheetListItem'
+import { songHubChartAnchor } from '@/components/sheet/sheetLinks'
 import { SongBackLink } from '@/components/song/SongBackLink'
 import { SongChartsTable } from '@/components/song/hub/SongChartsTable'
 import { SongHubRelated } from '@/components/song/hub/SongHubRelated'
@@ -22,6 +23,9 @@ export const SongHubPage: FC = () => {
   const { links } = routeApi.useLoaderData()
   const locale = useLocale()
   const { song, searchAcronyms, flattenedSheets } = useSongSheets(songId)
+  // A link to one chart (`#chart-dx-master`, from the constant tables or the recent charts) highlights its row
+  const hash = useLocation({ select: (location) => location.hash })
+  const activeSheetId = hash ? flattenedSheets.find((sheet) => songHubChartAnchor(sheet) === hash)?.id : undefined
 
   if (!song) {
     return <NotFoundContent />
@@ -105,7 +109,7 @@ export const SongHubPage: FC = () => {
 
       {/* One column of its own on desktop, so the song facts stay sticky beside all of it */}
       <div className="min-w-0 flex flex-col gap-4">
-        <SongChartsTable songId={song.id} sheets={flattenedSheets} />
+        <SongChartsTable songId={song.id} sheets={flattenedSheets} activeSheetId={activeSheetId} />
         <SongHubRelated songId={song.id} links={links} />
       </div>
     </div>
