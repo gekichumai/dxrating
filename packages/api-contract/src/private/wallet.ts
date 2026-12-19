@@ -34,7 +34,7 @@ export const WalletPlayerCardInputSchema = z
     region: z.enum(['jp', 'intl', 'cn']),
     playerName: PgText.trim().min(1).max(32),
     rating: PgInteger.min(0).max(99_999),
-    /** Digits only. Without it the card has no QR code. */
+    /** Digits only, shown on the back of the card. Sent only when the player asked for it. */
     friendCode: PgText.regex(/^\d{8,20}$/).optional(),
     danId: PgInteger.refine((id) => WALLET_DAN_IDS.includes(id), 'unknown dan').optional(),
     classId: PgInteger.min(0).max(WALLET_CLASS_ID_MAX).optional(),

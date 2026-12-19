@@ -1782,8 +1782,8 @@ const walletHandler = {
       const pass = yield* cards
         .signPlayerCard(input)
         .pipe(
-          Effect.catchTag('WalletUnavailable', () =>
-            Effect.fail(new ORPCError('SERVICE_UNAVAILABLE', { message: 'The Wallet card is not available' })),
+          Effect.catchTag('WalletUnavailable', (cause) =>
+            Effect.fail(new ORPCError('SERVICE_UNAVAILABLE', { message: 'The Wallet card is not available', cause })),
           ),
         )
       return { pass: Buffer.from(pass).toString('base64') }

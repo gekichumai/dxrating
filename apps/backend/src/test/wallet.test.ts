@@ -70,7 +70,7 @@ describe('Wallet player card routes', () => {
     expect((await sign(card, '203.0.113.13')).status).toBe(200)
   })
 
-  it('keeps the player name and friend code out of logs and telemetry', () => {
+  it('is a credential path, whose request data logs and telemetry leave out', () => {
     expect(isCredentialPath('/api/v1/wallet/player-card')).toBe(true)
   })
 

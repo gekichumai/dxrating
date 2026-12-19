@@ -7,6 +7,7 @@ import {
   WALLET_DAN_IDS,
   type WalletPlayerCardInput,
 } from '@gekichumai/api-contract'
+import { ORPCError } from '@orpc/server'
 import { Effect } from 'effect'
 import { strFromU8, unzipSync } from 'fflate'
 import sharp from 'sharp'
@@ -19,8 +20,10 @@ import {
   TEST_TEAM_ID,
   type TestPassCertificates,
 } from '../../test/wallet-certificates'
+import { classifyFailure } from '../../lib/functions/sentry'
 import { ratingBand } from './artwork'
 import { readSigningIdentity } from './certificate'
+import { WalletUnavailable } from './errors'
 import { makeWalletCards } from './index'
 import { buildPlayerCard, className, danName, playerCardJson } from './player-card'
 import { CARD_STRINGS, cardStringFiles } from './strings'
@@ -96,28 +99,42 @@ describe('signed player card', () => {
 })
 
 describe('pass.json', () => {
-  it('shows the card, with the friend code as a QR code', () => {
+  it('shows the card, dated, with a link that says nothing about the player', () => {
     const json = playerCardJson(card, identifiers, new Date('2026-12-19T03:04:05.678Z'))
     expect(json).toMatchObject({
       formatVersion: 1,
       ...identifiers,
       serialNumber: card.cardId,
       userInfo: { region: 'jp' },
-      barcodes: [{ format: 'PKBarcodeFormatQR', message: '1234567890123', altText: '1234 5678 9012 3' }],
+      barcodes: [
+        { format: 'PKBarcodeFormatQR', message: 'https://dxrating.net/rating', altText: 'dxrating.net/rating' },
+      ],
     })
     const { storeCard } = json
-    expect(storeCard.headerFields[0]?.value).toBe('Japan')
+    expect(storeCard.headerFields.map(({ value }) => value)).toEqual(['Japan', '2026-12-19T03:04:05Z'])
     expect(storeCard.primaryFields[0]?.value).toBe(15981)
     expect(storeCard.secondaryFields.map(({ value }) => value)).toEqual([card.playerName, '真皆伝', 'SSS1'])
-    expect(storeCard.backFields[0]?.value).toBe('2026-12-19T03:04:05Z')
+  })
+
+  it('keeps the friend code on the back, as text that is no phone number', () => {
+    const { storeCard, ...rest } = playerCardJson(card, identifiers, new Date())
+    const { backFields, ...front } = storeCard
+    expect(backFields[0]).toMatchObject({ key: 'friend-code', value: card.friendCode, dataDetectorTypes: [] })
+    expect(JSON.stringify([rest, front])).not.toContain(card.friendCode)
+  })
+
+  it('never lets Wallet translate a player name', () => {
+    const named = (playerName: string) =>
+      playerCardJson({ ...card, playerName }, identifiers, new Date()).storeCard.secondaryFields[0]?.value
+    expect(named('Class')).toBe('Class\u2060')
+    expect(named('ＣＬＡＳＳ')).toBe('ＣＬＡＳＳ')
   })
 
   it('leaves out what the player did not give', () => {
     const { friendCode: _code, danId: _dan, classId: _class, ...least } = card
     const json = playerCardJson(least, identifiers, new Date())
-    expect(json).not.toHaveProperty('barcodes')
     expect(json.storeCard.secondaryFields.map(({ key }) => key)).toEqual(['name'])
-    expect(json.storeCard.backFields.map(({ key }) => key)).toEqual(['updated', 'about'])
+    expect(json.storeCard.backFields.map(({ key }) => key)).toEqual(['updated-at', 'about'])
   })
 
   it('never gives Wallet a server to contact, nor a notification to show', () => {
@@ -140,7 +157,7 @@ describe('pass.json', () => {
 })
 
 describe('languages', () => {
-  it('has every word in every language, and every word of the pass among them', () => {
+  it('writes every word in every language as a strings file', () => {
     const files = cardStringFiles()
     expect(Object.keys(files)).toEqual(SUPPORTED_LOCALES.map((locale) => `${locale}.lproj/pass.strings`))
     for (const text of Object.values(files)) {
@@ -182,6 +199,9 @@ describe('signing certificate', () => {
     const { report, cards, available } = availability(undefined)
     expect(await available()).toBe(false)
     await expect(Effect.runPromise(cards.signPlayerCard(card))).rejects.toMatchObject({ _tag: 'WalletUnavailable' })
+    // Anyone can ask for a card, so the answer to each request is not an event of its own
+    const answer = new ORPCError('SERVICE_UNAVAILABLE', { cause: new WalletUnavailable() })
+    expect(classifyFailure(answer)).toEqual({ report: false })
     expect(report).not.toHaveBeenCalled()
   })
 
