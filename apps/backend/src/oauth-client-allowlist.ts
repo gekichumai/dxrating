@@ -128,5 +128,4 @@ const program = Effect.gen(function* () {
 })
 
 // Operator CLI entry point; this layer owns its pool.
-// @effect-diagnostics-next-line strictEffectProvide:off
 runMain(program.pipe(Effect.provide(DatabaseLive)))

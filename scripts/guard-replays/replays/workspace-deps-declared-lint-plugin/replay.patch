@@ -1,5 +1,5 @@
 diff --git a/package.json b/package.json
-index 0d0e8417015e0801677c9605c25344fc551bc605..50003f04809f00c6bf758318d27b4acb92cde855 100644
+index f1d48a8d0d675c8754c8762a2db86fc42f656d2d..79292fad24db6a2821523c2dcedfbcb817b9a0eb 100644
 --- a/package.json
 +++ b/package.json
 @@ -18,7 +18,6 @@
@@ -7,6 +7,6 @@ index 0d0e8417015e0801677c9605c25344fc551bc605..50003f04809f00c6bf758318d27b4acb
    },
    "devDependencies": {
 -    "@gdp-ts/core": "0.1.0",
-     "js-yaml": "^4.3.0",
+     "js-yaml": "^4.3.3",
      "oxfmt": "^0.49.0",
      "oxlint": "^1.64.0",

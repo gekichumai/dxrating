@@ -1,5 +1,5 @@
 diff --git a/apps/admin/package.json b/apps/admin/package.json
-index 06ef377e2bd10d24aa58e91806774d9513872677..ae7327a55afd5bcef9c91b969e13b43d8bdd5fe4 100644
+index a475c26f1cd0e9871ed57479646eebd1e716d840..7095cc1af8ba78f682a5709d5bdf3ea6bd678fbf 100644
 --- a/apps/admin/package.json
 +++ b/apps/admin/package.json
 @@ -12,7 +12,6 @@
@@ -7,6 +7,6 @@ index 06ef377e2bd10d24aa58e91806774d9513872677..ae7327a55afd5bcef9c91b969e13b43d
    "dependencies": {
      "@gekichumai/admin-api": "workspace:*",
 -    "@gekichumai/api-contract": "workspace:*",
-     "@mantine/core": "9.7.3",
-     "@mantine/hooks": "9.7.3",
+     "@mantine/core": "9.9.1",
+     "@mantine/hooks": "9.9.1",
      "@orpc/client": "catalog:",

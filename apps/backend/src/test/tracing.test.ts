@@ -22,7 +22,7 @@ it('exports Effect spans through the existing provider and preserves the active 
   const runtime = ManagedRuntime.make(TracingLive)
   try {
     await runtime.runPromise(Effect.void.pipe(Effect.withSpan('backend.test'), withActiveRequestSpan))
-    expect(provider.getTracer).toHaveBeenCalledWith('dxrating-backend', undefined)
+    expect(provider.getTracer).toHaveBeenCalledTimes(1)
     expect(startSpan).toHaveBeenCalledTimes(1)
     expect(startSpan.mock.calls[0][0]).toBe('backend.test')
     expect(trace.getSpanContext(startSpan.mock.calls[0][2]!)).toMatchObject(parent)

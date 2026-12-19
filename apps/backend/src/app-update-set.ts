@@ -122,5 +122,4 @@ const program = Effect.gen(function* () {
 })
 
 // The operator CLI is an application entry point; these layers own its pool and HTTP client.
-// @effect-diagnostics-next-line strictEffectProvide:off
 runMain(program.pipe(Effect.provide(Layer.mergeAll(DatabaseLive, HttpClientLive))))
