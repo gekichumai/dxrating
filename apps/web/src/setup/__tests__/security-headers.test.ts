@@ -67,7 +67,7 @@ describe('security headers', () => {
     })
   })
 
-  it('allows images from any https host, for chart comments, and no other directive a bare scheme', () => {
+  it('allows images from any https host, for chart comments, and a bare https: in no other directive', () => {
     const policy = buildSecurityHeaders()['Content-Security-Policy']
     const directives = policy.split('; ').map((entry) => entry.split(' '))
     const withBareHttps = directives.filter(([, ...sources]) => sources.includes('https:')).map(([name]) => name)

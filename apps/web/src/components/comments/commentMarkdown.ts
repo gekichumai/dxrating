@@ -1,4 +1,4 @@
-import { Lexer, type Token } from 'marked'
+import { Marked, type Token } from 'marked'
 
 /**
  * A chart comment is stored as plain text and read as Markdown. Only marked's lexer is used: CommentBody builds React
@@ -12,12 +12,16 @@ export const COMMENT_MARKDOWN_MAX_LENGTH = 20_000
 /** Images shown per comment; the ones after are links */
 export const COMMENT_MAX_IMAGES = 4
 
+// A single newline is a line break, as it was while comments were plain text. Link reference definitions are off:
+// the lexer takes a `[1]: tap` line out of the text as a definition, so a note written that way would vanish.
+// Without them such a line stays a paragraph, and a comment's links are the inline `[text](address)` kind only
+const markdown = new Marked({ gfm: true, breaks: true, tokenizer: { def: () => undefined } })
+
 /** The comment's tokens, or null when it is shown as plain text (too long, or the lexer gave up on it) */
 export const lexComment = (content: string): Token[] | null => {
   if (content.length > COMMENT_MARKDOWN_MAX_LENGTH) return null
   try {
-    // A single newline is a line break, as it was while comments were plain text
-    return Lexer.lex(content, { gfm: true, breaks: true })
+    return markdown.lexer(content)
   } catch {
     // Thousands of nested quotes overflow the lexer's recursion: the text is still readable as it was typed
     return null

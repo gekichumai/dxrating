@@ -41,13 +41,26 @@ const CommentImage: FC<{ src: string; host: string; alt: string }> = ({ src, hos
   const [failed, setFailed] = useState(false)
   const always = preference === 'always'
 
-  if (failed) return <CommentLink href={src}>{alt || src}</CommentLink>
+  if (failed) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-2">
+        <CommentLink href={src}>{alt || src}</CommentLink>
+        {/* With every image on the page failing, this is the only place left to stop loading them unasked */}
+        {always && (
+          <Button size="small" color="inherit" onClick={() => commentImagesPreference.remove()}>
+            {m.sheet_comments_image_askFirst({}, { locale })}
+          </Button>
+        )}
+      </span>
+    )
+  }
 
   if (!always && !shown) {
     return (
       <span className="my-1 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[var(--radius-md)] border border-solid border-black/10 bg-black/4 px-3 py-1.5 text-sm">
         <MdiImageOutline aria-hidden="true" className="h-4 w-4 shrink-0 text-fg-2" />
-        <span className="min-w-48 flex-1 text-fg-2 [overflow-wrap:anywhere]">
+        {/* Takes a line of its own where there is room for one, and shrinks inside a narrow quote or list */}
+        <span className="min-w-0 flex-[1_1_8rem] text-fg-2 [overflow-wrap:anywhere]">
           {m.sheet_comments_image_from({ host }, { locale })}
         </span>
         <Button size="small" variant="outlined" onClick={() => setShown(true)}>
@@ -135,7 +148,9 @@ const renderInlineToken = (token: Token, state: RenderState, inLink: boolean): R
       const url = commentImageUrl(image.href)
       if (url && state.images < COMMENT_MAX_IMAGES) {
         state.images += 1
-        return <CommentImage src={url.href} host={url.host} alt={alt} />
+        // Keyed by its address: in the draft preview an edit changes the address in place, and the reader's "show"
+        // (or a load failure) belongs to the image they saw, not to whatever now stands at that position
+        return <CommentImage key={url.href} src={url.href} host={url.host} alt={alt} />
       }
       const href = commentLinkUrl(image.href)
       return href ? <CommentLink href={href}>{alt || href}</CommentLink> : image.raw
@@ -205,7 +220,9 @@ const renderComment = (content: string): ReactNode[] => {
   const tokens = lexComment(content)
   if (tokens) {
     try {
-      return renderBlocks(tokens, { images: 0 }, 0)
+      const blocks = renderBlocks(tokens, { images: 0 }, 0)
+      // Text the lexer consumed without a token to show for it must not leave the comment blank
+      if (blocks.length > 0 || !content.trim()) return blocks
     } catch {
       // Falls through to the text as typed
     }

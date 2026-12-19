@@ -101,6 +101,14 @@ describe('CommentBody shows what it does not render as typed', () => {
     expect(body.textContent).toBe(content)
   })
 
+  it('prints lines shaped like link reference definitions, which the lexer would otherwise take out', () => {
+    const body = renderBody('[1]: tap\n[2]: slide')
+
+    expect(body.textContent).toBe('[1]: tap[2]: slide')
+    expect(body.querySelector('br')).not.toBeNull()
+    expect(body.querySelector('a')).toBeNull()
+  })
+
   it('prints a table as its source', () => {
     const table = '| hand | lane |\n|---|---|\n| left | 1 |'
     const body = renderBody(table)
@@ -208,6 +216,17 @@ describe('CommentBody images', () => {
     expect(screen.getByRole('link', { name: 'crossover at measure 57' }).getAttribute('href')).toBe(IMAGE)
   })
 
+  it('keeps Ask before showing images within reach when an image fails under Always show images', () => {
+    window.localStorage.setItem(COMMENT_IMAGES_STORAGE_KEY, 'always')
+    renderBody(`![crossover at measure 57](${IMAGE})`)
+    fireEvent.error(screen.getByRole('img', { name: 'crossover at measure 57' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask before showing images' }))
+
+    expect(window.localStorage.getItem(COMMENT_IMAGES_STORAGE_KEY)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ask before showing images' })).toBeNull()
+  })
+
   it('keeps an image in a link label as its description, with no image control inside the anchor', () => {
     const body = renderBody(`[![crossover at measure 57](${IMAGE})](https://example.com/handcam)`)
 
@@ -224,6 +243,30 @@ describe('CommentDraftPreview', () => {
 
     expect(container.textContent).toContain('Markdown works here')
     expect(container.querySelector('[data-attr="comment-preview"]')).toBeNull()
+  })
+
+  const OTHER_IMAGE = 'https://tracker.example/pixel.png'
+
+  it('asks again when the address of a shown image is edited in the draft', () => {
+    const view = render(<CommentDraftPreview draft={`![crossover](${IMAGE})`} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show image' }))
+    expect(view.container.querySelector('img')?.getAttribute('src')).toBe(IMAGE)
+
+    view.rerender(<CommentDraftPreview draft={`![crossover](${OTHER_IMAGE})`} />)
+
+    expect(view.container.querySelector('img')).toBeNull()
+    expect(view.container.textContent).toContain('Image from tracker.example')
+  })
+
+  it('offers an edited address to show even though the address before it failed to load', () => {
+    const view = render(<CommentDraftPreview draft={`![crossover](${IMAGE})`} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show image' }))
+    fireEvent.error(screen.getByRole('img', { name: 'crossover' }))
+    expect(screen.queryByRole('button', { name: 'Show image' })).toBeNull()
+
+    view.rerender(<CommentDraftPreview draft={`![crossover](${OTHER_IMAGE})`} />)
+
+    expect(screen.getByRole('button', { name: 'Show image' })).toBeTruthy()
   })
 
   it('previews a draft that uses formatting', () => {
