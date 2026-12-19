@@ -108,6 +108,12 @@ export function resolveSeoLocale(matches?: readonly SeoRouteMatch[]): SupportedL
   return DEFAULT_LOCALE
 }
 
+/**
+ * The link preview of every page without a card of its own (song and chart pages have one). It has no words to
+ * translate. Chat apps cache a preview by its image URL, so a changed picture gets a new file name.
+ */
+export const SOCIAL_CARD_URL = 'https://dxrating.net/images/social/dxrating-v1.png'
+
 export function formatSeoTitle(title: string) {
   return `${title} - DXRating`
 }
@@ -147,12 +153,14 @@ export function buildRootSeoMeta(locale: SupportedLocale, options: { includeTitl
     { property: 'og:type', content: 'website' },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },
-    {
-      property: 'og:image',
-      content: 'https://shama.dxrating.net/favicon/pack/v1/apple-touch-icon.png',
-    },
+    { property: 'og:image', content: SOCIAL_CARD_URL },
+    { property: 'og:image:secure_url', content: SOCIAL_CARD_URL },
+    { property: 'og:image:type', content: 'image/png' },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: 'DXRating' },
     { property: 'og:url', content: siteUrl('/', locale) },
-    { name: 'twitter:card', content: 'summary' },
+    { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: title },
     { name: 'twitter:description', content: description },
   ]
@@ -173,7 +181,7 @@ export function buildSearchSeo(locale: SupportedLocale) {
       { property: 'og:url', content: siteUrl('/', locale) },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: OG_LOCALES[locale] },
-      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
     ] satisfies SeoMeta[],
@@ -195,7 +203,7 @@ export function buildDevelopersSeo(locale: SupportedLocale) {
       { property: 'og:url', content: siteUrl('/developers', locale) },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: OG_LOCALES[locale] },
-      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
     ] satisfies SeoMeta[],
@@ -217,7 +225,7 @@ export function buildRecentChartsSeo(locale: SupportedLocale) {
       { property: 'og:url', content: siteUrl('/charts/recent', locale) },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: OG_LOCALES[locale] },
-      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
     ] satisfies SeoMeta[],
@@ -239,7 +247,7 @@ export function buildTrendingChartsSeo(locale: SupportedLocale) {
       { property: 'og:url', content: siteUrl('/charts/trending', locale) },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: OG_LOCALES[locale] },
-      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
     ] satisfies SeoMeta[],
@@ -299,7 +307,7 @@ export function buildRatingSeo(locale: SupportedLocale) {
       { property: 'og:url', content: url },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: OG_LOCALES[locale] },
-      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
     ] satisfies SeoMeta[],
@@ -713,7 +721,7 @@ const buildCollectionSeo = (locale: SupportedLocale, path: string, rawTitle: str
       { property: 'og:url', content: url },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: OG_LOCALES[locale] },
-      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
     ] satisfies SeoMeta[],

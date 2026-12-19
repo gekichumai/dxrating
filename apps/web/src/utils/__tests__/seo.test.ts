@@ -1,4 +1,6 @@
 import { CategoryEnum, DifficultyEnum, ServerEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   buildDevelopersSeo,
@@ -10,6 +12,7 @@ import {
   buildSongSheetSeo,
   buildSongSheetStructuredData,
   resolveSeoLocale,
+  SOCIAL_CARD_URL,
 } from '../seo'
 
 describe('SEO localization', () => {
@@ -45,6 +48,15 @@ describe('SEO localization', () => {
       property: 'og:description',
       content: 'DXRating 是 maimai DX Rating 分析工具，也提供谱面详情等功能。',
     })
+  })
+
+  it('gives pages without a card of their own a wide link preview that exists', () => {
+    expect(buildRootSeoMeta('en')).toContainEqual({ property: 'og:image', content: SOCIAL_CARD_URL })
+    expect(buildSearchSeo('en').meta).toContainEqual({ name: 'twitter:card', content: 'summary_large_image' })
+
+    const file = readFileSync(path.join(import.meta.dirname, '../../../public', new URL(SOCIAL_CARD_URL).pathname))
+    // Width and height from the PNG header, as declared in og:image:width and og:image:height
+    expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([1200, 630])
   })
 
   it('builds localized search route metadata', () => {
