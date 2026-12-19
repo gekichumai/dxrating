@@ -12,7 +12,7 @@ import { buildHomeRecentSongs, type HomeRecentSong } from '@/components/home/hom
 import { readSheetFilterLinkSearch, type SheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import {
   buildSearchQuerySeedSheets,
-  seedDifficultiesOf,
+  seedFiltersOf,
   SEARCH_QUERY_MAX_LENGTH,
   type SearchQuerySeedSheet,
 } from '@/components/sheet/searchQuerySeed'
@@ -84,7 +84,7 @@ export const loadSearchRouteData = async (
       seedSheets: withSeeds
         ? buildSearchQuerySeedSheets(search.q, document, {
             genre: search.genre,
-            difficulties: seedDifficultiesOf(search),
+            filters: seedFiltersOf(search),
           })
         : [],
       catalogSongs: [],
@@ -108,7 +108,7 @@ export const validateSearchParams = (search: Record<string, unknown>): SearchPar
   type: typeof search.type === 'string' ? search.type : undefined,
   difficulty: typeof search.difficulty === 'string' ? search.difficulty : undefined,
   // A link's preset (sheetFilterLink.ts): the list applies it and drops it from the address. The loader reads it only
-  // to seed a `?q=` link's server-rendered rows with the difficulties that list starts on
+  // to seed a `?q=` link's server-rendered rows with the filters that list starts on
   ...readSheetFilterLinkSearch(search),
 })
 
@@ -131,7 +131,7 @@ export const Route = createFileRoute('/')({
     songId: search.songId,
     type: search.type,
     difficulty: search.difficulty,
-    // The preset decides which difficulties a `?q=` link's seed rows show
+    // The preset decides which charts a `?q=` link's seed rows show
     versions: search.versions,
     constant: search.constant,
     difficulties: search.difficulties,
