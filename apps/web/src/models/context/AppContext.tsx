@@ -43,11 +43,15 @@ export const LATEST_REGION_VERSIONS = {
 } satisfies Record<Exclude<Region, '_generic'>, DXVersion>
 
 /**
- * Stored choices to move forward without asking. CN's latest was listed as PRiSM until PRiSM PLUS was added, so a
- * `prism` + `cn` choice was the picker's "latest CN", not a deliberate pick of an older version.
+ * Stored choices to move forward without asking. Each was the picker's "latest" for its region before the table
+ * moved on, not a deliberate pick of an older version, and the picker no longer offers it:
+ * - CN was listed as PRiSM until PRiSM PLUS was added.
+ * - International was listed as CiRCLE until 2026-09-17, eight weeks after the server moved to CiRCLE PLUS on
+ *   2026-07-23. A CiRCLE choice counts CiRCLE PLUS charts in neither B15 nor B35.
  */
 export function migrateStoredAppContext(state: AppContextStates): AppContextStates {
   if (state.region === 'cn' && state.version === 'prism') return { ...state, version: LATEST_REGION_VERSIONS.cn }
+  if (state.region === 'intl' && state.version === 'circle') return { ...state, version: LATEST_REGION_VERSIONS.intl }
   return state
 }
 

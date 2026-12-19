@@ -57,20 +57,18 @@ describe('regional version updates', () => {
   })
 
   it('retains a declined version and does not ask again on reload', async () => {
-    saveSelection('circle', 'intl')
+    saveSelection('circle-plus', 'jp')
     const view = mount()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep CiRCLE' }))
-    expect(screen.getByRole('status', { hidden: true }).textContent).toBe('circle:intl')
-    expect(screen.getByRole('button', { name: /^Choose game version and region/ }).textContent).toContain(
-      'International',
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Keep CiRCLE PLUS' }))
+    expect(screen.getByRole('status', { hidden: true }).textContent).toBe('circle-plus:jp')
+    expect(screen.getByRole('button', { name: /^Choose game version and region/ }).textContent).toContain('Japan')
     view.unmount()
     mount()
     expect(screen.queryByRole('region')).toBeNull()
-    expect(screen.getByRole('status', { hidden: true }).textContent).toBe('circle:intl')
+    expect(screen.getByRole('status', { hidden: true }).textContent).toBe('circle-plus:jp')
     fireEvent.click(screen.getByRole('button', { name: /^Choose game version and region/ }))
-    expect(await screen.findByRole('option', { name: 'CiRCLE International', selected: true })).toBeTruthy()
-    expect(await screen.findByRole('option', { name: /CiRCLE PLUS.*International/ })).toBeTruthy()
+    expect(await screen.findByRole('option', { name: 'CiRCLE PLUS Japan', selected: true })).toBeTruthy()
+    expect(await screen.findByRole('option', { name: /MAGiCAL.*Japan/ })).toBeTruthy()
   })
 
   it('is not modal: Escape leaves it open, and closing it only hides it for this visit', () => {
