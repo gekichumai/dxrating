@@ -28,9 +28,14 @@ const packages: WorkspacePackage[] = [
 ]
 
 const replays: Replay[] = [
-  { id: 'fixture-format', needs: [], touches: ['apps/backend/src/lib/functions/__fixtures__/page.html'] },
-  { id: 'hydration', needs: ['e2e'], touches: ['apps/web/src/pages/PlatesPage.tsx'] },
-  { id: 'untouched', needs: [], touches: ['apps/admin/src/app.tsx'] },
+  {
+    id: 'fixture-format',
+    needs: [],
+    touches: ['apps/backend/src/lib/functions/__fixtures__/page.html'],
+    check: 'true',
+  },
+  { id: 'hydration', needs: ['e2e'], touches: ['apps/web/src/pages/PlatesPage.tsx'], check: 'true' },
+  { id: 'untouched', needs: [], touches: ['apps/admin/src/app.tsx'], check: 'true' },
 ]
 
 const plan = (changed: string[], relatedTests: string[] = []) =>

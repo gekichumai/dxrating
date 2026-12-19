@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -39,11 +39,12 @@ const treeState = () => ({
   index: createHash('sha256').update(git('ls-files', '--stage')).digest('hex'),
 })
 
-function replay() {
+function replay(...only: string[]) {
   const before = treeState()
   // Without NODE_TEST_CONTEXT, so a check that runs `node --test` reports its own result instead of this runner's
   const { NODE_TEST_CONTEXT: _context, ...env } = process.env
-  const run = spawnSync(process.execPath, [join(harness, 'run.ts'), '--only', ID], { cwd: tree, encoding: 'utf8', env })
+  const ids = (only.length > 0 ? only : [ID]).flatMap((id) => ['--only', id])
+  const run = spawnSync(process.execPath, [join(harness, 'run.ts'), ...ids], { cwd: tree, encoding: 'utf8', env })
   // Whatever happened, the harness leaves the working tree and the index exactly as it found them
   assert.deepEqual(treeState(), before)
   return { status: run.status, output: `${run.stdout}${run.stderr}` }
@@ -119,5 +120,82 @@ test('an expect that names a file line is refused', () => {
     assert.match(output, /"expect" names a line \(apps\/backend\/Dockerfile:12\)/)
   } finally {
     writeFileSync(path, recorded)
+  }
+})
+/** Adds replays in one batch to the scratch tree. Each turns a maintained file into text that only its check rejects. */
+function addBatch(members: { id: string; file: string; expect: string }[], setup: string) {
+  for (const { id, file, expect } of members) {
+    const path = join(tree, file)
+    const content = readFileSync(path, 'utf8')
+    writeFileSync(path, `${content}mistake of ${id}\n`)
+    const recorded = git('diff', '--full-index', '--no-ext-diff', '--', file)
+    writeFileSync(path, content)
+    const dir = join(tree, harness, 'replays', id)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'replay.patch'), recorded)
+    writeFileSync(
+      join(dir, 'replay.json'),
+      JSON.stringify({
+        mistake: 'A line too many',
+        history: ['a test'],
+        guard: 'grep',
+        setup,
+        check: `if grep -q 'mistake of ${id}' ${file}; then echo '${expect}'; exit 1; fi`,
+        expect,
+        batch: 'test-batch',
+      }),
+    )
+  }
+  return () => members.forEach(({ id }) => rmSync(join(tree, harness, 'replays', id), { recursive: true }))
+}
+
+test('the replays of a batch run their setup once, with every mistake in place, and each reports its own', () => {
+  commitFile(original)
+  const log = join(scratch, 'setup.log')
+  const remove = addBatch(
+    [
+      { id: 'batch-a', file: 'AGENTS.md', expect: 'caught a' },
+      { id: 'batch-b', file: FILE, expect: 'caught b' },
+    ],
+    `cat AGENTS.md ${FILE} | grep -o 'mistake of batch-.' >> '${log}'`,
+  )
+  try {
+    const { status, output } = replay('batch-a', 'batch-b')
+    assert.equal(status, 0, output)
+    assert.match(output, /✓ batch-a: [\s\S]*✓ batch-b: /)
+    assert.equal(readFileSync(log, 'utf8'), 'mistake of batch-a\nmistake of batch-b\n')
+  } finally {
+    remove()
+  }
+})
+
+test('a setup that fails is reported, not taken for a caught mistake', () => {
+  commitFile(original)
+  const remove = addBatch([{ id: 'batch-a', file: FILE, expect: 'caught a' }], 'echo caught a; exit 1')
+  try {
+    const { status, output } = replay('batch-a')
+    assert.equal(status, 1, output)
+    assert.match(output, /batch-a: the setup failed, so no check ran/)
+  } finally {
+    remove()
+  }
+})
+
+test('a batch whose mistakes could pass for each other is refused', () => {
+  commitFile(original)
+  const remove = addBatch(
+    [
+      { id: 'batch-a', file: 'AGENTS.md', expect: 'React error #418' },
+      { id: 'batch-b', file: FILE, expect: 'error #418' },
+    ],
+    'true',
+  )
+  try {
+    // Refused even when another replay is asked for, so the CI gate reports it whatever the batch needs
+    const { status, output } = replay()
+    assert.equal(status, 1, output)
+    assert.match(output, /batch-a and batch-b cannot share batch "test-batch": one "expect" contains the other/)
+  } finally {
+    remove()
   }
 })
