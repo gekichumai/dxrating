@@ -46,6 +46,7 @@ describe('privateContractRoutes', () => {
       'oauth.revokeGrant',
       'dailyPuzzle.today',
       'dailyPuzzle.guess',
+      'tagVotes.mine',
     ])
     for (const [path, procedure] of entries) {
       const domain =
@@ -53,7 +54,9 @@ describe('privateContractRoutes', () => {
           ? 'account'
           : path.startsWith('dailyPuzzle.')
             ? 'daily-puzzle'
-            : 'cloud-save'
+            : path.startsWith('tagVotes.')
+              ? 'community'
+              : 'cloud-save'
       expect(getOpenAPIMeta(procedure as never)?.tags).toEqual(expect.arrayContaining(['internal', domain]))
     }
   })

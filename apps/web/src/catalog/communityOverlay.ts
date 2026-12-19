@@ -47,6 +47,9 @@ type Alias = CommunityLists['aliases'][number]
 // What the viewer added in this page session. The shared overlay comes through the edge cache, which can take a few
 // minutes to include a new write, so every load adds these: a reload never takes away what the viewer just added
 const attachedTags: TagSong[] = []
+// This page session's fresh per-sheet reads after a vote, removal or attachment, keyed by sheet. Every load takes a
+// sheet's associations from here, so a reload never brings back one the viewer removed or buried
+const sheetTagSongs = new Map<string, TagSong[]>()
 const createdAliases: Alias[] = []
 
 const sameTagSong = (a: TagSong, b: TagSong) =>
@@ -61,9 +64,17 @@ const withAdded = <T>(list: T[], added: readonly T[], same: (a: T, b: T) => bool
   return missing.length ? [...list, ...missing] : list
 }
 
+type SheetRef = Pick<TagSong, 'song_id' | 'sheet_type' | 'sheet_difficulty'>
+const sheetKey = (sheet: SheetRef) => JSON.stringify([sheet.song_id, sheet.sheet_type, sheet.sheet_difficulty])
+
+const withSheetTagSongs = (list: TagSong[]) =>
+  sheetTagSongs.size === 0
+    ? list
+    : [...list.filter((tagSong) => !sheetTagSongs.has(sheetKey(tagSong))), ...[...sheetTagSongs.values()].flat()]
+
 const withLocalAdditions = (lists: CommunityLists): CommunityLists => ({
   ...lists,
-  tagSongs: withAdded(lists.tagSongs, attachedTags, sameTagSong),
+  tagSongs: withSheetTagSongs(withAdded(lists.tagSongs, attachedTags, sameTagSong)),
   aliases: withAdded(lists.aliases, createdAliases, sameAlias),
 })
 
@@ -77,6 +88,16 @@ const showLocalAdditions = (queryClient: QueryClient) =>
 /** Shows a tag association the viewer attached at once, and adds it to every later load of the lists */
 export const rememberAttachedTag = (queryClient: QueryClient, tagSong: TagSong) => {
   if (!attachedTags.some((existing) => sameTagSong(existing, tagSong))) attachedTags.push(tagSong)
+  showLocalAdditions(queryClient)
+}
+
+/**
+ * Replaces a sheet's tag associations with the visible ones of a fresh per-sheet read, at once and in every later load
+ * of the lists. Votes and removals change which associations the lists show (they leave out buried ones), and the
+ * shared overlay comes through the edge cache, which can take a few minutes to catch up.
+ */
+export const rememberSheetTagSongs = (queryClient: QueryClient, sheet: SheetRef, tagSongs: readonly TagSong[]) => {
+  sheetTagSongs.set(sheetKey(sheet), [...tagSongs])
   showLocalAdditions(queryClient)
 }
 
@@ -125,5 +146,6 @@ export const useCommunityLists = <T>(select: (lists: CommunityLists) => T) =>
 export function resetCommunityListsForTests() {
   shared = undefined
   attachedTags.length = 0
+  sheetTagSongs.clear()
   createdAliases.length = 0
 }

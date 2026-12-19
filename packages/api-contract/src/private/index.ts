@@ -3,12 +3,14 @@ import { dailyPuzzleContract } from './daily-puzzle.ts'
 import { featuresContract } from './features.ts'
 import { oauthContract } from './oauth.ts'
 import { sessionsContract } from './sessions.ts'
+import { tagVotesContract } from './tag-votes.ts'
 import { tokensContract } from './tokens.ts'
 
 export * from './daily-puzzle.ts'
 export * from './features.ts'
 export * from './oauth.ts'
 export * from './sessions.ts'
+export * from './tag-votes.ts'
 export * from './tokens.ts'
 
 /**
@@ -24,4 +26,5 @@ export const privateContractRoutes = {
   tokens: tokensContract,
   oauth: oauthContract,
   dailyPuzzle: dailyPuzzleContract,
+  tagVotes: tagVotesContract,
 }
