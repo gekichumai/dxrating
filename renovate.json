@@ -76,6 +76,11 @@
       "matchPackageNames": ["drizzle-orm", "drizzle-kit", "drizzle-zod"]
     },
     {
+      "description": "Image engines: CI cannot see a broken image, so compare the output before a bump (packages/oneshot-renderer/README.md, Verify output)",
+      "groupName": "image-engines",
+      "matchPackageNames": ["satori", "@resvg/resvg-js", "@takumi-rs/image-response"]
+    },
+    {
       "description": "PostHog — keep current per SDK doctor guidance",
       "groupName": "posthog",
       "matchPackageNames": ["posthog-js"],
