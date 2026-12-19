@@ -11,6 +11,16 @@ interface Replay {
   check: string
   expect: string
   needs?: string[]
+  /** A command to run once before the check, such as the production build. Required with `batch`. */
+  setup?: string
+  /** Replays with the same batch are applied together and share one run of their `setup`. */
+  batch?: string
+}
+
+interface Entry {
+  id: string
+  replay: Replay
+  patchPath: string
 }
 
 const root = resolve(import.meta.dirname, '../..')
@@ -164,11 +174,32 @@ function apply(patchPath: string): Applied {
   })
 }
 
-const ids = readdirSync(replaysDir, { withFileTypes: true })
+/**
+ * Why these replays cannot share a build, or null. With several mistakes in one build, a check must still fail because
+ * of its own mistake: two replays that expect the same text could stand in for each other.
+ */
+function batchProblem(batch: string, members: Entry[]): string | null {
+  for (const [index, a] of members.entries()) {
+    if (!a.replay.setup) return `${a.id}/replay.json: a replay in a batch ("${batch}") needs a "setup"`
+    for (const b of members.slice(index + 1)) {
+      const pair = `${a.id} and ${b.id} cannot share batch "${batch}"`
+      if (a.replay.setup !== b.replay.setup) return `${pair}: their "setup" differs`
+      if ((a.replay.needs ?? []).join() !== (b.replay.needs ?? []).join()) return `${pair}: their "needs" differ`
+      if (a.replay.expect.includes(b.replay.expect) || b.replay.expect.includes(a.replay.expect)) {
+        return `${pair}: one "expect" contains the other, so one mistake could pass for the other`
+      }
+      const shared = touchedPaths(a.patchPath).filter((path) => touchedPaths(b.patchPath).includes(path))
+      if (shared.length > 0) return `${pair}: both patch ${shared.join(', ')}`
+    }
+  }
+  return null
+}
+
+const allIds = readdirSync(replaysDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
-  .filter((id) => !values.only || values.only.includes(id))
   .sort()
+const ids = allIds.filter((id) => !values.only || values.only.includes(id))
 
 if (values.only && ids.length !== values.only.length) {
   console.error(`Unknown replay: ${values.only.filter((id) => !ids.includes(id)).join(', ')}`)
@@ -177,72 +208,134 @@ if (values.only && ids.length !== values.only.length) {
 
 const failures: string[] = []
 let ran = 0
-for (const id of ids) {
+
+/** The replay if it can run here; otherwise says why not */
+function prepare(id: string): Entry | null {
   const replay = loadReplay(id)
   const patchPath = join(replaysDir, id, 'replay.patch')
   if (!existsSync(patchPath)) {
     failures.push(`${id}: replay.patch is missing`)
-    continue
+    return null
   }
-  const record = `git diff --full-index --no-ext-diff > ${relative(root, patchPath)}`
   // Checked for every replay, even those that run in another job, so a bad recording fails the PR that adds it
   if (hasAbbreviatedBlobIds(readFileSync(patchPath, 'utf8'))) {
     failures.push(
-      `${id}: replay.patch has abbreviated blob ids, so it cannot be merged into code that changes later. Record it with \`${record}\`.`,
+      `${id}: replay.patch has abbreviated blob ids, so it cannot be merged into code that changes later. Record it with \`${recordCommand(patchPath)}\`.`,
     )
-    continue
+    return null
   }
   const needs = replay.needs ?? []
   if (needs.length > 0 !== given.size > 0 || needs.some((need) => !given.has(need))) {
     console.log(`- ${id}: skipped here, needs ${needs.join(', ') || 'nothing'}`)
-    continue
+    return null
   }
-  const paths = touchedPaths(patchPath)
   // stdout only: git warns on stderr about a path in a directory the patch creates
-  const dirty = paths.filter((path) => sh('git', ['status', '--porcelain', '--', path]).stdout.trim())
+  const dirty = touchedPaths(patchPath).filter((path) => sh('git', ['status', '--porcelain', '--', path]).stdout.trim())
   if (dirty.length > 0) {
     failures.push(`${id}: refusing to patch files with local changes: ${dirty.join(', ')}`)
-    continue
+    return null
   }
+  return { id, replay, patchPath }
+}
+
+const recordCommand = (patchPath: string) => `git diff --full-index --no-ext-diff > ${relative(root, patchPath)}`
+
+function timed(command: string) {
+  const start = performance.now()
+  const result = sh('sh', ['-c', command])
+  // CI colours test output (vitest puts escape codes around the " > " between a suite and a test name), so an
+  // `expect` that spans them never matches there. Match against the plain text.
+  return {
+    status: result.status,
+    output: stripVTControlCharacters(result.output),
+    seconds: Math.round((performance.now() - start) / 1000),
+  }
+}
+
+/** Puts the mistakes of one batch (usually a single replay) back, runs their shared setup once, then each check */
+function replayTogether(entries: Entry[]) {
+  const names = entries.map((entry) => entry.id).join(', ')
+  const paths = entries.flatMap((entry) => touchedPaths(entry.patchPath))
   const createdDirs = missingDirs(paths)
   const restoreOrExit = () => {
     const failed = restore(paths, createdDirs)
     if (failed !== null) {
-      console.error(`${id}: could not restore ${paths.join(', ')}; restore them by hand.\n${failed}`)
+      console.error(`${names}: could not restore ${paths.join(', ')}; restore them by hand.\n${failed}`)
       process.exit(2)
     }
   }
 
-  const applied = apply(patchPath)
-  if (!applied.ok) {
-    restoreOrExit()
+  const applied: { entry: Entry; merged: boolean }[] = []
+  for (const entry of entries) {
+    const result = apply(entry.patchPath)
+    if (result.ok) {
+      applied.push({ entry, merged: result.merged })
+      continue
+    }
+    // Takes out this patch's half-merged files; the batch's other patches change other files and stay in
+    const failed = restore(touchedPaths(entry.patchPath), [])
+    if (failed !== null) restoreOrExit()
     failures.push(
-      `${id}: replay.patch no longer applies. Reintroduce the mistake (${replay.history.join(', ')}) in today's code and record the patch again with \`${record}\` (scripts/guard-replays/README.md, "When a replay fails").\n${applied.reason}`,
+      `${entry.id}: replay.patch no longer applies. Reintroduce the mistake (${entry.replay.history.join(', ')}) in today's code and record the patch again with \`${recordCommand(entry.patchPath)}\` (scripts/guard-replays/README.md, "When a replay fails").\n${result.reason}`,
     )
-    continue
   }
-  ran++
-  let result: { status: number | null; output: string }
   try {
-    result = sh('sh', ['-c', replay.check])
+    if (applied.length === 0) return
+    const setup = applied[0].entry.replay.setup
+    if (setup) {
+      const result = timed(setup)
+      console.log(`  setup for ${applied.map(({ entry }) => entry.id).join(', ')} took ${result.seconds}s`)
+      if (result.status !== 0) {
+        failures.push(`${names}: the setup failed, so no check ran: \`${setup}\`\n${result.output.slice(-4000)}`)
+        return
+      }
+    }
+    for (const { entry, merged } of applied) {
+      const { id, replay } = entry
+      ran++
+      const result = timed(replay.check)
+      if (result.status === 0) {
+        failures.push(
+          `${id}: the guard let the mistake through. \`${replay.check}\` passed with ${replay.history.join(', ')} reintroduced.`,
+        )
+      } else if (!result.output.includes(replay.expect)) {
+        failures.push(
+          `${id}: \`${replay.check}\` failed, but not with "${replay.expect}". It may be failing for an unrelated reason.\n${result.output.slice(-4000)}`,
+        )
+      } else {
+        const how = merged ? ' (merged into code that changed after the patch was recorded)' : ''
+        console.log(`✓ ${id}: ${replay.guard} catches ${replay.history.join(', ')}${how} [${result.seconds}s]`)
+      }
+    }
   } finally {
     restoreOrExit()
   }
-  // CI colours test output (vitest puts escape codes around the " > " between a suite and a test name), so an
-  // `expect` that spans them never matches there. Match against the plain text.
-  result.output = stripVTControlCharacters(result.output)
-  if (result.status === 0) {
-    failures.push(
-      `${id}: the guard let the mistake through. \`${replay.check}\` passed with ${replay.history.join(', ')} reintroduced.`,
-    )
-  } else if (!result.output.includes(replay.expect)) {
-    failures.push(
-      `${id}: \`${replay.check}\` failed, but not with "${replay.expect}". It may be failing for an unrelated reason.\n${result.output.slice(-4000)}`,
-    )
-  } else {
-    const merged = applied.merged ? ' (merged into code that changed after the patch was recorded)' : ''
-    console.log(`✓ ${id}: ${replay.guard} catches ${replay.history.join(', ')}${merged}`)
+}
+
+// Checked over every replay, whatever was asked to run, so the PR that adds a bad batch fails in the CI gate
+const batches = new Map<string, Entry[]>()
+for (const id of allIds) {
+  const replay = loadReplay(id)
+  if (!replay.batch) continue
+  const entry = { id, replay, patchPath: join(replaysDir, id, 'replay.patch') }
+  batches.set(replay.batch, [...(batches.get(replay.batch) ?? []), entry])
+}
+for (const [batch, members] of batches) {
+  const problem = batchProblem(batch, members)
+  if (problem) {
+    console.error(problem)
+    process.exit(1)
   }
+}
+
+const started = new Set<string>()
+for (const id of ids) {
+  if (started.has(id)) continue
+  const batch = loadReplay(id).batch
+  const unit = batch ? ids.filter((other) => batches.get(batch)?.some((member) => member.id === other)) : [id]
+  for (const member of unit) started.add(member)
+  const entries = unit.map(prepare).filter((entry) => entry !== null)
+  if (entries.length > 0) replayTogether(entries)
 }
 
 if (failures.length > 0) {

@@ -7,7 +7,6 @@ import { PracticeButton } from '@/components/practice/PracticeButton'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { type AnalyticsEventProperties, captureAnalyticsEvent, type RatingImportSource } from '@/lib/analytics'
-import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
 import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { DIFFICULTIES } from '@/models/difficulties'
 import { m } from '@/paraglide/messages'
@@ -101,8 +100,6 @@ export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog
   const { region } = useAppContext()
   const titleId = useId()
   const recap = useMemo(() => buildSessionRecap({ input, catalog, version, region }), [input, catalog, version, region])
-  // The recap mounts after an import has finished, never during hydration, so the flag has had its chance to load
-  const dailyPuzzle = useFeatureFlag(DAILY_PUZZLE_FLAG) === true
 
   useEffect(() => {
     if (reported.has(id)) return
@@ -212,23 +209,21 @@ export const SessionRecap: FC<SessionRecapProps> = ({ id, input, source, catalog
         </div>
       )}
 
-      {dailyPuzzle && (
-        <Link
-          to="/daily"
-          search={{ from: 'recap' }}
-          onClick={() => trackLink('daily_puzzle')}
-          className={`flex items-center gap-2.5 ${LINK_ROW}`}
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center">
-            <IconMdiCalendarQuestionOutline aria-hidden="true" className="size-5 text-accent-strong" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold">{m.daily_title({}, { locale })}</span>
-            <span className="text-xs text-fg-2">{m.home_features_daily_description({}, { locale })}</span>
-          </span>
-          <IconMdiChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-2" />
-        </Link>
-      )}
+      <Link
+        to="/daily"
+        search={{ from: 'recap' }}
+        onClick={() => trackLink('daily_puzzle')}
+        className={`flex items-center gap-2.5 ${LINK_ROW}`}
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center">
+          <IconMdiCalendarQuestionOutline aria-hidden="true" className="size-5 text-accent-strong" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-semibold">{m.daily_title({}, { locale })}</span>
+          <span className="text-xs text-fg-2">{m.home_features_daily_description({}, { locale })}</span>
+        </span>
+        <IconMdiChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-2" />
+      </Link>
     </section>
   )
 }
