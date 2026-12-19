@@ -26,7 +26,7 @@ glossary_check.py (gekichumai/dxrating-ios `scripts/l10n/`) reports 119 hits (ag
 ## zh-Hans / zh-Hant
 - chart.latest | 新谱面 / 新譜面 | root_pages_recent_title, root_pages_recent_seoTitle, root_pages_recent_iconLabel, sheet_chartDiscovery_recent_title, home_recent_title, home_features_recent_title, home_features_recent_description, constants_latest_added | The canonical 最新谱面 / 最新譜面 contains the avoid term.
 - rating.b15 | 新谱 | same 8 keys (zh-Hans) | Substring of the canonical 最新谱面.
-- rating.b15 | 新版本 | settings_versionUpdate_title, settings_versionAndRegion_regional, developers_policy_versions, developers_policy_versionsDescription | New app, game or API version, not B15.
+- rating.b15 | 新版本 | settings_versionAndRegion_regional, developers_policy_versions, developers_policy_versionsDescription | New app, game or API version, not B15.
 - rating.b15 / rating.b35 | b15 / b35 | ratingCalculator_statistics_histogramLabel | The placeholders {b15} / {b35}.
 - chart.constant | 谱面定数 / 譜面定數 | rule applied to both: the full form appears only in SEO keys (*seoTitle, *seoDescription, song_seo_*), the same 12 keys in each locale; every UI string uses 定数 / 定數. seo.test.ts:212 (zh-Hans hubTitle 谱面定数) still holds.
 
