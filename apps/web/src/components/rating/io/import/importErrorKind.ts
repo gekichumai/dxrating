@@ -1,4 +1,4 @@
-import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/client'
+import { COMMON_ERROR_STATUS_MAP, MalformedResponseError, ORPCError } from '@orpc/client'
 import { CloudImportHttpError } from '@/models/scores/cloudImports'
 
 /**
@@ -11,7 +11,8 @@ import { CloudImportHttpError } from '@/models/scores/cloudImports'
  *   check), not by name, so it is reported as `ORPCError` whatever the bundle does. A name that is not an identifier is `unnamed_error`; a thrown non-Error is `non_error`.
  * - `error_status`: the HTTP status, for a {@link CloudImportHttpError}, or for an `ORPCError` whose code is one of
  *   oRPC's common codes (`SERVICE_UNAVAILABLE` → 503, as `COMMON_ERROR_STATUS_MAP` maps it: the client error carries
- *   the code, not the status); absent otherwise.
+ *   the code, not the status); absent otherwise. An `ORPCError` whose cause is oRPC's `MalformedResponseError` (a
+ *   response that was not oRPC's) is `MalformedResponseError` with that response's status.
  */
 export interface ImportErrorKind {
   error_kind: string
@@ -25,6 +26,10 @@ const isDomException = (error: unknown): error is DOMException =>
 
 export function importErrorKindOf(error: unknown): ImportErrorKind {
   if (error instanceof ORPCError) {
+    // A response that is not oRPC's (a proxy's 502 page): its cause carries the status the answer came with
+    if (error.cause instanceof MalformedResponseError) {
+      return withStatus('MalformedResponseError', error.cause.response.status)
+    }
     const code: unknown = error.code
     const status =
       typeof code === 'string' && Object.hasOwn(COMMON_ERROR_STATUS_MAP, code)

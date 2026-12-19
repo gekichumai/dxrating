@@ -37,7 +37,7 @@ import {
   runServerImportToEnd,
   summarizeImportJob,
 } from './cloudImport'
-import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
+import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { SessionRecap } from '@/components/rating/session/SessionRecap'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { recapHasNews, recapRevealsItself, type SessionRecapInput } from '@/components/rating/session/recapModel'
@@ -105,9 +105,12 @@ const fetchNetRecords = async (
           console.warn('Unknown event', message)
         }
       },
-      onerror: (ev) => {
-        reject(new Error(ev))
-        throw new Error(ev)
+      // The error as thrown (a rejected fetch's TypeError, onopen's CloudImportHttpError…), so its kind reaches the
+      // failure event; throwing it stops the retries
+      onerror: (ev: unknown) => {
+        const error = ev instanceof Error ? ev : new Error(String(ev))
+        reject(error)
+        throw error
       },
       async onopen(response) {
         if (response.ok) {
@@ -115,8 +118,9 @@ const fetchNetRecords = async (
           return // everything's good
         }
 
-        // if the server responds with an error, DO NOT retry
-        throw new Error(await response.text())
+        // if the server responds with an error, DO NOT retry. The status goes to the failure event; the text only to
+        // the toast
+        throw new CloudImportHttpError(response.status, undefined, null, (await response.text()) || undefined)
       },
     }).catch(reject)
   })

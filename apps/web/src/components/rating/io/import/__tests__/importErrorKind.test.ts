@@ -1,4 +1,4 @@
-import { ORPCError } from '@orpc/client'
+import { ORPCError, createORPCErrorFromMalformedResponse } from '@orpc/client'
 import { describe, expect, it } from 'vitest'
 import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { NetImportError } from '../netImportErrorFeedback'
@@ -41,6 +41,13 @@ describe('importErrorKindOf', () => {
       error_kind: 'CloudImportHttpError',
       error_status: 502,
     })
+  })
+
+  it('reports a response that was not oRPC’s as a MalformedResponseError with its status', () => {
+    const error = createORPCErrorFromMalformedResponse({
+      response: { status: 502, headers: {}, body: 'Bad gateway for player-1234' },
+    })
+    expect(importErrorKindOf(error)).toEqual({ error_kind: 'MalformedResponseError', error_status: 502 })
   })
 
   it('reports thrown non-errors as non_error', () => {
