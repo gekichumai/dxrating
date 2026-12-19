@@ -206,6 +206,13 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     trigger: 'automatic' | 'manual'
     /** The region the records come from (maimai NET's), when the import has one */
     region?: AnalyticsRegion
+    /**
+     * For a maimai NET import whose `error_code` is `unknown`: the error's class (`TypeError`, `AbortError`,
+     * `ORPCError`…, or `non_error`), never its message. See `importErrorKindOf`.
+     */
+    error_kind?: string
+    /** With `error_kind`: the HTTP status of an `ORPCError` or a `CloudImportHttpError` */
+    error_status?: number
   }
   rating_import_started: {
     source: RatingImportSource

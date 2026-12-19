@@ -8,6 +8,7 @@ import { reviewAndApplyImport } from '@/models/scores/importReview'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
 import type { MusicRecord, RecentRecord } from './ImportFromNETRecordsListItem'
 import { importResultToPlayEntries } from './importResultToPlayEntries'
+import { importErrorKindOf } from './importErrorKind'
 import {
   NET_IMPORT_ERROR_MESSAGES,
   NetImportError,
@@ -356,6 +357,8 @@ export const importFromNETRecords = async (
       attributes: { region, mode },
     })
   } catch (error) {
+    // An error without an import code says what kind it was (its class and HTTP status, never its message)
+    const errorKind = error instanceof NetImportError ? undefined : importErrorKindOf(error)
     captureAnalyticsEvent('rating_import_failed', {
       source: 'maimai_net',
       duration_ms: performance.now() - importStart,
@@ -363,6 +366,7 @@ export const importFromNETRecords = async (
       mode,
       trigger,
       region: netRegion,
+      ...errorKind,
     })
     // An import that reached SEGA with the saved credentials and failed moves the next automatic one (or pauses it)
     if (usesSavedCredentials && netRegion && !(error instanceof ImportAlreadyRunningError)) {
@@ -377,7 +381,10 @@ export const importFromNETRecords = async (
       )
     }
     Sentry.metrics.count('net_import.failure', 1, {
-      attributes: { error_code: error instanceof NetImportError ? error.code : 'unknown' },
+      attributes: {
+        error_code: error instanceof NetImportError ? error.code : 'unknown',
+        ...(errorKind && { error_kind: errorKind.error_kind }),
+      },
     })
 
     const title =
