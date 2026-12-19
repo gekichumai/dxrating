@@ -28,8 +28,6 @@ export interface Replay {
   touches: string[]
   /** The command that must fail. */
   check: string
-  /** Replays that share one build name the same batch. */
-  batch?: string
 }
 
 export interface Step {
@@ -224,7 +222,6 @@ export function guardReplays(): Replay[] {
         needs: replay.needs ?? [],
         touches: numstat?.status === 0 ? lines(numstat.stdout).map((line) => line.split('\t')[2]) : [],
         check: replay.check,
-        batch: replay.batch,
       }
     })
 }

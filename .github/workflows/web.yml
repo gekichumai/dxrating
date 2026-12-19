@@ -142,17 +142,13 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
-  # Each job builds the app once with the past mistakes of its replays put back (layout overflow, hydration)
+  # Builds the app with past mistakes put back (layout overflow, hydration), once for each batch of replays
   e2e-replays:
-    name: Web e2e guard replays (${{ matrix.replays.name }})
+    name: Web e2e guard replays
     needs: e2e-plan
-    if: needs.e2e-plan.outputs.replays != '[]'
+    if: needs.e2e-plan.outputs.replays != ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        replays: ${{ fromJSON(needs.e2e-plan.outputs.replays) }}
     steps:
       - name: Checkout
         # Full history without old file contents: a guard replay whose code changed since it was recorded is merged
@@ -175,7 +171,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Guard replays (e2e)
-        run: node scripts/guard-replays/run.ts --needs e2e ${{ matrix.replays.args }}
+        run: node scripts/guard-replays/run.ts --needs e2e ${{ needs.e2e-plan.outputs.replays }}
         timeout-minutes: 20
         env:
           E2E_CHROMIUM_PATH: /usr/bin/google-chrome
@@ -184,7 +180,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-traces-replays-${{ matrix.replays.name }}
+          name: playwright-traces-replays
           path: apps/web/test-results/
           retention-days: 7
 

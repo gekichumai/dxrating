@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { guardReplays, workspacePackages } from './check-changed.mts'
-import { matrices, planE2e } from './e2e-plan.mts'
+import { jobOutputs, planE2e } from './e2e-plan.mts'
 
 // The repo's own replays and packages, so a replay added without what the planner reads fails here
 const replays = guardReplays()
@@ -91,17 +91,12 @@ test('tests, docs, other apps and packages the web app does not use run nothing'
   )
 })
 
-test('replays of one batch share a job, and nothing planned gives empty matrices', () => {
-  const full = matrices({ specs: true, replays: all, reasons: [] }, replays)
-  assert.equal(new Set(full.shards).size, full.shards.length)
-  assert.ok(full.shards.every((shard) => shard.endsWith(`/${full.shards.length}`)))
+test('the shards cover the whole suite, and a plan of nothing gives empty outputs', () => {
+  const { shards, replays: args } = jobOutputs({ specs: true, replays: ['a', 'b'], reasons: [] })
   assert.deepEqual(
-    full.replays
-      .flatMap(({ args }) => args.split('--only ').filter(Boolean))
-      .map((id) => id.trim())
-      .sort(),
-    [...all].sort(),
+    shards,
+    shards.map((_, index) => `${index + 1}/${shards.length}`),
   )
-  assert.ok(full.replays.length < all.length)
-  assert.deepEqual(matrices({ specs: false, replays: [], reasons: [] }, replays), { shards: [], replays: [] })
+  assert.equal(args, '--only a --only b')
+  assert.deepEqual(jobOutputs({ specs: false, replays: [], reasons: [] }), { shards: [], replays: '' })
 })

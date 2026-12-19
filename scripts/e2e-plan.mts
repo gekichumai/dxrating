@@ -3,8 +3,8 @@
 // own files. Anything this file cannot place runs everything, and so does every event that is not a pull request: main
 // and the nightly run are what notice a replay that a far-away change broke.
 //
-// Usage: node scripts/e2e-plan.mts [--base <ref>]   (no --base: everything). Writes `shards` and `replays` to
-// $GITHUB_OUTPUT as JSON matrices.
+// Usage: node scripts/e2e-plan.mts [--base <ref>]   (no --base: everything). Writes `shards` (a JSON list) and
+// `replays` (arguments for scripts/guard-replays/run.ts) to $GITHUB_OUTPUT.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -12,7 +12,8 @@ import { parseArgs } from 'node:util'
 import { guardReplays, packageOf, type Replay, workspacePackages, type WorkspacePackage } from './check-changed.mts'
 
 const WEB = '@gekichumai/dxrating-web'
-const SHARDS = 4
+// Enough to finish before the unit tests do. The organization runs at most 20 jobs at once, so more shards mostly queue.
+const SHARDS = 3
 
 /** Code the web build never reads. Everything else outside apps/web and the packages runs everything. */
 const OTHER_CODE = /^(?:apps\/(?:backend|admin|admin-api|shishenmege)|formal|docs|\.agents|\.claude)\//
@@ -98,16 +99,11 @@ export function planE2e(input: {
   return { specs, replays: e2eReplays.map(({ id }) => id).filter((id) => replays.has(id)), reasons }
 }
 
-/** The job matrices: a shard is a Playwright --shard, and replays that share a build (`batch`) share a job. */
-export function matrices(plan: E2ePlan, replays: Replay[]) {
-  const jobs = new Map<string, string[]>()
-  for (const id of plan.replays) {
-    const name = replays.find((replay) => replay.id === id)?.batch ?? id
-    jobs.set(name, [...(jobs.get(name) ?? []), id])
-  }
+/** What the jobs read: a Playwright --shard each, and the replays as arguments. Empty means the job is skipped. */
+export function jobOutputs(plan: E2ePlan) {
   return {
     shards: plan.specs ? Array.from({ length: SHARDS }, (_, index) => `${index + 1}/${SHARDS}`) : [],
-    replays: [...jobs].map(([name, ids]) => ({ name, args: ids.map((id) => `--only ${id}`).join(' ') })),
+    replays: plan.replays.map((id) => `--only ${id}`).join(' '),
   }
 }
 
@@ -133,7 +129,7 @@ if (import.meta.main) {
     replays,
     packages: workspacePackages(),
   })
-  const { shards, replays: replayJobs } = matrices(plan, replays)
+  const { shards, replays: replayArgs } = jobOutputs(plan)
   const summary = [
     `Specs: ${plan.specs ? `all, in ${shards.length} shards` : 'none'}`,
     `Guard replays: ${plan.replays.join(', ') || 'none'}`,
@@ -144,9 +140,6 @@ if (import.meta.main) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary.map((line) => `- ${line}`).join('\n')}\n`)
   }
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(
-      process.env.GITHUB_OUTPUT,
-      `shards=${JSON.stringify(shards)}\nreplays=${JSON.stringify(replayJobs)}\n`,
-    )
+    appendFileSync(process.env.GITHUB_OUTPUT, `shards=${JSON.stringify(shards)}\nreplays=${replayArgs}\n`)
   }
 }
