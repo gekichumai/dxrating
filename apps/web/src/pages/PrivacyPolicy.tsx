@@ -11,6 +11,7 @@ const SECTIONS = [
   'storage',
   'cloud',
   'analytics',
+  'health',
   'mcp',
   'cookies',
   'retention',
@@ -26,6 +27,7 @@ const SECTION_HEADINGS = {
   storage: m.auth_privacy_storage_heading,
   cloud: m.auth_privacy_cloud_heading,
   analytics: m.auth_privacy_analytics_heading,
+  health: m.auth_privacy_health_heading,
   mcp: m.auth_privacy_mcp_heading,
   cookies: m.auth_privacy_cookies_heading,
   retention: m.auth_privacy_retention_heading,
@@ -107,6 +109,9 @@ export const PrivacyPolicy = () => {
 
       <h2 id="privacy-analytics">{m.auth_privacy_analytics_heading({}, { locale })}</h2>
       <p>{m.auth_privacy_analytics_body({}, { locale })}</p>
+
+      <h2 id="privacy-health">{m.auth_privacy_health_heading({}, { locale })}</h2>
+      <p>{m.auth_privacy_health_body({}, { locale })}</p>
 
       <h2 id="privacy-mcp">{m.auth_privacy_mcp_heading({}, { locale })}</h2>
       <p>{m.auth_privacy_mcp_body({}, { locale })}</p>
