@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { LOCALE_PATH_PREFIXES } from '@/setup/locale'
 
 const APP_ID = 'F25GFFJL49.net.dxrating.ios'
+/** The App Clip (dxrating-ios `DXRatingClip`), which opens shared song links without the app installed */
+const APP_CLIP_ID = 'F25GFFJL49.net.dxrating.ios.Clip'
 
 /** The pages the app has a screen for, which every language's URL of them opens too */
 const PAGE_PATHS = [
@@ -47,6 +49,10 @@ export function buildAppleAppSiteAssociation() {
     },
     webcredentials: {
       apps: [APP_ID],
+    },
+    // Harmless before the app version with the clip is out: iOS asks only once a clip claims this domain.
+    appclips: {
+      apps: [APP_CLIP_ID],
     },
   })
 }
