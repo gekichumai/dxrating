@@ -8,7 +8,7 @@ import {
   type VersionEnum,
 } from '@gekichumai/dxdata'
 import { buildLatestReleaseDateByVersion, resolveReleaseDateTimestamp } from '@gekichumai/maimai-domain'
-import { buildSheetPath } from '@/components/sheet/sheetLinks'
+import { buildSongHubChartPath } from '@/components/sheet/sheetLinks'
 import { sheetReleaseDateTimestamp } from '@/utils/dateFormatting'
 
 export const RECENT_CHART_LIMIT = 500
@@ -70,7 +70,7 @@ const toRecentChartLink = (
   releaseDateTimestamp:
     resolveReleaseDateTimestamp(sheet.releaseDate, sheet.version, latestReleaseDateByVersion) ??
     sheetReleaseDateTimestamp(sheet.releaseDate),
-  href: buildSheetPath({ songId: song.id, type: sheet.type, difficulty: sheet.difficulty }),
+  href: buildSongHubChartPath({ songId: song.id, type: sheet.type, difficulty: sheet.difficulty }),
 })
 
 const createRecentChartLinks = (document: SongCatalogDocument, songs: readonly Song[]) => {

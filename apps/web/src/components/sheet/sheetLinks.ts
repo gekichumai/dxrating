@@ -41,3 +41,15 @@ export const buildSheetShareLink = (
 
 /** Path of a song's hub page (`/songs/<id>`): every chart of the song in one table */
 export const songHubPath = (songId: string): string => `/songs/${encodeURIComponent(songId)}`
+
+/** The id of a chart's row in its song hub's table (`chart-dx-master`), which a hub link's hash names */
+export const songHubChartAnchor = (sheet: Pick<SheetLinkTarget, 'type' | 'difficulty'>): string =>
+  `chart-${sheet.type}-${sheet.difficulty}`
+
+/**
+ * A link to one chart that lands on its song hub (`/songs/<id>#chart-dx-master`), the URL chart pages name as their
+ * canonical. The hub scrolls to that chart's row and highlights it; the row links on to the chart page. Lists of charts
+ * link here, so their links agree with the canonical.
+ */
+export const buildSongHubChartPath = (sheet: SheetLinkTarget): string =>
+  `${songHubPath(sheet.songId)}#${encodeURIComponent(songHubChartAnchor(sheet))}`

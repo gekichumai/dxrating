@@ -1,5 +1,5 @@
-import { VersionEnum, type CategoryEnum, type SongCatalogDocument } from '@gekichumai/dxdata'
-import { getSongCatalog } from '@gekichumai/maimai-domain'
+import type { CategoryEnum, SongCatalogDocument, VersionEnum } from '@gekichumai/dxdata'
+import { getSongCatalog, LATEST_REGION_VERSIONS } from '@gekichumai/maimai-domain'
 import { createSheetsSearchEngine, getFlattenedSheets, type FlattenedSheet } from '@/songs'
 import { buildSheetPath } from './sheetLinks'
 
@@ -63,7 +63,7 @@ export const buildSearchQuerySeedSheets = (
   query: string,
   document: SongCatalogDocument,
   {
-    version = VersionEnum.MAGiCAL,
+    version = LATEST_REGION_VERSIONS.jp,
     genre,
   }: {
     version?: VersionEnum
