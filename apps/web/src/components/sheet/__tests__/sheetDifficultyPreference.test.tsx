@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { m } from '@/paraglide/messages'
 import { SheetSortFilter, type SheetSortFilterForm } from '../SheetSortFilter'
 import { DEFAULT_SHEET_DIFFICULTIES, SHEET_DIFFICULTIES_STORAGE_KEY } from '../sheetDifficultyPreference'
 import { autoSheetDifficultiesOf } from '../useAutoSheetDifficulties'
@@ -135,6 +136,16 @@ describe('the difficulties of the chart list', () => {
       expect(shown()).toEqual([Basic, Advanced, Expert, Master, ReMaster])
       expect(chip('Auto').getAttribute('aria-pressed')).toBe('false')
       expect(JSON.parse(stored()!)).toEqual([Master])
+    })
+
+    it('are not captioned as remembered until the visitor picks one', () => {
+      const remembered = m.sheet_filter_difficulty_chosenDescription({}, { locale: 'en' })
+      renderFilter({ preset: { internalLevelValue: { min: 5, max: 6 } } })
+      expect(screen.queryByText(remembered)).toBeNull()
+      expect(screen.queryByText(m.sheet_filter_difficulty_autoDescription({}, { locale: 'en' }))).toBeNull()
+
+      press('BASIC')
+      expect(screen.getByText(remembered)).toBeTruthy()
     })
 
     it('are the ones the link names, whatever Auto shows later', () => {

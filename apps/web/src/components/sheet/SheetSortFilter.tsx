@@ -26,7 +26,7 @@ import type { FlattenedSheet } from '../../songs'
 import { SheetSortSelect } from './SheetSortSelect'
 import { SheetCategoryFilter } from './filters/SheetCategoryFilter'
 import { SheetFavoritesFilter } from './filters/SheetFavoritesFilter'
-import { SheetDifficultyFilter } from './filters/SheetDifficultyFilter'
+import { SheetDifficultyFilter, type SheetDifficultiesSource } from './filters/SheetDifficultyFilter'
 import { SheetInternalLevelFilter } from './filters/SheetInternalLevelFilter'
 import { SheetTagFilter } from './filters/SheetTagFilter'
 import { SheetVersionFilter } from './filters/SheetVersionFilter'
@@ -409,7 +409,7 @@ export const SheetSortFilter: FC<{
         onExpandedChange={onExpandedChange}
         showDefaultTrigger={showDefaultTrigger}
         autoDifficulties={autoDifficulties}
-        difficultiesAuto={chosenDifficulties === null && !difficultiesLinked}
+        difficultiesFrom={difficultiesLinked ? 'link' : chosenDifficulties === null ? 'auto' : 'choice'}
         onChooseDifficulties={chooseDifficulties}
         onAutoDifficulties={followAutoDifficulties}
       />
@@ -596,8 +596,7 @@ const SheetSortFilterFormContent: FC<{
   onExpandedChange?: (expanded: boolean) => void
   showDefaultTrigger?: boolean
   autoDifficulties: readonly DifficultyEnum[]
-  /** The difficulties follow "Auto": neither picked by hand nor set by a link */
-  difficultiesAuto: boolean
+  difficultiesFrom: SheetDifficultiesSource
   onChooseDifficulties: (difficulties: DifficultyEnum[]) => void
   onAutoDifficulties: () => void
 }> = ({
@@ -606,7 +605,7 @@ const SheetSortFilterFormContent: FC<{
   onExpandedChange,
   showDefaultTrigger = true,
   autoDifficulties,
-  difficultiesAuto,
+  difficultiesFrom,
   onChooseDifficulties,
   onAutoDifficulties,
 }) => {
@@ -685,7 +684,7 @@ const SheetSortFilterFormContent: FC<{
           <SheetCategoryFilter control={control} reset={() => resetByFilter('categories')} />
           <SheetDifficultyFilter
             control={control}
-            auto={difficultiesAuto}
+            from={difficultiesFrom}
             onChoose={onChooseDifficulties}
             onAuto={onAutoDifficulties}
           />

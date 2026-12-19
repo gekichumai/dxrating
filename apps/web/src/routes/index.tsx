@@ -12,6 +12,7 @@ import { buildHomeRecentSongs, type HomeRecentSong } from '@/components/home/hom
 import { readSheetFilterLinkSearch, type SheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import {
   buildSearchQuerySeedSheets,
+  seedDifficultiesOf,
   SEARCH_QUERY_MAX_LENGTH,
   type SearchQuerySeedSheet,
 } from '@/components/sheet/searchQuerySeed'
@@ -80,7 +81,12 @@ export const loadSearchRouteData = async (
   const dialogSheet = findDialogSheet(document, search)
   if (search.q)
     return {
-      seedSheets: withSeeds ? buildSearchQuerySeedSheets(search.q, document, { genre: search.genre }) : [],
+      seedSheets: withSeeds
+        ? buildSearchQuerySeedSheets(search.q, document, {
+            genre: search.genre,
+            difficulties: seedDifficultiesOf(search),
+          })
+        : [],
       catalogSongs: [],
       recentSongs: [],
       dialogSheet,
@@ -101,7 +107,8 @@ export const validateSearchParams = (search: Record<string, unknown>): SearchPar
   songId: typeof search.songId === 'string' ? search.songId : undefined,
   type: typeof search.type === 'string' ? search.type : undefined,
   difficulty: typeof search.difficulty === 'string' ? search.difficulty : undefined,
-  // A link's preset (sheetFilterLink.ts); the list applies it and drops it, so the loader never sees it
+  // A link's preset (sheetFilterLink.ts): the list applies it and drops it from the address. The loader reads it only
+  // to seed a `?q=` link's server-rendered rows with the difficulties that list starts on
   ...readSheetFilterLinkSearch(search),
 })
 
@@ -124,6 +131,11 @@ export const Route = createFileRoute('/')({
     songId: search.songId,
     type: search.type,
     difficulty: search.difficulty,
+    // The preset decides which difficulties a `?q=` link's seed rows show
+    versions: search.versions,
+    constant: search.constant,
+    difficulties: search.difficulties,
+    filters: search.filters,
   }),
   loader: async ({ deps }: { deps: SearchParams }) => {
     // Chart dialog links from before public song IDs name the song by its legacy ID

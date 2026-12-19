@@ -28,11 +28,33 @@ describe('home route (chart search)', () => {
     expect(seedSheets).toEqual([])
   })
 
-  it('seeds only the difficulties the default list shows, so the rows do not change when the list takes over', async () => {
-    const { seedSheets } = await loadSearchRouteData({ q: '螺旋' }, { withSeeds: true })
+  describe('seeds the difficulties the list starts on, so the rows do not change when the list takes over', () => {
+    const seedDifficulties = async (search: Record<string, unknown>) => {
+      const { seedSheets } = await loadSearchRouteData(validateSearchParams(search), { withSeeds: true })
+      return [...new Set(seedSheets.map((sheet) => sheet.difficulty))].sort()
+    }
 
-    expect(seedSheets.length).toBeGreaterThan(0)
-    expect(seedSheets.filter((sheet) => sheet.difficulty === 'basic' || sheet.difficulty === 'advanced')).toEqual([])
+    it('Expert and above for a plain query', async () => {
+      expect(await seedDifficulties({ q: '螺旋' })).toEqual(['expert', 'master', 'remaster'])
+    })
+
+    it('every difficulty for a link preset that names none, as the daily puzzle’s artist link', async () => {
+      expect(await seedDifficulties({ q: 'USAO', filters: 'default' })).toEqual(
+        expect.arrayContaining(['basic', 'advanced', 'expert', 'master']),
+      )
+    })
+
+    it('only the difficulties a link preset names', async () => {
+      expect(await seedDifficulties({ q: '螺旋', difficulties: 'basic' })).toEqual(['basic'])
+    })
+
+    it('reloads when the preset leaves the address', () => {
+      const deps = Route.options.loaderDeps as (input: { search: ReturnType<typeof validateSearchParams> }) => unknown
+
+      expect(deps({ search: validateSearchParams({ q: '螺旋', difficulties: 'basic' }) })).not.toEqual(
+        deps({ search: validateSearchParams({ q: '螺旋' }) }),
+      )
+    })
   })
 
   it('rejects oversized queries before loading search results', async () => {

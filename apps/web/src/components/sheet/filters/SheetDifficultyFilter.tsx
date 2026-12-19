@@ -129,16 +129,22 @@ const SheetDifficultyFilterInput = ({
 }
 
 /**
+ * Where the difficulties shown come from: "Auto", the visitor's own choice kept in this browser, or the link that
+ * opened the list (which is neither: it holds until the visitor changes a difficulty, and is never stored)
+ */
+export type SheetDifficultiesSource = 'auto' | 'choice' | 'link'
+
+/**
  * The difficulties the list shows. Unlike the other filters, the choice is kept in this browser (SheetSortFilter),
  * and until the visitor makes one the list follows "Auto": picking a difficulty by hand leaves it, the Auto chip or
  * the section's reset returns to it.
  */
 export const SheetDifficultyFilter: FC<{
   control: Control<SheetSortFilterForm>
-  auto: boolean
+  from: SheetDifficultiesSource
   onChoose: (difficulties: DifficultyEnum[]) => void
   onAuto: () => void
-}> = ({ control, auto, onChoose, onAuto }) => {
+}> = ({ control, from, onChoose, onAuto }) => {
   const locale = useLocale()
   const {
     field: { value },
@@ -158,12 +164,15 @@ export const SheetDifficultyFilter: FC<{
       reset={onAuto}
     >
       <div className="flex flex-col gap-2">
-        <SheetDifficultyFilterInput value={value} auto={auto} onChange={onChoose} onAuto={onAuto} />
-        <p className="m-0 text-xs text-fg-2 text-pretty">
-          {auto
-            ? m.sheet_filter_difficulty_autoDescription({}, { locale })
-            : m.sheet_filter_difficulty_chosenDescription({}, { locale })}
-        </p>
+        <SheetDifficultyFilterInput value={value} auto={from === 'auto'} onChange={onChoose} onAuto={onAuto} />
+        {/* A link's difficulties are not the visitor's and are not kept: no caption claims they are */}
+        {from !== 'link' && (
+          <p className="m-0 text-xs text-fg-2 text-pretty">
+            {from === 'auto'
+              ? m.sheet_filter_difficulty_autoDescription({}, { locale })
+              : m.sheet_filter_difficulty_chosenDescription({}, { locale })}
+          </p>
+        )}
       </div>
     </SheetFilterSection>
   )
