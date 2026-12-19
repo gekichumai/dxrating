@@ -422,7 +422,8 @@ is not read: no real one is recorded, so it has no parser and `nameplateUrl` is 
 ## Wallet player card (gekichumai/meta#134)
 
 The iOS app's Apple Wallet pass: player name, Rating on its colour band, dan, class, and the friend code as a QR code.
-The design and its decisions are in dxrating-ios `docs/wallet-pass.md`. Both routes are private
+The design and its decisions are in the iOS repository:
+https://github.com/gekichumai/dxrating-ios/blob/main/docs/wallet-pass.md. Both routes are private
 (`packages/api-contract/src/private/wallet.ts`), need no session and keep nothing:
 
 - `GET /api/v1/wallet/player-card` answers `{ available }`. The app shows the feature only when it is true.
