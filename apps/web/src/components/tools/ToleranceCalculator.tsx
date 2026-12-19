@@ -19,6 +19,7 @@ import clsx from 'clsx'
 import { type FC, useEffect, useMemo, useRef, useState } from 'react'
 import MdiCheckCircle from '~icons/mdi/check-circle'
 import MdiCloseCircle from '~icons/mdi/close-circle'
+import MdiHelpCircle from '~icons/mdi/help-circle'
 import MdiMinus from '~icons/mdi/minus'
 import MdiPlus from '~icons/mdi/plus'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
@@ -206,6 +207,9 @@ export const ToleranceCalculator: FC<{
                 )}
                 over={evaluation.remainingLoss < -1e-9}
                 achievement={number(evaluation.achievement, 4)}
+                achievementAtBest={
+                  evaluation.achievementAtBest === null ? null : number(evaluation.achievementAtBest, 4)
+                }
                 pass={evaluation.pass}
                 hasPicks={hasPicks}
                 onReset={() => setPicks({})}
@@ -295,6 +299,8 @@ const BudgetPanel: FC<{
   remainingInGreats: string
   over: boolean
   achievement: string
+  /** Set when the BREAK grades the result screen hides decide whether the target is reached */
+  achievementAtBest: string | null
   pass: boolean
   hasPicks: boolean
   onReset: () => void
@@ -306,12 +312,13 @@ const BudgetPanel: FC<{
   remainingInGreats,
   over,
   achievement,
+  achievementAtBest,
   pass,
   hasPicks,
   onReset,
 }) => {
   const locale = useLocale()
-  const ResultIcon = pass ? MdiCheckCircle : MdiCloseCircle
+  const ResultIcon = pass ? MdiCheckCircle : achievementAtBest === null ? MdiCloseCircle : MdiHelpCircle
   return (
     <MaterialSurface variant="thin" className="flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -345,11 +352,15 @@ const BudgetPanel: FC<{
               'inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-xs font-semibold',
               pass
                 ? 'bg-[color-mix(in_oklab,var(--status-positive)_16%,transparent)] text-[var(--status-positive)]'
-                : 'bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] text-[var(--danger)]',
+                : achievementAtBest === null
+                  ? 'bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] text-[var(--danger)]'
+                  : 'bg-[color-mix(in_oklab,var(--fg-2)_14%,transparent)] text-fg-1',
             )}
           >
             <ResultIcon aria-hidden className="size-3.5 shrink-0" />
-            {(pass ? m.tools_tolerance_budget_pass : m.tools_tolerance_budget_fail)({ achievement }, { locale })}
+            {achievementAtBest === null
+              ? (pass ? m.tools_tolerance_budget_pass : m.tools_tolerance_budget_fail)({ achievement }, { locale })
+              : m.tools_tolerance_budget_uncertain({ from: achievement, to: achievementAtBest }, { locale })}
           </span>
         </output>
         {hasPicks ? (

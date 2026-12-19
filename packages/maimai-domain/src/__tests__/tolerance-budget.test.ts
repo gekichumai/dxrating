@@ -77,6 +77,31 @@ describe('tolerance budget', () => {
     expect(Math.max(...splits)).toBeGreaterThan(worst)
   })
 
+  it('leaves the verdict open while the grades the result screen hides could still reach the target', () => {
+    // 20 TAP GREATs leave 0.0294%: two 100落 cost 0.05%, two 50落 0.025%
+    const unsplit = evaluateBudget(counts, 100.5, { tap: { great: 20 }, break: { perfect100: 2 } })
+    expect(unsplit.pass).toBe(false)
+    expect(unsplit.achievementAtBest).toBe(
+      calculateAchievement(counts, { great: { tap: 20 }, break: { perfect50: 2 } }),
+    )
+    expect(unsplit.achievementAtBest).toBeGreaterThanOrEqual(100.5)
+
+    // One BREAK GREAT costs 0.3241% at 1250 and 0.1476% at 2000
+    expect(evaluateBudget(counts, 100.5, { tap: { great: 10 }, break: { great: 1 } }).achievementAtBest).toBe(
+      calculateAchievement(counts, { great: { tap: 10 }, break: { great: 1 } }),
+    )
+  })
+
+  it('gives a certain verdict when the split is known or no grade could change it', () => {
+    const atBest = (picks: Parameters<typeof evaluateBudget>[2]) =>
+      evaluateBudget(counts, 100.5, picks).achievementAtBest
+    // The player entered both tiers, so the 100落 are 100落
+    expect(atBest({ tap: { great: 20 }, break: { perfect50: 1, perfect100: 1 } })).toBeNull()
+    expect(atBest({ tap: { great: 22 } })).toBeNull()
+    expect(atBest({ tap: { great: 40 }, break: { perfect100: 2 } })).toBeNull()
+    expect(atBest({ tap: { great: 1 }, break: { perfect100: 1 } })).toBeNull()
+  })
+
   it('evaluates a mixed combination (hand-checked in the PR that added the budget)', () => {
     // 10 TAP GREAT + 1 HOLD GOOD + 4 BREAK 50落
     const result = evaluateBudget(counts, 100.5, { tap: { great: 10 }, hold: { good: 1 }, break: { perfect50: 4 } })

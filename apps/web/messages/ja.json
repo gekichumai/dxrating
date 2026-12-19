@@ -1279,6 +1279,7 @@
   "tools_tolerance_budget_over": "{value}% 超過（TAP GREAT {greats} 個分）",
   "tools_tolerance_budget_pass": "{achievement}% · 目標達成",
   "tools_tolerance_budget_fail": "{achievement}% · 目標に届きません",
+  "tools_tolerance_budget_uncertain": "{from}〜{to}% · BREAK の段階しだいで達成",
   "tools_tolerance_budget_reset": "リセット",
   "tools_tolerance_budget_hint": "下の表に判定数を入れると組み合わせを試せます",
   "tools_tolerance_grid_title": "判定",

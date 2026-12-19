@@ -1279,6 +1279,7 @@
   "tools_tolerance_budget_over": "超出 {value}%（TAP GREAT {greats} 个）",
   "tools_tolerance_budget_pass": "{achievement}% · 达成目标",
   "tools_tolerance_budget_fail": "{achievement}% · 未达到目标",
+  "tools_tolerance_budget_uncertain": "{from}–{to}% · 能否达标取决于 BREAK 档位",
   "tools_tolerance_budget_reset": "重置",
   "tools_tolerance_budget_hint": "在下表填入判定数，试算组合",
   "tools_tolerance_grid_title": "判定",

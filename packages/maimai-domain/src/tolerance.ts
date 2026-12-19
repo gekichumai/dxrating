@@ -292,6 +292,20 @@ export interface BudgetEvaluation {
   /** The game's achievement for the picks (truncated to four decimals) */
   achievement: number
   pass: boolean
+  /**
+   * The achievement if the BREAK grades the result screen hides were the best they can be, when that reaches a target
+   * `achievement` misses: the same counts then decide nothing. `null` when the verdict is certain.
+   */
+  achievementAtBest: number | null
+}
+
+/**
+ * The picks' BREAK counts at the best grade each can stand for. A BREAK GREAT can be the 2000 grade. A −100 can be a
+ * −50 the player could not tell apart, unless they also entered −50s, which says they know the split.
+ */
+function breakAtBest(picks: BudgetPicks): Judgements['break'] {
+  const { perfect50 = 0, perfect100 = 0, great = 0, good = 0, miss = 0 } = picks.break ?? {}
+  return perfect50 > 0 ? { perfect50, perfect100, great, good, miss } : { perfect50: perfect100, great, good, miss }
 }
 
 export function evaluateBudget(counts: ToleranceNoteCounts, target: number, picks: BudgetPicks): BudgetEvaluation {
@@ -314,7 +328,15 @@ export function evaluateBudget(counts: ToleranceNoteCounts, target: number, pick
     }
   }
   const achievement = calculateAchievement(counts, judgements)
-  return { usedLoss, remainingLoss: allowedLoss - usedLoss, achievement, pass: achievement >= target - EPSILON }
+  const pass = achievement >= target - EPSILON
+  const atBest = pass ? achievement : calculateAchievement(counts, { ...judgements, break: breakAtBest(picks) })
+  return {
+    usedLoss,
+    remainingLoss: allowedLoss - usedLoss,
+    achievement,
+    pass,
+    achievementAtBest: !pass && atBest >= target - EPSILON ? atBest : null,
+  }
 }
 /** Every judgement one note can get short of CRITICAL PERFECT; BREAK GREAT is split into its three grades */
 export type PenaltyJudgement = RegularJudgement | Exclude<BreakJudgement, 'criticalPerfect'>

@@ -1277,6 +1277,7 @@
   "tools_tolerance_budget_over": "Vượt {value}% ({greats} TAP GREAT)",
   "tools_tolerance_budget_pass": "{achievement}% · đạt mục tiêu",
   "tools_tolerance_budget_fail": "{achievement}% · chưa đạt mục tiêu",
+  "tools_tolerance_budget_uncertain": "{from}–{to}% · tùy mức của BREAK",
   "tools_tolerance_budget_reset": "Đặt lại",
   "tools_tolerance_budget_hint": "Nhập phán định bên dưới để thử một tổ hợp",
   "tools_tolerance_grid_title": "Phán định",

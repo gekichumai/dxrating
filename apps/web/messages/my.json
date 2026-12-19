@@ -1277,6 +1277,7 @@
   "tools_tolerance_budget_over": "{value}% ကျော် (TAP GREAT {greats} ခု)",
   "tools_tolerance_budget_pass": "{achievement}% · ပစ်မှတ်ရောက်သည်",
   "tools_tolerance_budget_fail": "{achievement}% · ပစ်မှတ်မရောက်ပါ",
+  "tools_tolerance_budget_uncertain": "{from}–{to}% · BREAK အဆင့်ပေါ် မူတည်သည်",
   "tools_tolerance_budget_reset": "ပြန်စရန်",
   "tools_tolerance_budget_hint": "ပေါင်းစပ်မှုကို စမ်းကြည့်ရန် အောက်တွင် judgement များ ထည့်ပါ",
   "tools_tolerance_grid_title": "Judgement များ",
