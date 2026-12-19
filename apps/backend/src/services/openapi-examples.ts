@@ -241,10 +241,6 @@ export const publicApiOperationExamples = {
     request: { tagSongId, value: 1 },
     response: { tagSongId, upvotes: 5, downvotes: 1, score: 4, userVote: 1 },
   },
-  'tags.userVotes': {
-    parameters: { tagSongIds: [tagSongId] },
-    response: { [tagSongId]: 1 },
-  },
   'tags.detach': {
     request: { tagSongId },
     response: { success: true },

@@ -471,34 +471,6 @@ const tagsHandler = {
       return yield* readTagSongVoteBreakdown(group, user.id)
     }),
   ),
-  userVotes: os.tags.userVotes.handler(
-    handlerGen(function* ({ input, context }) {
-      const database = yield* Database
-      const user = context.user
-      if (!user) return yield* new UnauthorizedError()
-
-      const groups = yield* findTagSongGroups(input.tagSongIds)
-      const groupIds = [...groups.values()].flatMap((group) => group.ids)
-      if (groupIds.length === 0) return {}
-
-      const votes = yield* database.query('Tags.userVotes', (db) =>
-        db
-          .select({ tag_song_id: tagSongVotes.tag_song_id, value: tagSongVotes.value })
-          .from(tagSongVotes)
-          .where(and(eq(tagSongVotes.user_id, user.id), inArray(tagSongVotes.tag_song_id, groupIds)))
-          .orderBy(desc(tagSongVotes.id)),
-      )
-
-      // Keyed by the id the caller asked about; a vote on any row of that
-      // association counts, with the most recent winning.
-      const result: Record<string, number> = {}
-      for (const [requestedId, group] of groups) {
-        const vote = votes.find((candidate) => group.ids.includes(candidate.tag_song_id))
-        if (vote) result[String(requestedId)] = vote.value
-      }
-      return result
-    }),
-  ),
   detach: os.tags.detach.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
@@ -1779,6 +1751,38 @@ const featuresHandler = {
   ),
 }
 
+/** Which way the caller voted: bound to the account it is for, and answered with the private cache headers of `/me` */
+const tagVotesHandler = {
+  mine: os.tagVotes.mine
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ input, context }) {
+        const database = yield* Database
+        const groups = yield* findTagSongGroups(input.tagSongIds)
+        const groupIds = [...groups.values()].flatMap((group) => group.ids)
+        if (groupIds.length === 0) return {}
+
+        const votes = yield* database.query('Tags.userVotes', (db) =>
+          db
+            .select({ tag_song_id: tagSongVotes.tag_song_id, value: tagSongVotes.value })
+            .from(tagSongVotes)
+            .where(and(eq(tagSongVotes.user_id, context.user.id), inArray(tagSongVotes.tag_song_id, groupIds)))
+            .orderBy(desc(tagSongVotes.id)),
+        )
+
+        // Keyed by the id the caller asked about; a vote on any row of that
+        // association counts, with the most recent winning.
+        const result: Record<string, number> = {}
+        for (const [requestedId, group] of groups) {
+          const vote = votes.find((candidate) => group.ids.includes(candidate.tag_song_id))
+          if (vote) result[String(requestedId)] = vote.value
+        }
+        return result
+      }),
+    ),
+}
+
 /**
  * The Security screens' device list. Better Auth's own `list-sessions` answers only a fresh session (signed in during
  * the last `session.freshAge`, one day by default) because it returns every session's token. This list leaves the
@@ -2129,6 +2133,7 @@ export const appRouter = os.router({
   features: featuresHandler,
   cloudSave: cloudSaveHandler,
   sessions: sessionsHandler,
+  tagVotes: tagVotesHandler,
   tokens: tokensHandler,
   oauth: oauthHandler,
   me: meHandler,

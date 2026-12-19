@@ -251,7 +251,7 @@ describe('Tag voting and removal', () => {
     expect(await fetchGlobalTagSongs()).toEqual([])
   })
 
-  it("returns only the current user's votes from the user-votes endpoint", async () => {
+  it("returns only the current user's votes from /me/tag-votes", async () => {
     const creator = await createUser('vote-c7@example.com', 'Creator')
     const voter = await createUser('vote-v7@example.com', 'Voter')
     const tagId = await createTag(creator.id, 'Mine')
@@ -265,18 +265,20 @@ describe('Tag voting and removal', () => {
     query.append('tagSongIds[]', String(tagSongId))
     query.append('tagSongIds[]', String(otherTagSongId))
 
-    const voterRes = await authenticatedFetch(`${getBaseUrl()}/api/v1/tags/user-votes?${query}`, voter.cookie)
+    const voterRes = await authenticatedFetch(`${getBaseUrl()}/api/v1/me/tag-votes?${query}`, voter.cookie)
     expect(voterRes.status).toBe(200)
     expect(await voterRes.json()).toEqual({ [String(tagSongId)]: -1 })
+    expect(voterRes.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(voterRes.headers.get('CDN-Cache-Control')).toBe('no-store')
 
-    const creatorRes = await authenticatedFetch(`${getBaseUrl()}/api/v1/tags/user-votes?${query}`, creator.cookie)
+    const creatorRes = await authenticatedFetch(`${getBaseUrl()}/api/v1/me/tag-votes?${query}`, creator.cookie)
     expect(await creatorRes.json()).toEqual({
       [String(tagSongId)]: 1,
       [String(otherTagSongId)]: 1,
     })
 
-    const anonymousRes = await fetch(`${getBaseUrl()}/api/v1/tags/user-votes?${query}`)
-    expect(anonymousRes.status).not.toBe(200)
+    const anonymousRes = await fetch(`${getBaseUrl()}/api/v1/me/tag-votes?${query}`)
+    expect(anonymousRes.status).toBe(401)
   })
 
   it('lets the creator remove an association within an hour', async () => {

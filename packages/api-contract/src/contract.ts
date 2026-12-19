@@ -88,28 +88,6 @@ export const TagSongVoteResultSchema = z.object({
   userVote: z.number().nullable(),
 })
 
-/**
- * `tagSongIds` arrives as a repeated or comma-joined query parameter, so it is
- * normalized from either shape before validation.
- */
-const TagSongIdsQuerySchema = z
-  .union([z.string(), z.number(), z.array(z.union([z.string(), z.number()]))])
-  .transform((value) => {
-    const items: Array<string | number> = Array.isArray(value) ? [...value] : [value]
-    return items
-      .flatMap<string | number>((item) => (typeof item === 'number' ? [item] : item.split(',')))
-      .map((item) => (typeof item === 'number' ? item : item.trim()))
-      .filter((item) => item !== '')
-      .map(Number)
-  })
-  .pipe(z.array(z.number().int().positive()).max(500))
-
-export const TagSongUserVotesInputSchema = z.object({
-  tagSongIds: TagSongIdsQuerySchema,
-})
-
-export const TagSongUserVotesResponseSchema = z.record(z.string(), z.number())
-
 export const TagSongDetachInputSchema = z.object({
   tagSongId: z.number(),
 })
@@ -502,17 +480,6 @@ export const publicContractRoutes = {
       )
       .input(TagSongVoteInputSchema)
       .output(TagSongVoteResultSchema),
-    userVotes: oc
-      .meta(
-        openapi({
-          method: 'GET',
-          path: '/tags/user-votes',
-          summary: "Get the current user's votes for a set of tag-sheet associations",
-          tags: ['Tags'],
-        }),
-      )
-      .input(TagSongUserVotesInputSchema)
-      .output(TagSongUserVotesResponseSchema),
     detach: oc
       .meta(
         openapi({

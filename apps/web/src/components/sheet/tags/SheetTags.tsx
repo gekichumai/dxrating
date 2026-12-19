@@ -20,17 +20,17 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   const localizeMessage = useLocalizedMessageTranslation()
   const { user } = useAuth()
   const { data, isLoading, refresh } = useSheetTagsDetailed(sheet)
-  const [selected, setSelected] = useState<{ id: number; anchorEl: HTMLElement } | null>(null)
+  const [selected, setSelected] = useState<{ tagId: number; anchorEl: HTMLElement } | null>(null)
   const [hiddenExpanded, setHiddenExpanded] = useState(false)
 
-  const tagSongIds = useMemo(() => data.map((entry) => entry.id), [data])
+  const tagSongIds = data.flatMap((entry) => (entry.association ? [entry.association.id] : []))
   const { data: userVotes, refetch: refetchUserVotes } = useUserTagVotes(tagSongIds)
 
   const visible = data.filter((entry) => !entry.hidden)
   const hidden = data.filter((entry) => entry.hidden)
   // Resolved from the live list rather than captured on click, so the popover
   // reflects vote counts as soon as they are revalidated.
-  const selectedEntry = selected ? data.find((entry) => entry.id === selected.id) : undefined
+  const selectedEntry = selected ? data.find((entry) => entry.tag.id === selected.tagId) : undefined
 
   const addButton = useMemo(() => {
     return <SheetTagsAddButton key="add-button" sheet={sheet} />
@@ -38,11 +38,11 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
 
   const onChanged = () => {
     refresh().catch(reportRejection)
-    refetchUserVotes().catch(reportRejection)
+    if (user && tagSongIds.length > 0) refetchUserVotes().catch(reportRejection)
   }
 
   const renderChip = (entry: SheetTagEntry) => (
-    <motion.div key={entry.id} {...chipPresenceTransitions}>
+    <motion.div key={entry.tag.id} {...chipPresenceTransitions}>
       <Chip
         label={localizeMessage(entry.tag.localized_name)}
         size="small"
@@ -56,7 +56,7 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
             opacity: entry.hidden ? 0.6 : undefined,
           } as CSSProperties
         }
-        onClick={(event) => setSelected({ id: entry.id, anchorEl: event.currentTarget })}
+        onClick={(event) => setSelected({ tagId: entry.tag.id, anchorEl: event.currentTarget })}
       />
     </motion.div>
   )
@@ -108,7 +108,7 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
         <TagVotePopover
           entry={selectedEntry}
           anchorEl={selected.anchorEl}
-          userVote={userVotes[String(selectedEntry.id)] ?? null}
+          userVote={(selectedEntry.association && userVotes[String(selectedEntry.association.id)]) ?? null}
           currentUserId={user?.id}
           onClose={() => setSelected(null)}
           onChanged={onChanged}

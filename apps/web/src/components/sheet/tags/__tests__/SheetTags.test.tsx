@@ -25,11 +25,15 @@ describe('SheetTags', () => {
       {
         data: [
           {
-            id: 1,
+            association: { id: 10 },
             hidden: false,
             tag: { id: 1, localized_name: { en: 'Stamina' }, localized_description: { en: '' } },
           },
-          { id: 2, hidden: true, tag: { id: 2, localized_name: { en: 'Trill' }, localized_description: { en: '' } } },
+          {
+            association: { id: 11 },
+            hidden: true,
+            tag: { id: 2, localized_name: { en: 'Trill' }, localized_description: { en: '' } },
+          },
         ],
         isLoading: false,
       },

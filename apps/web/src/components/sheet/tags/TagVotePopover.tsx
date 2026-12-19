@@ -15,7 +15,7 @@ import { Markdown } from '../../global/Markdown'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { asyncHandler } from '@/lib/rejections'
-import type { SheetTagEntry } from './useSheetTagsDetailed'
+import type { SheetTagEntry, TagAssociation } from './useSheetTagsDetailed'
 
 /** Matches the backend's `TAG_SONG_DETACH_WINDOW_MS`. */
 const DETACH_WINDOW_MS = 60 * 60 * 1000
@@ -55,23 +55,22 @@ const VoteButton: FC<{
   )
 }
 
-export const TagVotePopover: FC<{
-  entry: SheetTagEntry
-  anchorEl: HTMLElement | null
+/** The vote counts, the viewer's own vote, and removal for the creator */
+const TagVotes: FC<{
+  association: TagAssociation
   userVote: number | null
   currentUserId?: string
   onClose: () => void
   onChanged: () => void
-}> = ({ entry, anchorEl, userVote, currentUserId, onClose, onChanged }) => {
+}> = ({ association, userVote, currentUserId, onClose, onChanged }) => {
   const locale = useLocale()
-  const localizeMessage = useLocalizedMessageTranslation()
   const { session, openLoginDialog, loginDialog } = useAuth()
   const [pending, setPending] = useState(false)
 
   // Only ever mounted in response to a click, so reading the wall clock here
   // cannot desynchronise the server and client renders.
-  const createdAt = new Date(entry.created_at).getTime()
-  const isCreator = currentUserId !== undefined && entry.created_by === currentUserId
+  const createdAt = new Date(association.created_at).getTime()
+  const isCreator = currentUserId !== undefined && association.created_by === currentUserId
   const withinDetachWindow = Date.now() - createdAt <= DETACH_WINDOW_MS
   const canDetach = isCreator && withinDetachWindow
 
@@ -83,13 +82,13 @@ export const TagVotePopover: FC<{
 
     setPending(true)
     try {
-      await client.tags.vote({ tagSongId: entry.id, value })
+      await client.tags.vote({ tagSongId: association.id, value })
       onChanged()
-      toast.success(m.sheet_tags_vote_voteSuccess({}, { locale }), { id: `tag-vote-success:${entry.id}` })
+      toast.success(m.sheet_tags_vote_voteSuccess({}, { locale }), { id: `tag-vote-success:${association.id}` })
     } catch (error) {
       console.error('Failed to vote on tag', error)
       toast.error(m.sheet_tags_vote_voteFailed({ error: formatErrorMessage(error) }, { locale }), {
-        id: `tag-vote-failed:${entry.id}`,
+        id: `tag-vote-failed:${association.id}`,
       })
     } finally {
       setPending(false)
@@ -99,14 +98,14 @@ export const TagVotePopover: FC<{
   const detach = async () => {
     setPending(true)
     try {
-      await client.tags.detach({ tagSongId: entry.id })
+      await client.tags.detach({ tagSongId: association.id })
       onChanged()
       onClose()
-      toast.success(m.sheet_tags_vote_removeSuccess({}, { locale }), { id: `tag-remove-success:${entry.id}` })
+      toast.success(m.sheet_tags_vote_removeSuccess({}, { locale }), { id: `tag-remove-success:${association.id}` })
     } catch (error) {
       console.error('Failed to remove tag', error)
       toast.error(m.sheet_tags_vote_removeFailed({ error: formatErrorMessage(error) }, { locale }), {
-        id: `tag-remove-failed:${entry.id}`,
+        id: `tag-remove-failed:${association.id}`,
       })
     } finally {
       setPending(false)
@@ -116,77 +115,103 @@ export const TagVotePopover: FC<{
   return (
     <>
       {loginDialog}
-      <Popover
-        open={Boolean(anchorEl)}
-        anchorEl={anchorEl}
-        onClose={onClose}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-        slotProps={{ paper: { className: 'rounded-lg' } }}
-      >
-        <div className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: entry.group?.color ?? 'var(--fg-2)' }}
-            />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg-1">
-              {localizeMessage(entry.tag.localized_name)}
-            </span>
+      <div className="flex items-center gap-1.5">
+        <VoteButton
+          variant="up"
+          active={userVote === 1}
+          disabled={pending}
+          label={m.sheet_tags_vote_upvote({}, { locale })}
+          count={association.upvotes}
+          onClick={asyncHandler(() => vote(1))}
+        />
+        <VoteButton
+          variant="down"
+          active={userVote === -1}
+          disabled={pending}
+          label={m.sheet_tags_vote_downvote({}, { locale })}
+          count={association.downvotes}
+          onClick={asyncHandler(() => vote(-1))}
+        />
+        {canDetach && (
+          <ButtonBase
+            className="ms-auto h-8 inline-flex items-center gap-1 rounded-[var(--radius-md)] px-2 text-sm text-[var(--danger)] transition-colors hover:bg-red-50"
+            onClick={asyncHandler(detach)}
+            disabled={pending}
+          >
+            <IconMdiTrashCanOutline aria-hidden="true" className="h-4 w-4" />
+            {m.sheet_tags_vote_remove({}, { locale })}
+          </ButtonBase>
+        )}
+      </div>
+
+      {!session && (
+        <button
+          type="button"
+          className="link cursor-pointer border-none bg-transparent p-0 text-left text-xs"
+          onClick={openLoginDialog}
+        >
+          {m.sheet_tags_vote_loginRequired({}, { locale })}
+        </button>
+      )}
+
+      {isCreator && !canDetach && (
+        <div className="text-xs text-fg-2">{m.sheet_tags_vote_removeExpired({}, { locale })}</div>
+      )}
+    </>
+  )
+}
+
+export const TagVotePopover: FC<{
+  entry: SheetTagEntry
+  anchorEl: HTMLElement | null
+  userVote: number | null
+  currentUserId?: string
+  onClose: () => void
+  onChanged: () => void
+}> = ({ entry, anchorEl, userVote, currentUserId, onClose, onChanged }) => {
+  const locale = useLocale()
+  const localizeMessage = useLocalizedMessageTranslation()
+
+  return (
+    <Popover
+      open={Boolean(anchorEl)}
+      anchorEl={anchorEl}
+      onClose={onClose}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+      slotProps={{ paper: { className: 'rounded-lg' } }}
+    >
+      <div className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: entry.group?.color ?? 'var(--fg-2)' }}
+          />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fg-1">
+            {localizeMessage(entry.tag.localized_name)}
+          </span>
+          {entry.association && (
             <span className="num shrink-0 text-xs text-fg-2">
-              {m.sheet_tags_vote_score({ score: entry.score }, { locale })}
+              {m.sheet_tags_vote_score({ score: entry.association.score }, { locale })}
             </span>
-          </div>
-
-          <div className="text-xs leading-normal text-fg-2 [&_p]:my-0">
-            <Markdown content={localizeMessage(entry.tag.localized_description)} />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <VoteButton
-              variant="up"
-              active={userVote === 1}
-              disabled={pending}
-              label={m.sheet_tags_vote_upvote({}, { locale })}
-              count={entry.upvotes}
-              onClick={asyncHandler(() => vote(1))}
-            />
-            <VoteButton
-              variant="down"
-              active={userVote === -1}
-              disabled={pending}
-              label={m.sheet_tags_vote_downvote({}, { locale })}
-              count={entry.downvotes}
-              onClick={asyncHandler(() => vote(-1))}
-            />
-            {canDetach && (
-              <ButtonBase
-                className="ms-auto h-8 inline-flex items-center gap-1 rounded-[var(--radius-md)] px-2 text-sm text-[var(--danger)] transition-colors hover:bg-red-50"
-                onClick={asyncHandler(detach)}
-                disabled={pending}
-              >
-                <IconMdiTrashCanOutline aria-hidden="true" className="h-4 w-4" />
-                {m.sheet_tags_vote_remove({}, { locale })}
-              </ButtonBase>
-            )}
-          </div>
-
-          {!session && (
-            <button
-              type="button"
-              className="link cursor-pointer border-none bg-transparent p-0 text-left text-xs"
-              onClick={openLoginDialog}
-            >
-              {m.sheet_tags_vote_loginRequired({}, { locale })}
-            </button>
-          )}
-
-          {isCreator && !canDetach && (
-            <div className="text-xs text-fg-2">{m.sheet_tags_vote_removeExpired({}, { locale })}</div>
           )}
         </div>
-      </Popover>
-    </>
+
+        <div className="text-xs leading-normal text-fg-2 [&_p]:my-0">
+          <Markdown content={localizeMessage(entry.tag.localized_description)} />
+        </div>
+
+        {entry.association && (
+          <TagVotes
+            association={entry.association}
+            userVote={userVote}
+            currentUserId={currentUserId}
+            onClose={onClose}
+            onChanged={onChanged}
+          />
+        )}
+      </div>
+    </Popover>
   )
 }

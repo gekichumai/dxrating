@@ -638,7 +638,7 @@ describe('Public catalog identity API boundary', () => {
       const query = new URLSearchParams()
       query.append('tagSongIds[]', String(split.originalId))
       query.append('tagSongIds[]', String(split.renamedId))
-      const userVotes = await authenticatedFetch(`${getBaseUrl()}/api/v1/tags/user-votes?${query}`, caller.cookie)
+      const userVotes = await authenticatedFetch(`${getBaseUrl()}/api/v1/me/tag-votes?${query}`, caller.cookie)
       expect(await userVotes.json()).toEqual({ [String(split.originalId)]: 1, [String(split.renamedId)]: 1 })
     })
 
