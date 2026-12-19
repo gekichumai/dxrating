@@ -34,6 +34,8 @@ test('the workflow, the harness, build config and files the planner does not kno
     'apps/web/package.json',
     'packages/maimai-domain/package.json',
     'packages/tsconfig/base.json',
+    // The release-date replay needs the chart it loads, the catalog's first DX Master, to have a release date
+    'packages/dxdata/snapshot.json',
     'apps/web/e2e/hydration.ts',
     'apps/web/e2e/hydration-pages.ts',
     'pnpm-lock.yaml',
@@ -53,12 +55,7 @@ test('app code runs every spec, and only the replays that patch it', () => {
     specs: true,
     replays: ['e2e-layout-overflow-topbar'],
   })
-  for (const file of [
-    'apps/web/src/router.tsx',
-    'apps/web/messages/en.json',
-    'packages/maimai-domain/src/rating.ts',
-    'packages/dxdata/snapshot.json',
-  ]) {
+  for (const file of ['apps/web/src/router.tsx', 'apps/web/messages/en.json', 'packages/maimai-domain/src/rating.ts']) {
     assert.deepEqual(plan(file), { specs: true, replays: [] }, file)
   }
 })

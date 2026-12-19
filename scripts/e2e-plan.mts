@@ -20,6 +20,8 @@ const OTHER_CODE = /^(?:apps\/(?:backend|admin|admin-api|shishenmege)|formal|doc
 const TEST_ONLY = /(?:^|\/)__tests__\/|\.test\.m?tsx?$|\.md$/
 /** The parts of apps/web that change pages but not how the tests run. Its config files are not here on purpose. */
 const WEB_PAGES = /^apps\/web\/(?:src|messages|public)\//
+/** The catalog: the specs and the replays' checks pick the songs and charts they load from it. */
+const CATALOG = /^packages\/dxdata\//
 const REPLAY_FILE = /^scripts\/guard-replays\/replays\/([^/]+)\//
 const SPEC = /^apps\/web\/(e2e\/[\w-]+\.spec\.ts)$/
 
@@ -86,6 +88,7 @@ export function planE2e(input: {
       continue
     }
     if (TEST_ONLY.test(file) || OTHER_CODE.test(file)) continue
+    if (CATALOG.test(file)) return everything(file)
     const pkg = file.startsWith('packages/') ? packageOf(file, input.packages) : undefined
     if (pkg && pkg.name !== 'tsconfig' && !webPackages.has(pkg.name)) continue
     if (WEB_PAGES.test(file) || (pkg && webPackages.has(pkg.name) && file !== `${pkg.dir}/package.json`)) {
