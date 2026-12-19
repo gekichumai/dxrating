@@ -12,8 +12,8 @@ export * from './sessions.ts'
 export * from './tokens.ts'
 
 /**
- * Routes for first-party clients: most need a signed-in session, and the daily
- * puzzle is an experiment that may be removed. They are part of the backend's
+ * Routes for first-party clients. Most need a signed-in session, while the
+ * daily puzzle supports anonymous play. They are part of the backend's
  * `appContract` but never of `publicContractRoutes`, and each one is tagged
  * `internal` so the public OpenAPI document leaves it out.
  */

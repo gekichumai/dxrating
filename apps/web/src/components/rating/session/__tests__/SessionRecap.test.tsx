@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
-import { attachFeatureFlagClient, resetFeatureFlagsForTests } from '@/lib/featureFlags'
 import { SessionRecap } from '../SessionRecap'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -66,22 +65,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetAnalyticsForTests()
-  resetFeatureFlagsForTests()
   vi.unstubAllGlobals()
 })
-
-/** The page is on dxrating.net, where experiments follow their PostHog flag; `enabled` undefined: flags not loaded */
-const onProductionWithDailyPuzzle = (enabled: boolean | undefined) => {
-  vi.stubGlobal('location', new URL('https://dxrating.net/rating'))
-  if (enabled === undefined) return
-  attachFeatureFlagClient({
-    isFeatureEnabled: () => enabled,
-    onFeatureFlags: (loaded: () => void) => {
-      loaded()
-      return () => {}
-    },
-  } as never)
-}
 
 describe('SessionRecap', () => {
   it('shows the rating change, the new bests, the session and a next target', () => {
@@ -179,23 +164,19 @@ describe('SessionRecap', () => {
   const linkClicks = () =>
     capture.mock.calls.filter(([event]) => event === 'session_recap_link_clicked').map(([, properties]) => properties)
 
-  it("links to today's puzzle when its flag is on, saying it came from the recap, and reports the click", () => {
-    onProductionWithDailyPuzzle(true)
-    renderRecap('daily-on')
+  it("links to today's puzzle from the recap and reports the click", () => {
+    renderRecap('daily')
     const link = screen.getByRole('link', { name: /Daily song puzzle/ })
     expect(link.getAttribute('href')).toBe('/daily?from=recap')
     fireEvent.click(link)
     expect(linkClicks()).toEqual([{ target: 'daily_puzzle' }])
   })
 
-  it('leaves the puzzle out while its flag is off or unknown', () => {
-    onProductionWithDailyPuzzle(undefined)
-    renderRecap('daily-unknown')
-    expect(screen.queryByRole('link', { name: /Daily song puzzle/ })).toBeNull()
-    cleanup()
-    onProductionWithDailyPuzzle(false)
-    renderRecap('daily-off')
-    expect(screen.queryByRole('link', { name: /Daily song puzzle/ })).toBeNull()
+  it('links to the puzzle even if analytics never loads', () => {
+    vi.stubGlobal('location', new URL('https://dxrating.net/rating'))
+    resetAnalyticsForTests()
+    renderRecap('without-analytics')
+    expect(screen.getByRole('link', { name: /Daily song puzzle/ }).getAttribute('href')).toBe('/daily?from=recap')
   })
 
   it('reports a click on the next target', () => {

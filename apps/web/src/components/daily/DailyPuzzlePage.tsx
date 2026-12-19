@@ -15,7 +15,6 @@ import { ScorePageFrame, ScorePageHeader } from '@/components/scores/ScorePage'
 import { songHubPath } from '@/components/sheet/sheetLinks'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
-import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
 import { asyncHandler, reportRejection } from '@/lib/rejections'
 import { requestQuery } from '@/lib/query'
 import { m } from '@/paraglide/messages'
@@ -40,7 +39,7 @@ import {
 } from './dailyPuzzleState'
 import { claimDailyPuzzleView } from './dailyPuzzleView'
 
-/** The daily puzzle routes are private (an experiment, not part of the public contract); load their client on demand */
+/** Load the private puzzle client only when the page needs it. */
 const loadDailyPuzzleApi = () => import('@/lib/dailyPuzzleApi').then((module) => module.dailyPuzzleApiClient)
 /** Today's puzzle, as the server answers it */
 export const dailyPuzzleTodayQuery = requestQuery('dailyPuzzle.today', {}, async () =>
@@ -58,8 +57,7 @@ const VERDICT_STYLE: Record<'match' | 'near' | 'miss', CSSProperties> = {
 
 export const DailyPuzzlePage: FC = () => {
   const locale = useLocale()
-  const enabled = useFeatureFlag(DAILY_PUZZLE_FLAG)
-  const today = useQuery({ ...dailyPuzzleTodayQuery, enabled: enabled === true })
+  const today = useQuery(dailyPuzzleTodayQuery)
   // Read once, on the first render: the page then drops `from` from the address, so a copied address carries none
   const [entry] = useState(() => readDailyPuzzleEntry(window.location.search))
   const router = useRouter()
@@ -79,9 +77,7 @@ export const DailyPuzzlePage: FC = () => {
         title={m.daily_title({}, { locale })}
         description={m.daily_description({ max: today.data?.maxGuesses ?? 8 }, { locale })}
       />
-      {enabled === false ? (
-        <MaterialSurface className="p-4 text-sm text-fg-1">{m.daily_unavailable({}, { locale })}</MaterialSurface>
-      ) : today.data ? (
+      {today.data ? (
         <DailyPuzzleGame today={today.data} entry={entry} />
       ) : today.isError ? (
         <MaterialSurface className="p-4 text-sm text-fg-1">{m.daily_error({}, { locale })}</MaterialSurface>

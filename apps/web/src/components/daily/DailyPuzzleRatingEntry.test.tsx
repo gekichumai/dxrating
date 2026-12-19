@@ -13,13 +13,14 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }))
 
-// Off production every experiment is on (lib/featureFlags.ts), so the flag reads as on here
 afterEach(() => {
+  vi.unstubAllGlobals()
   localStorage.clear()
 })
 
 describe('DailyPuzzleRatingEntry', () => {
-  it('links to today’s puzzle, saying it came from /rating', () => {
+  it('links to today’s puzzle from /rating before analytics loads', () => {
+    vi.stubGlobal('location', new URL('https://dxrating.net/rating'))
     render(<DailyPuzzleRatingEntry />)
     const link = screen.getByRole('link', { name: /Daily song puzzle/ })
     expect(link.getAttribute('href')).toBe('/daily?from=rating')

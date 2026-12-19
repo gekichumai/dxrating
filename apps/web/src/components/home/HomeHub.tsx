@@ -1,16 +1,16 @@
 import { DAILY_PUZZLE_MAX_GUESSES, dailyPuzzleNumberAt, plateName } from '@gekichumai/maimai-domain'
 import { Link } from '@tanstack/react-router'
-import { type FC, useEffect, useId, useState } from 'react'
+import { type FC, useId, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { SheetImage } from '@/components/sheet/SheetListItem'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { PracticePlan } from '@/components/practice/PracticePlan'
 import { captureAnalyticsEvent } from '@/lib/analytics'
-import { DAILY_PUZZLE_FLAG, useFeatureFlag } from '@/lib/featureFlags'
+import { useHydrated } from '@/models/scores/useScoreRepository'
 import { readDailyPuzzleState } from '@/components/daily/dailyPuzzleState'
 import { plateRegionSearch } from '@/components/plates/plateData'
 import {
-  homeFeatures,
+  HOME_FEATURES,
   HOME_RECENT_SONG_LIMIT_LG,
   HOME_RECENT_SONG_LIMIT_MOBILE,
   type HomeFeature,
@@ -18,7 +18,6 @@ import {
   type HomeRecentSong,
 } from './homeModules'
 import { useHomeQuickStats } from './useHomeQuickStats'
-import IconMdiTrophyOutline from '~icons/mdi/trophy-outline'
 import IconMdiCardAccountDetailsStarOutline from '~icons/mdi/card-account-details-star-outline'
 import IconMdiTable from '~icons/mdi/table'
 import IconMdiChartBar from '~icons/mdi/chart-bar'
@@ -40,7 +39,6 @@ import { m } from '@/paraglide/messages'
 type FeatureIcon = FC<{ className?: string; 'aria-hidden'?: 'true' }>
 
 const FEATURE_ICONS: Record<HomeFeatureId, FeatureIcon> = {
-  rating: IconMdiTrophyOutline,
   daily: IconMdiCalendarQuestionOutline,
   plates: IconMdiCardAccountDetailsStarOutline,
   constants: IconMdiTable,
@@ -56,7 +54,6 @@ const FEATURE_ICONS: Record<HomeFeatureId, FeatureIcon> = {
 }
 
 const FEATURE_COPY = {
-  rating: { title: m.home_features_rating_title, description: m.home_features_rating_description },
   daily: { title: m.daily_title, description: m.home_features_daily_description },
   plates: { title: m.home_features_plates_title, description: m.home_features_plates_description },
   constants: { title: m.home_features_constants_title, description: m.home_features_constants_description },
@@ -86,21 +83,16 @@ const SectionTitle: FC<{ id: string; children: React.ReactNode }> = ({ id, child
 const CARD_LINK = 'block h-full rounded-[var(--radius-lg)] text-inherit no-underline'
 const CARD_SURFACE = 'transition-[background-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-white/70'
 
-/**
- * Guesses it took to solve today's puzzle on this device, or null. Reads the clock and localStorage, so call it only
- * where the hydrated render can't reach: the daily card appears once the puzzle's flag is on, which is never during
- * hydration (the flag is unknown on the server and in the first client render).
- */
+/** Guesses it took to solve today's puzzle on this device, or null. Only read after hydration. */
 const solvedTodayIn = (): number | null => {
   const game = readDailyPuzzleState().games[dailyPuzzleNumberAt(Date.now())]
   const last = game?.guesses.at(-1)
   return game?.answerSongId && last?.solved ? game.guesses.length : null
 }
 
-type FeatureCardProps = { feature: HomeFeature; Icon?: FeatureIcon; description?: string }
-
-const FeatureCard: FC<FeatureCardProps> = ({ feature, Icon = FEATURE_ICONS[feature.id], description }) => {
+const FeatureCard: FC<{ feature: HomeFeature; solvedIn: number | null }> = ({ feature, solvedIn }) => {
   const locale = useLocale()
+  const Icon = solvedIn === null ? FEATURE_ICONS[feature.id] : IconMdiCalendarCheckOutline
   return (
     <Link
       to={feature.to}
@@ -115,26 +107,13 @@ const FeatureCard: FC<FeatureCardProps> = ({ feature, Icon = FEATURE_ICONS[featu
         <span className="flex min-w-0 flex-col">
           <span className="text-sm font-semibold">{FEATURE_COPY[feature.id].title({}, { locale })}</span>
           <span className="sr-only text-xs text-fg-2 text-pretty sm:not-sr-only">
-            {description ?? FEATURE_COPY[feature.id].description({}, { locale })}
+            {solvedIn === null
+              ? FEATURE_COPY[feature.id].description({}, { locale })
+              : m.daily_solved({ guesses: solvedIn, max: DAILY_PUZZLE_MAX_GUESSES }, { locale })}
           </span>
         </span>
       </MaterialSurface>
     </Link>
-  )
-}
-
-/** The daily puzzle's card; once today's puzzle is solved on this device it says in how many guesses */
-const DailyFeatureCard: FC<{ feature: HomeFeature }> = ({ feature }) => {
-  const locale = useLocale()
-  const [solvedIn] = useState(solvedTodayIn)
-  return solvedIn === null ? (
-    <FeatureCard feature={feature} />
-  ) : (
-    <FeatureCard
-      feature={feature}
-      Icon={IconMdiCalendarCheckOutline}
-      description={m.daily_solved({ guesses: solvedIn, max: DAILY_PUZZLE_MAX_GUESSES }, { locale })}
-    />
   )
 }
 
@@ -195,20 +174,18 @@ const QuickStats: FC = () => {
 
 export const HomeHub: FC<{ recentSongs: readonly HomeRecentSong[] }> = ({ recentSongs }) => {
   const locale = useLocale()
-  // Scores live on the client only: the server and cached HTML stay user-agnostic
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
+  // Keep the puzzle link in cached HTML. Scores and the local puzzle result only appear after hydration.
+  const hydrated = useHydrated()
+  const solvedIn = useMemo(() => (hydrated ? solvedTodayIn() : null), [hydrated])
   // Below sm the new charts start folded, so the search results sit higher on a phone; wider screens always show them
   const [recentExpanded, setRecentExpanded] = useState(false)
   const recentContentId = useId()
   const recentTitle = m.home_recent_title({}, { locale })
-  // Unknown on the server and in the first client render, so both show the B50 card; the daily card replaces it in place
-  const features = homeFeatures(useFeatureFlag(DAILY_PUZZLE_FLAG))
 
   return (
     <div className="page-stack" data-testid="home-hub">
-      {mounted && <QuickStats />}
-      {mounted && <PracticePlan />}
+      {hydrated && <QuickStats />}
+      {hydrated && <PracticePlan />}
 
       {recentSongs.length > 0 && (
         <section className="section-stack" aria-labelledby="home-recent">
@@ -292,9 +269,9 @@ export const HomeHub: FC<{ recentSongs: readonly HomeRecentSong[] }> = ({ recent
           the descriptions and more columns.
         */}
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {features.map((feature) => (
+          {HOME_FEATURES.map((feature) => (
             <li key={feature.id}>
-              {feature.id === 'daily' ? <DailyFeatureCard feature={feature} /> : <FeatureCard feature={feature} />}
+              <FeatureCard feature={feature} solvedIn={feature.id === 'daily' ? solvedIn : null} />
             </li>
           ))}
         </ul>
