@@ -26,7 +26,7 @@ catalog:
   react: ^19.2.6
   ts-pattern: ^5.9.2
   typescript: ^5.9.3
-  vitest: 5.0.2
+  vitest: 5.1.2
 
 # Keeps pnpm-lock.yaml a single YAML document: GitHub's dependency graph (and
 # Dependabot) cannot read the package-manager boot document pnpm 12 writes
@@ -103,7 +103,7 @@ minimumReleaseAgeExclude:
   - '@opentelemetry/sdk-trace@2.11.0'
 
 overrides:
-  happy-dom: '>=20.9.0'
+  happy-dom: '>=20.14.6'
   flatted: '>=3.6.1'
   'effect@<4.0.0-0': 3.22.6
 
