@@ -1,6 +1,8 @@
 import type { CategoryEnum, SongCatalogDocument, VersionEnum } from '@gekichumai/dxdata'
 import { getSongCatalog, LATEST_REGION_VERSIONS } from '@gekichumai/maimai-domain'
 import { createSheetsSearchEngine, getFlattenedSheets, type FlattenedSheet } from '@/songs'
+import { sheetMatchesDifficultyFilter } from '@/pages/sheetDifficultyFilter'
+import { DEFAULT_SHEET_DIFFICULTIES } from './sheetDifficultyPreference'
 import { buildSheetPath } from './sheetLinks'
 
 export const SEARCH_QUERY_SEED_LIMIT = 20
@@ -77,6 +79,9 @@ export const buildSearchQuerySeedSheets = (
   if (!query.trim()) return []
 
   const results = getSearchEngine(document, version)(query)
-  const inGenre = genre ? results.filter((sheet) => sheet.category === genre) : results
-  return inGenre.slice(0, SEARCH_QUERY_SEED_LIMIT).map(toSearchQuerySeedSheet)
+  // The rows stand in for the list's results, which start from the default difficulties as well as the URL genre
+  const listed = results.filter(
+    (sheet) => (!genre || sheet.category === genre) && sheetMatchesDifficultyFilter(sheet, DEFAULT_SHEET_DIFFICULTIES),
+  )
+  return listed.slice(0, SEARCH_QUERY_SEED_LIMIT).map(toSearchQuerySeedSheet)
 }

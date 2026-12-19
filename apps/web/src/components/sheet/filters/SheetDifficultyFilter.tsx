@@ -1,6 +1,7 @@
-import { DifficultyEnum } from '@gekichumai/dxdata'
+import type { DifficultyEnum } from '@gekichumai/dxdata'
 import { ButtonBase, Chip } from '@mui/material'
 import { type FC, useMemo } from 'react'
+import MdiAutoFix from '~icons/mdi/auto-fix'
 import { type Control, useController } from 'react-hook-form'
 import { LongPressCallbackReason, useLongPress } from 'use-long-press'
 import { GestureHint } from '../../global/GestureHint'
@@ -8,14 +9,7 @@ import type { SheetSortFilterForm } from '../SheetSortFilter'
 import { SheetFilterSection } from './SheetFilterSection'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
-
-const DIFFICULTIES = {
-  [DifficultyEnum.Basic]: 'BASIC',
-  [DifficultyEnum.Advanced]: 'ADVANCED',
-  [DifficultyEnum.Expert]: 'EXPERT',
-  [DifficultyEnum.Master]: 'MASTER',
-  [DifficultyEnum.ReMaster]: 'Re:MASTER',
-}
+import { SHEET_DIFFICULTIES, SHEET_DIFFICULTY_NAMES } from '../sheetDifficultyPreference'
 
 const SheetDifficultyFilterInputDifficulty = ({
   difficulty,
@@ -54,7 +48,7 @@ const SheetDifficultyFilterInputDifficulty = ({
       focusRipple
     >
       <Chip
-        label={DIFFICULTIES[difficulty]}
+        label={SHEET_DIFFICULTY_NAMES[difficulty]}
         color={selected ? 'primary' : 'default'}
         // Filled when selected, outlined when not: the state does not rest on colour alone
         variant={selected ? 'filled' : 'outlined'}
@@ -65,18 +59,21 @@ const SheetDifficultyFilterInputDifficulty = ({
   )
 }
 
-const DIFFICULTY_ENUMS = Object.values(DifficultyEnum)
-
 const SheetDifficultyFilterInput = ({
   value,
+  auto,
   onChange,
+  onAuto,
 }: {
   value: DifficultyEnum[]
+  auto: boolean
   onChange: (value: DifficultyEnum[]) => void
+  onAuto: () => void
 }) => {
+  const locale = useLocale()
   const allEnums = useMemo(
     () =>
-      Object.values(DifficultyEnum).map((v) => ({
+      SHEET_DIFFICULTIES.map((v) => ({
         id: v,
         selected: value.includes(v),
       })),
@@ -84,7 +81,26 @@ const SheetDifficultyFilterInput = ({
   )
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {/* "Auto" is a mode, not a difficulty: on, the chips beside it show what it picked for this visitor */}
+      <ButtonBase
+        aria-pressed={auto}
+        className="rounded-lg overflow-hidden"
+        onClick={() => {
+          if (!auto) onAuto()
+        }}
+        focusRipple
+      >
+        <Chip
+          icon={<MdiAutoFix aria-hidden="true" />}
+          label={m.sheet_filter_difficulty_auto({}, { locale })}
+          color={auto ? 'primary' : 'default'}
+          variant={auto ? 'filled' : 'outlined'}
+          size="small"
+          className="!rounded-lg"
+        />
+      </ButtonBase>
+      <span aria-hidden="true" className="h-5 w-px bg-[var(--glass-border)]" />
       {allEnums.map((e) => (
         <SheetDifficultyFilterInputDifficulty
           key={e.id}
@@ -97,7 +113,7 @@ const SheetDifficultyFilterInput = ({
               onChange([...value, e.id])
             } else {
               if (value.length === 1) {
-                onChange([...DIFFICULTY_ENUMS])
+                onChange([...SHEET_DIFFICULTIES])
               } else {
                 onChange(value.filter((k) => k !== e.id))
               }
@@ -112,13 +128,20 @@ const SheetDifficultyFilterInput = ({
   )
 }
 
+/**
+ * The difficulties the list shows. Unlike the other filters, the choice is kept in this browser (SheetSortFilter),
+ * and until the visitor makes one the list follows "Auto": picking a difficulty by hand leaves it, the Auto chip or
+ * the section's reset returns to it.
+ */
 export const SheetDifficultyFilter: FC<{
   control: Control<SheetSortFilterForm>
-  reset: () => void
-}> = ({ control, reset }) => {
+  auto: boolean
+  onChoose: (difficulties: DifficultyEnum[]) => void
+  onAuto: () => void
+}> = ({ control, auto, onChoose, onAuto }) => {
   const locale = useLocale()
   const {
-    field: { onChange, value },
+    field: { value },
   } = useController<SheetSortFilterForm, 'filters.difficulties'>({
     control,
     name: 'filters.difficulties',
@@ -132,9 +155,16 @@ export const SheetDifficultyFilter: FC<{
           <GestureHint gesture="tap-hold" description={m.sheet_filter_difficulty_gestureHint_tapHold({}, { locale })} />
         </>
       }
-      reset={reset}
+      reset={onAuto}
     >
-      <SheetDifficultyFilterInput value={value} onChange={onChange} />
+      <div className="flex flex-col gap-2">
+        <SheetDifficultyFilterInput value={value} auto={auto} onChange={onChoose} onAuto={onAuto} />
+        <p className="m-0 text-xs text-fg-2 text-pretty">
+          {auto
+            ? m.sheet_filter_difficulty_autoDescription({}, { locale })
+            : m.sheet_filter_difficulty_chosenDescription({}, { locale })}
+        </p>
+      </div>
     </SheetFilterSection>
   )
 }

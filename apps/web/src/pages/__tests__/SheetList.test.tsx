@@ -171,7 +171,9 @@ describe('SheetList', () => {
     const { getFlattenedSheets } = await vi.importActual<typeof import('@/songs')>('@/songs')
     const { catalogSnapshot } = await import('@gekichumai/dxdata/snapshot')
     const { getSongCatalog } = await import('@gekichumai/maimai-domain')
-    const sheet = getFlattenedSheets(getSongCatalog(catalogSnapshot, VersionEnum.CiRCLEPLUS))[0]!
+    const sheet = getFlattenedSheets(getSongCatalog(catalogSnapshot, VersionEnum.CiRCLEPLUS)).find(
+      (candidate) => candidate.difficulty === DifficultyEnum.Master,
+    )!
     sheetMocks.results = [
       { ...sheet, id: 'older', songId: 'older', releaseDateTimestamp: 1 },
       { ...sheet, id: 'newer', songId: 'newer', releaseDateTimestamp: 2 },
@@ -179,6 +181,37 @@ describe('SheetList', () => {
     expect(renderPage()).toContain('newer,older')
     render(<SheetList />, { wrapper: Providers })
     expect(screen.getByTestId('sheet-list').textContent).toBe('newer,older')
+  })
+
+  it('lists Expert and above by default and names the difficulties it leaves out, from the server render on', async () => {
+    const { getFlattenedSheets } = await vi.importActual<typeof import('@/songs')>('@/songs')
+    const { catalogSnapshot } = await import('@gekichumai/dxdata/snapshot')
+    const { getSongCatalog } = await import('@gekichumai/maimai-domain')
+    const sheets = getFlattenedSheets(getSongCatalog(catalogSnapshot, VersionEnum.CiRCLEPLUS))
+    const chartOf = (difficulty: DifficultyEnum) => sheets.find((candidate) => candidate.difficulty === difficulty)!
+    sheetMocks.results = [
+      { ...chartOf(DifficultyEnum.Basic), id: 'basic' },
+      { ...chartOf(DifficultyEnum.Advanced), id: 'advanced' },
+      { ...chartOf(DifficultyEnum.Expert), id: 'expert' },
+      { ...chartOf(DifficultyEnum.Master), id: 'master' },
+    ]
+
+    const html = renderPage()
+    expect(html).toContain('expert,master')
+    expect(html).toContain(m.sheet_hiddenDifficulties_label({ difficulties: 'BASIC and ADVANCED' }, { locale: 'en' }))
+
+    render(<SheetList />, { wrapper: Providers })
+    expect(screen.getByTestId('sheet-list').textContent).toBe('expert,master')
+  })
+
+  it('moves focus to the filter trigger from the hidden difficulties line, where the filter panel opens', () => {
+    render(<SheetList />, { wrapper: Providers })
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: m.sheet_hiddenDifficulties_change({}, { locale: 'en' }) }))
+    })
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter Sort' }))
   })
 
   it('introduces the page in the server render when there is no query, and drops it for a query', () => {
@@ -456,7 +489,9 @@ describe('SheetList', () => {
       const { getFlattenedSheets } = await vi.importActual<typeof import('@/songs')>('@/songs')
       const { catalogSnapshot } = await import('@gekichumai/dxdata/snapshot')
       const { getSongCatalog } = await import('@gekichumai/maimai-domain')
-      const sheet = getFlattenedSheets(getSongCatalog(catalogSnapshot, VersionEnum.CiRCLEPLUS))[0]!
+      const sheet = getFlattenedSheets(getSongCatalog(catalogSnapshot, VersionEnum.CiRCLEPLUS)).find(
+        (candidate) => candidate.difficulty === DifficultyEnum.Master,
+      )!
       sheetMocks.results = [{ ...sheet, id: 'only', songId: 'only' }]
     }
 

@@ -28,6 +28,13 @@ describe('home route (chart search)', () => {
     expect(seedSheets).toEqual([])
   })
 
+  it('seeds only the difficulties the default list shows, so the rows do not change when the list takes over', async () => {
+    const { seedSheets } = await loadSearchRouteData({ q: '螺旋' }, { withSeeds: true })
+
+    expect(seedSheets.length).toBeGreaterThan(0)
+    expect(seedSheets.filter((sheet) => sheet.difficulty === 'basic' || sheet.difficulty === 'advanced')).toEqual([])
+  })
+
   it('rejects oversized queries before loading search results', async () => {
     const oversizedQuery = 'a'.repeat(SEARCH_QUERY_MAX_LENGTH + 1)
 
