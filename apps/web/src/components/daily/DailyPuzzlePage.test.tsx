@@ -13,10 +13,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { resetCommunityListsForTests } from '@/catalog/communityOverlay'
-import { attachAnalyticsClient, resetAnalyticsForTests } from '@/lib/analytics'
+import { attachAnalyticsClient, discardAnalyticsQueue, resetAnalyticsForTests } from '@/lib/analytics'
 import { DailyPuzzlePage, dailyPuzzleTodayQuery } from './DailyPuzzlePage'
 import { DAILY_PUZZLE_STORAGE_KEY } from './dailyPuzzleState'
 import { resetDailyPuzzleViewsForTests } from './dailyPuzzleView'
+
+const fetchToday = vi.fn<() => Promise<Response>>()
 
 const capture = vi.fn()
 const viewedEvents = () =>
@@ -26,9 +28,9 @@ const puzzle = (number: number) => ({ number, maxGuesses: 8 }) as DailyPuzzleTod
 
 /**
  * The app's router over the browser's own history, so the page reads its `?from=` off the address as it does live,
- * with /daily and one page a hint chip links to. `today` is the puzzle the server answers.
+ * with /daily and one page a hint chip links to. Omit `today` to exercise a cold load.
  */
-const renderApp = (path: string, today: DailyPuzzleToday) => {
+const renderApp = (path: string, today?: DailyPuzzleToday) => {
   window.history.replaceState(null, '', path)
   const rootRoute = createRootRoute({ component: Outlet })
   const routeTree = rootRoute.addChildren([
@@ -37,7 +39,7 @@ const renderApp = (path: string, today: DailyPuzzleToday) => {
   ])
   const router = createRouter({ routeTree, history: createBrowserHistory() })
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
-  queryClient.setQueryData(dailyPuzzleTodayQuery.queryKey, today)
+  if (today) queryClient.setQueryData(dailyPuzzleTodayQuery.queryKey, today)
   render(
     <QueryClientProvider client={queryClient}>
       <CatalogSliceProvider slice={null}>
@@ -54,26 +56,52 @@ const settled = async () => {
   await waitFor(() => expect(window.location.search).not.toContain('from='))
 }
 
-// Off production every experiment is on (lib/featureFlags.ts), so the flag reads as on here
-describe('DailyPuzzlePage daily_puzzle_viewed', () => {
+describe('DailyPuzzlePage loading and views', () => {
   beforeEach(() => {
-    // The community overlay (tags and aliases) the song search reads: none
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json(toV2Community({ tagGroups: [], tags: [], tagSongs: [] }, []))),
-    )
+    vi.stubEnv('VITE_BACKEND_URL', 'https://api.example.test')
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = input instanceof Request ? input.url : String(input)
+      if (new URL(url, window.location.href).pathname === '/api/v1/daily-puzzle/today') return fetchToday()
+      // The song search also loads the community overlay.
+      return Response.json(toV2Community({ tagGroups: [], tags: [], tagSongs: [] }, []))
+    })
     window.localStorage.clear()
     window.sessionStorage.clear()
     resetDailyPuzzleViewsForTests()
     resetAnalyticsForTests()
+    fetchToday.mockReset()
     capture.mockReset()
     attachAnalyticsClient({ capture, get_property: vi.fn(), identify: vi.fn(), register: vi.fn(), reset: vi.fn() })
   })
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     resetCommunityListsForTests()
+  })
+
+  it('fetches and displays the puzzle even when analytics is blocked', async () => {
+    resetAnalyticsForTests()
+    discardAnalyticsQueue()
+    let resolveToday!: (response: Response) => void
+    const pending = new Promise<Response>((resolve) => {
+      resolveToday = resolve
+    })
+    fetchToday.mockReturnValueOnce(pending)
+
+    renderApp('/daily')
+    await screen.findByRole('progressbar', { name: 'Loading the puzzle…' })
+    await waitFor(() => expect(fetchToday).toHaveBeenCalledOnce())
+    resolveToday(Response.json(puzzle(12)))
+    await screen.findByText(/Puzzle #12/)
+  })
+
+  it('shows a request error without reporting a view when the puzzle fails to load', async () => {
+    fetchToday.mockRejectedValueOnce(new Error('Network unavailable'))
+    renderApp('/daily')
+    await screen.findByText('Something went wrong. Try again.')
+    expect(viewedEvents()).toEqual([])
   })
 
   it('reports the first view once, with the entry it came through', async () => {

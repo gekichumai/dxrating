@@ -12,8 +12,6 @@ export const Route = createFileRoute('/daily')({
     const locale = resolveSeoLocale([match, ...matches])
     const title = formatSeoTitle(m.daily_title({}, { locale }))
     const description = m.daily_description({ max: 8 }, { locale })
-    // An experiment behind the `daily-song-puzzle` flag (gekichumai/meta#99): not indexed, not in the sitemap or the
-    // HTML cache until it graduates
     return {
       meta: [
         { title },
@@ -28,7 +26,7 @@ export const Route = createFileRoute('/daily')({
 })
 
 function DailyRouteComponent() {
-  // The flag, the board and the streak live in the browser, so the page renders after hydration
+  // The board and streak live on this device.
   return (
     <ClientOnly fallback={null}>
       <DailyPuzzlePage />
