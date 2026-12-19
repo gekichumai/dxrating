@@ -2,7 +2,7 @@ import { getOpenAPIMeta } from '@orpc/openapi'
 import { ProcedureContract, type AnyContractRouter } from '@orpc/contract'
 import { describe, expect, it } from 'vitest'
 import { publicAppContract, publicContractRoutes } from '../contract.ts'
-import { CloudSaveOptInInputSchema, privateContractRoutes } from '../private/index.ts'
+import { CloudSaveOptInInputSchema, privateContractRoutes, WalletPlayerCardInputSchema } from '../private/index.ts'
 
 const procedures = (router: AnyContractRouter, path: string[] = []): Array<[string, AnyContractRouter]> =>
   router instanceof ProcedureContract
@@ -49,6 +49,8 @@ describe('privateContractRoutes', () => {
       'chartPuzzle.today',
       'chartPuzzle.guess',
       'tagVotes.mine',
+      'wallet.playerCardStatus',
+      'wallet.signPlayerCard',
     ])
     for (const [path, procedure] of entries) {
       const domain =
@@ -60,7 +62,9 @@ describe('privateContractRoutes', () => {
               ? 'chart-puzzle'
               : path.startsWith('tagVotes.')
                 ? 'community'
-                : 'cloud-save'
+                : path.startsWith('wallet.')
+                  ? 'wallet'
+                  : 'cloud-save'
       expect(getOpenAPIMeta(procedure as never)?.tags).toEqual(expect.arrayContaining(['internal', domain]))
     }
   })
@@ -80,5 +84,27 @@ describe('privateContractRoutes', () => {
     expect(CloudSaveOptInInputSchema.safeParse({ consentVersion: '' }).success).toBe(false)
     expect(CloudSaveOptInInputSchema.safeParse({ consentVersion: 'v1', source: 'admin' }).success).toBe(false)
     expect(CloudSaveOptInInputSchema.safeParse({ consentVersion: 'x'.repeat(65) }).success).toBe(false)
+  })
+
+  it('accepts a Wallet card of game values only', () => {
+    const card = {
+      cardId: '6f9619ff-8b86-4011-b42d-00cf4fc964ff',
+      region: 'intl',
+      playerName: 'ＤＸＲａｔｉｎｇ',
+      rating: 15981,
+    }
+    const accepts = (fields: object) => WalletPlayerCardInputSchema.safeParse({ ...card, ...fields }).success
+    expect(accepts({})).toBe(true)
+    expect(accepts({ friendCode: '1234567890123', danId: 23, classId: 25 })).toBe(true)
+    expect(accepts({ cardId: 'card-1' })).toBe(false)
+    expect(accepts({ region: '_generic' })).toBe(false)
+    expect(accepts({ playerName: '　' })).toBe(false)
+    expect(accepts({ playerName: 'x'.repeat(33) })).toBe(false)
+    expect(accepts({ rating: -1 })).toBe(false)
+    expect(accepts({ friendCode: '1234-5678' })).toBe(false)
+    expect(accepts({ danId: 11 })).toBe(false)
+    expect(accepts({ danId: 24 })).toBe(false)
+    expect(accepts({ classId: 26 })).toBe(false)
+    expect(accepts({ email: 'a@example.com' })).toBe(false)
   })
 })

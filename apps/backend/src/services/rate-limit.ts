@@ -124,6 +124,12 @@ export const cloudSaveRateLimits: Record<CloudSaveRateLimitName, KeyedRateLimit>
   Object.entries(CLOUD_SAVE_RATE_LIMITS).map(([name, windows]) => [name, createKeyedRateLimit(windows)]),
 ) as Record<CloudSaveRateLimitName, KeyedRateLimit>
 
+/** Wallet cards signed per client address. The app signs one after a Rating change, a few times a day at most. */
+export const walletCardRateLimit = createKeyedRateLimit([
+  { limit: 30, windowMs: HOUR },
+  { limit: 200, windowMs: DAY },
+])
+
 /** Per-key in-flight concurrency limiter */
 export function createConcurrencyLimiter(limit: number) {
   const inFlight = new Map<string, number>()
