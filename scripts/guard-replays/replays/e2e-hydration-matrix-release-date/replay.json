@@ -4,7 +4,9 @@
     "#283 89017de4 (SongSheetContent release date: toLocaleString without a time zone, relative date from Date.now())"
   ],
   "guard": "the e2e hydration matrix (apps/web/e2e/hydration-matrix.spec.ts) on the chart page, with a time zone on each side of UTC and a skewed clock",
-  "check": "cd apps/web && VITE_E2E_BUILD=1 pnpm exec vite build >/dev/null && pnpm exec playwright test e2e/hydration-matrix.spec.ts --grep '/songs/.*/dx/master$'",
+  "setup": "VITE_E2E_BUILD=1 pnpm --filter @gekichumai/dxrating-web exec vite build",
+  "check": "pnpm --filter @gekichumai/dxrating-web exec playwright test e2e/hydration-matrix.spec.ts --grep '/songs/.*/dx/master$' --retries=0",
   "expect": "Minified React error #418",
-  "needs": ["e2e"]
+  "needs": ["e2e"],
+  "batch": "web-2"
 }

@@ -4,7 +4,9 @@
     "#636 239f1064 (the score column scrolled 36px off screen at 320px in English, 22px in Thai; #633 5eb0dc6a fixed the same table at 375px)"
   ],
   "guard": "apps/web/e2e/layout-overflow.spec.ts flags any element that scrolls sideways unless its route names it",
-  "check": "VITE_E2E_BUILD=1 pnpm --filter @gekichumai/dxrating-web exec vite build && pnpm --filter @gekichumai/dxrating-web exec playwright test e2e/layout-overflow.spec.ts -g '/songs/dsng_mrw93jj9sk fits' --retries=0",
+  "setup": "VITE_E2E_BUILD=1 pnpm --filter @gekichumai/dxrating-web exec vite build",
+  "check": "pnpm --filter @gekichumai/dxrating-web exec playwright test e2e/layout-overflow.spec.ts -g '/songs/dsng_mrw93jj9sk fits' --retries=0",
   "expect": "dsng_mrw93jj9sk at 320px: scrolls sideways inside",
-  "needs": ["e2e"]
+  "needs": ["e2e"],
+  "batch": "web-2"
 }

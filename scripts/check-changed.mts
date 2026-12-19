@@ -26,6 +26,10 @@ export interface Replay {
   needs: string[]
   /** Repo paths that replay.patch changes. */
   touches: string[]
+  /** The command that must fail. */
+  check: string
+  /** Replays that share one build name the same batch. */
+  batch?: string
 }
 
 export interface Step {
@@ -47,7 +51,7 @@ const LINTED = /\.(?:[cm]?[jt]sx?)$/
 // Each `when` matches the files its script's glob in package.json runs, and the code those files test.
 const ROOT_SUITES = [
   { when: /^(?:infra|scripts\/guard-replays)\//, script: 'test:infra' },
-  { when: /^scripts\/check-[\w-]+\.mts$/, script: 'test:scripts' },
+  { when: /^scripts\/(?:check|e2e)-[\w.-]+\.mts$/, script: 'test:scripts' },
 ]
 
 const isUnder = (file: string, dir: string) => file.startsWith(`${dir}/`)
@@ -219,6 +223,8 @@ export function guardReplays(): Replay[] {
         id: entry.name,
         needs: replay.needs ?? [],
         touches: numstat?.status === 0 ? lines(numstat.stdout).map((line) => line.split('\t')[2]) : [],
+        check: replay.check,
+        batch: replay.batch,
       }
     })
 }
