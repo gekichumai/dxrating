@@ -1235,7 +1235,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "填 0 的音符以 CRITICAL PERFECT 計算。結算畫面看不出 BREAK GREAT 的等級，所以以最低等級（2500 中的 1250）計算。BREAK 50落 / 100落 只會扣掉一部分 BREAK 獎勵分。",
+  "tools_tolerance_footnote": "填 0 的音符以 CRITICAL PERFECT 計算。結算畫面看不出 BREAK GREAT 的等級，所以以最低等級（2500 中的 1250）計算。BREAK 50落 / 100落 只會扣掉一部分 BREAK 獎勵分。結算畫面的 BREAK PERFECT 不分 50落和 100落，分不清時請填在 100落，實際結果只會相同或更好。",
   "tools_tolerance_noNoteCounts": "暫時沒有這張譜面的物量資料。",
   "tools_tolerance_searchPlaceholder": "搜尋樂曲",
   "tools_tolerance_noResults": "找不到譜面",

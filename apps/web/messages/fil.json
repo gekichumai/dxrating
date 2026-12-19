@@ -1235,7 +1235,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "Ang mga note na iniwan sa 0 ay binibilang na CRITICAL PERFECT. Ang BREAK GREAT ay kinukuwenta sa pinakamababang grade nito (1250 sa 2500) dahil hindi ipinapakita ng result screen kung aling grade ito. Bahagi lang ng BREAK bonus ang nababawas sa BREAK −50 / −100.",
+  "tools_tolerance_footnote": "Ang mga note na iniwan sa 0 ay binibilang na CRITICAL PERFECT. Ang BREAK GREAT ay kinukuwenta sa pinakamababang grade nito (1250 sa 2500) dahil hindi ipinapakita ng result screen kung aling grade ito. Bahagi lang ng BREAK bonus ang nababawas sa BREAK −50 / −100. Hindi rin ito pinaghihiwalay ng result screen: ilagay sa −100 ang bilang ng PERFECT ng BREAK, at ang totoong resulta mo ay kapareho o mas maganda pa.",
   "tools_tolerance_noNoteCounts": "Hindi pa available ang bilang ng note para sa chart na ito.",
   "tools_tolerance_searchPlaceholder": "Maghanap ng kanta",
   "tools_tolerance_noResults": "Walang nahanap na chart",

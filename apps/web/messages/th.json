@@ -1233,7 +1233,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "โน้ตที่ปล่อยไว้ที่ 0 นับเป็น CRITICAL PERFECT ส่วน BREAK GREAT คิดที่ระดับต่ำสุด (1250 จาก 2500) เพราะหน้าจอผลไม่บอกว่าเป็นระดับไหน BREAK −50 / −100 เสียแค่บางส่วนของโบนัส BREAK",
+  "tools_tolerance_footnote": "โน้ตที่ปล่อยไว้ที่ 0 นับเป็น CRITICAL PERFECT ส่วน BREAK GREAT คิดที่ระดับต่ำสุด (1250 จาก 2500) เพราะหน้าจอผลไม่บอกว่าเป็นระดับไหน BREAK −50 / −100 เสียแค่บางส่วนของโบนัส BREAK หน้าจอผลก็ไม่ได้แยกสองอย่างนี้เช่นกัน ให้ใส่จำนวน PERFECT ของ BREAK ที่ −100 แล้วผลจริงจะเท่าเดิมหรือดีกว่าเสมอ",
   "tools_tolerance_noNoteCounts": "ยังไม่มีข้อมูลจำนวนโน้ตของชาร์ตนี้",
   "tools_tolerance_searchPlaceholder": "ค้นหาเพลง",
   "tools_tolerance_noResults": "ไม่พบชาร์ต",

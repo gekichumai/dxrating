@@ -1233,7 +1233,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "0 ထားသော note များကို CRITICAL PERFECT အဖြစ် ရေတွက်သည်။ ရလဒ်မျက်နှာပြင်တွင် BREAK GREAT ၏ အဆင့်ကို မပြသောကြောင့် အနိမ့်ဆုံးအဆင့် (2500 တွင် 1250) ဖြင့် တွက်သည်။ BREAK −50 / −100 သည် BREAK bonus ၏ တစ်စိတ်တစ်ပိုင်းကိုသာ ဆုံးရှုံးသည်။",
+  "tools_tolerance_footnote": "0 ထားသော note များကို CRITICAL PERFECT အဖြစ် ရေတွက်သည်။ ရလဒ်မျက်နှာပြင်တွင် BREAK GREAT ၏ အဆင့်ကို မပြသောကြောင့် အနိမ့်ဆုံးအဆင့် (2500 တွင် 1250) ဖြင့် တွက်သည်။ BREAK −50 / −100 သည် BREAK bonus ၏ တစ်စိတ်တစ်ပိုင်းကိုသာ ဆုံးရှုံးသည်။ ရလဒ်မျက်နှာပြင်တွင် ၎င်းတို့ကိုလည်း ခွဲမပြပါ။ BREAK ၏ PERFECT အရေအတွက်ကို −100 တွင် ထည့်ပါ၊ တကယ့်ရလဒ်သည် တူညီမည် သို့မဟုတ် ပိုကောင်းမည်။",
   "tools_tolerance_noNoteCounts": "ဤ chart အတွက် note အရေအတွက် မရရှိနိုင်သေးပါ။",
   "tools_tolerance_searchPlaceholder": "သီချင်း ရှာရန်",
   "tools_tolerance_noResults": "Chart မတွေ့ပါ",

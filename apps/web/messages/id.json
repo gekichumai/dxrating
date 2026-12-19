@@ -1233,7 +1233,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "Note yang dibiarkan 0 dihitung sebagai CRITICAL PERFECT. BREAK GREAT dihitung pada tingkat terendahnya (1250 dari 2500) karena layar hasil tidak menunjukkan tingkatnya. BREAK −50 / −100 hanya kehilangan sebagian bonus BREAK.",
+  "tools_tolerance_footnote": "Note yang dibiarkan 0 dihitung sebagai CRITICAL PERFECT. BREAK GREAT dihitung pada tingkat terendahnya (1250 dari 2500) karena layar hasil tidak menunjukkan tingkatnya. BREAK −50 / −100 hanya kehilangan sebagian bonus BREAK. Layar hasil juga tidak memisahkannya: masukkan jumlah PERFECT untuk BREAK di −100, dan hasil sebenarnya pasti sama atau lebih baik.",
   "tools_tolerance_noNoteCounts": "Jumlah note untuk chart ini belum tersedia.",
   "tools_tolerance_searchPlaceholder": "Cari lagu",
   "tools_tolerance_noResults": "Chart tidak ditemukan",

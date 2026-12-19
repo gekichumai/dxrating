@@ -1235,7 +1235,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "0 のノーツは CRITICAL PERFECT として計算します。BREAK の GREAT は、リザルト画面で段階がわからないため最も低い評価（2500 中 1250）で計算します。BREAK 50落・100落 はボーナスの一部だけが減ります。",
+  "tools_tolerance_footnote": "0 のノーツは CRITICAL PERFECT として計算します。BREAK の GREAT は、リザルト画面で段階がわからないため最も低い評価（2500 中 1250）で計算します。BREAK 50落・100落 はボーナスの一部だけが減ります。リザルト画面の BREAK PERFECT は 50落と 100落に分かれていないので、内訳がわからないときは 100落に入れてください。実際の結果がそれより悪くなることはありません。",
   "tools_tolerance_noNoteCounts": "この譜面のノーツ数はまだ登録されていません。",
   "tools_tolerance_searchPlaceholder": "曲を検索",
   "tools_tolerance_noResults": "譜面が見つかりません",

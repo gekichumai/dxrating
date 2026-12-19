@@ -65,6 +65,18 @@ describe('tolerance budget', () => {
     }
   })
 
+  it('never overstates a result whose BREAK PERFECTs are all entered as 100落, the tier the result screen hides', () => {
+    const achievementOf = (perfect50: number, perfect100: number) =>
+      evaluateBudget(counts, 100.5, { tap: { great: 10 }, break: { perfect50, perfect100 } }).achievement
+    const perfects = 8
+    const worst = achievementOf(0, perfects)
+    const splits = Array.from({ length: perfects + 1 }, (_, perfect50) =>
+      achievementOf(perfect50, perfects - perfect50),
+    )
+    expect(Math.min(...splits)).toBe(worst)
+    expect(Math.max(...splits)).toBeGreaterThan(worst)
+  })
+
   it('evaluates a mixed combination (hand-checked in the PR that added the budget)', () => {
     // 10 TAP GREAT + 1 HOLD GOOD + 4 BREAK 50落
     const result = evaluateBudget(counts, 100.5, { tap: { great: 10 }, hold: { good: 1 }, break: { perfect50: 4 } })

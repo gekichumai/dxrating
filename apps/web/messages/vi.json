@@ -1233,7 +1233,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "Các note để 0 được tính là CRITICAL PERFECT. BREAK GREAT được tính ở mức thấp nhất (1250 trên 2500) vì màn hình kết quả không cho biết đó là mức nào. BREAK −50 / −100 chỉ mất một phần điểm thưởng BREAK.",
+  "tools_tolerance_footnote": "Các note để 0 được tính là CRITICAL PERFECT. BREAK GREAT được tính ở mức thấp nhất (1250 trên 2500) vì màn hình kết quả không cho biết đó là mức nào. BREAK −50 / −100 chỉ mất một phần điểm thưởng BREAK. Màn hình kết quả cũng không tách hai loại này: hãy nhập số PERFECT của BREAK vào −100, kết quả thật sẽ bằng hoặc tốt hơn.",
   "tools_tolerance_noNoteCounts": "Chưa có số note cho chart này.",
   "tools_tolerance_searchPlaceholder": "Tìm bài hát",
   "tools_tolerance_noResults": "Không tìm thấy chart",

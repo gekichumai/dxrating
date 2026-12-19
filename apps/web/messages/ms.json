@@ -1233,7 +1233,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "Not yang dibiarkan 0 dikira sebagai CRITICAL PERFECT. BREAK GREAT dikira pada gred terendahnya (1250 daripada 2500) kerana skrin keputusan tidak menunjukkan grednya. BREAK −50 / −100 hanya kehilangan sebahagian bonus BREAK.",
+  "tools_tolerance_footnote": "Not yang dibiarkan 0 dikira sebagai CRITICAL PERFECT. BREAK GREAT dikira pada gred terendahnya (1250 daripada 2500) kerana skrin keputusan tidak menunjukkan grednya. BREAK −50 / −100 hanya kehilangan sebahagian bonus BREAK. Skrin keputusan juga tidak mengasingkannya: masukkan bilangan PERFECT bagi BREAK di −100, dan keputusan sebenar anda pasti sama atau lebih baik.",
   "tools_tolerance_noNoteCounts": "Bilangan not untuk chart ini belum tersedia.",
   "tools_tolerance_searchPlaceholder": "Cari lagu",
   "tools_tolerance_noResults": "Tiada chart dijumpai",

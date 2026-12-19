@@ -1235,7 +1235,7 @@
   "tools_tolerance_type_hold": "HOLD",
   "tools_tolerance_type_slide": "SLIDE",
   "tools_tolerance_type_touch": "TOUCH",
-  "tools_tolerance_footnote": "Notes you leave at 0 count as CRITICAL PERFECT. A BREAK GREAT is priced at its lowest grade (1250 of 2500) because the result screen does not show which grade it was. BREAK −50 / −100 only lose part of the BREAK bonus.",
+  "tools_tolerance_footnote": "Notes you leave at 0 count as CRITICAL PERFECT. A BREAK GREAT is priced at its lowest grade (1250 of 2500) because the result screen does not show which grade it was. BREAK −50 / −100 only lose part of the BREAK bonus. The result screen does not split them either: enter its PERFECT count for BREAK under −100, and your real result can only be the same or better.",
   "tools_tolerance_noNoteCounts": "Note counts for this chart are not available yet.",
   "tools_tolerance_searchPlaceholder": "Search for a song",
   "tools_tolerance_noResults": "No charts found",
