@@ -6,6 +6,7 @@ import { appUpdateContract } from './app-update.ts'
 import { credentials } from './credentials.ts'
 import { SUPPORTED_LOCALES } from './locales.ts'
 import { meContract } from './me.ts'
+import { PgText } from './private/storable.ts'
 
 const oc = contractBuilder.errors({})
 
@@ -53,10 +54,10 @@ export const TagSongSchema = z.object({
 export const TAG_SONG_HIDDEN_SCORE_THRESHOLD = -3
 
 export const SheetTagsInputSchema = z.object({
-  songId: z.string(),
-  sheetId: z.string().optional(),
-  sheetType: z.string(),
-  sheetDifficulty: z.string(),
+  songId: PgText,
+  sheetId: PgText.optional(),
+  sheetType: PgText,
+  sheetDifficulty: PgText,
 })
 
 export const SheetTagSongSchema = z.object({
@@ -75,8 +76,11 @@ export const SheetTagSongSchema = z.object({
 
 export const TagSongVoteValueSchema = z.union([z.literal(1), z.literal(-1)])
 
+/** An association ID a client sends: one PostgreSQL's bigint column can hold, so a bad one is a 400 and not a 500 */
+const TagSongIdInputSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+
 export const TagSongVoteInputSchema = z.object({
-  tagSongId: z.number(),
+  tagSongId: TagSongIdInputSchema,
   value: TagSongVoteValueSchema,
 })
 
@@ -89,7 +93,7 @@ export const TagSongVoteResultSchema = z.object({
 })
 
 export const TagSongDetachInputSchema = z.object({
-  tagSongId: z.number(),
+  tagSongId: TagSongIdInputSchema,
 })
 
 export const TagSongDetachResultSchema = z.object({

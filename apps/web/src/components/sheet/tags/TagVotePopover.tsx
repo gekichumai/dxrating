@@ -45,11 +45,11 @@ const VoteButton: FC<{
       )}
       onClick={onClick}
       disabled={disabled}
-      aria-label={label}
       aria-pressed={active}
       title={label}
     >
       <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <span className="sr-only">{label}</span>
       <span className="num leading-none">{count}</span>
     </ButtonBase>
   )
@@ -179,7 +179,13 @@ export const TagVotePopover: FC<{
       onClose={onClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-      slotProps={{ paper: { className: 'rounded-lg' } }}
+      slotProps={{
+        paper: {
+          className: 'rounded-lg',
+          role: 'dialog',
+          'aria-label': localizeMessage(entry.tag.localized_name) ?? undefined,
+        },
+      }}
     >
       <div className="flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 p-3">
         <div className="flex items-center gap-2">

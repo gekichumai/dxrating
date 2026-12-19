@@ -152,7 +152,7 @@ describe('Tag voting and removal', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tagSongId: 1, value: 1 }),
     })
-    expect(res.status).not.toBe(200)
+    expect(res.status).toBe(401)
   })
 
   it('rejects vote values other than +1 and -1', async () => {
@@ -162,11 +162,24 @@ describe('Tag voting and removal', () => {
 
     for (const value of [0, 2, -2, 1.5]) {
       const res = await vote(creator, tagSongId, value)
-      expect(res.status).not.toBe(200)
+      expect(res.status).toBe(400)
     }
 
     const [association] = await fetchSheetTags()
     expect(association.score).toBe(1)
+  })
+
+  it('answers 400 to association IDs the database cannot hold', async () => {
+    const caller = await createUser('vote-bad-id@example.com', 'Caller')
+    for (const tagSongId of [0, -1, 1.5, 2 ** 60]) {
+      expect((await vote(caller, tagSongId, 1)).status, `vote ${tagSongId}`).toBe(400)
+      const detach = await authenticatedFetch(`${getBaseUrl()}/api/v1/tags/detach`, caller.cookie, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tagSongId }),
+      })
+      expect(detach.status, `detach ${tagSongId}`).toBe(400)
+    }
   })
 
   it('counts a second user upvote and reports the breakdown', async () => {
@@ -343,6 +356,6 @@ describe('Tag voting and removal', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tagSongId: 1 }),
     })
-    expect(res.status).not.toBe(200)
+    expect(res.status).toBe(401)
   })
 })

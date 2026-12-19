@@ -31,6 +31,8 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   // Resolved from the live list rather than captured on click, so the popover
   // reflects vote counts as soon as they are revalidated.
   const selectedEntry = selected ? data.find((entry) => entry.tag.id === selected.tagId) : undefined
+  // A vote can bury the tag whose popover is open: its chip is the popover's anchor, so it stays on screen until then
+  const showHidden = hiddenExpanded || Boolean(selectedEntry?.hidden)
 
   const addButton = useMemo(() => {
     return <SheetTagsAddButton key="add-button" sheet={sheet} />
@@ -77,8 +79,8 @@ export const SheetTags: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
     // a Fragment cannot take (React warns "Invalid prop `ref` supplied to `React.Fragment`")
     return [
       ...visible.map(renderChip),
-      ...(hiddenExpanded ? hidden.map(renderChip) : []),
-      ...(hidden.length > 0 && !hiddenExpanded
+      ...(showHidden ? hidden.map(renderChip) : []),
+      ...(hidden.length > 0 && !showHidden
         ? [
             <MotionButtonBase
               key="hidden-tags"

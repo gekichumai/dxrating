@@ -433,11 +433,10 @@ const tagsHandler = {
       }))
     }),
   ),
-  vote: os.tags.vote.handler(
+  vote: os.tags.vote.use(requireSession).handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
       const user = context.user
-      if (!user) return yield* new UnauthorizedError()
 
       const group = yield* findTagSongGroup(input.tagSongId)
       if (!group) return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Tag association not found' }))
@@ -471,11 +470,10 @@ const tagsHandler = {
       return yield* readTagSongVoteBreakdown(group, user.id)
     }),
   ),
-  detach: os.tags.detach.handler(
+  detach: os.tags.detach.use(requireSession).handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
       const user = context.user
-      if (!user) return yield* new UnauthorizedError()
 
       const group = yield* findTagSongGroup(input.tagSongId)
       if (!group) return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Tag association not found' }))
