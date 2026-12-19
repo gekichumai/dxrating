@@ -18,6 +18,8 @@ const MAX_DEPTH = 8
 interface RenderState {
   /** Images rendered so far in this comment */
   images: number
+  /** How often each image address has come up so far in this comment */
+  addresses: Map<string, number>
 }
 
 /** Children go in as arguments, not as an array: the tokens of a comment have no identity to key them by */
@@ -43,11 +45,12 @@ const CommentImage: FC<{ src: string; host: string; alt: string }> = ({ src, hos
 
   if (failed) {
     return (
-      <span className="inline-flex flex-wrap items-center gap-x-2">
+      // Inline, not a flex row: a flex item cannot shrink below a long address, which would widen the page
+      <span>
         <CommentLink href={src}>{alt || src}</CommentLink>
         {/* With every image on the page failing, this is the only place left to stop loading them unasked */}
         {always && (
-          <Button size="small" color="inherit" onClick={() => commentImagesPreference.remove()}>
+          <Button size="small" color="inherit" className="!ml-2" onClick={() => commentImagesPreference.remove()}>
             {m.sheet_comments_image_askFirst({}, { locale })}
           </Button>
         )}
@@ -149,8 +152,11 @@ const renderInlineToken = (token: Token, state: RenderState, inLink: boolean): R
       if (url && state.images < COMMENT_MAX_IMAGES) {
         state.images += 1
         // Keyed by its address: in the draft preview an edit changes the address in place, and the reader's "show"
-        // (or a load failure) belongs to the image they saw, not to whatever now stands at that position
-        return <CommentImage key={url.href} src={url.href} host={url.host} alt={alt} />
+        // (or a load failure) belongs to the image they saw, not to whatever now stands at that position. The same
+        // address twice in a comment gets a key each
+        const occurrence = state.addresses.get(url.href) ?? 0
+        state.addresses.set(url.href, occurrence + 1)
+        return <CommentImage key={`${occurrence}:${url.href}`} src={url.href} host={url.host} alt={alt} />
       }
       const href = commentLinkUrl(image.href)
       return href ? <CommentLink href={href}>{alt || href}</CommentLink> : image.raw
@@ -220,7 +226,7 @@ const renderComment = (content: string): ReactNode[] => {
   const tokens = lexComment(content)
   if (tokens) {
     try {
-      const blocks = renderBlocks(tokens, { images: 0 }, 0)
+      const blocks = renderBlocks(tokens, { images: 0, addresses: new Map() }, 0)
       // Text the lexer consumed without a token to show for it must not leave the comment blank
       if (blocks.length > 0 || !content.trim()) return blocks
     } catch {
@@ -237,5 +243,11 @@ const renderComment = (content: string): ReactNode[] => {
  */
 export const CommentBody: FC<{ content: string; className?: string }> = ({ content, className }) => {
   const blocks = useMemo(() => renderComment(content), [content])
-  return createElement('div', { className: clsx('flex min-w-0 flex-col gap-2 break-words', className) }, ...blocks)
+  // `anywhere`, not `break-word`: a long address must also count as breakable when a quote or list sizes its
+  // content, or it sets the width of the whole page
+  return createElement(
+    'div',
+    { className: clsx('flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]', className) },
+    ...blocks,
+  )
 }

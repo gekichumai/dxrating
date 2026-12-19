@@ -258,6 +258,19 @@ describe('CommentDraftPreview', () => {
     expect(view.container.textContent).toContain('Image from tracker.example')
   })
 
+  it('asks again for both when two images with one address are edited to different ones', () => {
+    const view = render(<CommentDraftPreview draft={`![left](${IMAGE}) ![right](${IMAGE})`} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show image' })[0])
+    expect(view.container.querySelectorAll('img')).toHaveLength(1)
+
+    view.rerender(
+      <CommentDraftPreview draft={`![left](${OTHER_IMAGE}) ![right](https://images.example/another-pattern.png)`} />,
+    )
+
+    expect(view.container.querySelector('img')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Show image' })).toHaveLength(2)
+  })
+
   it('offers an edited address to show even though the address before it failed to load', () => {
     const view = render(<CommentDraftPreview draft={`![crossover](${IMAGE})`} />)
     fireEvent.click(screen.getByRole('button', { name: 'Show image' }))
