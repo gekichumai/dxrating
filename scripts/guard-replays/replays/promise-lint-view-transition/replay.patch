@@ -1,16 +1,21 @@
-diff --git a/apps/web/src/components/global/preferences/RegionVersionUpdatePrompt.tsx b/apps/web/src/components/global/preferences/RegionVersionUpdatePrompt.tsx
-index b88bc2b98046b927b051038f50254c1369e04b1d..f8327dd816bb9096646a42d5a99d63a28ce1970a 100644
---- a/apps/web/src/components/global/preferences/RegionVersionUpdatePrompt.tsx
-+++ b/apps/web/src/components/global/preferences/RegionVersionUpdatePrompt.tsx
-@@ -55,7 +55,7 @@ export function RegionVersionUpdatePrompt() {
-         <Button
-           variant="contained"
-           onClick={() => {
--            startViewTransition(() => setVersionAndRegion(availableVersionUpdate, region)).catch(reportRejection)
-+            void startViewTransition(() => setVersionAndRegion(availableVersionUpdate, region))
-           }}
-         >
-           {m.settings_versionUpdate_confirm({ latest }, { locale })}
+diff --git a/apps/web/src/components/global/preferences/VersionRegionSwitcher.tsx b/apps/web/src/components/global/preferences/VersionRegionSwitcher.tsx
+index 0a8ed08f8d3b97e841aacad6b65011f64f15e254..fedff3a1a8076d90ed9faa3ca84c3337274f9e99 100644
+--- a/apps/web/src/components/global/preferences/VersionRegionSwitcher.tsx
++++ b/apps/web/src/components/global/preferences/VersionRegionSwitcher.tsx
+@@ -137,11 +137,10 @@ export const VersionRegionSwitcher: FC<{ compact?: boolean }> = ({ compact = fal
+     const next = pendingRef.current
+     pendingRef.current = null
+     if (!next) return
+-    startViewTransition(() => {
++    void startViewTransition(() => {
+       setVersionAndRegion(next.version, next.region)
+     }, wipeOriginFromElement(triggerRef.current))
+-      .finally(endSwitching)
+-      .catch(reportRejection)
++    endSwitching()
+   }
+   useEffect(
+     () => () => {
 diff --git a/apps/web/src/utils/startViewTransition.ts b/apps/web/src/utils/startViewTransition.ts
 index 1d986c2a1b60c59636cf28afed5453002f28380b..2388c34fb54d183b74828536152f9a8c3d6a94bb 100644
 --- a/apps/web/src/utils/startViewTransition.ts

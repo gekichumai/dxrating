@@ -18,6 +18,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useRouter: () => undefined,
   useCanGoBack: () => false,
   useSearch: () => ({}),
+  // A server render never sees the URL's hash
+  useLocation: ({ select }: { select: (location: { hash: string }) => unknown }) => select({ hash: '' }),
   Link: ({
     to,
     params = {},

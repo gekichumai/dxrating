@@ -8,7 +8,7 @@ import {
   type VersionEnum,
 } from '@gekichumai/dxdata'
 import { calculateRatingAward, LATEST_REGION_VERSIONS, sheetLevelOn } from '@gekichumai/maimai-domain'
-import { buildSheetPath } from '@/components/sheet/sheetLinks'
+import { buildSongHubChartPath } from '@/components/sheet/sheetLinks'
 
 /** The level bands that get a constant table, highest first. URL slugs write `+` as `p` (`/constants/14p`). */
 export const CONSTANT_TABLE_LEVELS = ['15', '14+', '14', '13+', '13', '12+', '12', '11+', '11', '10+', '10'] as const
@@ -143,7 +143,7 @@ export function buildConstantTable(document: SongCatalogDocument, level: Constan
         bpm: song.bpm ?? null,
         ratingSssPlus: calculateRatingAward(internalLevelValue, 100.5).ratingAwardValue,
         ratingSss: calculateRatingAward(internalLevelValue, 100).ratingAwardValue,
-        href: buildSheetPath({ songId: song.id, type: sheet.type, difficulty: sheet.difficulty }),
+        href: buildSongHubChartPath({ songId: song.id, type: sheet.type, difficulty: sheet.difficulty }),
         ...(estimated ? { estimated: true as const } : {}),
       }
       charts.push(chart)
