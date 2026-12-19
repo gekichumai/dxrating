@@ -24,9 +24,20 @@ const LOCALIZED_PAGE_PATHS = Object.values(LOCALE_PATH_PREFIXES).flatMap((prefix
   PAGE_PATHS.flatMap((path) => (path === '/' ? [`/${prefix}`, `/${prefix}/`] : [`/${prefix}${path}`])),
 )
 
+/**
+ * Pages under a claimed path that the app has no screen for, so they stay in the browser: a chart's tolerance page, in
+ * English and in the other languages. The first pattern that matches a URL decides, so these come before the claims.
+ */
+const WEB_ONLY_PATHS = ['NOT /songs/*/tolerance', 'NOT /*/songs/*/tolerance']
+
+/**
+ * The OAuth callbacks (`/io/import/<provider>/oauth_callback`) are not claimed. The app's own connections run in an
+ * ASWebAuthenticationSession, which hands it the callback without a universal link. A connection started on the web
+ * has to come back to the web page: opened in the app instead, the one-time code in the URL would be lost.
+ */
 const APP_PATHS = [
+  ...WEB_ONLY_PATHS,
   ...PAGE_PATHS,
-  '/io/import/lxns/oauth_callback',
   // Legacy chart links (`/<song>/<type>/<difficulty>`); `*` spans segments, so these also match localized ones
   '/*/std/*',
   '/*/dx/*',
