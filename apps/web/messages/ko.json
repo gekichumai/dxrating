@@ -1279,7 +1279,7 @@
   "tools_tolerance_budget_over": "{value}% 초과 (TAP GREAT {greats}개분)",
   "tools_tolerance_budget_pass": "{achievement}% · 목표 달성",
   "tools_tolerance_budget_fail": "{achievement}% · 목표 미달",
-  "tools_tolerance_budget_uncertain": "{from}–{to}% · BREAK 단계에 따라 달성",
+  "tools_tolerance_budget_uncertain": "{from}% · 목표 미달 (BREAK 단계가 더 높으면 최대 {to}%)",
   "tools_tolerance_budget_reset": "초기화",
   "tools_tolerance_budget_hint": "아래 표에 판정 수를 입력해 조합을 시험해 보세요",
   "tools_tolerance_grid_title": "판정",

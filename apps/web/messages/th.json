@@ -1277,7 +1277,7 @@
   "tools_tolerance_budget_over": "เกิน {value}% ({greats} TAP GREAT)",
   "tools_tolerance_budget_pass": "{achievement}% · ถึงเป้าหมาย",
   "tools_tolerance_budget_fail": "{achievement}% · ไม่ถึงเป้าหมาย",
-  "tools_tolerance_budget_uncertain": "{from}–{to}% · ขึ้นอยู่กับระดับของ BREAK",
+  "tools_tolerance_budget_uncertain": "{from}% · ไม่ถึงเป้าหมาย (สูงสุด {to}% ถ้าระดับ BREAK สูงกว่านี้)",
   "tools_tolerance_budget_reset": "รีเซ็ต",
   "tools_tolerance_budget_hint": "ใส่จำนวนการตัดสินด้านล่างเพื่อลองรวมกัน",
   "tools_tolerance_grid_title": "การตัดสิน",

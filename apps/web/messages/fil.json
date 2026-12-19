@@ -1279,7 +1279,7 @@
   "tools_tolerance_budget_over": "{value}% ang sobra ({greats} TAP GREAT)",
   "tools_tolerance_budget_pass": "{achievement}% · abot ang target",
   "tools_tolerance_budget_fail": "{achievement}% · kulang sa target",
-  "tools_tolerance_budget_uncertain": "{from}–{to}% · depende sa mga grade ng BREAK",
+  "tools_tolerance_budget_uncertain": "{from}% · kulang sa target (hanggang {to}% kung mas mataas ang grade ng ilang BREAK)",
   "tools_tolerance_budget_reset": "I-reset",
   "tools_tolerance_budget_hint": "Maglagay ng mga judgement sa ibaba para sumubok ng kombinasyon",
   "tools_tolerance_grid_title": "Mga judgement",

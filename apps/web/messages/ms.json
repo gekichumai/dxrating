@@ -1277,7 +1277,7 @@
   "tools_tolerance_budget_over": "Lebih {value}% ({greats} TAP GREAT)",
   "tools_tolerance_budget_pass": "{achievement}% · sasaran dicapai",
   "tools_tolerance_budget_fail": "{achievement}% · tidak mencapai sasaran",
-  "tools_tolerance_budget_uncertain": "{from}–{to}% · bergantung pada gred BREAK",
+  "tools_tolerance_budget_uncertain": "{from}% · tidak mencapai sasaran (sehingga {to}% jika gred BREAK lebih tinggi)",
   "tools_tolerance_budget_reset": "Set semula",
   "tools_tolerance_budget_hint": "Masukkan judgement di bawah untuk mencuba gabungan",
   "tools_tolerance_grid_title": "Judgement",

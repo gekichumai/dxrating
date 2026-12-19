@@ -1279,7 +1279,7 @@
   "tools_tolerance_budget_over": "{value}% over ({greats} TAP GREATs)",
   "tools_tolerance_budget_pass": "{achievement}% · target reached",
   "tools_tolerance_budget_fail": "{achievement}% · short of the target",
-  "tools_tolerance_budget_uncertain": "{from}–{to}% · depends on the BREAK grades",
+  "tools_tolerance_budget_uncertain": "{from}% · short of the target (up to {to}% if some BREAKs were graded higher)",
   "tools_tolerance_budget_reset": "Reset",
   "tools_tolerance_budget_hint": "Enter judgements below to try a combination",
   "tools_tolerance_grid_title": "Judgements",

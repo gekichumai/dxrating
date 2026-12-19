@@ -294,7 +294,8 @@ export interface BudgetEvaluation {
   pass: boolean
   /**
    * The achievement if the BREAK grades the result screen hides were the best they can be, when that reaches a target
-   * `achievement` misses: the same counts then decide nothing. `null` when the verdict is certain.
+   * `achievement` misses. `achievement` stays the answer for the grades as entered; this is what an unsplit count
+   * could still be. `null` when no hidden grade could change the verdict.
    */
   achievementAtBest: number | null
 }
