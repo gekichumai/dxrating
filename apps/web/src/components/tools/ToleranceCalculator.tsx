@@ -84,7 +84,9 @@ export const ToleranceCalculator: FC<{
   const [input, setInput] = useState('100.5')
   const [picks, setPicks] = useState<BudgetPicks>({})
   const counts = useMemo(() => toToleranceNoteCounts(sheet.noteCounts), [sheet.noteCounts])
-  const target = parseNumberInput(input)
+  const entered = parseNumberInput(input)
+  // The game shows four decimals, so a target has no more: the margin and the verdict then always agree
+  const target = entered === null ? null : Math.round(entered * 10000) / 10000
   const valid = target !== null && target > 0 && target <= MAX_ACHIEVEMENT
   const budget = useMemo(
     () => (counts && valid ? calculateToleranceBudget(counts, target) : null),
@@ -126,9 +128,11 @@ export const ToleranceCalculator: FC<{
   }
 
   const hasPicks = REGULAR_AND_BREAK.some((type) => rowTotal(picks, type) > 0)
+  // Written like the target field and its presets (100.5) in every language. A locale's own digits (Burmese) also differ
+  // between the Worker and Safari, which breaks hydration
   const number = (value: number, digits: number) =>
-    value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  const rate = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 })
+    value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const rate = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 
   return (
     <MaterialSurface as="section" className="@container section-stack p-4" aria-labelledby="tolerance-heading">
@@ -253,7 +257,7 @@ export const ToleranceCalculator: FC<{
                           className={`flex items-baseline gap-1.5 @[36.5rem]:self-center @[36.5rem]:flex-col @[36.5rem]:gap-0`}
                         >
                           <span className="text-sm font-semibold">{NOTE_TYPE_LABELS[row.type]({}, { locale })}</span>
-                          <span className="text-xs text-secondary num">×{row.count.toLocaleString(locale)}</span>
+                          <span className="text-xs text-secondary num">×{row.count.toLocaleString('en-US')}</span>
                         </div>
                         <div className={`grid grid-cols-3 gap-1.5 @[36.5rem]:contents`}>
                           {COLUMNS.map((judgement) => {
