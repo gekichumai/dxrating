@@ -34,7 +34,8 @@ describe('AppContext', () => {
 
   it.each([
     ['circle-plus', 'jp', 'circle-plus'],
-    ['circle', 'intl', 'circle'],
+    ['circle-plus', 'intl', 'circle-plus'],
+    ['circle', 'intl', 'circle-plus'],
     ['circle-plus', '_generic', 'circle-plus'],
     ['prism-plus', 'cn', 'prism-plus'],
     ['prism', 'cn', 'prism-plus'],
@@ -139,6 +140,32 @@ describe('AppContext', () => {
 
     expect(result.current.version).toBe('prism-plus')
     expect(result.current.region).toBe('cn')
+  })
+
+  it('moves a stored International CiRCLE choice to CiRCLE PLUS, the International latest', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'circle', region: 'intl' }))
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('circle-plus')
+    expect(result.current.region).toBe('intl')
+    expect(result.current.availableVersionUpdate).toBeNull()
+    expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
+      'app-context',
+      JSON.stringify({ version: 'circle-plus', region: 'intl' }),
+    )
+  })
+
+  it('leaves a generic CiRCLE choice alone', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'circle', region: '_generic' }))
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('circle')
   })
 
   it('leaves a generic PRiSM choice alone', () => {
