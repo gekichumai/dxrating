@@ -421,7 +421,9 @@ is not read: no real one is recorded, so it has no parser and `nameplateUrl` is 
 
 ## Wallet player card (gekichumai/meta#134)
 
-The iOS app's Apple Wallet pass: player name, Rating on its colour band, dan, class, and the friend code as a QR code.
+The iOS app's Apple Wallet pass, an unofficial, dated summary: player name, Rating on its colour band, dan and class. The
+QR code is a plain dxrating.net link, because it can be read from any photo of the card. A friend code goes on the back,
+and only if the player asked for it.
 The design and its decisions are in the iOS repository:
 https://github.com/gekichumai/dxrating-ios/blob/main/docs/wallet-pass.md. Both routes are private
 (`packages/api-contract/src/private/wallet.ts`), need no session and keep nothing:
@@ -437,7 +439,8 @@ images, `strings.ts` holds the words in every language. Tests sign with a throwa
 (`src/test/wallet-certificates.ts`), never with an Apple certificate.
 
 - The certificate is the switch. While it is missing, unreadable, expired, not for passes or without its private key,
-  the card is unavailable; every case but a missing one is reported to Sentry once per process (`component:wallet`).
+  the card is unavailable; every case but a missing one is reported to Sentry once per process (`component:wallet`). The
+  503 that a request for a card gets then is not reported.
 - A pass certificate lasts about a year. From 30 days before its end, Sentry gets "Renew the pass certificate". Renew
   it for the same Pass Type ID, replace both variables and restart the backend. Cards already in Wallet stay.
 - Apple's G4 intermediate is built in. If Apple issues the certificate from another one, append that intermediate's PEM

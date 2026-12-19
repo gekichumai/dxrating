@@ -3,7 +3,7 @@ import { strToU8 } from 'fflate'
 import { packPass, type PassFiles } from './archive'
 import { CARD_BACKGROUND, cardImages } from './artwork'
 import type { PassSigningIdentity } from './certificate'
-import { cardStringFiles, type CardText } from './strings'
+import { cardStringFiles, type CardText, verbatim } from './strings'
 
 /** Dan names by the game's ID (`baseDaniId` of its courses, which has no 11). Shown as they are in every language. */
 const DAN_NAMES: Readonly<Record<number, string>> = {
@@ -28,8 +28,11 @@ const SERVERS = { jp: 'Japan', intl: 'International', cn: 'China' } as const sat
   CardText
 >
 
-/** `1234567890123` → `1234 5678 9012 3`, easier to read out */
-const groupDigits = (digits: string) => digits.replace(/\d{4}(?=\d)/g, '$& ')
+/**
+ * What the QR code opens: the app's Rating tab, or the web page without the app. It holds nothing about the player,
+ * because a QR code stays readable in every photo and screenshot of the card.
+ */
+const CARD_LINK = 'https://dxrating.net/rating'
 
 const APP_STORE_ID = 6797069834
 
@@ -61,9 +64,11 @@ export function playerCardJson(
 ) {
   const dan = card.danId === undefined ? undefined : danName(card.danId)
   const rank = card.classId === undefined ? undefined : className(card.classId)
-  const description: CardText = 'DXRating player card'
+  const description: CardText = 'Unofficial DXRating summary'
   const about: CardText =
-    'Made in the DXRating app from the scores and details you entered or imported. It is not an official card, and it updates when your Rating changes in the app.'
+    'An unofficial summary of the scores and details you entered or imported in the DXRating app, as of the date shown. It can’t be used to pay, enter an arcade or prove who you are. It updates when your Rating changes in the app.'
+  // ISO 8601 without milliseconds, which Wallet doesn't read
+  const updated = updatedAt.toISOString().replace(/\.\d+Z$/, 'Z')
   return {
     formatVersion: 1,
     passTypeIdentifier: identity.passTypeIdentifier,
@@ -79,34 +84,31 @@ export function playerCardJson(
     labelColor: 'rgb(196, 203, 220)',
     backgroundColor: CARD_BACKGROUND,
     storeCard: {
-      headerFields: [field('server', 'Server', SERVERS[card.region] satisfies CardText)],
+      headerFields: [
+        field('server', 'Server', SERVERS[card.region] satisfies CardText),
+        field('updated', 'Updated', updated, { dateStyle: 'PKDateStyleShort' }),
+      ],
       primaryFields: [field('rating', 'Rating', card.rating, { numberStyle: 'PKNumberStyleDecimal' })],
       secondaryFields: [
-        field('name', 'Player name', card.playerName),
+        field('name', 'Player name', verbatim(card.playerName)),
         ...(dan ? [field('dan', 'Dan', dan)] : []),
         ...(rank ? [field('class', 'Class', rank)] : []),
       ],
       backFields: [
-        field('updated', 'Updated', updatedAt.toISOString().replace(/\.\d+Z$/, 'Z'), {
-          dateStyle: 'PKDateStyleMedium',
-          timeStyle: 'PKDateStyleShort',
-        }),
-        ...(card.friendCode ? [field('friend-code', 'Friend code', groupDigits(card.friendCode))] : []),
+        // Behind the pass's details button only, and only if the player asked for it. Not a phone number to call.
+        ...(card.friendCode ? [field('friend-code', 'Friend code', card.friendCode, { dataDetectorTypes: [] })] : []),
+        field('updated-at', 'Updated', updated, { dateStyle: 'PKDateStyleMedium', timeStyle: 'PKDateStyleShort' }),
         field('about', 'About this card', about),
       ],
     },
-    ...(card.friendCode
-      ? {
-          barcodes: [
-            {
-              format: 'PKBarcodeFormatQR',
-              message: card.friendCode,
-              messageEncoding: 'iso-8859-1',
-              altText: groupDigits(card.friendCode),
-            },
-          ],
-        }
-      : {}),
+    barcodes: [
+      {
+        format: 'PKBarcodeFormatQR',
+        message: CARD_LINK,
+        messageEncoding: 'iso-8859-1',
+        altText: CARD_LINK.replace('https://', ''),
+      },
+    ],
   }
 }
 

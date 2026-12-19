@@ -3,6 +3,7 @@ import { Clock, Context, Data, Effect, Layer } from 'effect'
 import { AppConfig } from '../../config'
 import { reportBackgroundFailure } from '../../lib/functions/sentry'
 import { readSigningIdentity, WalletCertificateError, type WalletPassSettings } from './certificate'
+import { WalletUnavailable } from './errors'
 import { buildPlayerCard } from './player-card'
 
 /**
@@ -10,9 +11,6 @@ import { buildPlayerCard } from './player-card'
  * is available only while a working certificate is configured (`config.walletPass`), and the app shows the feature only
  * then, so the certificate is also the feature's switch.
  */
-
-/** No certificate is configured, or the configured one can't sign now */
-export class WalletUnavailable extends Data.TaggedError('WalletUnavailable')<{}> {}
 
 export class WalletSigningError extends Data.TaggedError('WalletSigningError')<{ readonly cause: unknown }> {}
 

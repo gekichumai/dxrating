@@ -3,20 +3,20 @@ import { SUPPORTED_LOCALES, type SupportedLocale } from '@gekichumai/api-contrac
 /**
  * The card's words in every language, written into the pass as `<locale>.lproj/pass.strings`; Wallet picks the
  * device's. `pass.json` holds the English text, which is also the key, so a device with none of these languages shows
- * English. The terms are those of the iOS app and its glossary (dxrating-ios `docs/localization/`).
+ * English. The words are those of the iOS app's screens, including its short server names.
  */
 export const CARD_STRINGS = {
-  'DXRating player card': {
-    ja: 'DXRatingプレイヤーカード',
-    ko: 'DXRating 플레이어 카드',
-    'zh-Hans': 'DXRating 玩家卡',
-    'zh-Hant': 'DXRating 玩家卡',
-    ms: 'Kad pemain DXRating',
-    id: 'Kartu pemain DXRating',
-    fil: 'DXRating player card',
-    vi: 'Thẻ người chơi DXRating',
-    th: 'การ์ดผู้เล่น DXRating',
-    my: 'DXRating player card',
+  'Unofficial DXRating summary': {
+    ja: 'DXRatingの非公式サマリー',
+    ko: 'DXRating 비공식 요약',
+    'zh-Hans': 'DXRating 非官方摘要',
+    'zh-Hant': 'DXRating 非官方摘要',
+    ms: 'Ringkasan tidak rasmi DXRating',
+    id: 'Ringkasan tidak resmi DXRating',
+    fil: 'Hindi opisyal na buod ng DXRating',
+    vi: 'Bản tóm tắt không chính thức của DXRating',
+    th: 'สรุปข้อมูลจาก DXRating (ไม่เป็นทางการ)',
+    my: 'DXRating ၏ တရားဝင်မဟုတ်သော အကျဉ်းချုပ်',
   },
   Rating: {
     ja: 'Rating',
@@ -127,16 +127,16 @@ export const CARD_STRINGS = {
     my: 'Friend code',
   },
   Updated: {
-    ja: '更新日時',
-    ko: '업데이트 일시',
-    'zh-Hans': '更新时间',
-    'zh-Hant': '更新時間',
+    ja: '更新日',
+    ko: '업데이트',
+    'zh-Hans': '更新日期',
+    'zh-Hant': '更新日期',
     ms: 'Dikemas kini',
     id: 'Diperbarui',
     fil: 'Na-update',
-    vi: 'Ngày cập nhật',
-    th: 'วันที่อัปเดต',
-    my: 'အပ်ဒိတ်လုပ်ချိန်',
+    vi: 'Cập nhật',
+    th: 'อัปเดต',
+    my: 'အပ်ဒိတ်',
   },
   'About this card': {
     ja: 'このカードについて',
@@ -150,24 +150,28 @@ export const CARD_STRINGS = {
     th: 'เกี่ยวกับการ์ดนี้',
     my: 'ဤ card အကြောင်း',
   },
-  'Made in the DXRating app from the scores and details you entered or imported. It is not an official card, and it updates when your Rating changes in the app.':
+  'An unofficial summary of the scores and details you entered or imported in the DXRating app, as of the date shown. It can’t be used to pay, enter an arcade or prove who you are. It updates when your Rating changes in the app.':
     {
-      ja: 'DXRatingアプリで、入力またはインポートしたスコアと情報から作成したカードです。公式のカードではありません。アプリでRatingが変わると更新されます。',
-      ko: 'DXRating 앱에서 직접 입력하거나 가져온 스코어와 정보로 만든 카드입니다. 공식 카드가 아니며, 앱에서 레이팅이 바뀌면 업데이트됩니다.',
+      ja: 'DXRatingアプリで入力またはインポートしたスコアと情報の、表示日時点の非公式サマリーです。支払い、入場、本人確認には使えません。アプリでRatingが変わると更新されます。',
+      ko: 'DXRating 앱에 입력하거나 가져온 스코어와 정보를 표시된 날짜 기준으로 정리한 비공식 요약입니다. 결제, 입장, 본인 확인에는 사용할 수 없습니다. 앱에서 레이팅이 바뀌면 업데이트됩니다.',
       'zh-Hans':
-        '这张卡由 DXRating App 根据你输入或导入的成绩和资料生成，并非官方卡片。App 中的 Rating 变化后，卡片会随之更新。',
+        '根据你在 DXRating App 中输入或导入的成绩和资料生成的非官方摘要，内容截至所示日期。不能用于支付、入场或身份验证。App 中的 Rating 变化后，卡片会随之更新。',
       'zh-Hant':
-        '這張卡由 DXRating App 根據你輸入或匯入的成績和資料產生，並非官方卡片。App 中的 Rating 變動後，卡片會隨之更新。',
-      ms: 'Dibuat dalam apl DXRating daripada skor dan butiran yang anda masukkan atau import. Ini bukan kad rasmi, dan ia dikemas kini apabila Rating anda berubah dalam apl.',
-      id: 'Dibuat di aplikasi DXRating dari skor dan detail yang kamu masukkan atau impor. Ini bukan kartu resmi, dan akan diperbarui saat Rating-mu berubah di aplikasi.',
-      fil: 'Ginawa sa DXRating app mula sa mga score at detalyeng inilagay o in-import mo. Hindi ito opisyal na card, at nag-a-update ito kapag nagbago ang Rating mo sa app.',
-      vi: 'Được tạo trong ứng dụng DXRating từ điểm và thông tin bạn đã nhập. Đây không phải là thẻ chính thức và sẽ được cập nhật khi Rating của bạn thay đổi trong ứng dụng.',
-      th: 'สร้างในแอป DXRating จากสกอร์และข้อมูลที่คุณกรอกหรือนำเข้า ไม่ใช่การ์ดทางการ และจะอัปเดตเมื่อเรตติ้งของคุณในแอปเปลี่ยน',
-      my: 'သင် ထည့်သွင်း သို့မဟုတ် တင်သွင်းခဲ့သော score နှင့် အချက်အလက်များဖြင့် DXRating app တွင် ပြုလုပ်ထားပါသည်။ တရားဝင် card မဟုတ်ပါ။ App ထဲတွင် Rating ပြောင်းလဲသည့်အခါ အပ်ဒိတ်ဖြစ်ပါမည်။',
+        '根據你在 DXRating App 中輸入或匯入的成績和資料產生的非官方摘要，內容截至所示日期。不能用於付款、入場或身分驗證。App 中的 Rating 變動後，卡片會隨之更新。',
+      ms: 'Ringkasan tidak rasmi skor dan butiran yang anda masukkan atau import dalam apl DXRating, setakat tarikh yang dipaparkan. Ia tidak boleh digunakan untuk membayar, memasuki arked atau membuktikan identiti anda. Ia dikemas kini apabila Rating anda berubah dalam apl.',
+      id: 'Ringkasan tidak resmi dari skor dan detail yang kamu masukkan atau impor di aplikasi DXRating, per tanggal yang ditampilkan. Tidak bisa dipakai untuk membayar, masuk arcade, atau membuktikan identitasmu. Kartu ini diperbarui saat Rating-mu berubah di aplikasi.',
+      fil: 'Hindi opisyal na buod ng mga score at detalyeng inilagay o in-import mo sa DXRating app, ayon sa petsang nakasulat. Hindi ito magagamit sa pagbabayad, pagpasok sa arcade o pagpapatunay kung sino ka. Nag-a-update ito kapag nagbago ang Rating mo sa app.',
+      vi: 'Bản tóm tắt không chính thức về điểm và thông tin bạn đã nhập trong ứng dụng DXRating, tính đến ngày hiển thị. Không dùng được để thanh toán, vào arcade hay xác minh danh tính. Thẻ được cập nhật khi Rating của bạn thay đổi trong ứng dụng.',
+      th: 'สรุปสกอร์และข้อมูลที่คุณกรอกหรือนำเข้าในแอป DXRating อย่างไม่เป็นทางการ ณ วันที่ที่แสดง ใช้ชำระเงิน เข้าอาร์เคด หรือยืนยันตัวตนไม่ได้ การ์ดจะอัปเดตเมื่อเรตติ้งของคุณในแอปเปลี่ยน',
+      my: 'DXRating app တွင် သင် ထည့်သွင်း သို့မဟုတ် တင်သွင်းခဲ့သော score နှင့် အချက်အလက်များ၏ တရားဝင်မဟုတ်သော အကျဉ်းချုပ်ဖြစ်ပြီး ပြထားသည့် ရက်စွဲအထိ ဖြစ်ပါသည်။ ငွေပေးချေရန်၊ arcade သို့ ဝင်ရန် သို့မဟုတ် သင်မည်သူဖြစ်ကြောင်း သက်သေပြရန် အသုံးပြု၍ မရပါ။ App ထဲတွင် Rating ပြောင်းလဲသည့်အခါ အပ်ဒိတ်ဖြစ်ပါမည်။',
     },
 } as const satisfies Record<string, Record<Exclude<SupportedLocale, 'en'>, string>>
 
 export type CardText = keyof typeof CARD_STRINGS
+
+/** The player's own text as a field value. Wallet looks every value up in `pass.strings`: a player named "Class" would
+ * be translated, so a word joiner, which shows as nothing, keeps such a name from matching. */
+export const verbatim = (text: string): string => (Object.hasOwn(CARD_STRINGS, text) ? `${text}\u2060` : text)
 
 const quote = (text: string) => `"${text.replace(/[\\"]/g, '\\$&')}"`
 
