@@ -101,6 +101,11 @@ const envSchema = z.object({
   POSTHOG_PROJECT_ID: optionalString,
   POSTHOG_API_KEY: optionalString,
 
+  // === Apple Wallet player card (services/wallet/) ===
+  // Base64 of PEM files: the Pass Type ID certificate and its private key. Either one unset turns the card off.
+  WALLET_PASS_CERTIFICATE_B64: optionalString,
+  WALLET_PASS_PRIVATE_KEY_B64: optionalString,
+
   // === Feature flags (cloud save) ===
   // `off` is the kill switch and overrides every per-user override.
   CLOUD_SAVE_MODE: z.preprocess(emptyStringToUndefined, z.enum(['off', 'allowlist', 'optin', 'on']).default('off')),
@@ -214,6 +219,10 @@ export const config = {
     projectId: env.POSTHOG_PROJECT_ID,
     apiKey: env.POSTHOG_API_KEY,
   },
+  walletPass:
+    env.WALLET_PASS_CERTIFICATE_B64 && env.WALLET_PASS_PRIVATE_KEY_B64
+      ? { certificateBase64: env.WALLET_PASS_CERTIFICATE_B64, privateKeyBase64: env.WALLET_PASS_PRIVATE_KEY_B64 }
+      : undefined,
   featureFlags: {
     cloudSaveMode: env.CLOUD_SAVE_MODE,
     cloudSaveAllowlistEmails: parseEmailAllowlist(env.CLOUD_SAVE_ALLOWLIST_EMAILS),
