@@ -65,7 +65,7 @@ interface AppContextFns {
 }
 
 export const AppContext = createContext<AppContext>({
-  version: 'magical',
+  version: LATEST_REGION_VERSIONS.jp,
   region: 'jp',
   hydrated: false,
   setVersionAndRegion: () => {
@@ -76,7 +76,7 @@ export const AppContext = createContext<AppContext>({
 /** The version and region of server renders and of the first client render, before stored preferences apply */
 export function getDefaultAppContext(): AppContextStates {
   return {
-    version: 'magical',
+    version: LATEST_REGION_VERSIONS.jp,
     region: 'jp',
   }
 }
