@@ -48,7 +48,7 @@ describe('SEO localization', () => {
   })
 
   it('builds localized search route metadata', () => {
-    expect(buildSearchSeo('ja').title).toBe('譜面検索 - DXRating')
+    expect(buildSearchSeo('ja').title).toBe('maimai でらっくす 譜面検索 - DXRating')
     expect(buildSearchSeo('ja').description).toBe(
       'maimai DX の譜面を、楽曲名、アーティスト、難易度から検索できます。譜面定数、ノーツ数、詳しい譜面情報も確認できます。',
     )

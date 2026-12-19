@@ -1,4 +1,4 @@
-import type { PublicAnnouncement } from '@gekichumai/api-contract'
+import type { KnownServerValue, PublicAnnouncement } from '@/lib/serverTypes'
 import { IconButton } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ComponentType, type SVGProps } from 'react'
@@ -22,9 +22,16 @@ import {
   writeDismissed,
   type DismissedAnnouncements,
 } from './announcements'
+import { browserStorage } from '@/utils/persisted'
+
+type Severity = KnownServerValue<PublicAnnouncement['severity']>
+
+/** A severity this build does not know (a newer backend added it) reads as info */
+const knownSeverity = (severity: PublicAnnouncement['severity']): Severity =>
+  severity === 'warning' || severity === 'critical' ? severity : 'info'
 
 const SEVERITY_STYLE: Record<
-  PublicAnnouncement['severity'],
+  Severity,
   { Icon: ComponentType<SVGProps<SVGSVGElement>>; iconClass: string; edgeClass: string }
 > = {
   info: { Icon: IconMdiInformationOutline, iconClass: 'text-accent', edgeClass: 'before:bg-accent' },
@@ -32,7 +39,7 @@ const SEVERITY_STYLE: Record<
   critical: { Icon: IconMdiAlertOctagonOutline, iconClass: 'text-danger', edgeClass: 'before:bg-danger' },
 }
 
-const severityLabel = (severity: PublicAnnouncement['severity'], locale: SupportedLocale) =>
+const severityLabel = (severity: Severity, locale: SupportedLocale) =>
   ({
     info: m.announcement_severity_info,
     warning: m.announcement_severity_warning,
@@ -56,8 +63,8 @@ function useMinuteClock(enabled: boolean) {
 
 /**
  * Global announcements (gekichumai/meta#49). They render only after hydration: the HTML of a page is the same for
- * every visitor and cached at the edge for up to 30 minutes (setup/html-cache.ts), which must not pin an announcement
- * past its end. Each one is a floating card in the bottom notice stack, so nothing in the page moves when it appears.
+ * every visitor and cached at the edge for days (setup/html-cache.ts), which must not pin an announcement past its
+ * end. Each one is a floating card in the bottom notice stack, so nothing in the page moves when it appears.
  * The iOS app shows its own, so they stay out of its web views.
  */
 export function AnnouncementBanners() {
@@ -67,7 +74,7 @@ export function AnnouncementBanners() {
   const [dismissed, setDismissed] = useState<DismissedAnnouncements>({})
   useEffect(() => {
     setMounted(true)
-    setDismissed(readDismissed(safeLocalStorage()))
+    setDismissed(readDismissed(browserStorage('local')))
   }, [])
   const inNativeShell = mounted && detectAnalyticsPlatform(window.location.href) === 'ios'
   const enabled = mounted && hydrated && !inNativeShell
@@ -91,7 +98,7 @@ export function AnnouncementBanners() {
   const dismiss = (announcement: PublicAnnouncement) =>
     setDismissed((current) =>
       writeDismissed(
-        safeLocalStorage(),
+        browserStorage('local'),
         { ...current, [announcement.id]: announcement.revision },
         data?.announcements ?? [],
       ),
@@ -142,7 +149,9 @@ export function usePoliteAnnouncement(
       .map((announcement) => {
         const { title, body } = localizeAnnouncement(announcement, locale, fallbacks)
         return title
-          ? [`${severityLabel(announcement.severity, locale)}: ${title.value}`, body?.value].filter(Boolean).join('. ')
+          ? [`${severityLabel(knownSeverity(announcement.severity), locale)}: ${title.value}`, body?.value]
+              .filter(Boolean)
+              .join('. ')
           : null
       })
       .filter((value): value is string => Boolean(value))
@@ -172,8 +181,9 @@ function AnnouncementCard({
   const titleId = useId()
   const { title, body, linkLabel } = localizeAnnouncement(announcement, locale, fallbacks)
   if (!title || !body) return null
-  const { Icon, iconClass, edgeClass } = SEVERITY_STYLE[announcement.severity]
-  const label = severityLabel(announcement.severity, locale)
+  const severity = knownSeverity(announcement.severity)
+  const { Icon, iconClass, edgeClass } = SEVERITY_STYLE[severity]
+  const label = severityLabel(severity, locale)
   const link = announcement.link
   const siteLink = link ? isSiteLink(link.url) : false
 
@@ -221,12 +231,4 @@ function AnnouncementCard({
       </div>
     </section>
   )
-}
-
-function safeLocalStorage(): Storage | undefined {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
 }

@@ -1,0 +1,50 @@
+diff --git a/apps/web/src/components/auth/LoginForm.tsx b/apps/web/src/components/auth/LoginForm.tsx
+index f65daee4a775dda38e58be0c0e6a6bcb2aab6ba8..2bcfd758774635afffc1a42b426e91f3c06c20b5 100644
+--- a/apps/web/src/components/auth/LoginForm.tsx
++++ b/apps/web/src/components/auth/LoginForm.tsx
+@@ -6,6 +6,7 @@ import clsx from 'clsx'
+ import { useRef, useState, type ReactNode } from 'react'
+ import { useForm } from 'react-hook-form'
+ import toast from 'react-hot-toast'
++import { useEffectOnce as useMountEffect } from 'react-use'
+ import { useWebHaptics } from 'web-haptics/react'
+ import IconLogosGithub from '~icons/logos/github-icon'
+ import IconLogosGoogle from '~icons/logos/google-icon'
+@@ -708,11 +709,32 @@ export const LoginForm = ({
+ }
+ function ConditionalPasskey({ onSuccess }: { onSuccess?: () => void }) {
+   const haptic = useWebHaptics()
+-  const locale = useLocale()
+-  useConditionalPasskey(() => {
+-    haptic.trigger('success')?.catch(reportRejection)
+-    toast.success(m.auth_login_toastSuccess({}, { locale }))
+-    onSuccess?.()
++  useMountEffect(() => {
++    let active = true
++
++    const signInWithConditionalPasskey = async () => {
++      if (
++        typeof PublicKeyCredential === 'undefined' ||
++        typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function'
++      ) {
++        return
++      }
++
++      const available = await PublicKeyCredential.isConditionalMediationAvailable()
++      if (!active || !available) return
++
++      const { error } = await authClient.signIn.passkey({ autoFill: true })
++      if (!active || error) return
++
++      haptic.trigger('success')?.catch(reportRejection)
++      toast.success(m.auth_login_toastSuccess({}))
++      onSuccess?.()
++    }
++
++    signInWithConditionalPasskey().catch(() => {})
++    return () => {
++      active = false
++    }
+   })
+ 
+   return null

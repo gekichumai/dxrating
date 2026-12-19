@@ -1,0 +1,18 @@
+diff --git a/apps/web/src/utils/useTime.tsx b/apps/web/src/utils/useTime.tsx
+index 4be5a04b8ec4403321e99be32b75a62849a67ac8..82d8f5161c23991218c97abcc33dbcf1d04155c5 100644
+--- a/apps/web/src/utils/useTime.tsx
++++ b/apps/web/src/utils/useTime.tsx
+@@ -1,3 +1,4 @@
++import { intlFormatDistance } from 'date-fns'
+ import { memo, useEffect, useMemo, useState } from 'react'
+ import { useRenderedAt } from './renderEnvironment'
+ import { useLocale } from '@/i18n/LocaleProvider'
+@@ -72,7 +73,7 @@ export const useTime = (time?: string, length: 'short' | 'normal' = 'normal') =>
+ 
+     if (length === 'short') {
+       // Abbreviated units ("59 min. ago") so the header's build line fits beside the action pill at 375px.
+-      return formatRelativeTime(timestamp, now, locale, 'short')
++      return intlFormatDistance(new Date(timestamp), new Date(now), { locale, style: 'short' })
+     }
+     const dateString = new Date(timestamp).toLocaleString(
+       locale,

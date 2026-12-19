@@ -1,12 +1,41 @@
-import * as Sentry from '@sentry/node'
-import { ORPCError, implement } from '@orpc/server'
+import { ORPCError, implement, type ORPCErrorConstructorMap, type ProcedureHandlerOptions } from '@orpc/server'
 import { appContract } from './contract'
 import { Database } from './db/index'
+import { reportFailure, Sentry } from './lib/functions/sentry'
 import { Clock, Data, Duration, Effect, Schema, Semaphore } from 'effect'
 import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
 import type { ApplicationServices } from './runtime'
 import { handlerGen, type WithEffectContext } from '@orpc/experimental-effect'
+import { authenticateAgentBearer, parseBearerToken } from './services/agent-io/auth'
+import { requestOriginFromHeaders } from './services/oauth-as/resource'
+import {
+  authorizeDecision,
+  authorizePreview,
+  listOAuthGrants,
+  OAuthCloudSaveDisabledError,
+  OAuthPinnedSaveNotFoundError,
+  OAuthProtocolError,
+  revokeOAuthGrant,
+} from './services/oauth-as/service'
+import {
+  getMyBest50,
+  getMyPlateProgress,
+  getMyRecommendations,
+  listMyPlaylogs,
+  listMyRatingSnapshots,
+  listMyRecords,
+  listMySaves,
+  recordMyScore,
+  triggerMyImport,
+} from './services/agent-io/handlers'
+import { AgentAuthError, AgentSaveError, AgentToolError, type AuthenticatedAgent } from './services/agent-io/principal'
+import {
+  createPersonalAccessToken,
+  listPersonalAccessTokens,
+  PatPinnedSaveNotFound,
+  revokePersonalAccessToken,
+} from './services/agent-io/tokens'
 import { ApplicationCache } from './services/cache'
 import { HttpClient } from './services/http-client'
 import {
@@ -28,14 +57,18 @@ import { eq, and, desc, asc, exists, gte, ilike, inArray, isNull, lte, notExists
 import { Authentication, type BackendAuth } from './auth'
 import { AppConfig } from './config'
 import {
+  OG_RENDER_BUSY_RETRY_AFTER_SECONDS,
   renderChartOgImageOutputEffect,
   renderSongOgImageOutputEffect,
 } from './services/functions/chart-og-image/index'
 import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
-import { expectedUserFailure, requireSession } from './orpc-middleware'
+import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzle } from './services/daily-puzzle'
+import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
+import type { Song } from '@gekichumai/dxdata'
+import { netDailyMaintenanceWindow } from '@gekichumai/maimai-domain'
 import { cloudSaveHandler } from './cloud-save-router'
 import * as authSchema from './db/auth-schema'
 
@@ -109,58 +142,45 @@ const tagsHandler = {
   list: os.tags.list.handler(
     handlerGen(function* ({ input }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
-      const cached = yield* cache.get<TagsListResult>('tags:list')
-      let result: TagsListResult
-      if (cached) {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.hit', 1, { attributes: { key: 'tags:list' } }))
-        result = cached
-      } else {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.miss', 1, { attributes: { key: 'tags:list' } }))
-
-        const [allTags, allGroups, allTagSongs] = yield* Effect.all(
-          [
-            database.query('Tags.list', (db) =>
-              db
-                .select({
-                  id: tags.id,
-                  localized_name: tags.localized_name,
-                  localized_description: tags.localized_description,
-                  group_id: tags.group_id,
-                })
-                .from(tags),
-            ),
-            database.query('Tags.listGroups', (db) =>
-              db
-                .select({
-                  id: tagGroups.id,
-                  localized_name: tagGroups.localized_name,
-                  color: tagGroups.color,
-                })
-                .from(tagGroups),
-            ),
-            database.query('Tags.listSongTags', (db) =>
-              db
-                .select({
-                  song_id: tagSongs.song_id,
-                  sheet_type: tagSongs.sheet_type,
-                  sheet_difficulty: tagSongs.sheet_difficulty,
-                  tag_id: tagSongs.tag_id,
-                })
-                .from(tagSongs),
-            ),
-          ],
-          { concurrency: 'unbounded' },
-        )
-
-        result = {
-          tags: allTags,
-          tagGroups: allGroups,
-          tagSongs: allTagSongs,
-        }
-        yield* cache.set('tags:list', result)
-      }
+      const [allTags, allGroups, allTagSongs] = yield* Effect.all(
+        [
+          database.query('Tags.list', (db) =>
+            db
+              .select({
+                id: tags.id,
+                localized_name: tags.localized_name,
+                localized_description: tags.localized_description,
+                group_id: tags.group_id,
+              })
+              .from(tags)
+              .$withCache(),
+          ),
+          database.query('Tags.listGroups', (db) =>
+            db
+              .select({
+                id: tagGroups.id,
+                localized_name: tagGroups.localized_name,
+                color: tagGroups.color,
+              })
+              .from(tagGroups)
+              .$withCache(),
+          ),
+          database.query('Tags.listSongTags', (db) =>
+            db
+              .select({
+                song_id: tagSongs.song_id,
+                sheet_type: tagSongs.sheet_type,
+                sheet_difficulty: tagSongs.sheet_difficulty,
+                tag_id: tagSongs.tag_id,
+              })
+              .from(tagSongs)
+              .$withCache(),
+          ),
+        ],
+        { concurrency: 'unbounded' },
+      )
+      const result: TagsListResult = { tags: allTags, tagGroups: allGroups, tagSongs: allTagSongs }
 
       if (input?.idScheme === 'public') {
         const tagSongs = yield* withCatalogIdentityErrors(catalogIdentities.translateTagSongsToPublic(result.tagSongs))
@@ -172,7 +192,6 @@ const tagsHandler = {
   attach: os.tags.attach.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
       if (!user) return yield* new UnauthorizedError()
@@ -208,10 +227,7 @@ const tagsHandler = {
             })
             .returning({ id: tagSongs.id }),
         )
-        .pipe(
-          Effect.tap(() => cache.delete('tags:list')),
-          Effect.uninterruptible,
-        )
+        .pipe(Effect.uninterruptible)
 
       return res[0]
     }),
@@ -384,30 +400,19 @@ const aliasesHandler = {
   list: os.aliases.list.handler(
     handlerGen(function* ({ input }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
-      const cached = yield* cache.get<AliasListResult>('aliases:list')
-      let result: AliasListResult
-      if (cached) {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.hit', 1, { attributes: { key: 'aliases:list' } }))
-        result = cached
-      } else {
-        yield* Effect.sync(() => Sentry.metrics.count('cache.miss', 1, { attributes: { key: 'aliases:list' } }))
-
-        const rows = yield* database.query('Aliases.list', (db) =>
-          db
-            .select({
-              song_id: songAliases.song_id,
-              name: songAliases.name,
-            })
-            .from(songAliases)
-            .orderBy(songAliases.id),
-        )
-        // The same name can be submitted for a song more than once; list it once, in submission order
-        result = uniqueAliases(rows)
-
-        yield* cache.set('aliases:list', result)
-      }
+      const rows = yield* database.query('Aliases.list', (db) =>
+        db
+          .select({
+            song_id: songAliases.song_id,
+            name: songAliases.name,
+          })
+          .from(songAliases)
+          .orderBy(songAliases.id)
+          .$withCache(),
+      )
+      // The same name can be submitted for a song more than once; list it once, in submission order
+      const result = uniqueAliases(rows)
 
       if (input?.idScheme === 'public') {
         const publicIds = yield* withCatalogIdentityErrors(
@@ -427,7 +432,6 @@ const aliasesHandler = {
   create: os.aliases.create.handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
-      const cache = yield* ApplicationCache
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
       if (!user) return yield* new UnauthorizedError()
@@ -445,22 +449,29 @@ const aliasesHandler = {
             })
             .returning({ id: songAliases.id }),
         )
-        .pipe(
-          Effect.tap(() => cache.delete('aliases:list')),
-          Effect.uninterruptible,
-        )
+        .pipe(Effect.uninterruptible)
 
       return res[0]
     }),
   ),
 }
 
-import { netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
-import { holdCredentials } from './lib/credential-hygiene'
-import { recordNetFailure, recordNetSuccess } from './services/functions/fetch-net-records/telemetry'
+import { fetchPublicNetAssetEffect, netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
+import { netAssetFromSource } from './lib/functions/parsePlayerProfile'
+import { shippedNetAssetIndex } from './services/net-assets/asset-index'
+import { loadHostedAssetEffect, PLAYER_PROFILE_ASSETS_TIMEOUT } from './services/net-assets/player-profile'
+import { resolveVerifiedNetAssetOutcome } from './services/net-assets/vocabulary'
+import { netImportOrpcError } from './services/functions/fetch-net-records/answer'
+import { runNetImport } from './services/functions/fetch-net-records/run'
+import { detectRequestLocale } from './lib/auth-locale'
 import * as lxnsService from './services/lxns/viewer'
+import * as maishiftService from './services/maishift/viewer'
+import * as divingFishService from './services/diving-fish/viewer'
+import * as kamaitachiService from './services/kamaitachi/viewer'
+import { UpstreamOAuthStateInvalid, UpstreamOAuthStateMismatch } from './services/upstream-oauth/connection'
 import { withViewer, type SessionViewer } from './proofs/viewer-is'
 import { listPublicAnnouncements } from './services/announcements'
+import { getAppUpdatePolicy } from './services/app-update'
 
 const TrendingSeriesSchema = Schema.Struct({
   breakdown_value: Schema.optional(Schema.Unknown),
@@ -489,7 +500,7 @@ const queryTrending = Effect.fn('Analytics.queryTrending')(function* (projectId:
     }),
   })
   if (response.status < 200 || response.status >= 300) {
-    yield* Effect.sync(() => Sentry.captureException(new Error(`PostHog query failed: ${response.status}`)))
+    yield* Effect.sync(() => reportFailure(new Error(`PostHog query failed: ${response.status}`)))
     return undefined
   }
   return yield* HttpClientResponse.schemaBodyJson(TrendingResponseSchema)(response)
@@ -890,11 +901,26 @@ const ogImageSongLookup = Effect.gen(function* () {
     })
 })
 
+/** A render refused because the renderer is busy (makeOgRenderGate): 429 with `Retry-After`, which crawlers follow */
+const ogRendererBusy = (resHeaders: Headers | undefined) => () =>
+  Effect.sync(() => resHeaders?.set('Retry-After', String(OG_RENDER_BUSY_RETRY_AFTER_SECONDS))).pipe(
+    Effect.andThen(
+      Effect.fail(
+        new ORPCError('TOO_MANY_REQUESTS', {
+          message: `The image renderer is busy. Retry in ${OG_RENDER_BUSY_RETRY_AFTER_SECONDS} seconds.`,
+          data: { retryAfterSeconds: OG_RENDER_BUSY_RETRY_AFTER_SECONDS },
+        }),
+      ),
+    ),
+  )
+
 const chartOgImageHandler = {
   render: os.chartOgImage.render.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
       const lookupSong = yield* ogImageSongLookup
-      const output = yield* renderChartOgImageOutputEffect(input, lookupSong)
+      const output = yield* renderChartOgImageOutputEffect(input, lookupSong).pipe(
+        Effect.catchTag('ChartOgBusyError', ogRendererBusy(context.resHeaders)),
+      )
       if (!output) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Chart not found' }))
       }
@@ -906,9 +932,11 @@ const chartOgImageHandler = {
 
 const songOgImageHandler = {
   render: os.songOgImage.render.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
       const lookupSong = yield* ogImageSongLookup
-      const output = yield* renderSongOgImageOutputEffect(input, lookupSong)
+      const output = yield* renderSongOgImageOutputEffect(input, lookupSong).pipe(
+        Effect.catchTag('ChartOgBusyError', ogRendererBusy(context.resHeaders)),
+      )
       if (!output) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Song not found' }))
       }
@@ -920,34 +948,22 @@ const songOgImageHandler = {
 
 const maimaiHandler = {
   fetchRecords: os.maimai.fetchRecords.handler(
-    handlerGen(function* ({ input }) {
-      const { id, password, region } = input
-      const startedAt = yield* Clock.currentTimeMillis
-      // Filtered from telemetry while the request runs, whatever the body's framing (design §7.2)
-      const records = yield* Effect.acquireUseRelease(
-        Effect.sync(() => holdCredentials([id, password])),
-        () =>
-          withMaimaiNETClient(region, (client) =>
-            Effect.gen(function* () {
-              yield* client.loginEffect({ id, password })
-              const [recentRecords, musicRecords] = yield* Effect.all(
-                [client.fetchRecentRecordsEffect(), client.fetchMusicRecordsEffect()],
-                { concurrency: 'unbounded' },
-              )
-              return { recentRecords, musicRecords }
-            }),
-          ).pipe(Effect.tapError((error) => Effect.sync(() => recordNetFailure(region, 'api', error)))),
-        (release) => Effect.sync(release),
-      )
-      const finishedAt = yield* Clock.currentTimeMillis
-      yield* Effect.sync(() =>
-        recordNetSuccess(region, 'api', {
-          durationMs: finishedAt - startedAt,
-          recent: records.recentRecords.length,
-          music: records.musicRecords.length,
-        }),
-      )
-      return records
+    handlerGen(function* ({ input, context }) {
+      const { id, password, region, playlogDetails } = input
+      // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise,
+      // with a sentence in the request's language (gekichumai/dxrating-ios#242)
+      return yield* runNetImport(
+        region,
+        { id, password },
+        {
+          kind: 'records',
+          route: 'api',
+          ...(playlogDetails
+            ? { playlogDetails: { after: playlogDetails.after ? new Date(playlogDetails.after) : null } }
+            : {}),
+        },
+        { locale: detectRequestLocale(context.reqHeaders) },
+      ).pipe(Effect.mapError((error) => netImportOrpcError(error, context.resHeaders)))
     }),
   ),
 }
@@ -957,13 +973,14 @@ const netStatusProbeLocks = { intl: Semaphore.makeUnsafe(1), jp: Semaphore.makeU
 
 const maimaiNetHandler = {
   // The import UI warns before people try while SEGA's maintenance is on. Checked at most every 5 minutes per region,
-  // with one anonymous request to the login page.
+  // with one anonymous request to the login page. Inside a server's daily window it is in maintenance whatever the probe
+  // saw: the SEGA ID gateway stays up while maimaidx-eng.com refuses connections from 1:00 to 2:00 JST (meta#99).
   status: os.maimaiNet.status.handler(
     handlerGen(function* () {
       const cache = yield* ApplicationCache
+      type Cached = { status: NetGatewayStatus; checkedAt: string }
       const regionStatus = Effect.fn('Maimai.netStatus')(function* (region: 'intl' | 'jp') {
-        const key = `net-status:${region}`
-        type Cached = { status: NetGatewayStatus; checkedAt: string }
+        const key = `net-status:${region}` as const
         const cached = yield* cache.get<Cached>(key)
         if (cached) return cached
         return yield* Semaphore.withPermit(
@@ -980,7 +997,36 @@ const maimaiNetHandler = {
         )
       })
       const [intl, jp] = yield* Effect.all([regionStatus('intl'), regionStatus('jp')], { concurrency: 'unbounded' })
-      return { intl, jp }
+      const now = yield* Clock.currentTimeMillis
+      const withDailyWindow = (region: 'intl' | 'jp', result: Cached): Cached =>
+        netDailyMaintenanceWindow(region, now) ? { ...result, status: 'maintenance' } : result
+      return { intl: withDailyWindow('intl', intl), jp: withDailyWindow('jp', jp) }
+    }),
+  ),
+  resolveIcon: os.maimaiNet.resolveIcon.handler(
+    handlerGen(function* ({ input }) {
+      const asset = netAssetFromSource(`/maimai-mobile/img/Icon/${input.iconKey}.png`, 'icon', input.region)
+      if (!asset) return { iconUrl: null }
+      const outcome = yield* resolveVerifiedNetAssetOutcome(asset, {
+        index: shippedNetAssetIndex(),
+        loadNetImage: (ref) => fetchPublicNetAssetEffect(input.region, ref),
+        loadHostedAsset: loadHostedAssetEffect,
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: PLAYER_PROFILE_ASSETS_TIMEOUT,
+          orElse: () => Effect.succeed({ outcome: 'timeout' as const }),
+        }),
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            reportFailure(error, {
+              level: 'warning',
+              tags: { component: 'net-assets', 'net_asset.kind': 'icon' },
+            })
+            return { outcome: 'error' as const }
+          }),
+        ),
+      )
+      return { iconUrl: 'url' in outcome ? (outcome.url ?? null) : null }
     }),
   ),
 }
@@ -1064,6 +1110,284 @@ const lxnsHandler = {
   ),
 }
 
+const mapUpstreamImportError = (error: {
+  readonly message: string
+  readonly reason?: string
+  readonly retryAfter?: number
+}) => {
+  const reason = error.reason ?? 'upstream_error'
+  const data = {
+    reason,
+    ...(error.retryAfter !== undefined ? { retryAfter: error.retryAfter } : {}),
+  }
+  switch (reason) {
+    case 'not_configured':
+      return new ORPCError('SERVICE_UNAVAILABLE', { message: error.message, data })
+    case 'not_connected':
+      return new ORPCError('PRECONDITION_FAILED', { message: error.message, data })
+    case 'connection_expired':
+      return new ORPCError('UNAUTHORIZED', { message: error.message, data })
+    case 'not_public':
+      return new ORPCError('FORBIDDEN', { message: error.message, data })
+    case 'not_found':
+      return new ORPCError('NOT_FOUND', { message: error.message, data })
+    case 'invalid_handle':
+      return new ORPCError('BAD_REQUEST', { message: error.message, data })
+    case 'rate_limited':
+      return new ORPCError('TOO_MANY_REQUESTS', { message: error.message, data })
+    default:
+      return new ORPCError('BAD_GATEWAY', { message: error.message, data })
+  }
+}
+
+const catchOAuthStateErrors = <A, E, R>(
+  effect: Effect.Effect<A, E | UpstreamOAuthStateInvalid | UpstreamOAuthStateMismatch, R>,
+) =>
+  effect.pipe(
+    Effect.catchIf(
+      (error): error is UpstreamOAuthStateInvalid => error instanceof UpstreamOAuthStateInvalid,
+      (error) =>
+        Effect.fail(new ORPCError('BAD_REQUEST', { message: error.message, data: { reason: 'invalid_state' } })),
+    ),
+    Effect.catchIf(
+      (error): error is UpstreamOAuthStateMismatch => error instanceof UpstreamOAuthStateMismatch,
+      (error) =>
+        Effect.fail(
+          error.signedIn
+            ? new ORPCError('FORBIDDEN', { message: error.message, data: { reason: 'session_mismatch' } })
+            : new ORPCError('UNAUTHORIZED', { message: error.message, data: { reason: 'not_signed_in' } }),
+        ),
+    ),
+  )
+
+const mapMaishiftError = (error: maishiftService.MaishiftError) => mapUpstreamImportError(error)
+
+const withMaishiftErrors = <A, E extends maishiftService.MaishiftError, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.mapError(mapMaishiftError))
+
+const maishiftHandler = {
+  authorize: os.maishift.authorize.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const url = yield* withViewer(viewer, (named, proof) =>
+        maishiftService.generateAuthorizationUrl(named, proof),
+      ).pipe(Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))))
+      return { url }
+    }),
+  ),
+  complete: os.maishift.complete.handler(
+    handlerGen(function* ({ input, context }) {
+      const viewer = context.viewer
+      yield* (
+        viewer
+          ? withViewer(viewer, (named, proof) =>
+              maishiftService.completeAuthorization(named, proof, input.code, input.state),
+            )
+          : maishiftService.discardAuthorization(input.code, input.state)
+      ).pipe(
+        Effect.catchTag('UpstreamOAuthStateInvalid', (error) =>
+          Effect.fail(new ORPCError('BAD_REQUEST', { message: error.message, data: { reason: 'invalid_state' } })),
+        ),
+        Effect.catchTag('UpstreamOAuthStateMismatch', (error) =>
+          Effect.fail(
+            error.signedIn
+              ? new ORPCError('FORBIDDEN', { message: error.message, data: { reason: 'session_mismatch' } })
+              : new ORPCError('UNAUTHORIZED', { message: error.message, data: { reason: 'not_signed_in' } }),
+          ),
+        ),
+        Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))),
+      )
+      return { success: true as const }
+    }),
+  ),
+  status: os.maishift.status.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      return yield* withViewer(viewer, (named, proof) => maishiftService.getConnectionStatus(named, proof))
+    }),
+  ),
+  start: os.maishift.start.handler(
+    handlerGen(function* ({ context, input }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const payload = yield* withViewer(viewer, (named, proof) =>
+        maishiftService.fetchMyRecords(named, proof, input.region),
+      ).pipe(Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))))
+      return {
+        handle: payload.handle,
+        region: payload.region,
+        syncedAt: payload.syncedAt,
+        records: [...payload.records],
+        best: { new: [...payload.best.new], old: [...payload.best.old] },
+        songs: [...payload.songs],
+      }
+    }),
+  ),
+  disconnect: os.maishift.disconnect.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      yield* withViewer(viewer, (named, proof) => maishiftService.disconnect(named, proof))
+      return { success: true }
+    }),
+  ),
+  publicRecords: os.maishift.publicRecords.handler(
+    handlerGen(function* ({ input }) {
+      const payload = yield* withMaishiftErrors(maishiftService.fetchPublicRecords(input.handle, input.region))
+      return {
+        handle: payload.handle,
+        region: payload.region,
+        syncedAt: payload.syncedAt,
+        records: [...payload.records],
+        best: { new: [...payload.best.new], old: [...payload.best.old] },
+        songs: [...payload.songs],
+      }
+    }),
+  ),
+}
+
+const divingFishHandler = {
+  authorize: os.divingFish.authorize.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const url = yield* withViewer(viewer, (named, proof) =>
+        divingFishService.generateAuthorizationUrl(named, proof),
+      ).pipe(Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { url }
+    }),
+  ),
+  complete: os.divingFish.complete.handler(
+    handlerGen(function* ({ input, context }) {
+      const viewer = context.viewer
+      yield* catchOAuthStateErrors(
+        viewer
+          ? withViewer(viewer, (named, proof) =>
+              divingFishService.completeAuthorization(named, proof, input.code, input.state),
+            )
+          : divingFishService.discardAuthorization(input.code, input.state),
+      ).pipe(Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { success: true as const }
+    }),
+  ),
+  status: os.divingFish.status.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      return yield* withViewer(viewer, (named, proof) => divingFishService.getConnectionStatus(named, proof))
+    }),
+  ),
+  start: os.divingFish.start.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const payload = yield* withViewer(viewer, (named, proof) => divingFishService.fetchMyRecords(named, proof)).pipe(
+        Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))),
+      )
+      const parsedRecords = payload.records.flatMap((row) => {
+        const parsed = divingFishService.DivingFishRecordSchema.safeParse(row)
+        return parsed.success ? [parsed.data] : []
+      })
+      const parseChartsList = (items: ReadonlyArray<unknown>) =>
+        items.flatMap((row) => {
+          const parsed = divingFishService.DivingFishRecordSchema.safeParse(row)
+          return parsed.success ? [parsed.data] : []
+        })
+      return {
+        username: payload.username,
+        nickname: payload.nickname,
+        rating: payload.rating,
+        additional_rating: payload.additional_rating,
+        plate: payload.plate,
+        records: parsedRecords,
+        charts: payload.charts
+          ? {
+              dx: parseChartsList(payload.charts.dx),
+              sd: parseChartsList(payload.charts.sd),
+            }
+          : null,
+      }
+    }),
+  ),
+  disconnect: os.divingFish.disconnect.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      yield* withViewer(viewer, (named, proof) => divingFishService.disconnect(named, proof))
+      return { success: true }
+    }),
+  ),
+}
+
+const toKamaitachiResponse = (payload: kamaitachiService.KamaitachiRecordsPayload) => ({
+  userId: payload.userId,
+  username: payload.username,
+  pbs: [...payload.pbs],
+  charts: [...payload.charts],
+  songs: [...payload.songs],
+})
+
+const kamaitachiHandler = {
+  authorize: os.kamaitachi.authorize.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const url = yield* withViewer(viewer, (named, proof) =>
+        kamaitachiService.generateAuthorizationUrl(named, proof),
+      ).pipe(Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { url }
+    }),
+  ),
+  complete: os.kamaitachi.complete.handler(
+    handlerGen(function* ({ input, context }) {
+      const viewer = context.viewer
+      yield* catchOAuthStateErrors(
+        viewer
+          ? withViewer(viewer, (named, proof) =>
+              kamaitachiService.completeAuthorization(named, proof, input.code, input.state),
+            )
+          : kamaitachiService.discardAuthorization(input.code, input.state),
+      ).pipe(Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))))
+      return { success: true as const }
+    }),
+  ),
+  status: os.kamaitachi.status.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      return yield* withViewer(viewer, (named, proof) => kamaitachiService.getConnectionStatus(named, proof))
+    }),
+  ),
+  start: os.kamaitachi.start.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      const payload = yield* withViewer(viewer, (named, proof) => kamaitachiService.fetchMyRecords(named, proof)).pipe(
+        Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))),
+      )
+      return toKamaitachiResponse(payload)
+    }),
+  ),
+  disconnect: os.kamaitachi.disconnect.handler(
+    handlerGen(function* ({ context }) {
+      const viewer = context.viewer
+      if (!viewer) return yield* new UnauthorizedError()
+      yield* withViewer(viewer, (named, proof) => kamaitachiService.disconnect(named, proof))
+      return { success: true }
+    }),
+  ),
+  publicRecords: os.kamaitachi.publicRecords.handler(
+    handlerGen(function* ({ input }) {
+      const payload = yield* kamaitachiService
+        .fetchPublicRecords(input.user)
+        .pipe(Effect.mapError(mapUpstreamImportError))
+      return toKamaitachiResponse(payload)
+    }),
+  ),
+}
+
 const announcementsHandler = {
   list: os.announcements.list.handler(
     handlerGen(function* () {
@@ -1072,13 +1396,67 @@ const announcementsHandler = {
   ),
 }
 
-const featuresHandler = {
-  get: os.features.get.use(requireSession).handler(
-    handlerGen(function* ({ context }) {
-      const featureFlags = yield* FeatureFlags
-      return yield* featureFlags.features(context.user.id)
+const appUpdateHandler = {
+  get: os.appUpdate.get.handler(
+    handlerGen(function* ({ input }) {
+      return yield* getAppUpdatePolicy(input.platform)
     }),
   ),
+}
+
+let dailyPuzzle: { secret: string; puzzle: DailyPuzzle } | undefined
+
+const dailyPuzzleHandler = {
+  today: os.dailyPuzzle.today.handler(
+    handlerGen(function* () {
+      return dailyPuzzleToday(yield* Clock.currentTimeMillis)
+    }),
+  ),
+  guess: os.dailyPuzzle.guess.handler(
+    handlerGen(function* ({ input }) {
+      const { secret } = (yield* AppConfig).auth
+      if (dailyPuzzle?.secret !== secret) dailyPuzzle = { secret, puzzle: createDailyPuzzle(dailyPuzzleKey(secret)) }
+      const catalogSource = yield* McpCatalogSource
+      const catalog = yield* catalogSource.current.pipe(
+        Effect.mapError(
+          (cause) => new ORPCError('SERVICE_UNAVAILABLE', { message: 'The song catalog is still loading', cause }),
+        ),
+      )
+      const songs = catalog.document.songs as unknown as Song[]
+      const result = dailyPuzzle.puzzle.guess(
+        {
+          catalogRunId: catalog.catalogRunId,
+          songs,
+          getSong: (songId) => catalog.songsById.get(songId)?.song as Song | undefined,
+        },
+        input,
+        yield* Clock.currentTimeMillis,
+      )
+      switch (result.kind) {
+        case 'ok':
+          return result.output
+        case 'not-open':
+          return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'This puzzle has not started yet' }))
+        case 'unknown-song':
+          return yield* Effect.fail(new ORPCError('BAD_REQUEST', { message: 'No song can be guessed with this ID' }))
+        case 'no-answer':
+          return yield* Effect.fail(new ORPCError('SERVICE_UNAVAILABLE', { message: 'This puzzle has no answer' }))
+      }
+    }),
+  ),
+}
+
+const featuresHandler = {
+  // Checks X-DXRating-Expected-User when sent: the web caches the answer under that account (gekichumai/meta#103)
+  get: os.features.get
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const featureFlags = yield* FeatureFlags
+        return yield* featureFlags.features(context.user.id)
+      }),
+    ),
   optInCloudSave: os.features.optInCloudSave.use(requireSession).handler(
     handlerGen(function* ({ context, input }) {
       const featureFlags = yield* FeatureFlags
@@ -1108,62 +1486,333 @@ const featuresHandler = {
  * fresh session, by the same `freshAge` rule, so an old or stolen cookie can't sign the owner's other devices out.
  */
 const sessionsHandler = {
-  list: os.sessions.list.use(requireSession).handler(
-    handlerGen(function* ({ context }) {
-      const database = yield* Database
-      const rows = yield* database.query('Sessions.list', (db) =>
-        db
-          .select({
-            id: authSchema.session.id,
-            createdAt: authSchema.session.createdAt,
-            updatedAt: authSchema.session.updatedAt,
-            expiresAt: authSchema.session.expiresAt,
-            ipAddress: authSchema.session.ipAddress,
-            userAgent: authSchema.session.userAgent,
-          })
-          .from(authSchema.session)
-          .where(and(eq(authSchema.session.userId, context.user.id), gte(authSchema.session.expiresAt, new Date())))
-          .orderBy(desc(authSchema.session.updatedAt)),
+  list: os.sessions.list
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const database = yield* Database
+        const rows = yield* database.query('Sessions.list', (db) =>
+          db
+            .select({
+              id: authSchema.session.id,
+              createdAt: authSchema.session.createdAt,
+              updatedAt: authSchema.session.updatedAt,
+              expiresAt: authSchema.session.expiresAt,
+              ipAddress: authSchema.session.ipAddress,
+              userAgent: authSchema.session.userAgent,
+            })
+            .from(authSchema.session)
+            .where(and(eq(authSchema.session.userId, context.user.id), gte(authSchema.session.expiresAt, new Date())))
+            .orderBy(desc(authSchema.session.updatedAt)),
+        )
+        return {
+          sessions: rows.map((row) => ({
+            ...row,
+            createdAt: row.createdAt.toISOString(),
+            updatedAt: row.updatedAt.toISOString(),
+            expiresAt: row.expiresAt.toISOString(),
+          })),
+        }
+      }),
+    ),
+  // The iOS Security screen signs a device out without X-DXRating-Expected-User; one that names another account is
+  // still refused
+  revoke: os.sessions.revoke
+    .use(requireSession)
+    .use(checkExpectedUserWhenSent)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const auth = yield* Authentication
+        const freshAge = yield* auth.freshAge
+        // Better Auth's `freshSessionMiddleware`: fresh while `now - createdAt < freshAge`; a freshAge of 0 turns it off.
+        if (freshAge !== 0) {
+          const createdAt = context.sessionCreatedAt?.getTime()
+          if (createdAt === undefined || Date.now() - createdAt >= freshAge * 1000) {
+            return yield* Effect.fail(
+              new ORPCError('FORBIDDEN', { message: 'Session is not fresh', data: { reason: 'SESSION_NOT_FRESH' } }),
+            )
+          }
+        }
+        const database = yield* Database
+        // The same row Better Auth's `revoke-session` deletes (no secondary storage or cookie cache is configured),
+        // found by id instead of token and only among the caller's own sessions.
+        const deleted = yield* database.query('Sessions.revoke', (db) =>
+          db
+            .delete(authSchema.session)
+            .where(and(eq(authSchema.session.id, input.id), eq(authSchema.session.userId, context.user.id)))
+            .returning({ id: authSchema.session.id }),
+        )
+        return { revoked: deleted.length > 0 }
+      }),
+    ),
+}
+
+const tokensHandler = {
+  list: os.tokens.list
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const database = yield* Database
+        return { tokens: yield* listPersonalAccessTokens(database, context.user.id) }
+      }),
+    ),
+  create: os.tokens.create
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const featureFlags = yield* FeatureFlags
+        return yield* createPersonalAccessToken(database, featureFlags, context.user.id, input).pipe(
+          Effect.catchTag('PatCloudSaveUnavailable', () =>
+            Effect.fail(
+              new ORPCError('FORBIDDEN', {
+                message: 'Personal access tokens require Cloud Save access, which is not available for this account.',
+                data: { code: 'cloud_save_disabled' },
+              }),
+            ),
+          ),
+          Effect.catchTag('PatPinnedSaveNotFound', (error: PatPinnedSaveNotFound) =>
+            Effect.fail(new ORPCError('NOT_FOUND', { message: `Pinned save '${error.saveId}' was not found.` })),
+          ),
+        )
+      }),
+    ),
+  revoke: os.tokens.revoke
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        return yield* revokePersonalAccessToken(database, context.user.id, input.id)
+      }),
+    ),
+}
+
+const oauthHandler = {
+  authorizePreview: os.oauth.authorizePreview
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const featureFlags = yield* FeatureFlags
+        const reqOrigin = requestOriginFromHeaders(context.reqHeaders)
+        return yield* authorizePreview(database, featureFlags, context.user.id, input, [reqOrigin]).pipe(
+          Effect.catchTag('OAuthProtocolError', (error: OAuthProtocolError) =>
+            Effect.fail(
+              new ORPCError('BAD_REQUEST', {
+                message: error.errorDescription,
+                data: { code: error.error, oauthError: error.error },
+              }),
+            ),
+          ),
+        )
+      }),
+    ),
+  authorizeDecision: os.oauth.authorizeDecision
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const featureFlags = yield* FeatureFlags
+        const reqOrigin = requestOriginFromHeaders(context.reqHeaders)
+        return yield* authorizeDecision(database, featureFlags, context.user.id, input, [reqOrigin]).pipe(
+          Effect.catchTag('OAuthProtocolError', (error: OAuthProtocolError) =>
+            Effect.fail(
+              new ORPCError('BAD_REQUEST', {
+                message: error.errorDescription,
+                data: { code: error.error, oauthError: error.error },
+              }),
+            ),
+          ),
+          Effect.catchTag('OAuthCloudSaveDisabledError', (_error: OAuthCloudSaveDisabledError) =>
+            Effect.fail(
+              new ORPCError('FORBIDDEN', {
+                message: 'OAuth agent access requires Cloud Save access, which is not available for this account.',
+                data: { code: 'cloud_save_disabled' },
+              }),
+            ),
+          ),
+          Effect.catchTag('OAuthPinnedSaveNotFoundError', (error: OAuthPinnedSaveNotFoundError) =>
+            Effect.fail(new ORPCError('NOT_FOUND', { message: `Pinned save '${error.saveId}' was not found.` })),
+          ),
+        )
+      }),
+    ),
+  listGrants: os.oauth.listGrants
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context }) {
+        const database = yield* Database
+        return { grants: yield* listOAuthGrants(database, context.user.id) }
+      }),
+    ),
+  revokeGrant: os.oauth.revokeGrant
+    .use(requireSession)
+    .use(requireExpectedUser)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        return yield* revokeOAuthGrant(database, context.user.id, input.id)
+      }),
+    ),
+}
+
+const TOOL_STATUS_TO_ORPC = {
+  400: 'BAD_REQUEST',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  422: 'UNPROCESSABLE_CONTENT',
+  429: 'TOO_MANY_REQUESTS',
+  500: 'INTERNAL_SERVER_ERROR',
+  502: 'BAD_GATEWAY',
+  503: 'SERVICE_UNAVAILABLE',
+} as const
+
+function toAgentOrpcError<E>(
+  error: E,
+  resHeaders?: Headers,
+): Exclude<E, AgentAuthError | AgentSaveError | AgentToolError> | ORPCError<string, unknown> {
+  if (error instanceof AgentAuthError) {
+    if (error.code === 'insufficient_scope') {
+      resHeaders?.set(
+        'WWW-Authenticate',
+        `Bearer realm="dxrating", error="insufficient_scope", scope="${error.requiredScope ?? ''}"`,
       )
-      return {
-        sessions: rows.map((row) => ({
-          ...row,
-          createdAt: row.createdAt.toISOString(),
-          updatedAt: row.updatedAt.toISOString(),
-          expiresAt: row.expiresAt.toISOString(),
-        })),
-      }
+      return new ORPCError('FORBIDDEN', {
+        message: error.message,
+        data: { code: error.code, requiredScope: error.requiredScope },
+      })
+    }
+    if (error.code === 'cloud_save_disabled') {
+      return new ORPCError('FORBIDDEN', { message: error.message, data: { code: error.code } })
+    }
+    resHeaders?.set('WWW-Authenticate', 'Bearer realm="dxrating", error="invalid_token"')
+    return new ORPCError('UNAUTHORIZED', { message: error.message, data: { code: error.code } })
+  }
+  if (error instanceof AgentSaveError) {
+    switch (error.code) {
+      case 'pinned_save_mismatch':
+        return new ORPCError('FORBIDDEN', { message: error.message, data: { code: error.code } })
+      case 'save_not_found':
+      case 'no_saves':
+        return new ORPCError('NOT_FOUND', { message: error.message, data: { code: error.code } })
+      case 'ambiguous_save':
+        return new ORPCError('CONFLICT', {
+          message: error.message,
+          data: { code: error.code, candidates: error.candidates },
+        })
+    }
+  }
+  if (error instanceof AgentToolError) {
+    if (error.retryAfterSeconds !== undefined) {
+      resHeaders?.set('Retry-After', String(error.retryAfterSeconds))
+    }
+    return new ORPCError(TOOL_STATUS_TO_ORPC[error.status], {
+      message: error.message,
+      data: {
+        code: error.code,
+        ...(error.retryAfterSeconds !== undefined ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+        ...error.data,
+      },
+    })
+  }
+  return error as Exclude<E, AgentAuthError | AgentSaveError | AgentToolError>
+}
+
+const resolveAgent = handlerGen(function* ({
+  context,
+}: ProcedureHandlerOptions<ApiContext, unknown, ORPCErrorConstructorMap<Record<never, never>>>) {
+  const authHeader = context.reqHeaders?.get('authorization')
+  if (!authHeader) {
+    context.resHeaders?.set('WWW-Authenticate', 'Bearer realm="dxrating"')
+    return yield* Effect.fail(
+      new ORPCError('UNAUTHORIZED', {
+        message: 'Missing Authorization Bearer token.',
+        data: { code: 'missing_token' },
+      }),
+    )
+  }
+  const bearer = parseBearerToken(authHeader)
+  if (!bearer) {
+    context.resHeaders?.set('WWW-Authenticate', 'Bearer realm="dxrating", error="invalid_token"')
+    return yield* Effect.fail(
+      new ORPCError('UNAUTHORIZED', { message: 'Invalid Authorization header.', data: { code: 'invalid_token' } }),
+    )
+  }
+  return yield* authenticateAgentBearer(bearer, 'me').pipe(
+    Effect.mapError((err) => toAgentOrpcError(err, context.resHeaders)),
+  )
+})
+
+const requireAgent = os.$context<ApiContext>().middleware(async (options, input) => {
+  const agent: AuthenticatedAgent = await resolveAgent({ ...options, input }, input)
+  return options.next({ context: { agent } })
+})
+
+const meProcedure = os.me.use(requireAgent)
+
+const withAgentErrors = <A, E, R>(resHeaders: Headers | undefined, effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.mapError((err) => toAgentOrpcError(err, resHeaders)))
+
+const meHandler = {
+  saves: meProcedure.saves.handler(
+    handlerGen(function* ({ context }) {
+      return yield* withAgentErrors(context.resHeaders, listMySaves(context.agent))
     }),
   ),
-  revoke: os.sessions.revoke.use(requireSession).handler(
+  best50: meProcedure.best50.handler(
     handlerGen(function* ({ context, input }) {
-      const auth = yield* Authentication
-      const freshAge = yield* auth.freshAge
-      // Better Auth's `freshSessionMiddleware`: fresh while `now - createdAt < freshAge`; a freshAge of 0 turns it off.
-      if (freshAge !== 0) {
-        const createdAt = context.sessionCreatedAt?.getTime()
-        if (createdAt === undefined || Date.now() - createdAt >= freshAge * 1000) {
-          return yield* Effect.fail(
-            new ORPCError('FORBIDDEN', { message: 'Session is not fresh', data: { reason: 'SESSION_NOT_FRESH' } }),
-          )
-        }
-      }
-      const database = yield* Database
-      // The same row Better Auth's `revoke-session` deletes (no secondary storage or cookie cache is configured),
-      // found by id instead of token and only among the caller's own sessions.
-      const deleted = yield* database.query('Sessions.revoke', (db) =>
-        db
-          .delete(authSchema.session)
-          .where(and(eq(authSchema.session.id, input.id), eq(authSchema.session.userId, context.user.id)))
-          .returning({ id: authSchema.session.id }),
-      )
-      return { revoked: deleted.length > 0 }
+      return yield* withAgentErrors(context.resHeaders, getMyBest50(context.agent, input))
+    }),
+  ),
+  records: meProcedure.records.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, listMyRecords(context.agent, input))
+    }),
+  ),
+  plates: meProcedure.plates.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, getMyPlateProgress(context.agent, input))
+    }),
+  ),
+  recommendations: meProcedure.recommendations.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, getMyRecommendations(context.agent, input))
+    }),
+  ),
+  snapshots: meProcedure.snapshots.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, listMyRatingSnapshots(context.agent, input))
+    }),
+  ),
+  playlogs: meProcedure.playlogs.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, listMyPlaylogs(context.agent, input))
+    }),
+  ),
+  triggerImport: meProcedure.triggerImport.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, triggerMyImport(context.agent, input))
+    }),
+  ),
+  recordScore: meProcedure.recordScore.handler(
+    handlerGen(function* ({ context, input }) {
+      return yield* withAgentErrors(context.resHeaders, recordMyScore(context.agent, input))
     }),
   ),
 }
 
 export const appRouter = os.router({
   announcements: announcementsHandler,
+  appUpdate: appUpdateHandler,
+  dailyPuzzle: dailyPuzzleHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,
@@ -1174,7 +1823,13 @@ export const appRouter = os.router({
   maimai: maimaiHandler,
   maimaiNet: maimaiNetHandler,
   lxns: lxnsHandler,
+  maishift: maishiftHandler,
+  divingFish: divingFishHandler,
+  kamaitachi: kamaitachiHandler,
   features: featuresHandler,
   cloudSave: cloudSaveHandler,
   sessions: sessionsHandler,
+  tokens: tokensHandler,
+  oauth: oauthHandler,
+  me: meHandler,
 })

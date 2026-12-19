@@ -1,0 +1,10 @@
+{
+  "mistake": "A doc names a folder by a relative name (`__fixtures__/`) that the docs path check cannot resolve, and the change is pushed without running it.",
+  "history": [
+    "#705 01753d1c (apps/backend/CLAUDE.md named `__fixtures__/`; CI gate run 46191416130 failed Docs paths; fixed in 91b9e021)",
+    "#721 9638d4ff (AGENTS.md named an out-of-repo plugin path; CI gate run 46967485790; fixed in ca656efc)"
+  ],
+  "guard": "pnpm check:changed (the prek pre-push hook) runs pnpm test:docs on every change",
+  "check": "node scripts/check-changed.mts --base HEAD",
+  "expect": "check:changed failed: Docs paths"
+}

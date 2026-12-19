@@ -2,18 +2,18 @@ import {
   CLOUD_SAVE_EXPECTED_USER_HEADER,
   NetImportInputSchema,
   NetImportParamsSchema,
-  type ImportResultDTO,
+  type NetImportDoneEvent,
   type NetImportInput,
 } from '@gekichumai/api-contract'
 import { ORPCError } from '@orpc/server'
-import * as Sentry from '@sentry/node'
-import { Effect, Result } from 'effect'
+import { Effect, Result, Scope } from 'effect'
 import type { Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { Authentication } from '../../auth'
 import { Database } from '../../db/index'
 import { holdCredentials } from '../../lib/credential-hygiene'
 import type { StateUpdateCallback } from '../../lib/functions/client'
+import { Sentry } from '../../lib/functions/sentry'
 import { orpcErrorResponse } from '../../lib/orpc-error-response'
 import { expectedUserFailure } from '../../orpc-middleware'
 import { runApp } from '../../runtime'
@@ -21,9 +21,9 @@ import { FeatureFlags } from '../feature-flags'
 import { clientKey } from '../mcp/client-key'
 import { cloudSaveRateLimits } from '../rate-limit'
 import { CloudSaveBadRequest, CloudSaveBusy, CloudSaveNotFound, ImportInProgress } from './errors'
+import { latestNetPlaylogAt } from './playlogs'
 import {
-  beginServerImport,
-  failInterruptedImport,
+  acquireServerImport,
   replayOutcome,
   runServerImport,
   type ServerImportErrorCode,
@@ -99,8 +99,11 @@ const badRequest = (issues: readonly { path: readonly PropertyKey[]; code: strin
  * logged, never echoed (design §7.2).
  */
 export const netImportHandler = (c: Context) => {
-  /** A job this request started and has not handed over to the stream yet (failed if the request is interrupted) */
-  let pendingJob: { database: typeof Database.Service; id: string } | null = null
+  /**
+   * Owns the job this request starts (acquireServerImport) until the stream takes it over: closed when the request
+   * ends without handing it over, which fails a job an interruption left running
+   */
+  let pendingJob: Scope.Closeable | undefined
   return runApp(
     Effect.gen(function* () {
       const auth = yield* Authentication
@@ -178,22 +181,15 @@ export const netImportHandler = (c: Context) => {
         }
 
         const database = yield* Database
-        const begun = yield* beginServerImport(database, {
+        const jobScope = yield* Scope.make()
+        pendingJob = jobScope
+        const begun = yield* acquireServerImport(database, {
           userId,
           saveId: params.data.id,
           source: input.region === 'jp' ? 'maimai-net-jp' : 'maimai-net-intl',
           trigger: input.trigger,
           idempotencyKey: input.idempotencyKey,
-        }).pipe(
-          Effect.tap((started) =>
-            Effect.sync(() => {
-              if (!started.replayed) pendingJob = { database, id: started.job.id }
-            }),
-          ),
-          // the job row and `pendingJob` are set together: an interruption cannot fall between them
-          Effect.uninterruptible,
-          Effect.result,
-        )
+        }).pipe(Scope.provide(jobScope), Effect.result)
         if (Result.isFailure(begun)) {
           refund()
           const error = begun.failure
@@ -223,7 +219,7 @@ export const netImportHandler = (c: Context) => {
         }
 
         handedOver = true
-        pendingJob = null
+        pendingJob = undefined
         return streamSSE(c, async (stream) => {
           let open = true
           stream.onAbort(() => {
@@ -249,9 +245,15 @@ export const netImportHandler = (c: Context) => {
           }
           try {
             const outcome = await runApp(
-              runServerImport(database, started, fetchNetImport(input.region, credentialsOf(input), onProgress), {
-                timeout: NET_IMPORT_TIMEOUT,
-              }),
+              Effect.gen(function* () {
+                const recentPlaylogsAfter = yield* latestNetPlaylogAt(database, started.job.save_id)
+                return yield* runServerImport(
+                  database,
+                  started,
+                  fetchNetImport(input.region, credentialsOf(input), onProgress, { recentPlaylogsAfter }),
+                  { timeout: NET_IMPORT_TIMEOUT },
+                )
+              }).pipe(Effect.onExit((exit) => Scope.close(jobScope, exit))),
             )
             if (outcome.errorCode === null) {
               await send('progress', { state: 'concluded' })
@@ -278,11 +280,11 @@ export const netImportHandler = (c: Context) => {
         })
       }).pipe(Effect.ensuring(releaseUnlessHandedOver))
     }).pipe(
-      Effect.onInterrupt(() =>
+      Effect.onExit((exit) =>
         Effect.suspend(() => {
-          const job = pendingJob
-          pendingJob = null
-          return job ? failInterruptedImport(job.database, job.id) : Effect.void
+          const scope = pendingJob
+          pendingJob = undefined
+          return scope ? Scope.close(scope, exit) : Effect.void
         }),
       ),
     ),
@@ -292,4 +294,9 @@ export const netImportHandler = (c: Context) => {
 
 const credentialsOf = (input: NetImportInput) => ({ id: input.id, password: input.password })
 
-const resultOf = (outcome: ServerImportOutcome): ImportResultDTO => ({ job: outcome.job, revision: outcome.revision })
+/** The `done` event: the job, and the player profile when this request's fetch read one (never on a replay) */
+const resultOf = (outcome: ServerImportOutcome): NetImportDoneEvent => ({
+  job: outcome.job,
+  revision: outcome.revision,
+  ...(outcome.playerProfile ? { playerProfile: outcome.playerProfile } : {}),
+})

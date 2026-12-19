@@ -57,6 +57,8 @@ export const buildRootHeadLinks = ({ pathname, search, locale }: RootHeadLocatio
     sizes: '16x16',
     href: 'https://shama.dxrating.net/favicon/pack/v1/favicon-16x16.png',
   },
+  // Lets the site be installed to the Home Screen, where Safari keeps its storage (routes/manifest[.]webmanifest.ts)
+  { rel: 'manifest', href: '/manifest.webmanifest' },
   {
     rel: 'mask-icon',
     href: 'https://shama.dxrating.net/favicon/pack/v1/safari-pinned-tab.svg',

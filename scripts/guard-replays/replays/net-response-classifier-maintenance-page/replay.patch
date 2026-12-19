@@ -1,0 +1,12 @@
+diff --git a/apps/backend/src/lib/functions/URLS.ts b/apps/backend/src/lib/functions/URLS.ts
+index d832f3d727d5bbefe358bcae0a8cf90b323bcf0a..dea756e720408f6bd70a343cae21dd6deda17638 100644
+--- a/apps/backend/src/lib/functions/URLS.ts
++++ b/apps/backend/src/lib/functions/URLS.ts
+@@ -32,7 +32,6 @@ export const URLS = {
+       '定期メンテナンス中です',
+       '緊急メンテナンス中です',
+       'Sorry, servers are under maintenance.',
+-      '現在メンテナンスを行っております',
+     ],
+     // where the Aime login gateway and maimai NET send every request during maintenance
+     MAINTENANCE_REDIRECT: /\/maintenance(?:\.html|\/|$)/,

@@ -78,7 +78,12 @@ export const getSheetOutput = {
     bpm: z.number().nullable(),
     category: z.string(),
     version: z.string().describe('Game version the song was added in'),
-    isNew: z.boolean().describe('Whether the song is of the current version, whose charts count in the new 15 (b15)'),
+    isNew: z
+      .boolean()
+      .describe(
+        "Whether SEGA's official JP song list marks the song NEW right now: the few songs it features as just " +
+          'added. Not the b15 test, which goes by the chart version.',
+      ),
     isLocked: z.boolean(),
     aliases: z.array(z.string()).describe('Community aliases and nicknames'),
     searchAcronyms: z.array(z.string()),
@@ -162,11 +167,13 @@ function sheetDetail(
     type: sheet.type,
     difficulty: sheet.difficulty,
     ...sheetOnServer(sheet, server),
+    // oxlint-disable-next-line no-restricted-properties -- the raw per-version table, shown as is
     ...(sheet.multiverInternalLevelValue ? { internalLevelByVersion: sheet.multiverInternalLevelValue } : {}),
     noteDesigner: sheet.noteDesigner ?? null,
     noteCounts: sheet.noteCounts,
     releaseDate: sheet.releaseDate ?? null,
     servers: sheet.serverIds,
+    // oxlint-disable-next-line no-restricted-properties -- the raw per-server table, shown as is
     ...(server === undefined && sheet.serverOverrides ? { serverOverrides: sheet.serverOverrides } : {}),
     isSpecial: sheet.isSpecial,
     ...(sheet.comment ? { comment: sheet.comment } : {}),

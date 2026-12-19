@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import type { CSSProperties, FC } from 'react'
 import { achievementRankLabel, COMBO_LABELS, SYNC_LABELS } from '@/components/completion/completion'
 import { getSheetTypeAltText } from '@/components/sheet/sheetTypeAssets'
+import { SHEET_TYPE_BADGE_LABELS } from '@/components/song/sheetDisplay'
 import { FixedWidthText } from '@/components/global/FixedWidthText'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { DIFFICULTIES, DIFFICULTY_SHORT_TITLES } from '@/models/difficulties'
@@ -90,7 +91,7 @@ export const SheetTypeBadge: FC<{ type: TypeEnum; className?: string }> = ({ typ
         title={label}
       >
         <span aria-hidden className="dx-lettering-on-plate">
-          DX
+          {SHEET_TYPE_BADGE_LABELS[TypeEnum.DX]}
         </span>
         <span className="sr-only">{label}</span>
       </span>
@@ -105,7 +106,7 @@ export const SheetTypeBadge: FC<{ type: TypeEnum; className?: string }> = ({ typ
       )}
       title={label}
     >
-      <span aria-hidden>{type === TypeEnum.STD ? 'STD' : type === TypeEnum.UTAGE2P ? '宴 2P' : '宴'}</span>
+      <span aria-hidden>{SHEET_TYPE_BADGE_LABELS[type]}</span>
       <span className="sr-only">{label}</span>
     </span>
   )

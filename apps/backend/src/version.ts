@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Option, SynchronizedRef, type Scope } from 'effect'
+import { currentEnvironment } from './config'
 import { HttpClient } from './services/http-client'
 
 const GHCR_IMAGE = 'gekichumai/dxrating/backend'
@@ -27,17 +28,18 @@ export const BuildInformationLive = Layer.effect(
     const http = yield* HttpClient
     const cache = yield* SynchronizedRef.make(Option.none<BuildInfo>())
     const load = Effect.gen(function* () {
-      const commit = process.env.GIT_COMMIT ?? 'unknown'
+      const environment = currentEnvironment()
+      const commit = environment.GIT_COMMIT ?? 'unknown'
       const info: BuildInfo = {
         commit,
         imageDigest: null,
-        buildUrl: process.env.BUILD_URL ?? 'unknown',
-        repoUrl: process.env.REPO_URL ?? 'unknown',
-        builtAt: process.env.BUILT_AT ?? 'unknown',
-        version: process.env.VERSION ?? 'unknown',
+        buildUrl: environment.BUILD_URL ?? 'unknown',
+        repoUrl: environment.REPO_URL ?? 'unknown',
+        builtAt: environment.BUILT_AT ?? 'unknown',
+        version: environment.VERSION ?? 'unknown',
         attestation: null,
       }
-      if (process.env.NODE_ENV !== 'production' || commit === 'unknown') return info
+      if (environment.NODE_ENV !== 'production' || commit === 'unknown') return info
       const provenance = Effect.gen(function* () {
         const tokenResponse = yield* http.get(`https://ghcr.io/token?scope=repository:${GHCR_IMAGE}:pull`)
         if (tokenResponse.status < 200 || tokenResponse.status >= 300) {

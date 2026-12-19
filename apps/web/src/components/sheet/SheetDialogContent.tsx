@@ -1,6 +1,7 @@
 import { SERVER_BADGE_ORDER } from '@/models/constants'
 import { CommentActions } from '../comments/CommentActions'
 import { filterComments, useCommentVisibility } from '../comments/commentVisibility'
+import { useSheetComments } from '../comments/useSheetComments'
 import { MULTIVER_AVAILABLE_VERSIONS, VERSION_ID_MAP, VERSION_SLUG_MAP } from '@gekichumai/dxdata'
 import {
   Button,
@@ -19,7 +20,6 @@ import { RecordProvenanceBadge } from '../cloud-save/ProvenanceBadge'
 import { MotionConfig } from 'motion/react'
 import { type FC, type PropsWithChildren, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useAsyncFn } from 'react-use'
-import useSWR from 'swr'
 import { match } from 'ts-pattern'
 import IconMdiCheck from '~icons/mdi/check'
 import IconMdiLock from '~icons/mdi/lock'
@@ -32,15 +32,19 @@ import { useAuth } from '../../hooks/useAuth'
 import { useAppContextDXDataVersion } from '../../models/context/useAppContext'
 import type { FlattenedSheet } from '../../songs'
 import { formatSheetReleaseDateParts } from '../../utils/dateFormatting'
-import { useRenderedAt } from '../../utils/renderEnvironment'
+import { useMinuteNow } from '../../utils/useTime'
 import { AchievementRatingTable } from './AchievementRatingTable'
 import { SheetDialogContentHeader } from './SheetDialogContentHeader'
 import { SheetTitle } from './SheetListItem'
 import { buildSheetPath, songHubPath } from './sheetLinks'
 import { InternalLink } from '@/components/global/InternalLink'
+import { GenreLink, NameSearchLink } from '@/components/song/SongFactLink'
+import { linkableDesigner } from '@/components/song/songFactPaths'
+import { QuickScoreEntry } from '@/components/song/QuickScoreEntry'
 import { SheetTags } from './tags/SheetTags'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 const DeltaArrow: FC<{ delta: number }> = ({ delta }) => {
   const locale = useLocale()
@@ -103,46 +107,22 @@ const CommentCreatedAt: FC<{ createdAt: string }> = ({ createdAt }) => {
 
 const ReleaseDateText: FC<{ releaseDate: string }> = ({ releaseDate }) => {
   const locale = useLocale()
-  const renderedAt = useRenderedAt()
+  const now = useMinuteNow()
   const releaseDateText = useMemo(() => {
-    const parts = formatSheetReleaseDateParts(releaseDate, locale, renderedAt)
+    const parts = formatSheetReleaseDateParts(releaseDate, locale, now)
 
     return m.sheet_releaseDate(parts, { locale })
-  }, [releaseDate, locale, renderedAt])
+  }, [releaseDate, locale, now])
 
   return releaseDateText
 }
 
 const SheetComments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   const locale = useLocale()
-  const { session, user, ensureAuthenticated, openLoginDialog, LoginDialog } = useAuth()
+  const { session, user, ensureAuthenticated, openLoginDialog, loginDialog } = useAuth()
   const visibility = useCommentVisibility(user?.id)
   const [content, setContent] = useState<string>('')
-  const {
-    data: comments,
-    isLoading: isLoadingComments,
-    mutate,
-  } = useSWR(
-    // Key
-    ['comments.list', user?.id ?? null, sheet.songId, sheet.type, sheet.difficulty],
-    // Fetcher
-    async () => {
-      const data = await client.comments.list({
-        songId: sheet.songId,
-        sheetId: sheet.id,
-        sheetType: sheet.type,
-        sheetDifficulty: sheet.difficulty,
-      })
-      // Map to UI expected format if needed
-      // Backend returns: CommentWithProfileSchema (id, parent_id, created_at, content, display_name)
-      // UI expects: { id, parent_id, content, created_at, display_name }
-      // Dates: created_at: Date | string. UI: new Date(comment.created_at).
-      return data.map((c) => ({
-        ...c,
-        created_at: c.created_at.toString(),
-      }))
-    },
-  )
+  const { data: comments, isLoading: isLoadingComments, refetch } = useSheetComments(sheet)
 
   const [{ loading: submitting }, handleSubmit] = useAsyncFn(async () => {
     const isAuthenticated = await ensureAuthenticated()
@@ -155,15 +135,15 @@ const SheetComments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
       sheetDifficulty: sheet.difficulty,
       content,
     }
-    await client.comments.create(payload) // Logic handles auth and parentId
+    await client.comments.create(payload)
 
-    mutate()
+    refetch().catch(reportRejection)
     setContent('')
-  }, [sheet, content, ensureAuthenticated])
+  }, [sheet, content, ensureAuthenticated, refetch])
 
   return (
     <div className="flex flex-col gap-2">
-      <LoginDialog />
+      {loginDialog}
 
       {session ? (
         <div className="flex gap-2 mt-1">
@@ -178,7 +158,7 @@ const SheetComments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
             multiline
             data-attr="comment-input"
           />
-          <Button variant="contained" onClick={handleSubmit} disabled={!content || submitting}>
+          <Button variant="contained" onClick={asyncHandler(handleSubmit)} disabled={!content || submitting}>
             {submitting ? (
               <CircularProgress size={24} aria-label={m.global_submit({}, { locale })} />
             ) : (
@@ -250,6 +230,7 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
           sheet={sheet}
           enableAltNames
           enableClickToCopy
+          linkVersion
           headingComponent={SheetDialogTitleHeading}
           className="text-lg font-semibold"
         />
@@ -277,6 +258,8 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
 
         {/* Opened from a saved score of a cloud save: where that score came from */}
         {currentAchievementRate !== undefined && <RecordProvenanceBadge sheetId={sheet.id} className="self-start" />}
+
+        <QuickScoreEntry sheet={sheet} />
 
         <div className="flex flex-wrap items-center gap-2">
           <IconMdiSearchWeb aria-hidden="true" className="text-fg-2" />
@@ -350,13 +333,29 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
                     <TableCell component="th" scope="row">
                       {m.sheet_details_category({}, { locale })}
                     </TableCell>
-                    <TableCell>{sheet.category}</TableCell>
+                    <TableCell>
+                      <GenreLink songId={sheet.songId} surface="sheet_dialog" genre={sheet.category}>
+                        <span lang="ja">{sheet.category}</span>
+                      </GenreLink>
+                    </TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell component="th" scope="row">
                       {m.sheet_details_songArtist({}, { locale })}
                     </TableCell>
-                    <TableCell>{sheet.artist}</TableCell>
+                    <TableCell>
+                      <NameSearchLink
+                        songId={sheet.songId}
+                        surface="sheet_dialog"
+                        fact="artist"
+                        name={sheet.artist}
+                        className="break-words"
+                      >
+                        <span lang="ja" translate="no">
+                          {sheet.artist}
+                        </span>
+                      </NameSearchLink>
+                    </TableCell>
                   </TableRow>
 
                   {!sheet.isTypeUtage && (
@@ -372,7 +371,21 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
                         <TableCell component="th" scope="row">
                           {m.sheet_details_chartDesigner({}, { locale })}
                         </TableCell>
-                        <TableCell>{sheet.noteDesigner}</TableCell>
+                        <TableCell>
+                          {linkableDesigner(sheet.noteDesigner) ? (
+                            <NameSearchLink
+                              songId={sheet.songId}
+                              surface="sheet_dialog"
+                              fact="designer"
+                              name={linkableDesigner(sheet.noteDesigner)!}
+                              className="break-words"
+                            >
+                              <span translate="no">{sheet.noteDesigner}</span>
+                            </NameSearchLink>
+                          ) : (
+                            sheet.noteDesigner
+                          )}
+                        </TableCell>
                       </TableRow>
 
                       {(sheet.noteCounts.tap ?? 0) > 0 && (
@@ -515,6 +528,7 @@ const SheetInternalLevelHistory: FC<{
     () =>
       MULTIVER_AVAILABLE_VERSIONS.map((version) => ({
         version,
+        // oxlint-disable-next-line no-restricted-properties -- the raw per-version table, shown as is
         internalLevelValue: sheet.multiverInternalLevelValue?.[version],
         available: VERSION_ID_MAP.get(version)! >= VERSION_ID_MAP.get(sheet.version)!,
       })).reduce(

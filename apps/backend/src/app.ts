@@ -2,7 +2,6 @@ import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { createMiddleware } from 'hono/factory'
 import { routePath } from 'hono/route'
-import { cors } from 'hono/cors'
 import { etag, RETAINED_304_HEADERS } from 'hono/etag'
 import { z } from 'zod'
 import { Authentication } from './auth'
@@ -24,33 +23,22 @@ import { evlog, type EvlogVariables } from 'evlog/hono'
 import type { MiddlewareHandler } from 'hono'
 import { drain } from './logger'
 import { appRouter, type ApiContext } from './router'
-import { AppConfig } from './config'
+import { AppConfig, config } from './config'
 import { OpenAPIHandler } from '@orpc/openapi/fetch'
 import { COMMON_ERROR_STATUS_MAP, OpenAPIGenerator } from '@orpc/openapi'
 import { ZodToJsonSchemaConverter } from '@orpc/zod'
 import { RequestHeadersHandlerPlugin, ResponseHeadersHandlerPlugin } from '@orpc/server/plugins'
 import { onError, ORPCError } from '@orpc/server'
-import { Sentry } from './lib/functions/sentry'
+import { reportFailure } from './lib/functions/sentry'
 import { reportProcedureError } from './orpc-error-reporting'
 import { Database } from './db/index'
-import {
-  compressCatalogBody,
-  createDxdataEffect,
-  createPostgresDxdataEffects,
-  DXDATA_CORS_OPTIONS,
-  DXDATA_PATH,
-} from './services/dxdata'
-import { createDxdataV2Store, DXDATA_V2_CACHE_TAG, DXDATA_V2_PATH } from './services/dxdata-v2'
-import {
-  createCommunityOverlayHandler,
-  DXDATA_V2_COMMUNITY_PATH,
-  readListsThrough,
-} from './services/dxdata-v2-community'
+import { compressCatalogBody, createDxdataEffect, createPostgresDxdataEffects } from './services/dxdata'
+import { createDxdataV2Store, DXDATA_V2_CACHE_TAG } from './services/dxdata-v2'
+import { createCommunityOverlayHandler, readListsThrough } from './services/dxdata-v2-community'
 import { addPublishedDxdataToOpenApi } from './services/dxdata-openapi'
 import { applyApiPolicyToOpenApi } from './services/api-policy'
 import { addPublicApiExamplesToOpenApi } from './services/openapi-examples'
 import {
-  API_CLIENT_HEADER,
   ApiUsage,
   classifyCaller,
   classifyUserAgent,
@@ -60,25 +48,59 @@ import {
 } from './services/api-usage'
 import { appContract } from './contract'
 import {
+  API_CLIENT_HEADER,
+  APP_UPDATE_PLATFORMS,
+  appUpdatePath,
+  ARCADE_VENUES_PATH,
   CLOUD_SAVE_EXPECTED_USER_HEADER,
   CLOUD_SAVE_NET_IMPORT_ROUTE,
+  CORS_GROUP_PATHS,
+  corsGroupFor,
+  DXDATA_PATH,
+  DXDATA_V2_COMMUNITY_PATH,
+  DXDATA_V2_PATH,
   isPublicSpecProcedure,
+  SECRET_URL_PATH_GLOBS,
+  MCP_PATH,
+  MCP_SERVER_CARD_PATH,
+  MY_MCP_PATH,
+  OAUTH_AUTH_SERVER_METADATA_PATH,
+  OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH,
+  OAUTH_PROTECTED_RESOURCE_PATH,
+  OAUTH_REGISTER_PATH,
+  OAUTH_REVOKE_PATH,
+  OAUTH_TOKEN_PATH,
 } from '@gekichumai/api-contract'
-import { credentialHygiene, holdCredentials } from './lib/credential-hygiene'
+import { cors } from './cors'
+import { APP_UPDATE_CACHE_TAG } from './services/app-update'
+import { credentialHygiene, holdCredentials, isCredentialPath } from './lib/credential-hygiene'
 import { netImportHandler } from './services/cloud-save/net-import-route'
 import { McpCatalogSource } from './services/application'
+import { authenticateAgentBearer, parseBearerToken } from './services/agent-io/auth'
+import { requestOriginFromHeaders } from './services/oauth-as/resource'
+import {
+  buildAuthorizationServerMetadata,
+  buildProtectedResourceMetadata,
+  exchangeToken,
+  OAuthProtocolError,
+  registerDcrClient,
+  revokeToken,
+  takeDcrRateLimit,
+  type TokenEndpointParams,
+} from './services/oauth-as/service'
+import type { AgentAuthError, AuthenticatedAgent } from './services/agent-io/principal'
 import {
   clientKey,
   createRateLimiter,
   handleMcpRequest,
-  MCP_CORS_OPTIONS,
-  MCP_PATH,
+  jsonRpcError,
   MCP_RATE_LIMIT,
   rateLimited,
 } from './services/mcp/http'
+import type { PersonalMcpContext } from './services/mcp/personal-tools'
 import { guideResponse, guideView, isMcpHost } from './services/mcp/guide'
 import { API_DOCS_CSP, API_DOCS_HTML, API_JSON_CSP, isJsonContentType } from './services/api-docs'
-import { MCP_SERVER_CARD_PATH, serverCardResponse } from './services/mcp/listing'
+import { serverCardResponse } from './services/mcp/listing'
 import { McpUsage, observeMcpRequest, rateLimitedTelemetry, reportMcpInternalError } from './services/mcp/telemetry'
 import { isPrefetchOrBot, McpAnalyticsService, mcpLogFields, sanitizeVia } from './services/mcp/analytics'
 import { clientAddress } from './services/mcp/client-key'
@@ -86,6 +108,7 @@ import { FeatureFlags } from './services/feature-flags'
 import { cloudSaveRateLimits } from './services/rate-limit'
 import { exportChunks, exportHeaders, tryAcquireExportSlot } from './services/cloud-save/export'
 import { orpcErrorResponse } from './lib/orpc-error-response'
+import { expectedUserFailure } from './orpc-middleware'
 import { CLOUD_SAVE_BODY_LIMIT_BYTES, CLOUD_SAVE_LARGE_BODY_LIMIT_BYTES } from './services/cloud-save/limits'
 class HttpAdapterError extends Data.TaggedError('HttpAdapterError')<{
   readonly operation: string
@@ -95,20 +118,17 @@ class HttpAdapterError extends Data.TaggedError('HttpAdapterError')<{
 const app = new Hono<EvlogVariables>()
 
 /**
- * Refuses request bodies over `maxSize` bytes with an oRPC-shaped 413: at once when `Content-Length` says so,
- * otherwise (a chunked upload) by counting the bytes as the handler reads them and answering 413 in place of
- * whatever the handler made of the cut-off body.
+ * Refuses request bodies over `maxSize` bytes before buffering: at once when `Content-Length` says so,
+ * otherwise (a chunked upload) by counting the bytes as the handler reads them and answering with `makeTooLargeResponse`.
  */
-const cloudSaveBodyLimitOf = (maxSize: number) =>
+const bodySizeLimitOf = (maxSize: number, makeTooLargeResponse: () => Response) =>
   createMiddleware(async (c, next) => {
     const tooLarge = () => {
       // The rest of the upload is not read: close the connection after the answer (Node), so a client does not send
       // its next request on a connection the server is about to drop
       const outgoing = (c.env as { outgoing?: { shouldKeepAlive?: boolean } } | undefined)?.outgoing
       if (outgoing) outgoing.shouldKeepAlive = false
-      return orpcErrorResponse(
-        new ORPCError('PAYLOAD_TOO_LARGE', { message: `The request body is over ${maxSize} bytes` }),
-      )
+      return makeTooLargeResponse()
     }
     const body = c.req.raw.body
     if (!body) return next()
@@ -145,13 +165,24 @@ const cloudSaveBodyLimitOf = (maxSize: number) =>
       c.res = response
     }
   })
+
+const cloudSaveBodyLimitOf = (maxSize: number) =>
+  bodySizeLimitOf(maxSize, () =>
+    orpcErrorResponse(new ORPCError('PAYLOAD_TOO_LARGE', { message: `The request body is over ${maxSize} bytes` })),
+  )
 const cloudSaveBodyLimit = cloudSaveBodyLimitOf(CLOUD_SAVE_BODY_LIMIT_BYTES)
 const largeCloudSaveBodyLimit = cloudSaveBodyLimitOf(CLOUD_SAVE_LARGE_BODY_LIMIT_BYTES)
+const OAUTH_MAX_BODY_BYTES = 16 * 1024
+const oauthBodyLimit = bodySizeLimitOf(OAUTH_MAX_BODY_BYTES, () =>
+  oauthJsonResponse(
+    { error: 'invalid_request', error_description: `The request body is over ${OAUTH_MAX_BODY_BYTES} bytes.` },
+    413,
+  ),
+)
 const isLargeCloudSaveUpload = (path: string) => /^\/api\/v1\/saves\/[^/]+\/(replace|client-imports)$/.test(path)
 
 const API_CATALOG_PROFILE_URL = 'https://www.rfc-editor.org/info/rfc9727'
 const API_CATALOG_CONTENT_TYPE = `application/linkset+json; profile="${API_CATALOG_PROFILE_URL}"`
-const ARCADE_VENUES_PATH = '/api/v1/arcades/venues'
 const ARCADE_VENUES_BROWSER_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=60, stale-if-error=86400'
 // Nothing purges the edge when venues change, so it revalidates every 5 minutes in the background with the ETag.
 // Longer than dxdata's 60s because each revalidation rebuilds and hashes the full body to compare ETags.
@@ -165,15 +196,11 @@ const ARCADE_VENUES_RETAINED_304_HEADERS = [
   'access-control-allow-origin',
   'access-control-expose-headers',
 ]
-const PUBLIC_STATIC_CATALOG_PATHS = new Set([ARCADE_VENUES_PATH, DXDATA_PATH, DXDATA_V2_PATH, DXDATA_V2_COMMUNITY_PATH])
-// The tag and alias lists are public data that the edge shares between every caller. The edge ignores
-// `Vary: Origin`, so a cached copy must not carry one caller's reflected origin: reads answer `*` without
-// credentials, like the catalog. Writes on the same paths (POST /aliases) keep the credentialed API CORS.
-const PUBLIC_LIST_PATHS = new Set(['/api/v1/tags', '/api/v1/aliases', '/api/v1/announcements'])
 const PUBLIC_LIST_CACHE_TAGS: Record<string, string> = {
   '/api/v1/tags': 'tags',
   '/api/v1/aliases': 'aliases',
   '/api/v1/announcements': 'announcements',
+  ...Object.fromEntries(APP_UPDATE_PLATFORMS.map((platform) => [appUpdatePath(platform), APP_UPDATE_CACHE_TAG])),
 }
 // Browsers always revalidate, which the edge answers with a 304, so a client that refetches right after its own
 // write is never held on a copy in its own cache. The edge keeps a copy for a minute and then revalidates it in the
@@ -188,42 +215,10 @@ const PUBLIC_LIST_RETAINED_304_HEADERS = [
   'access-control-allow-origin',
   'access-control-expose-headers',
 ]
-const isPublicListRead = (c: Context) => {
-  if (!PUBLIC_LIST_PATHS.has(c.req.path)) return false
-  if (c.req.method === 'GET' || c.req.method === 'HEAD') return true
-  if (c.req.method !== 'OPTIONS') return false
-  const requested = c.req.header('Access-Control-Request-Method')?.toUpperCase()
-  return requested === undefined || requested === 'GET' || requested === 'HEAD'
-}
-
-const getFirstHeaderValue = (value: string | undefined) => value?.split(',')[0]?.trim() || undefined
-
-const getValidProtocol = (value: string | undefined) => {
-  const protocol = value?.toLowerCase()
-  return protocol === 'http' || protocol === 'https' ? protocol : undefined
-}
-
-const isValidHost = (host: string | undefined) => {
-  if (!host || /[\s/@\\]/.test(host)) return false
-
-  try {
-    const url = new URL(`https://${host}`)
-    return url.hostname.length > 0 && url.pathname === '/' && !url.search && !url.hash
-  } catch {
-    return false
-  }
-}
 
 const getRequestOrigin = (c: Context) => {
   const requestUrl = new URL(c.req.url)
-  const forwardedProtocol = getValidProtocol(getFirstHeaderValue(c.req.header('x-forwarded-proto')))
-  const forwardedHost = getFirstHeaderValue(c.req.header('x-forwarded-host'))
-  const hostHeader = getFirstHeaderValue(c.req.header('host'))
-
-  const protocol = forwardedProtocol ?? requestUrl.protocol.replace(/:$/, '')
-  const host = isValidHost(forwardedHost) ? forwardedHost : isValidHost(hostHeader) ? hostHeader : requestUrl.host
-
-  return `${protocol}://${host}`
+  return requestOriginFromHeaders(c.req.raw.headers, requestUrl.origin) ?? requestUrl.origin
 }
 
 const buildApiCatalog = (origin: string) => ({
@@ -302,7 +297,7 @@ app.onError((err, c) => {
   if (isExpectedRequestEnd(err)) return expectedRequestEnd(c, err)
 
   log?.error(err)
-  Sentry.captureException(err, { tags: { requestId } })
+  reportFailure(err, { signal: c.req.raw.signal, tags: { requestId } })
 
   if (err instanceof HTTPException) {
     return err.getResponse()
@@ -311,66 +306,10 @@ app.onError((err, c) => {
   return c.json({ error: 'Internal server error', requestId }, 500)
 })
 
-const apiCors = cors({
-  origin: (origin) => {
-    // Allow local development
-    if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
-      return origin
-    }
-
-    // Allow production domain and preview deployments
-    if (
-      origin === 'https://dxrating.net' ||
-      origin.endsWith('.dxrating.pages.dev') ||
-      origin.endsWith('.galvin.workers.dev')
-    ) {
-      return origin
-    }
-
-    return null
-  },
-  allowHeaders: [
-    'Content-Type',
-    'Authorization',
-    'sentry-trace',
-    'baggage',
-    'x-captcha-response',
-    API_CLIENT_HEADER,
-    CLOUD_SAVE_EXPECTED_USER_HEADER,
-  ],
-  // PATCH and DELETE: cloud save routes (rename and delete a save)
-  allowMethods: ['POST', 'GET', 'PATCH', 'DELETE', 'OPTIONS'],
-  exposeHeaders: ['Content-Length', 'X-DXRating-Request-ID'],
-  maxAge: 600,
-  credentials: true,
-})
-
-const publicStaticCatalogCors = cors(DXDATA_CORS_OPTIONS)
-const publicListCors = cors({
-  origin: '*',
-  // The web sends Sentry trace headers to the API (router.tsx tracePropagationTargets)
-  allowHeaders: ['Content-Type', 'If-None-Match', 'sentry-trace', 'baggage', API_CLIENT_HEADER],
-  allowMethods: ['GET', 'HEAD', 'OPTIONS'],
-  exposeHeaders: ['Content-Length', 'ETag', 'X-DXRating-Request-ID'],
-  maxAge: 86400,
-})
-const mcpCors = cors(MCP_CORS_OPTIONS)
-
 // While the server drains on shutdown, readiness (/health) fails and new requests are refused; in-flight ones finish.
 app.use('*', refuseWhileDraining)
 
-// Static catalog responses are credential-independent, allowing one public
-// representation per URL to be safely shared by browsers and the CDN. The MCP
-// server is read-only and takes no credentials, so any origin may call it.
-app.use('*', (c, next) =>
-  PUBLIC_STATIC_CATALOG_PATHS.has(c.req.path)
-    ? publicStaticCatalogCors(c, next)
-    : isPublicListRead(c)
-      ? publicListCors(c, next)
-      : c.req.path === MCP_PATH || c.req.path === MCP_SERVER_CARD_PATH
-        ? mcpCors(c, next)
-        : apiCors(c, next),
-)
+app.use('*', cors)
 
 // Request logging
 app.use(
@@ -386,21 +325,15 @@ app.use(
       '/',
       '/.well-known/api-catalog',
       '/api/v1/monitoring/tunnel',
+      // Paths that carry a secret, such as Better Auth's mailed reset link (/api/auth/reset-password/<token>). Setting
+      // the password (POST /api/auth/reset-password, token in the body) is still logged.
+      ...SECRET_URL_PATH_GLOBS,
     ],
   }) as unknown as MiddlewareHandler,
 )
 
-// Credential hygiene (design §7.2): the routes that carry a SEGA ID and password (or LXNS tokens) never log or report
-// them. Right after evlog, so their request logger is the scrubbing one.
-for (const path of [
-  '/functions/fetch-net-records/*',
-  '/api/v1/io/import/maimai-net',
-  '/api/v1/io/import/lxns/*',
-  CLOUD_SAVE_NET_IMPORT_ROUTE.honoPath,
-  '/api/v1/saves/:id/imports/lxns',
-]) {
-  app.use(path, credentialHygiene)
-}
+// Right after evlog, so the request logger of a credential route is the scrubbing one
+app.use('*', (c, next) => (isCredentialPath(c.req.path) ? credentialHygiene(c, next) : next()))
 
 // API usage accounting: classify each request by route template and caller,
 // attach the result to the request wide event, and add it to the per-minute
@@ -454,7 +387,7 @@ app.use('*', (c, next) =>
       })
       const log = c.get('log')
       const requestId = (log?.getContext() as Record<string, unknown>)?.requestId as string | undefined
-      if (requestId && !PUBLIC_STATIC_CATALOG_PATHS.has(c.req.path)) {
+      if (requestId && corsGroupFor(c.req.path, c.req.method) !== 'catalog') {
         c.header('X-DXRating-Request-ID', requestId)
       }
     }),
@@ -480,7 +413,7 @@ app.use('*', async (c, next) => {
           headers,
           clientAddress: address,
           ...view,
-          deployment: process.env.NODE_ENV ?? 'development',
+          deployment: config.nodeEnv,
         }),
       ),
     ).catch(() => undefined)
@@ -520,18 +453,22 @@ app.on('HEAD', '/.well-known/api-catalog', (c) => {
   return c.body(null, 200)
 })
 
-// MCP server for AI assistants: read-only, stateless, no authentication. Its
-// catalog is in memory (McpCatalogSource), so tool calls do not query the
-// database beyond a check of the publication pointer once a minute.
+// MCP server for AI assistants: stateless Streamable HTTP.
+// /mcp serves the 5 public catalog/math tools without authentication (and unlocks personal tools if Bearer is sent).
+// /my/mcp requires Bearer authentication (OAuth 2.1 or PAT), answering 401 with RFC 9728 resource_metadata when missing.
 const mcpRateLimiter = createRateLimiter(MCP_RATE_LIMIT)
 
-app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
+const handleMcpEndpoint = (c: Context, requireAuth: boolean) => {
   const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
     ?.remoteAddress
   const headers = c.req.raw.headers
   const retryAfter = mcpRateLimiter.take(clientKey(headers, socketAddress))
   const address = clientAddress(headers, socketAddress)
   const via = sanitizeVia(c.req.query('via'))
+  const origin = getRequestOrigin(c)
+  const wwwAuthenticateBase = `Bearer resource_metadata="${origin}${OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH}"`
+  const wwwAuthenticateInvalid = `${wwwAuthenticateBase}, error="invalid_token"`
+
   return runApp(
     Effect.gen(function* () {
       const usage = yield* McpUsage
@@ -543,16 +480,61 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
         yield* usage.record(telemetry)
         return rateLimited(retryAfter)
       }
+      let personal: PersonalMcpContext | undefined
+      const hasAuthHeader = headers.has('authorization')
+      const shouldAuthenticate = requireAuth || (c.req.method === 'POST' && hasAuthHeader)
+      if (shouldAuthenticate) {
+        const bearer = hasAuthHeader ? parseBearerToken(headers.get('authorization')) : null
+        if (!bearer) {
+          const wwwAuthenticate = requireAuth
+            ? hasAuthHeader
+              ? wwwAuthenticateInvalid
+              : wwwAuthenticateBase
+            : 'Bearer realm="dxrating", error="invalid_token"'
+          return jsonRpcError(
+            401,
+            -32000,
+            hasAuthHeader ? 'Invalid Authorization header. Expected Bearer token.' : 'Authentication required.',
+            { 'WWW-Authenticate': wwwAuthenticate },
+          )
+        }
+        const authOutcome = yield* authenticateAgentBearer(bearer, 'mcp').pipe(
+          Effect.map((agent) => ({ ok: true as const, agent })),
+          Effect.catchTag('AgentAuthError', (error: AgentAuthError) => Effect.succeed({ ok: false as const, error })),
+        )
+        if (!authOutcome.ok) {
+          const authError = authOutcome.error
+          if (authError.code === 'cloud_save_disabled') {
+            return jsonRpcError(403, -32000, authError.message)
+          }
+          return jsonRpcError(401, -32000, authError.message, {
+            'WWW-Authenticate': requireAuth ? wwwAuthenticateInvalid : 'Bearer realm="dxrating", error="invalid_token"',
+          })
+        }
+        const agent: AuthenticatedAgent = authOutcome.agent
+        personal = {
+          agent,
+          run: (effect) => runApp(effect, { signal: c.req.raw.signal }),
+        }
+      }
       // Before the first catalog is loaded the server still answers, and its
       // tools say that the data is loading.
       const catalog = yield* Effect.flatMap(McpCatalogSource, (source) => source.current).pipe(
         Effect.orElseSucceed(() => undefined),
       )
       const { response, telemetry, requestBody, responseBody } = yield* Effect.tryPromise({
-        try: () => observeMcpRequest(c.req.raw, (request) => handleMcpRequest(request, catalog)),
+        try: () => observeMcpRequest(c.req.raw, (request) => handleMcpRequest(request, catalog, personal)),
         catch: (cause) => new HttpAdapterError({ operation: 'Handle MCP request', cause }),
       })
-      c.get('log')?.set(mcpLogFields({ headers, clientAddress: address, via, requestBody }))
+      c.get('log')?.set(
+        mcpLogFields({
+          headers,
+          clientAddress: address,
+          via,
+          requestBody,
+          omitToolArguments: personal !== undefined,
+        }),
+      )
       if (telemetry) {
         c.get('log')?.set(telemetry.event)
         yield* usage.record(telemetry)
@@ -565,7 +547,8 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
             via,
             durationMs: telemetry.durationMs,
             status: response.status,
-            deployment: process.env.NODE_ENV ?? 'development',
+            authenticated: personal !== undefined,
+            deployment: config.nodeEnv,
           },
           requestBody,
           responseBody,
@@ -575,10 +558,210 @@ app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => {
     }),
     { signal: c.req.raw.signal },
   )
-})
+}
+
+app.on(['GET', 'POST', 'DELETE'], MCP_PATH, (c) => handleMcpEndpoint(c, false))
+app.on(['GET', 'POST', 'DELETE'], MY_MCP_PATH, (c) => handleMcpEndpoint(c, true))
 
 // The MCP Server Card, which clients and directories fetch before connecting
 app.on(['GET', 'HEAD'], MCP_SERVER_CARD_PATH, (c) => serverCardResponse(c.req.method))
+
+// OAuth 2.1 Discovery (RFC 9728 Protected Resource Metadata & RFC 8414 Authorization Server Metadata)
+const oauthMetadataResponse = (c: Context, payload: unknown) => {
+  c.header('Content-Type', 'application/json')
+  c.header('Cache-Control', 'public, max-age=300')
+  c.header('Vary', 'Host, X-Forwarded-Host, X-Forwarded-Proto')
+  return c.req.method === 'HEAD' ? c.body(null, 200) : c.body(JSON.stringify(payload), 200)
+}
+
+app.on(['GET', 'HEAD'], [OAUTH_PROTECTED_RESOURCE_PATH, OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH], (c) =>
+  oauthMetadataResponse(c, buildProtectedResourceMetadata(getRequestOrigin(c))),
+)
+
+app.on(['GET', 'HEAD'], OAUTH_AUTH_SERVER_METADATA_PATH, (c) =>
+  oauthMetadataResponse(c, buildAuthorizationServerMetadata(getRequestOrigin(c), config.frontendUrl)),
+)
+
+const OAUTH_NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store',
+  Pragma: 'no-cache',
+} as const
+
+const oauthJsonResponse = (
+  payload: unknown,
+  status: 200 | 201 | 400 | 401 | 413 | 429 | 500,
+  extra: Record<string, string> = {},
+) =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      ...OAUTH_NO_STORE_HEADERS,
+      ...extra,
+    },
+  })
+
+const oauthErrorResponse = (error: OAuthProtocolError) =>
+  oauthJsonResponse({ error: error.error, error_description: error.errorDescription }, error.status)
+
+const readOAuthParams = (request: Request, errorDescription: string) =>
+  Effect.gen(function* () {
+    const parsed = yield* Effect.tryPromise({
+      try: () => parseOAuthRequestParams(request),
+      catch: (cause) =>
+        cause instanceof OAuthProtocolError
+          ? cause
+          : new OAuthProtocolError({
+              error: 'invalid_request',
+              errorDescription,
+              status: 400,
+            }),
+    })
+    if (!parsed) {
+      return yield* Effect.fail(
+        new OAuthProtocolError({
+          error: 'invalid_request',
+          errorDescription,
+          status: 400,
+        }),
+      )
+    }
+    return parsed
+  })
+
+const parseOAuthRequestParams = async (request: Request): Promise<Record<string, unknown> | null> => {
+  const contentType = (request.headers.get('content-type') ?? '').toLowerCase()
+  const rawText = await request.text()
+  if (!rawText) return {}
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    const searchParams = new URLSearchParams(rawText)
+    if (searchParams.getAll('resource').length > 1) {
+      throw new OAuthProtocolError({
+        error: 'invalid_target',
+        errorDescription: 'Multiple resource parameters are not supported.',
+        status: 400,
+      })
+    }
+    return Object.fromEntries(searchParams.entries())
+  }
+  try {
+    const parsed: unknown = JSON.parse(rawText)
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>
+      if ('resource' in record && record.resource !== undefined && typeof record.resource !== 'string') {
+        throw new OAuthProtocolError({
+          error: 'invalid_target',
+          errorDescription: 'Resource parameter must be a single string.',
+          status: 400,
+        })
+      }
+      return record
+    }
+    return null
+  } catch (cause) {
+    if (cause instanceof OAuthProtocolError) throw cause
+    return null
+  }
+}
+
+const pickStringParams = (raw: Record<string, unknown>): TokenEndpointParams & { token?: string } => {
+  const str = (key: string) => (typeof raw[key] === 'string' ? (raw[key] as string) : undefined)
+  return {
+    grant_type: str('grant_type'),
+    code: str('code'),
+    redirect_uri: str('redirect_uri'),
+    client_id: str('client_id'),
+    client_secret: str('client_secret'),
+    code_verifier: str('code_verifier'),
+    refresh_token: str('refresh_token'),
+    resource: str('resource'),
+    token: str('token'),
+  }
+}
+
+const dcrRateLimitMiddleware = createMiddleware(async (c, next) => {
+  const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
+    ?.remoteAddress
+  const address = clientAddress(c.req.raw.headers, socketAddress)
+  const retryAfter = takeDcrRateLimit(address)
+  if (retryAfter > 0) {
+    return oauthJsonResponse(
+      {
+        error: 'too_many_requests',
+        error_description: `Too many client registrations. Retry in ${retryAfter} seconds.`,
+      },
+      429,
+      { 'Retry-After': String(retryAfter) },
+    )
+  }
+  return next()
+})
+
+// Dynamic Client Registration (RFC 7591)
+app.post(OAUTH_REGISTER_PATH, dcrRateLimitMiddleware, oauthBodyLimit, (c) => {
+  const socketAddress = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket
+    ?.remoteAddress
+  const address = clientAddress(c.req.raw.headers, socketAddress)
+  return runApp(
+    Effect.gen(function* () {
+      const body = yield* Effect.tryPromise({
+        try: () => c.req.raw.json() as Promise<unknown>,
+        catch: () =>
+          new OAuthProtocolError({
+            error: 'invalid_client_metadata',
+            errorDescription: 'Malformed JSON body.',
+            status: 400,
+          }),
+      })
+      const database = yield* Database
+      const registered = yield* registerDcrClient(database, body, address, { rateLimitChecked: true })
+      return oauthJsonResponse(registered, 201)
+    }).pipe(
+      Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error))),
+      Effect.catchTag('OAuthRateLimitedError', (error) =>
+        Effect.succeed(
+          oauthJsonResponse(
+            {
+              error: 'too_many_requests',
+              error_description: `Too many client registrations. Retry in ${error.retryAfterSeconds} seconds.`,
+            },
+            429,
+            { 'Retry-After': String(error.retryAfterSeconds) },
+          ),
+        ),
+      ),
+    ),
+    { signal: c.req.raw.signal },
+  )
+})
+
+// OAuth 2.1 Token Endpoint (authorization_code with PKCE S256 & rotating refresh_token)
+app.post(OAUTH_TOKEN_PATH, oauthBodyLimit, (c) => {
+  const origin = getRequestOrigin(c)
+  return runApp(
+    Effect.gen(function* () {
+      const parsed = yield* readOAuthParams(c.req.raw, 'Malformed token request body.')
+      const database = yield* Database
+      const featureFlags = yield* FeatureFlags
+      const tokenResponse = yield* exchangeToken(database, featureFlags, pickStringParams(parsed), [origin])
+      return oauthJsonResponse(tokenResponse, 200)
+    }).pipe(Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error)))),
+    { signal: c.req.raw.signal },
+  )
+})
+
+// OAuth 2.1 Token Revocation Endpoint (RFC 7009)
+app.post(OAUTH_REVOKE_PATH, oauthBodyLimit, (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const parsed = yield* readOAuthParams(c.req.raw, 'Malformed revocation request body.')
+      const database = yield* Database
+      yield* revokeToken(database, pickStringParams(parsed))
+      return new Response(null, { status: 200, headers: OAUTH_NO_STORE_HEADERS })
+    }).pipe(Effect.catchTag('OAuthProtocolError', (error) => Effect.succeed(oauthErrorResponse(error)))),
+    { signal: c.req.raw.signal },
+  ),
+)
 
 // Build provenance endpoint
 app.get('/version', (c) =>
@@ -710,6 +893,60 @@ app.get('/api/v1/io/import/lxns/oauth_callback', (c) =>
   ),
 )
 
+// maishift OAuth callback (direct Hono route — must be before oRPC catch-all since it redirects)
+app.get('/api/v1/io/import/maishift/oauth_callback', (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const code = c.req.query('code')
+      const state = c.req.query('state')
+      const error = c.req.query('error')
+      const config = yield* AppConfig
+      const frontendCallback = `${config.frontendUrl}/io/import/maishift/oauth_callback`
+      if (error || !code || !state) {
+        return c.redirect(`${frontendCallback}?status=error&error=${encodeURIComponent(error || 'missing_params')}`)
+      }
+      return c.redirect(`${frontendCallback}?${new URLSearchParams({ code, state }).toString()}`)
+    }),
+    { signal: c.req.raw.signal },
+  ),
+)
+
+// Diving-Fish OAuth callback (direct Hono route — must be before oRPC catch-all since it redirects)
+app.get('/api/v1/io/import/diving-fish/oauth_callback', (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const code = c.req.query('code')
+      const state = c.req.query('state')
+      const error = c.req.query('error')
+      const config = yield* AppConfig
+      const frontendCallback = `${config.frontendUrl}/io/import/diving-fish/oauth_callback`
+      if (error || !code || !state) {
+        return c.redirect(`${frontendCallback}?status=error&error=${encodeURIComponent(error || 'missing_params')}`)
+      }
+      return c.redirect(`${frontendCallback}?${new URLSearchParams({ code, state }).toString()}`)
+    }),
+    { signal: c.req.raw.signal },
+  ),
+)
+
+// Kamaitachi OAuth callback (direct Hono route — reads Tachi's `context` query param or `state`)
+app.get('/api/v1/io/import/kamaitachi/oauth_callback', (c) =>
+  runApp(
+    Effect.gen(function* () {
+      const code = c.req.query('code')
+      const state = c.req.query('context') ?? c.req.query('state')
+      const error = c.req.query('error')
+      const config = yield* AppConfig
+      const frontendCallback = `${config.frontendUrl}/io/import/kamaitachi/oauth_callback`
+      if (error || !code || !state) {
+        return c.redirect(`${frontendCallback}?status=error&error=${encodeURIComponent(error || 'missing_params')}`)
+      }
+      return c.redirect(`${frontendCallback}?${new URLSearchParams({ code, state }).toString()}`)
+    }),
+    { signal: c.req.raw.signal },
+  ),
+)
+
 const superviseApi: NonNullable<ApiContext['effect/wrap']> = (effect, { path }) =>
   superviseApp(effect.pipe(Effect.withSpan(`api.${path.join('.')}`)))
 
@@ -738,7 +975,7 @@ const reportCatalogError = (error: unknown, c: Context<EvlogVariables>) => {
   const log = c.get('log')
   const requestId = (log?.getContext() as Record<string, unknown>)?.requestId as string | undefined
   log?.error(error instanceof Error ? error : new Error(String(error)))
-  Sentry.captureException(error, { tags: { requestId } })
+  reportFailure(error, { signal: c.req.raw.signal, tags: { requestId } })
 }
 const dxdataHandler = createDxdataEffect(dxdataStore, reportCatalogError)
 // v2 (gekichumai/meta#43): the same publication, transformed once per published body
@@ -861,7 +1098,7 @@ const reportApiError = (c: Context, error: unknown) => {
   const log = c.get('log')
   const requestId = (log?.getContext() as Record<string, unknown>)?.requestId as string | undefined
   log?.error(error instanceof Error ? error : new Error(String(error)))
-  Sentry.captureException(error, { tags: { requestId } })
+  reportFailure(error, { signal: c.req.raw.signal, tags: { requestId } })
   return c.json({ error: 'Internal server error', requestId }, 500)
 }
 
@@ -899,7 +1136,7 @@ const publicListCacheHeaders = createMiddleware(async (c, next) => {
   c.header('Cloudflare-CDN-Cache-Control', PUBLIC_LIST_CDN_CACHE_CONTROL)
   c.header('Cache-Tag', PUBLIC_LIST_CACHE_TAGS[c.req.path] ?? 'aliases')
 })
-for (const path of PUBLIC_LIST_PATHS) {
+for (const path of CORS_GROUP_PATHS.publicList) {
   app.on(['GET', 'HEAD'], path, publicListEtag, publicListCacheHeaders)
 }
 
@@ -938,7 +1175,7 @@ for (const path of ['/api/v1/saves', '/api/v1/saves/*', '/api/v1/imports/*', '/a
 }
 
 // The cloud save export streams (§11.3): it is answered here, ahead of the oRPC handler, with the same session,
-// feature flag and rate limit rules as the `cloudSave.export` procedure.
+// feature flag, account binding and rate limit rules as the `cloudSave.export` procedure.
 // Both spellings: the oRPC router would also match `/me/export/`, and only this route streams.
 /** The `Retry-After` of an export refused because every export slot is taken */
 const EXPORT_BUSY_RETRY_AFTER_SECONDS = 5
@@ -952,6 +1189,10 @@ const streamExport = (c: Context) =>
       if (!(yield* featureFlags.isEnabled('cloud_save', session.user.id))) {
         return orpcErrorResponse(new ORPCError('NOT_FOUND'))
       }
+      // `requireExpectedUser` of a read (§10): a header that names another account is refused, none still reads
+      const expected = c.req.header(CLOUD_SAVE_EXPECTED_USER_HEADER) ?? null
+      const accountFailure = expectedUserFailure(expected, session.user.id, false)
+      if (accountFailure) return orpcErrorResponse(accountFailure)
       // HEAD (which Hono answers through this GET handler, dropping the body unread) starts no export: the headers
       // describe a download made now, and no transaction, slot or daily export is used
       if (c.req.method === 'HEAD') {

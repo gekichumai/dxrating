@@ -1,0 +1,10 @@
+{
+  "mistake": "An account-scoped private request (here fetchFeatures' GET /me/features) goes through a private client that names no account, relying on session checks that an A -> B -> A switch in another tab defeats.",
+  "history": [
+    "#438 ca729895 (listSaves on the unbound privateApiClient cleared account A's chosen save from account B's list)",
+    "#749 af4e4482, gekichumai/meta#103 (fetchFeatures on the unbound privateApiClient cached B's features as dxr-features:A)"
+  ],
+  "guard": "apps/web/src/lib/privateApi.ts exports only privateApiClientFor(userId), so a private request cannot be written without naming its account; the web build's tsc fails",
+  "check": "pnpm --filter @gekichumai/dxrating-web build",
+  "expect": "Property 'privateApiClient' does not exist"
+}

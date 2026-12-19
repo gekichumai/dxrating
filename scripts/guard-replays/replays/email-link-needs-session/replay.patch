@@ -1,0 +1,13 @@
+diff --git a/apps/backend/src/lib/auth-mail.ts b/apps/backend/src/lib/auth-mail.ts
+index 977067ee06f4836cc0f87d507dfd0a0bdf6519ce..eee81c7cf9a0bfe509ad7cbd36c1b755013448c6 100644
+--- a/apps/backend/src/lib/auth-mail.ts
++++ b/apps/backend/src/lib/auth-mail.ts
+@@ -100,7 +100,7 @@ export const withCallbackUrl = (link: string, callbackUrl: string) => {
+  * A token that doesn't verify is left to Better Auth, which tells an expired link from a broken one.
+  */
+ export const requireSessionForEmailLink = async (ctx: GenericEndpointContext, frontendUrl: string) => {
+-  if (ctx.path !== '/verify-email') return
++  if (ctx.path === '/verify-email') return
+   const token: unknown = ctx.query?.token
+   if (typeof token !== 'string') return
+   const claims = await verifyJWT<{ email?: unknown; userId?: unknown }>(token, ctx.context.secret)

@@ -3,11 +3,13 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { getCatalogDocument } from '@/catalog/catalogSource'
 import { loadLegacySongIds } from '@/catalog/legacySongIds'
 import { resolveLegacySongId } from '@/catalog/songLookup'
-import type { Song } from '@gekichumai/dxdata'
+import type { CategoryEnum, Song } from '@gekichumai/dxdata'
+import { isGenre } from '@/components/song/songFactPaths'
 import { getSheetListFirstScreenSongs, SheetList } from '@/pages/SheetList'
 import { buildSearchSeo, buildSongSheetTitle, resolveSeoLocale, type SongSheetSeoSheet } from '@/utils/seo'
 import { HomeHub } from '@/components/home/HomeHub'
 import { buildHomeRecentSongs, type HomeRecentSong } from '@/components/home/homeModules'
+import { readSheetFilterLinkSearch, type SheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import {
   buildSearchQuerySeedSheets,
   SEARCH_QUERY_MAX_LENGTH,
@@ -16,10 +18,15 @@ import {
 
 type SearchParams = {
   q?: string
+  /**
+   * One genre (`/?genre=POPS＆アニメ`): the list opens filtered to it, the way a song's genre links to it. It stays in the
+   * address and lies over a link's preset (sheetFilterLink.ts) or else the saved filters
+   */
+  genre?: CategoryEnum
   songId?: string
   type?: string
   difficulty?: string
-}
+} & SheetFilterLinkSearch
 
 type SearchLoaderData = {
   seedSheets: SearchQuerySeedSheet[]
@@ -73,7 +80,7 @@ export const loadSearchRouteData = async (
   const dialogSheet = findDialogSheet(document, search)
   if (search.q)
     return {
-      seedSheets: withSeeds ? buildSearchQuerySeedSheets(search.q, document) : [],
+      seedSheets: withSeeds ? buildSearchQuerySeedSheets(search.q, document, { genre: search.genre }) : [],
       catalogSongs: [],
       recentSongs: [],
       dialogSheet,
@@ -81,17 +88,21 @@ export const loadSearchRouteData = async (
   // Only server renders (and the hydration that follows) render from the slice; the browser has the complete catalog
   return {
     seedSheets: [],
-    catalogSongs: import.meta.env.SSR ? getSheetListFirstScreenSongs(document) : [],
-    recentSongs: buildHomeRecentSongs(document),
+    catalogSongs: import.meta.env.SSR ? getSheetListFirstScreenSongs(document, search.genre) : [],
+    // A genre link opens the list without the hub, as a search does
+    recentSongs: search.genre ? [] : buildHomeRecentSongs(document),
     dialogSheet,
   }
 }
 
 export const validateSearchParams = (search: Record<string, unknown>): SearchParams => ({
   q: searchString(search.q),
+  genre: typeof search.genre === 'string' && isGenre(search.genre) ? search.genre : undefined,
   songId: typeof search.songId === 'string' ? search.songId : undefined,
   type: typeof search.type === 'string' ? search.type : undefined,
   difficulty: typeof search.difficulty === 'string' ? search.difficulty : undefined,
+  // A link's preset (sheetFilterLink.ts); the list applies it and drops it, so the loader never sees it
+  ...readSheetFilterLinkSearch(search),
 })
 
 export const Route = createFileRoute('/')({
@@ -109,6 +120,7 @@ export const Route = createFileRoute('/')({
   validateSearch: validateSearchParams,
   loaderDeps: ({ search }): SearchParams => ({
     q: search.q,
+    genre: search.genre,
     songId: search.songId,
     type: search.type,
     difficulty: search.difficulty,

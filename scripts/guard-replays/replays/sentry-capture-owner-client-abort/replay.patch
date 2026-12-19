@@ -1,0 +1,17 @@
+diff --git a/apps/backend/src/lib/functions/sentry.ts b/apps/backend/src/lib/functions/sentry.ts
+index 9a2dfb3852d96998beb521f3f7e42b0dde15639f..537b0bf538632591d8570e9146ba293356510c5e 100644
+--- a/apps/backend/src/lib/functions/sentry.ts
++++ b/apps/backend/src/lib/functions/sentry.ts
+@@ -109,11 +109,7 @@ type ReportContext = {
+ }
+ 
+ /** Sends a failure to Sentry unless the client left or `classifyFailure` expects it, and says whether it did. */
+-export function reportFailure(error: unknown, { signal, ...context }: ReportContext = {}): boolean {
+-  if (isClientAbort(error, signal)) {
+-    Sentry.addBreadcrumb({ category: 'request', level: 'info', message: 'Aborted by the client', data: context.tags })
+-    return false
+-  }
++export function reportFailure(error: unknown, { signal: _signal, ...context }: ReportContext = {}): boolean {
+   if (!classifyFailure(error).report) return false
+   Sentry.captureException(error, context)
+   return true

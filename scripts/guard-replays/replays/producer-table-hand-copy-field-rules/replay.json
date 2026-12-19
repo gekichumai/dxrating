@@ -1,0 +1,10 @@
+{
+  "mistake": "admin-api's provenance tests read a hand copy of the producer's field rule table, which went stale when dxdata-assembly-line added rules.",
+  "history": [
+    "dxdata d94abfac published regionOverrides.cn.* after the producer added CN override rules; the hand copy apps/admin-api/src/catalog/fixtures/producer-field-rules.json lacked them and Admin CI on main went red (gekichumai/meta#105)",
+    "#751 e321c2fd re-transcribed the table from the add_rules calls only and missed the entries field_rules() appends at the end; fixed in 9d0868bd"
+  ],
+  "guard": "packages/dxdata/published-tables.test.mts (pnpm test:completeness) refuses any JSON file but the published one that holds, at any depth, an array shaped like a table the assembly line publishes",
+  "check": "pnpm test:completeness",
+  "expect": "apps/admin-api/src/catalog/fixtures/producer-field-rules.json is a hand copy of a table the producer publishes. Read packages/dxdata/dxdata.field-rules.json instead"
+}

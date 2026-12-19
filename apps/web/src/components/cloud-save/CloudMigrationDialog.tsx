@@ -1,4 +1,4 @@
-import type { SaveDTO } from '@gekichumai/api-contract'
+import { knownServerValue, type KnownServerValue, type SaveDTO } from '@/lib/serverTypes'
 import {
   Alert,
   Button,
@@ -35,6 +35,7 @@ import { LoadError } from './LoadError'
 import { m } from '@/paraglide/messages'
 import { useLocale } from '@/i18n/LocaleProvider'
 import './cloud-save.css'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 /**
  * "Back up to cloud" (design §10): the first sign-in migration, only ever started here, by the user.
@@ -63,10 +64,10 @@ export interface CloudMigrationDialogProps {
   /** Makes the save active (`ActiveSave.setActiveSaveId`) */
   onActivate(saveId: string): void
   /**
-   * The signed-in account that opens the dialog: the migration only writes while the session is still this account,
-   * and stops when the dialog closes
+   * The signed-in account that opens the dialog: every request names it, the migration only writes while the session
+   * is still this account, and stops when the dialog closes
    */
-  userId?: string
+  userId: string
 }
 
 type ExistingChoice = 'merge' | 'cloud-only'
@@ -88,7 +89,7 @@ type Step =
       retryable: boolean
     }
 
-const REGION_LABELS: Record<SaveDTO['region'], string> = {
+const REGION_LABELS: Record<KnownServerValue<SaveDTO['region']>, string> = {
   jp: 'JP',
   intl: 'Intl',
   cn: 'CN',
@@ -140,7 +141,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
     async (changed = false) => {
       setStep({ kind: 'loading' })
       try {
-        const saves = await api.listSaves()
+        const saves = await api.listSaves(userId)
         if (!mounted.current) return
         const target = findMigrationTarget(saves, region)
         setStep(target ? { kind: 'existing', target, changed } : { kind: 'fresh' })
@@ -148,11 +149,11 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
         if (mounted.current) setStep({ kind: 'load-error' })
       }
     },
-    [api, region],
+    [api, region, userId],
   )
 
   useEffect(() => {
-    if (open) void loadSaves()
+    if (open) loadSaves().catch(reportRejection)
   }, [open, attempt, loadSaves])
 
   // The heading of each new step takes the focus: the button that led there is gone
@@ -311,7 +312,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
           </DialogContent>
           <DialogActions>
             <Button onClick={close}>{m.ratingCalculator_cloudSave_migration_notNow({}, { locale })}</Button>
-            <Button variant="contained" onClick={() => void run('fresh', null)}>
+            <Button variant="contained" onClick={asyncHandler(() => run('fresh', null))}>
               {m.ratingCalculator_cloudSave_migration_backUp({}, { locale })}
             </Button>
           </DialogActions>
@@ -320,7 +321,8 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
       break
     case 'existing': {
       const { target } = step
-      const region = REGION_LABELS[target.region]
+      // A region a newer backend added shows as itself
+      const region = knownServerValue(REGION_LABELS, target.region) ?? String(target.region)
       body = (
         <>
           {title(m.ratingCalculator_cloudSave_migration_existingTitle({}, { locale }))}
@@ -409,7 +411,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
           </DialogContent>
           <DialogActions>
             <Button onClick={close}>{m.ratingCalculator_cloudSave_migration_notNow({}, { locale })}</Button>
-            <Button variant="contained" onClick={() => void run(choice, target)}>
+            <Button variant="contained" onClick={asyncHandler(() => run(choice, target))}>
               {choice === 'merge'
                 ? m.ratingCalculator_cloudSave_migration_mergeAction({}, { locale })
                 : m.ratingCalculator_cloudSave_migration_cloudOnlyAction({}, { locale })}
@@ -441,7 +443,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
             <Button onClick={() => setStep({ kind: 'existing', target })}>
               {m.ratingCalculator_cloudSave_importConfirm_back({}, { locale })}
             </Button>
-            <Button color="error" variant="contained" onClick={() => void run('replace', target)}>
+            <Button color="error" variant="contained" onClick={asyncHandler(() => run('replace', target))}>
               {m.ratingCalculator_cloudSave_migration_replaceConfirm({}, { locale })}
             </Button>
           </DialogActions>
@@ -530,7 +532,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
             {step.retryable ? (
               <>
                 <Button onClick={close}>{m.ratingCalculator_cloudSave_migration_close({}, { locale })}</Button>
-                <Button variant="contained" onClick={() => void run(step.mode, step.target)}>
+                <Button variant="contained" onClick={asyncHandler(() => run(step.mode, step.target))}>
                   {m.ratingCalculator_cloudSave_retry({}, { locale })}
                 </Button>
               </>

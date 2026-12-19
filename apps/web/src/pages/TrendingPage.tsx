@@ -4,11 +4,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, type FC } from 'react'
 import { buildTrendingChartLinks } from '@/components/chartDiscovery/trendingCharts'
 import { SheetListItem } from '@/components/sheet/SheetListItem'
+import { getDifficultyTitle, getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { SHEET_ROW_INSET, SHEET_ROW_INSET_IMPORTANT } from '@/components/sheet/sheetRowLayout'
 import { orpc, type RouterOutputs } from '@/lib/orpc'
 import { formatSheetReleaseDateParts, sheetReleaseDateTimestamp } from '@/utils/dateFormatting'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { reportRejection } from '@/lib/rejections'
 
 type TrendingData = RouterOutputs['analytics']['trending']
 
@@ -114,7 +116,7 @@ export const TrendingPage: FC<TrendingPageProps> = ({ initialTrendingData }) => 
                 size="small"
                 disabled={trendingQuery.isRefetching}
                 onClick={() => {
-                  void trendingQuery.refetch()
+                  trendingQuery.refetch().catch(reportRejection)
                 }}
               >
                 {trendingQuery.isRefetching ? (
@@ -162,11 +164,11 @@ export const TrendingPage: FC<TrendingPageProps> = ({ initialTrendingData }) => 
                     </span>
                     <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
                       <meta itemProp="name" content="Chart type" />
-                      <meta itemProp="value" content={chart.type} />
+                      <meta itemProp="value" content={getSheetTypeDisplayName(chart.type, locale)} />
                     </span>
                     <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
                       <meta itemProp="name" content="Difficulty" />
-                      <meta itemProp="value" content={chart.difficulty} />
+                      <meta itemProp="value" content={getDifficultyTitle(chart.difficulty)} />
                     </span>
                     <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
                       <meta itemProp="name" content="Level" />

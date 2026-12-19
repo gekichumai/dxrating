@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/models/scores/ActiveSaveContext.tsx b/apps/web/src/models/scores/ActiveSaveContext.tsx
+index dec5069ebd36026b99cf509ab78ef5e699516c69..3aad34c4369ee8643ca4da8ddb32c151e4a343ca 100644
+--- a/apps/web/src/models/scores/ActiveSaveContext.tsx
++++ b/apps/web/src/models/scores/ActiveSaveContext.tsx
+@@ -130,8 +130,8 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
+     return features
+   },
+   async listSaves(userId) {
+-    const { privateApiClientFor } = await import('../../lib/privateApi')
+-    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves
++    const client = await loadPrivateApi()
++    return (await client.cloudSave.saves.list()).saves
+   },
+   async openCloudRepository(options) {
+     const [{ CloudScoreRepository }, { streamNetImport }, { privateApiClientFor }, Sentry] = await Promise.all([

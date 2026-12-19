@@ -1,8 +1,8 @@
 # admin-api (gekichumai/meta#50 L3). Same base image as apps/backend.
-FROM node:26.12.1-bookworm-slim@sha256:b3dbaf0531ffedead011f14afc779688202fc975f89d2cebf2a63e8beed89e8a AS builder
-RUN npm install -g pnpm@10.33.0
+FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS builder
+RUN npm install -g pnpm@12.24.0
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 # Workspace packages admin-api bundles in (the backend's schema and edge-cache modules, the shared contract)
 COPY packages/tsconfig/package.json ./packages/tsconfig/
@@ -19,11 +19,11 @@ COPY apps/admin-api ./apps/admin-api
 WORKDIR /app/apps/admin-api
 RUN pnpm build:bundle
 
-FROM node:26.12.1-bookworm-slim@sha256:b3dbaf0531ffedead011f14afc779688202fc975f89d2cebf2a63e8beed89e8a AS runner
+FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
-RUN npm install -g pnpm@10.33.0
+RUN npm install -g pnpm@12.24.0
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY apps/admin-api/package.json ./apps/admin-api/

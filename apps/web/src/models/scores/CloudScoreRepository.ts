@@ -1,15 +1,18 @@
 import {
   CLOUD_SAVE_MAX_CHANGES_LIMIT,
   CLOUD_SAVE_MAX_MUTATIONS,
-  type ChangesDTO,
-  type ImportJobDTO,
   type ImportRecordInput,
-  type ImportResultDTO,
   type MutationItemInput,
-  type MutationsResultDTO,
-  type RecordDTO,
 } from '@gekichumai/api-contract'
-import { decideManualMutation, type ManualEntryMethod } from '@gekichumai/maimai-domain'
+import type {
+  ChangesDTO,
+  ImportJobDTO,
+  ImportResultDTO,
+  MutationsResultDTO,
+  RecordDTO,
+  UnknownServerValue,
+} from '@/lib/serverTypes'
+import { type ChangesMode, decideManualMutation, type ManualEntryMethod } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '../../components/rating/RatingCalculatorAddEntryForm'
 import { FETCH_STATE_PROGRESS, isFetchNetRecordProgressState } from '../../components/rating/io/import/netImportStages'
 import {
@@ -57,6 +60,7 @@ import {
 } from './ScoreRepository'
 import type { InternalLevelResolver } from './collapseScoreRecords'
 import { uuidv7 } from './uuidv7'
+import { reportRejection } from '@/lib/rejections'
 
 /**
  * A cloud save (meta#17, design §5.7, §8.1): the server's records cached in IndexedDB, with local changes applied
@@ -91,13 +95,7 @@ import { uuidv7 } from './uuidv7'
  * `client_reported` and are never shown as verified.
  */
 
-/**
- * `incremental`: the changes after `since`, reset when `since` is older than the tombstone horizon. `full`: a page of
- * a full pull, never reset by the horizon (§5.6)
- */
-export type ChangesMode = 'incremental' | 'full'
-
-/** The import routes this repository calls, the shape of `privateApiClient.cloudSave.imports` */
+/** The import routes this repository calls, the shape of `privateApiClientFor(userId).cloudSave.imports` */
 export interface CloudSaveImportsApi {
   client(input: {
     id: string
@@ -112,18 +110,39 @@ export interface CloudSaveImportsApi {
     records: ImportRecordInput[]
   }): Promise<ImportResultDTO>
   lxns(input: { id: string; idempotencyKey: string; trigger: 'user' | 'auto' }): Promise<ImportResultDTO>
-  divingFish(input: {
-    id: string
-    idempotencyKey: string
-    trigger: 'user' | 'auto'
-    username?: string
-    qq?: string
-  }): Promise<ImportResultDTO>
+  divingFish(
+    input:
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth' }
+      | {
+          id: string
+          idempotencyKey: string
+          trigger: 'user' | 'auto'
+          username?: string
+          qq?: string
+        },
+  ): Promise<ImportResultDTO>
+  maishift(
+    input:
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth'; region: 'jp' | 'intl' }
+      | {
+          id: string
+          idempotencyKey: string
+          trigger: 'user' | 'auto'
+          mode: 'handle'
+          handle: string
+          region: 'jp' | 'intl'
+        },
+  ): Promise<ImportResultDTO>
+  kamaitachi(
+    input:
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'oauth' }
+      | { id: string; idempotencyKey: string; trigger: 'user' | 'auto'; mode: 'public'; user: string },
+  ): Promise<ImportResultDTO>
   get(input: { jobId: string }): Promise<ImportJobDTO>
   list(input: { id: string; limit: number }): Promise<ImportJobDTO[]>
 }
 
-/** The cloud save routes this repository calls, the shape of `privateApiClient.cloudSave.records` */
+/** The cloud save routes this repository calls, the shape of `privateApiClientFor(userId).cloudSave.records` */
 export interface CloudSaveRecordsApi {
   changes(input: { id: string; since: number; limit: number; mode?: ChangesMode }): Promise<ChangesDTO>
   mutate(input: { id: string; mutations: MutationItemInput[] }): Promise<MutationsResultDTO>
@@ -458,9 +477,13 @@ export class CloudScoreRepository implements WebScoreRepository {
     }
   }
 
-  private reportImportJob(status: ImportJobReport['status'], source: string, fetchedBy: ImportJobReport['fetchedBy']) {
+  private reportImportJob(
+    status: ImportJobReport['status'],
+    source: string | UnknownServerValue,
+    fetchedBy: ImportJobReport['fetchedBy'],
+  ) {
     try {
-      this.options.onImportJobFinished?.({ status, source, fetchedBy })
+      this.options.onImportJobFinished?.({ status, source: String(source), fetchedBy })
     } catch {
       // Analytics never breaks an import
     }
@@ -589,7 +612,35 @@ export class CloudScoreRepository implements WebScoreRepository {
       }
       return this.withImportRetries(() => {
         if (kind === 'lxns') return imports.lxns({ id: this.saveId, idempotencyKey, trigger })
+        if (kind === 'maishift') {
+          const msArgs = args as ServerImportArgs['maishift']
+          return msArgs.mode === 'oauth'
+            ? imports.maishift({ id: this.saveId, idempotencyKey, trigger, mode: 'oauth', region: msArgs.region })
+            : imports.maishift({
+                id: this.saveId,
+                idempotencyKey,
+                trigger,
+                mode: 'handle',
+                handle: msArgs.handle,
+                region: msArgs.region,
+              })
+        }
+        if (kind === 'kamaitachi') {
+          const tachiArgs = args as ServerImportArgs['kamaitachi']
+          return tachiArgs.mode === 'oauth'
+            ? imports.kamaitachi({ id: this.saveId, idempotencyKey, trigger, mode: 'oauth' })
+            : imports.kamaitachi({
+                id: this.saveId,
+                idempotencyKey,
+                trigger,
+                mode: 'public',
+                user: tachiArgs.user,
+              })
+        }
         const dfArgs = args as ServerImportArgs['diving-fish']
+        if ('mode' in dfArgs && dfArgs.mode === 'oauth') {
+          return imports.divingFish({ id: this.saveId, idempotencyKey, trigger, mode: 'oauth' })
+        }
         return imports.divingFish({
           id: this.saveId,
           idempotencyKey,
@@ -844,10 +895,10 @@ export class CloudScoreRepository implements WebScoreRepository {
         if (this.retryTimer) clearTimeout(this.retryTimer)
         this.retryTimer = null
       }
-      void this.sync()
+      this.sync().catch(reportRejection)
     }
     const onVisible = () => {
-      if (this.isVisible()) void this.sync()
+      if (this.isVisible()) this.sync().catch(reportRejection)
     }
     if (target) {
       target.addEventListener('online', onOnline)
@@ -861,7 +912,7 @@ export class CloudScoreRepository implements WebScoreRepository {
         : this.options.visibilityTarget
     visibilityTarget?.addEventListener('visibilitychange', onVisible)
     this.intervalTimer = setInterval(() => {
-      if (this.isVisible()) void this.sync()
+      if (this.isVisible()) this.sync().catch(reportRejection)
     }, SYNC_INTERVAL_MS)
 
     this.removeListeners = () => {
@@ -872,7 +923,7 @@ export class CloudScoreRepository implements WebScoreRepository {
       visibilityTarget?.removeEventListener('visibilitychange', onVisible)
     }
 
-    void this.sync()
+    this.sync().catch(reportRejection)
   }
 
   /** Resolves once no sync cycle runs (tests, and callers that want the result of a write) */
@@ -1039,7 +1090,7 @@ export class CloudScoreRepository implements WebScoreRepository {
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null
       this.backoffUntil = 0
-      void this.sync()
+      this.sync().catch(reportRejection)
     }, delay)
   }
 
@@ -1048,7 +1099,7 @@ export class CloudScoreRepository implements WebScoreRepository {
     if (this.debounceTimer) clearTimeout(this.debounceTimer)
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null
-      void this.sync()
+      this.sync().catch(reportRejection)
     }, SYNC_DEBOUNCE_MS)
   }
 
@@ -1317,7 +1368,7 @@ export class CloudScoreRepository implements WebScoreRepository {
       this.rerun = true
       return
     }
-    void this.reload()
+    this.reload()
       .then(() => {
         // Another tab queued changes and may not hold the lock: the lock holder pushes them
         if (this.pendingEntries().length > 0) this.scheduleDebouncedSync()
@@ -1436,8 +1487,21 @@ async function serverImportIdentity<K extends ServerImportKind>(
 ): Promise<ServerImportIdentity> {
   // The linked LXNS account may have been relinked while another job ran: the client cannot know whose that job is
   if (kind === 'lxns') return { trigger, account: null }
+  if (kind === 'maishift') {
+    const msArgs = args as ServerImportArgs['maishift']
+    if (msArgs.mode === 'oauth') return { trigger, account: null }
+    const normalized = msArgs.handle.trim().replace(/^@/, '').trim()
+    return { trigger, account: normalized ? { kind: 'maishift_handle', id: normalized } : null }
+  }
+  if (kind === 'kamaitachi') {
+    const tachiArgs = args as ServerImportArgs['kamaitachi']
+    if (tachiArgs.mode === 'oauth') return { trigger, account: null }
+    const normalized = tachiArgs.user.trim()
+    return { trigger, account: normalized ? { kind: 'kamaitachi_user_id', id: normalized } : null }
+  }
   if (kind === 'diving-fish') {
     const dfArgs = args as ServerImportArgs['diving-fish']
+    if ('mode' in dfArgs && dfArgs.mode === 'oauth') return { trigger, account: null }
     return {
       trigger,
       account: dfArgs.username

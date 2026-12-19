@@ -1,0 +1,16 @@
+diff --git a/apps/web/src/lib/privateApi.ts b/apps/web/src/lib/privateApi.ts
+index 5798e315e22c90771c72d5651b0afaf94103b43f..ca17d863dd71789f4a684204e82f978361ce00bf 100644
+--- a/apps/web/src/lib/privateApi.ts
++++ b/apps/web/src/lib/privateApi.ts
+@@ -18,6 +18,11 @@ const createLink = (userId: string) =>
+     fetch: (r, i) => fetch(r, { ...i, credentials: 'include' }),
+   })
+ 
++/** Client of the private routes for code that has no account at hand */
++export const privateApiClient: Client = createORPCClient(
++  new OpenAPILink(privateAppContract, { origin: import.meta.env.VITE_BACKEND_URL, url: '/api/v1' }),
++)
++
+ const boundClients = new Map<string, Client>()
+ 
+ /**

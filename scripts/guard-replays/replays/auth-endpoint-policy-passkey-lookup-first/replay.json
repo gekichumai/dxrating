@@ -1,0 +1,11 @@
+{
+  "mistake": "Passkey sign-up's challenge request looked the address up before its Turnstile check, so anyone could ask without a bot check whether an address has an account (422 USER_ALREADY_EXISTS for a taken one).",
+  "history": [
+    "#679 53898b4a (generate-register-options answered USER_ALREADY_EXISTS with no Turnstile check)",
+    "#681 0c9dea2b (moved the check before the lookup)"
+  ],
+  "guard": "AUTH_ENDPOINT_POLICY in apps/backend/src/lib/auth-endpoint-policy.ts gives every Better Auth endpoint a protection; src/test/auth-endpoint-policy.test.ts probes each `turnstile` and `turnstile-in-context` endpoint without a token for a taken and a free address and requires the same refusal",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/auth-endpoint-policy.test.ts",
+  "expect": "generate-register-options without a token: a taken and a free address must get the same answer",
+  "needs": ["postgres"]
+}

@@ -1,0 +1,13 @@
+diff --git a/.claude/skills/verify/scripts/verify.sh b/.claude/skills/verify/scripts/verify.sh
+index f4b26164cdca27ea05740ac24ceef8696d4d1cc2..093fbebb367688feb8ab24b3cf2ebeeef8240f04 100755
+--- a/.claude/skills/verify/scripts/verify.sh
++++ b/.claude/skills/verify/scripts/verify.sh
+@@ -22,7 +22,7 @@ set -euo pipefail
+ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd -P)"
+ VERIFY_ROOT="${VERIFY_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/dxrating-verify}"
+ if [ -z "${VERIFY_RUN_ID:-}" ]; then
+-  VERIFY_RUN_ID="$(basename "$REPO")-$(printf %s "$REPO" | cksum | cut -d' ' -f1)"
++  VERIFY_RUN_ID="$(basename "$REPO")"
+   # A run started while the default id was the bare directory name lives there; while it is up, it is this run, so
+   # `down` and `doctor` still find it
+   legacy="$VERIFY_ROOT/$(basename "$REPO")/state.env"

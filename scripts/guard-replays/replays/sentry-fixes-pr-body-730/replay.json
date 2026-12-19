@@ -1,0 +1,9 @@
+{
+  "mistake": "A PR body explains an avoided resolution with a resolving verb next to the Sentry short ID; Sentry marks the issue resolved in the PR seconds after it opens.",
+  "history": [
+    "#730 (body: \"would have made Sentry resolve DXRATING-BACKEND-31\"; job https://github.com/gekichumai/dxrating/actions/runs/46971952323/job/143788803440)"
+  ],
+  "guard": "pnpm pr:check-body (scripts/sentry-fixes/check.ts --body-file), which the opening-a-PR playbook runs before gh pr create",
+  "check": "pnpm pr:check-body pr-body-730.md",
+  "expect": "PR body: resolves DXRATING-BACKEND-31 through \"Replaces #729"
+}

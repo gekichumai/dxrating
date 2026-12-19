@@ -1,0 +1,14 @@
+diff --git a/apps/web/package.json b/apps/web/package.json
+index ea3fe77fd181b0563c0f0a3ee199ad8d5cc1d601..0159aa000757c3c8bcc6297806e12b7c810f2265 100644
+--- a/apps/web/package.json
++++ b/apps/web/package.json
+@@ -69,8 +69,7 @@
+     "type-fest": "^4.41.0",
+     "uqr": "0.1.3",
+     "use-long-press": "^3.3.0",
+-    "web-haptics": "^0.0.6",
+-    "zod": "4.6.7"
++    "web-haptics": "^0.0.6"
+   },
+   "devDependencies": {
+     "@cloudflare/vite-plugin": "^1.66.0",

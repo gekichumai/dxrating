@@ -13,6 +13,8 @@ import {
   CreateSaveInputSchema,
   DivingFishImportInputSchema,
   ImportRecordSchema,
+  KamaitachiImportInputSchema,
+  MaishiftImportInputSchema,
   MutationSchema,
   MutationsInputSchema,
   NetImportInputSchema,
@@ -60,10 +62,14 @@ describe('cloudSaveContract', () => {
       'POST imports.client',
       'POST imports.lxns',
       'POST imports.divingFish',
+      'POST imports.maishift',
+      'POST imports.kamaitachi',
       'GET imports.get',
       'GET imports.list',
       'POST snapshots.create',
       'GET snapshots.list',
+      'POST playlogs.upload',
+      'GET playlogs.changes',
       'GET export',
     ])
     for (const [, contract] of entries) {
@@ -141,7 +147,18 @@ describe('provenance claims are never trusted', () => {
     for (const source of ['aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local']) {
       expect(ClientImportInputSchema.safeParse({ ...clientImport, source }).success, source).toBe(true)
     }
-    for (const source of ['demo', 'maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'manual', 'maimai-net']) {
+    for (const source of [
+      'demo',
+      'maimai-net-jp',
+      'maimai-net-intl',
+      'lxns',
+      'diving-fish',
+      'maishift-jp',
+      'maishift-intl',
+      'kamaitachi',
+      'manual',
+      'maimai-net',
+    ]) {
       expect(ClientImportInputSchema.safeParse({ ...clientImport, source }).success, source).toBe(false)
       expect(
         ReplaceInputSchema.safeParse({ id: saveId, ifRevision: 0, idempotencyKey: 'replace-0001', source, records: [] })
@@ -342,11 +359,26 @@ describe('input validation', () => {
     const df = { id: saveId, idempotencyKey: 'import-df-0001', trigger: 'user' }
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player' }).success).toBe(true)
     expect(DivingFishImportInputSchema.safeParse({ ...df, qq: '123456' }).success).toBe(true)
+    expect(DivingFishImportInputSchema.safeParse({ ...df, mode: 'oauth' }).success).toBe(true)
+    expect(DivingFishImportInputSchema.safeParse({ ...df, mode: 'oauth', username: 'player' }).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse(df).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player', qq: '123456' }).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player', trigger: 'migration' }).success).toBe(
       false,
     )
+
+    const tachiBase = { id: saveId, idempotencyKey: 'import-tachi-0001', trigger: 'user' }
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'oauth' }).success).toBe(true)
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'public', user: 'tachi_user' }).success).toBe(
+      true,
+    )
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'public' }).success).toBe(false)
+
+    const maishiftBase = { id: saveId, idempotencyKey: 'import-ms-0001', trigger: 'user', region: 'intl' }
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'oauth' }).success).toBe(true)
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'handle', handle: '@demo' }).success).toBe(true)
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'handle' }).success).toBe(false)
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'oauth', region: 'cn' }).success).toBe(false)
 
     const net = { idempotencyKey: 'import-net-0001', trigger: 'user', region: 'jp', id: 'segaid', password: 'secret' }
     expect(NetImportInputSchema.safeParse(net).success).toBe(true)

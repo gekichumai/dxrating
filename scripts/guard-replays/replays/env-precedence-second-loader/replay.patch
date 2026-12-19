@@ -1,0 +1,20 @@
+diff --git a/apps/backend/scripts/migrate-from-supabase.ts b/apps/backend/scripts/migrate-from-supabase.ts
+index 3e36ec2b799854ceb5e9cc029042f60553f335f0..82183322cf0e86518eb961d5886c2848a9d34e53 100644
+--- a/apps/backend/scripts/migrate-from-supabase.ts
++++ b/apps/backend/scripts/migrate-from-supabase.ts
+@@ -13,6 +13,7 @@
+  *   SUPABASE_DATABASE_URL=postgres://... pnpm exec tsx scripts/migrate-from-supabase.ts
+  */
+ 
++import * as dotenv from 'dotenv'
+ import { Pool, type PoolClient, type QueryResultRow } from 'pg'
+ import { Console, Data, Effect, Exit } from 'effect'
+ import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
+@@ -355,6 +356,7 @@ const resetSequences = Effect.fn('migration.sequences')(function* (target: Pool)
+ 
+ const main = Effect.scoped(
+   Effect.gen(function* () {
++    dotenv.config({ path: '.env.local', override: true })
+     const sourceUrl = currentEnvironment().SUPABASE_DATABASE_URL
+     if (!sourceUrl) {
+       return yield* new MigrationConfigurationError({ message: 'Missing SUPABASE_DATABASE_URL env var' })

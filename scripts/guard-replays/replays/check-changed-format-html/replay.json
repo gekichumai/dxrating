@@ -1,0 +1,9 @@
+{
+  "mistake": "A new HTML fixture is pushed unformatted: the local oxfmt hook matched only .js/.jsx/.ts/.tsx, so only CI's format check saw it.",
+  "history": [
+    "#712 2360b5a4 (apps/backend/src/lib/functions/__synthetic__/jp-scheduled-maintenance.html; CI gate run 46316829261 failed Format; fixed in f4eb7238)"
+  ],
+  "guard": "pnpm check:changed (the prek pre-push hook) runs oxfmt --check on every changed file type",
+  "check": "node scripts/check-changed.mts --base HEAD",
+  "expect": "check:changed failed: Format (oxfmt)"
+}

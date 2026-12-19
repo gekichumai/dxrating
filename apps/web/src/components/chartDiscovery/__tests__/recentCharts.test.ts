@@ -55,7 +55,7 @@ describe('buildRecentChartLinks', () => {
       title: 'Song 500',
       artist: 'Artist 500',
       releaseDate: '2027-05-16',
-      href: '/songs/song-500/dx/master',
+      href: '/songs/song-500#chart-dx-master',
     })
     expect(charts.every((chart) => chart.href.startsWith('/songs/'))).toBe(true)
   })

@@ -1,0 +1,10 @@
+{
+  "mistake": "privateApi.ts gets a private client that names no account again, the client account-scoped reads went through before they were bound.",
+  "history": [
+    "#438 ca729895 (listSaves on the unbound privateApiClient cleared account A's chosen save from account B's list)",
+    "#749 af4e4482, gekichumai/meta#103 (fetchFeatures on the unbound privateApiClient cached B's features as dxr-features:A)"
+  ],
+  "guard": "apps/web/src/lib/__tests__/privateApi.test.ts: privateApiClientFor is the module's only export, and every private route's request names the account",
+  "check": "pnpm --filter @gekichumai/dxrating-web exec vitest run src/lib/__tests__/privateApi.test.ts",
+  "expect": "is the only export: the module has no client that leaves the account out"
+}

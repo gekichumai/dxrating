@@ -32,6 +32,8 @@ import { getSheetTypeAltText, SHEET_TYPE_IMAGES, SHEET_TYPE_UTAGE_2P_END_ADORNME
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { isPlainNavigationClick, LinkBehavior } from '@/components/global/InternalLink'
+import { VersionLink } from '@/components/song/SongFactLink'
+import { reportRejection } from '@/lib/rejections'
 
 export interface SheetListItemAnalyticsProps {
   source: SheetViewSource
@@ -110,7 +112,7 @@ export const SheetListItem: FC<{
             if (!isPlainNavigationClick(e)) return
             e.preventDefault()
             setOpen(true)
-            haptic.trigger('medium')
+            haptic.trigger('medium')?.catch(reportRejection)
             captureSheetContentViewed(sheet, analytics)
           }}
           // Horizontal padding comes from CSS classes (!px-4 unless the list passes its own inset). Gutters must not depend
@@ -562,6 +564,8 @@ export interface SheetTitleProps {
   enableAltNames?: boolean
   enableClickToCopy?: boolean
   enableVersion?: boolean
+  /** Links the version to its page of new songs (the dialog; a list row is one button, so it stays text there) */
+  linkVersion?: boolean
   /** The heading element: `h3` in lists; the sheet dialog passes its labelled dialog title */
   headingComponent?: ElementType
 
@@ -573,6 +577,7 @@ export const SheetTitle: FC<SheetTitleProps> = ({
   enableAltNames,
   enableClickToCopy,
   enableVersion = true,
+  linkVersion = false,
   headingComponent: Heading = 'h3',
   className,
 }) => {
@@ -598,7 +603,7 @@ export const SheetTitle: FC<SheetTitleProps> = ({
             aria-label={m.sheet_copyTitle_tooltip({}, { locale })}
             title={m.sheet_copyTitle_tooltip({}, { locale })}
             onClick={() => {
-              navigator.clipboard.writeText(title)
+              navigator.clipboard.writeText(title).catch(reportRejection)
               toast.success(m.sheet_copyTitle_toastSuccess({}, { locale }), {
                 id: `copy-sheet-title-${title}`,
               })
@@ -620,7 +625,15 @@ export const SheetTitle: FC<SheetTitleProps> = ({
 
       {enableVersion && (
         <div className="text-sm">
-          <span className="text-fg-2">ver. {version}</span>
+          <span className="text-fg-2">
+            {linkVersion ? (
+              <VersionLink songId={sheet.songId} surface="sheet_dialog" version={version}>
+                ver. {version}
+              </VersionLink>
+            ) : (
+              `ver. ${version}`
+            )}
+          </span>
         </div>
       )}
     </div>

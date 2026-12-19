@@ -12,13 +12,19 @@ import { DEFAULT_LOCALE, localizePath, toSupportedLocale } from '@/setup/locale'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
 import { buildSheetPath, buildSheetTolerancePath, songHubPath } from '@/components/sheet/sheetLinks'
-import { getSheetPageTitle, getSheetTitleLabel, getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
+import {
+  getDifficultyTitle,
+  getSheetPageTitle,
+  getSheetTitleLabel,
+  getSheetTypeDisplayName,
+} from '@/components/song/sheetDisplay'
 import {
   buildChartOgImageAlt,
   buildChartOgImageUrl,
   buildSongOgImageAlt,
   buildSongOgImageUrl,
 } from '@/routes/-chart-og-meta'
+import { formatCalendarDate, utcDayOf } from '@/utils/dateFormatting'
 
 type SeoMeta =
   | { title: string }
@@ -381,12 +387,10 @@ export function buildSongSheetSeo(
     difficulty: sheet.difficulty,
     locale,
   })
-  const socialImageAlt = buildChartOgImageAlt({
-    title: song.title,
-    artist: song.artist,
-    type: sheet.type,
-    difficulty: sheet.difficulty,
-  })
+  const socialImageAlt = buildChartOgImageAlt(
+    { title: song.title, artist: song.artist, type: sheet.type, difficulty: sheet.difficulty },
+    locale,
+  )
   const url = siteUrl(buildSheetPath({ songId: song.id, type: sheet.type, difficulty: sheet.difficulty }), locale)
 
   return {
@@ -473,7 +477,7 @@ export function buildSongHubSeo(song: SongHubSeoSong, locale: SupportedLocale) {
   const description = buildSongHubDescription(song, locale)
   const image = coverUrl(song.id)
   const socialImage = buildSongOgImageUrl({ songId: song.id, locale })
-  const socialImageAlt = buildSongOgImageAlt({ title: song.title, artist: song.artist })
+  const socialImageAlt = buildSongOgImageAlt({ title: song.title, artist: song.artist }, locale)
   const url = songHubUrl(song.id, locale)
   const websiteId = 'https://dxrating.net/#website'
   const pageId = `${url}#webpage`
@@ -583,7 +587,7 @@ export function buildSongSheetStructuredData(
   const seo = buildSongSheetSeo(song, sheet, locale)
   const sheetLabel = getSheetTitleLabel(sheet, locale)
   const typeLabel = getSheetTypeDisplayName(sheet.type, locale)
-  const difficultyLabel = String(sheet.difficulty).toUpperCase()
+  const difficultyLabel = getDifficultyTitle(sheet.difficulty)
   const chartUrl = seo.url
   const websiteId = 'https://dxrating.net/#website'
   const breadcrumbId = `${chartUrl}#breadcrumb`
@@ -727,13 +731,31 @@ export function buildConstantTableIndexSeo(locale: SupportedLocale) {
 
 export function buildConstantTableSeo(
   locale: SupportedLocale,
-  table: { level: string; path: string; count: number; min: string; max: string },
+  table: {
+    level: string
+    path: string
+    count: number
+    min: string
+    max: string
+    version: string
+    /** When the catalog was built (RFC 3339): the title's update date and `dateModified` */
+    updatedAt: string
+  },
 ) {
-  const values = { level: table.level, count: table.count, min: table.min, max: table.max }
+  const day = utcDayOf(table.updatedAt)
+  const values = {
+    level: table.level,
+    count: table.count,
+    min: table.min,
+    max: table.max,
+    version: table.version,
+    date: day ? formatCalendarDate(day, locale) : '',
+  }
   const seo = buildCollectionSeo(
     locale,
     table.path,
-    m.constants_seoTitle(values, { locale }),
+    // The update date leads search results to the freshest table; without one, the title without it
+    day ? m.constants_seoTitle(values, { locale }) : m.constants_title(values, { locale }),
     m.constants_seoDescription(values, { locale }),
   )
 
@@ -747,6 +769,7 @@ export function buildConstantTableSeo(
         name: m.constants_title(values, { locale }),
         description: seo.description,
         inLanguage: locale,
+        ...(day ? { dateModified: new Date(Date.parse(table.updatedAt)).toISOString() } : {}),
         isPartOf: { '@id': 'https://dxrating.net/#website' },
         breadcrumb: { '@id': `${seo.url}#breadcrumb` },
       },
@@ -829,6 +852,13 @@ export function buildProgressSummarySeo(locale: SupportedLocale) {
       { title: formatSeoTitle(m.completion_progress_title({}, { locale })) },
       { name: 'robots', content: 'noindex' },
     ],
+  }
+}
+
+/** Per-user play history (`/me/history`): titled but never indexed */
+export function buildPlayHistorySeo(locale: SupportedLocale) {
+  return {
+    meta: [{ title: formatSeoTitle(m.history_title({}, { locale })) }, { name: 'robots', content: 'noindex' }],
   }
 }
 

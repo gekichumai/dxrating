@@ -60,19 +60,23 @@ import { ImportMenu } from '../components/rating/io/ImportMenu'
 import { ImportUndoBanner } from '../components/rating/io/import/ImportUndoBanner'
 import { RenderToOneShotImageButton } from '../components/rating/io/export/RenderToOneShotImageButton'
 import { useRatingEntries, useRatingView } from '../components/rating/useRatingEntries'
+import { saveTypedScore } from '../components/rating/saveTypedScore'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { DxScoreProgressText } from '../components/scores/DxScoreProgressText'
 import { SheetListItem, SheetListItemContent } from '../components/sheet/SheetListItem'
 import { useScoreEntries, useScoreRepository } from '../models/scores/useScoreRepository'
-import { achievementRateBand, captureAnalyticsEvent } from '../lib/analytics'
+import { type ActiveSave, hasActiveSaveSelection, useActiveSave } from '../models/scores/ActiveSaveContext'
+import { captureAnalyticsEvent } from '../lib/analytics'
 import { type FlattenedSheet, useSheets } from '../songs'
 import type { Rating } from '../utils/rating'
 import type { NextRatingTarget } from '@gekichumai/maimai-domain'
 import { COMPLETION_TARGET_LABELS } from '@/components/completion/completion'
 import { switchFocusRing } from '../components/rating/focusRing'
+import { DailyPuzzleRatingEntry } from '@/components/daily/DailyPuzzleRatingEntry'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import type { LocalizedString } from '@/paraglide/runtime'
+import { browserStorage } from '@/utils/persisted'
 
 export interface Entry {
   sheet: FlattenedSheet
@@ -105,6 +109,13 @@ const DEFAULT_SORTING: SortingState = [
 const isDefaultSorting = (sorting: SortingState) =>
   sorting.length === DEFAULT_SORTING.length &&
   sorting.every((sort, index) => sort.id === DEFAULT_SORTING[index]?.id && sort.desc === DEFAULT_SORTING[index]?.desc)
+
+/**
+ * Whether the local save is the visitor's save for this load: no cloud save is active, and none can still open (the
+ * decision is made, or no cloud save is chosen in this browser)
+ */
+const isLocalSaveFinal = ({ kind, decided }: Pick<ActiveSave, 'kind' | 'decided'>) =>
+  kind === 'local' && (decided || !hasActiveSaveSelection(browserStorage('local')))
 
 const RatingCalculatorRowActions: FC<{
   entry: PlayEntry
@@ -173,41 +184,37 @@ export const RatingCalculator = () => {
   const ratingView = useRatingView()
   const navigate = useNavigate()
   const locale = useLocale()
+  const activeSave = useActiveSave()
 
   const { allEntries } = useRatingEntries()
 
   const onSubmit = useCallback(
     (entry: PlayEntry) => {
-      // The saved entries, not the resolved ones: those are empty while the catalog loads
-      const existingEntry = entries.find((existingEntry) => existingEntry.sheetId === entry.sheetId)
-      repository.setManual(entry, 'typed')
-
       const sheet = sheets?.find((sheet) => sheet.id === entry.sheetId)
-      if (sheet) {
-        captureAnalyticsEvent('rating_calculator_entry_saved', {
-          action: existingEntry ? 'updated' : 'added',
-          achievement_rate_band: achievementRateBand(entry.achievementRate),
-          entry_count: existingEntry ? entries.length : entries.length + 1,
-          song_id: sheet.songId,
-          sheet_type: sheet.type,
-          sheet_difficulty: sheet.difficulty,
-        })
-      }
+      saveTypedScore(repository, sheet, entry, 'calculator')
     },
-    [entries, repository, sheets],
+    [repository, sheets],
   )
 
-  if (!sheets) return null
+  const isEmpty = entries.length === 0 && allEntries.length === 0
+
+  // Before the complete catalog has loaded, only the empty state renders: its onboarding needs no chart data, and it is
+  // the largest text of a first visit, so waiting for the catalog's download held LCP back by seconds. Records need the
+  // catalog for their statistics and rows, so a visitor with records still waits; the local save is read
+  // synchronously, so they never see the onboarding first. An empty local save that a cloud save chosen in this
+  // browser may still replace waits for the catalog too, as before
+  if (!sheets && (!isEmpty || !isLocalSaveFinal(activeSave))) return null
 
   // No saved record at all: one onboarding panel and the add form, without the zero-filled statistics or the export,
   // delete and view controls, which need records. Everything comes back with the first record.
-  if (entries.length === 0 && allEntries.length === 0) {
+  if (isEmpty) {
     return (
       // No bottom padding of its own: the explainer below is the page's last content and carries pb-global
       <div className="rating-calculator rating-calculator--empty page-gutter py-4">
         <RatingOnboarding />
         <ImportUndoBanner />
         <div id={RATING_ADD_ENTRY_ID} className="glass rating-records w-full">
+          {/* Rendered while the catalog loads too (its chart field disabled), so its height never changes (CLS) */}
           <RatingCalculatorAddEntryForm onSubmit={onSubmit} />
         </div>
       </div>
@@ -245,6 +252,7 @@ export const RatingCalculator = () => {
             <CloudMigrationPrompt />
           </section>
           <ImportUndoBanner />
+          <DailyPuzzleRatingEntry />
         </div>
       </div>
 
@@ -279,7 +287,7 @@ export const RatingCalculator = () => {
                 checked={ratingView === 'ap50'}
                 onChange={() => {
                   const enabled = ratingView !== 'ap50'
-                  void navigate({ to: '/rating', search: enabled ? { view: 'ap50' } : {}, replace: true })
+                  navigate({ to: '/rating', search: enabled ? { view: 'ap50' } : {}, replace: true })
                   captureAnalyticsEvent('rating_calculator_view_changed', { setting: 'ap50', enabled })
                 }}
               />
@@ -289,6 +297,9 @@ export const RatingCalculator = () => {
 
           <Button component={Link} to="/me/records" size="small" variant="text">
             {m.toplists_entryLink({}, { locale })}
+          </Button>
+          <Button component={Link} to="/me/history" size="small" variant="text">
+            {m.history_title({}, { locale })}
           </Button>
         </div>
         {ratingView === 'ap50' && (

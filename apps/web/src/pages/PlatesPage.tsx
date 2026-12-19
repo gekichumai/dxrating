@@ -1,17 +1,12 @@
 import { coverUrl, DifficultyEnum } from '@gekichumai/dxdata'
-import type { PlateKind, PlateRecord, PlateRegion } from '@gekichumai/maimai-domain'
+import type { PlateKind, PlateRegion } from '@gekichumai/maimai-domain'
 import { useRouter } from '@tanstack/react-router'
 import { type FC, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompleteCatalogDocument } from '@/catalog/CatalogContext'
-import {
-  Breadcrumb,
-  difficultyTextClassName,
-  difficultyTextStyle,
-  FilterChip,
-  SegmentedNav,
-} from '@/components/completion/TableChrome'
+import { Breadcrumb, FilterChip, SegmentedNav } from '@/components/completion/TableChrome'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { ShareImageButton } from '@/components/global/ShareImageButton'
+import { PLATE_CONDITION_SHORT } from '@/components/plates/plateConditionShort'
 import {
   buildPlatePageData,
   evaluatePlatePage,
@@ -26,6 +21,8 @@ import {
   progressPercent,
 } from '@/components/plates/plateData'
 import { buildPlateShareImage, plateShareLink } from '@/components/plates/plateShareImage'
+import { PlateDifficulties } from '@/components/plates/PlateDifficulties'
+import { usePractice } from '@/components/practice/usePractice'
 import { buildSheetPath } from '@/components/sheet/sheetLinks'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { captureAnalyticsEvent } from '@/lib/analytics'
@@ -69,11 +66,12 @@ export const useFollowSiteRegion = ({
 
     const target = plateRegionToFollow({ siteRegion, current: region, onLoad: !switched, explicit, available })
     if (!target) return
-    // Keeps the URL's other parameters, such as ?locale=. Always a replace: following the header is not a step of
-    // its own, so Back leaves Plates instead of landing on a URL that shows another region than the header
+    // Keeps the URL's other parameters and its language prefix (the router's rewrite reads /ja/ off the href). Always
+    // a replace: following the header is not a step of its own, so Back leaves Plates instead of landing on a URL that
+    // shows another region than the header
     const url = new URL(window.location.href)
     url.searchParams.set('region', target)
-    void router.navigate({ href: `${url.pathname}${url.search}${url.hash}`, replace: true })
+    router.navigate({ href: `${url.pathname}${url.search}${url.hash}`, replace: true })
   }, [siteRegion, hydrated, region, explicit, available, router])
 }
 
@@ -91,47 +89,16 @@ const PLATE_CONDITIONS = {
   hasha: m.plates_condition_hasha,
 } satisfies Record<PlateKind, PlainMessage>
 
-const PLATE_CONDITION_SHORT = {
-  kiwami: m.plates_conditionShort_kiwami,
-  sho: m.plates_conditionShort_sho,
-  shin: m.plates_conditionShort_shin,
-  maimai: m.plates_conditionShort_maimai,
-  hasha: m.plates_conditionShort_hasha,
-} satisfies Record<PlateKind, PlainMessage>
-
-const COMBO_RANK: Record<NonNullable<PlateRecord['comboFlag']>, number> = { fc: 1, fcp: 2, ap: 3, app: 4 }
-const SYNC_RANK: Record<NonNullable<PlateRecord['syncFlag']>, number> = { sync: 1, fs: 2, fsp: 3, fsd: 4, fsdp: 5 }
-const rankOf = <K extends string>(ranks: Record<K, number>, flag: K | null | undefined) => (flag ? ranks[flag] : 0)
-
-/**
- * Records keyed by sheet ID, in the shape the plate rules read. Duplicate entries of a sheet are merged field by
- * field (best achievement, best combo, best sync): an AP with a lower score still counts for 神.
- * Empty until mounted, so the first client render matches the user-agnostic server (and edge-cached) HTML.
- */
+/** Empty until mounted, so the first client render matches the user-agnostic server (and edge-cached) HTML */
 const usePlateRecords = () => {
-  const { entries, isDemo } = useUserRecords()
+  const { bySheetId, isDemo } = useUserRecords()
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
-  const records = useMemo(() => {
-    const map = new Map<string, PlateRecord>()
-    if (!mounted) return map
-    for (const entry of entries) {
-      const existing = map.get(entry.sheetId)
-      map.set(entry.sheetId, {
-        achievementRate: Math.max(existing?.achievementRate ?? 0, entry.achievementRate),
-        comboFlag:
-          rankOf(COMBO_RANK, entry.comboFlag) > rankOf(COMBO_RANK, existing?.comboFlag)
-            ? entry.comboFlag
-            : (existing?.comboFlag ?? null),
-        syncFlag:
-          rankOf(SYNC_RANK, entry.syncFlag) > rankOf(SYNC_RANK, existing?.syncFlag)
-            ? entry.syncFlag
-            : (existing?.syncFlag ?? null),
-      })
-    }
-    return map
-  }, [entries, mounted])
-  return { records, ready: mounted, hasRecords: mounted && entries.length > 0, isDemo: mounted && isDemo }
+  const records = useMemo(
+    () => new Map(mounted ? [...bySheetId].map(([sheetId, record]) => [sheetId, record.best]) : []),
+    [bySheetId, mounted],
+  )
+  return { records, ready: mounted, hasRecords: mounted && bySheetId.size > 0, isDemo: mounted && isDemo }
 }
 
 const PlateBreadcrumb: FC<{ leaf?: string; region: PlateRegion }> = ({ leaf, region }) => {
@@ -308,6 +275,7 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
   const { records, ready, hasRecords, isDemo } = usePlateRecords()
   const formatPercent = usePercentFormat()
   const progress = useMemo(() => evaluatePlatePage(data, records), [data, records])
+  const practice = usePractice()
 
   const [remainingOnly, setRemainingOnly] = useState(false)
   const [difficulty, setDifficulty] = useState<DifficultyEnum | null>(null)
@@ -531,7 +499,7 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
                   return (
                     <li
                       key={`${chart.songId}-${chart.type}`}
-                      className="flex flex-wrap xs:flex-nowrap items-center gap-x-3 gap-y-1.5 px-4 py-2 lg:border-b lg:border-solid lg:border-black/5 lg:odd:border-e"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 lg:border-b lg:border-solid lg:border-black/5 lg:odd:border-e"
                     >
                       <img
                         src={coverUrl(chart.songId)}
@@ -561,31 +529,12 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
                           {chart.remasterDiffersByServer && <RemasterVariantLabel />}
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-1 shrink-0 basis-full xs:basis-auto ps-[52px] xs:ps-0">
-                        {sheets.map((sheet) => {
-                          const met = status.met.get(sheet.id)
-                          const style = DIFFICULTIES[sheet.difficulty]
-                          const title = style?.title ?? sheet.difficulty
-                          return (
-                            <span
-                              key={sheet.id}
-                              title={`${title} ${sheet.level}${met ? ` · ${m.plates_done({}, { locale })}` : ''}`}
-                              className={`min-w-8 px-1 h-6 rounded-[var(--radius-sm)] text-xs font-semibold num inline-flex items-center justify-center border ${
-                                sheet.difficulty === DifficultyEnum.ReMaster ? 'border-dashed' : 'border-solid'
-                              } ${met ? '' : difficultyTextClassName}`}
-                              style={
-                                met
-                                  ? { backgroundColor: style?.solid, borderColor: style?.solid, color: '#fff' }
-                                  : { ...difficultyTextStyle(sheet.difficulty), borderColor: style?.color }
-                              }
-                            >
-                              <span className="sr-only">{title} </span>
-                              {sheet.level}
-                              {met && <span className="sr-only"> {m.plates_done({}, { locale })}</span>}
-                            </span>
-                          )
-                        })}
-                      </div>
+                      <PlateDifficulties
+                        kind={data.kind}
+                        sheets={sheets}
+                        met={status.met}
+                        practice={data.region === practice.region && practice.ready ? practice : null}
+                      />
                     </li>
                   )
                 })}

@@ -314,6 +314,25 @@ describe('ActiveSaveContext', () => {
     expect(readActiveSaveId(window.localStorage, 'user-1')).toBeNull()
   })
 
+  it('keeps a save chosen while the save list was on its way, though the list lacks the save it was asked for', async () => {
+    writeActiveSaveId(window.localStorage, 'user-1', 'dsav_gone')
+    const deps = dependencies('user-1', {
+      fetchFeatures: vi.fn(async () => FEATURES_ON),
+      listSaves: vi.fn(async () => {
+        // The migration's onActivate chose its new save after an await, before this decision was cancelled
+        writeActiveSaveId(window.localStorage, 'user-1', 'dsav_new')
+        return [save('dsav_new')]
+      }),
+    })
+
+    renderActiveSave(deps)
+    await waitFor(() => expect(deps.listSaves).toHaveBeenCalledWith('user-1'))
+    await settle()
+
+    expect(readActiveSaveId(window.localStorage, 'user-1')).toBe('dsav_new')
+    expect(toast).not.toHaveBeenCalled()
+  })
+
   it("never commits a render that exposes the previous user's save, after a sign-out or an account switch", async () => {
     writeActiveSaveId(window.localStorage, 'user-1', 'dsav_main')
     let userId: string | null = 'user-1'
@@ -454,10 +473,8 @@ describe('ActiveSaveContext', () => {
     expect(userOneAgain.status.pendingCount).toBe(1)
   })
 
-  it.each([
-    ['not-found', { status: 404, code: 'NOT_FOUND' }],
-    ['unauthorized', { status: 401, code: 'UNAUTHORIZED' }],
-  ] as const)('falls back to the local save when syncing stops mid-session (%s)', async (reason, error) => {
+  /** Syncing stops mid-session with `error`: the save is deleted, cloud save is turned off, or the session expires */
+  const stopSyncing = async (reason: string, error: { status: number; code: string }) => {
     window.localStorage.setItem('rating-calculator-entries', JSON.stringify([{ sheetId: 'local', achievementRate: 9 }]))
     writeActiveSaveId(window.localStorage, 'user-1', 'dsav_main')
     const deps = dependencies('user-1', {
@@ -470,21 +487,25 @@ describe('ActiveSaveContext', () => {
     const repository = result.current.activeSave.cloudRepository!
     await repository.idle()
 
-    // The save is deleted, cloud save is turned off, or the session expires
     server.failures.push(error)
     void repository.sync()
 
     await waitFor(() => expect(result.current.repository.kind).toBe('local'))
     expect(repository.stoppedReason).toBe(reason)
     expect(result.current.repository.entries()).toEqual([expect.objectContaining({ sheetId: 'local' })])
-    if (reason === 'not-found') {
-      expect(toast).toHaveBeenCalledWith(expect.any(String), { id: 'cloud-save-missing' })
-      expect(readActiveSaveId(window.localStorage, 'user-1')).toBeNull()
-      // The features are asked again: the switch may have been turned off
-      expect(window.sessionStorage.getItem('dxr-features:user-1')).toBeNull()
-    } else {
-      expect(toast).not.toHaveBeenCalled()
-      expect(readActiveSaveId(window.localStorage, 'user-1')).toBe('dsav_main')
-    }
+  }
+
+  it('falls back to the local save when syncing stops mid-session (not-found)', async () => {
+    await stopSyncing('not-found', { status: 404, code: 'NOT_FOUND' })
+    expect(toast).toHaveBeenCalledWith(expect.any(String), { id: 'cloud-save-missing' })
+    expect(readActiveSaveId(window.localStorage, 'user-1')).toBeNull()
+    // The features are asked again: the switch may have been turned off
+    expect(window.sessionStorage.getItem('dxr-features:user-1')).toBeNull()
+  })
+
+  it('falls back to the local save when syncing stops mid-session (unauthorized)', async () => {
+    await stopSyncing('unauthorized', { status: 401, code: 'UNAUTHORIZED' })
+    expect(toast).not.toHaveBeenCalled()
+    expect(readActiveSaveId(window.localStorage, 'user-1')).toBe('dsav_main')
   })
 })

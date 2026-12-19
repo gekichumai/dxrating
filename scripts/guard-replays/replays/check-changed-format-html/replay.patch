@@ -1,0 +1,20 @@
+diff --git a/apps/backend/src/lib/functions/__synthetic__/jp-scheduled-maintenance.html b/apps/backend/src/lib/functions/__synthetic__/jp-scheduled-maintenance.html
+index b96a4e4df2cfa965cb6782684045559bdc599237..be662c5ac5a0f925376a780154cfbe8f608e8951 100644
+--- a/apps/backend/src/lib/functions/__synthetic__/jp-scheduled-maintenance.html
++++ b/apps/backend/src/lib/functions/__synthetic__/jp-scheduled-maintenance.html
+@@ -1,12 +1,10 @@
+ <!-- synthetic (gekichumai/dxrating-ios#242): maimai NET's daily maintenance page, written from the markers the client
+      checks (URLS.CHECKLIST.MAINTENANCE), not recorded; served with HTTP 200 like the page it stands for -->
+ <html>
+-  <head>
+-    <title>maimaiでらっくすNET</title>
+-  </head>
++  <head><title>maimaiでらっくすNET</title></head>
+   <body>
+     <div class="title">maimaiでらっくすNET</div>
+     <p>定期メンテナンス中です</p>
+     <p>毎日 4:00～7:00 はメンテナンスのためご利用いただけません。</p>
+   </body>
+-</html>
+\ No newline at end of file
++</html>

@@ -1,13 +1,14 @@
-import * as Sentry from '@sentry/node'
 import { ORPCError, implement } from '@orpc/server'
 import { handlerGen } from '@orpc/experimental-effect'
 import { Clock, Effect } from 'effect'
 import { log } from 'evlog'
 import { appContract } from './contract'
 import { Database } from './db/index'
+import { Sentry } from './lib/functions/sentry'
 import { rateLimit, requireExpectedUser, requireFeature, requireSession, writeConcurrency } from './orpc-middleware'
 import type { ApiContext } from './router'
 import { listRecordEvents, pullChanges } from './services/cloud-save/changes'
+import { pullPlaylogChanges, uploadPlaylogs } from './services/cloud-save/playlogs'
 import {
   CloudSaveBadRequest,
   CloudSaveBusy,
@@ -29,25 +30,40 @@ import {
   listSnapshots,
   updateSave,
 } from './services/cloud-save/saves'
-import { cloudSaveRateLimits } from './services/rate-limit'
+import { cloudSaveRateLimits, serverImportConcurrency } from './services/rate-limit'
 import { applyClientImportChunk } from './services/cloud-save/client-imports'
+import { importCatalog } from './services/cloud-save/import-catalog'
 import {
-  beginServerImport,
-  failInterruptedImport,
+  acquireServerImport,
   replayOutcome,
   runServerImport,
   type ServerImportFailure,
   type UpstreamFetch,
 } from './services/cloud-save/server-imports'
-import { fetchDivingFishImport, fetchLxnsImport } from './services/cloud-save/upstream-imports'
+import {
+  fetchDivingFishImport,
+  fetchDivingFishOauthImport,
+  fetchKamaitachiOauthImport,
+  fetchKamaitachiPublicImport,
+  fetchLxnsImport,
+  fetchMaishiftHandleImport,
+  fetchMaishiftOauthImport,
+} from './services/cloud-save/upstream-imports'
 import { withViewer } from './proofs/viewer-is'
+import { runApp } from './runtime'
 
 const os = implement(appContract).$context<ApiContext>()
 
 /** Write requests one user may have in flight across the cloud save write routes (§7.1, §11.4) */
 export const CLOUD_SAVE_WRITE_CONCURRENCY = 2
 const SAVE_BUSY_RETRY_AFTER_SECONDS = 1
-const cloudSave = os.cloudSave
+const cloudSave = os.cloudSave.use(requireSession).use(requireFeature('cloud_save')).use(requireExpectedUser)
+
+/**
+ * The catalog client uploads are validated against (meta#82). Without one (none published yet) the upload is still
+ * applied, checked by the rules that need no chart data only, as it was before the catalog existed.
+ */
+const uploadCatalog = importCatalog.pipe(Effect.orElseSucceed(() => null))
 
 /** Maps the cloud save failures to the contract's errors (design §5.1); other errors pass through */
 type CloudSaveFailure =
@@ -88,32 +104,18 @@ export function toCloudSaveApiError<E>(error: E): Exclude<E, CloudSaveFailure> |
 
 const apiErrors = <A, E, R>(effect: Effect.Effect<A, E, R>) => effect.pipe(Effect.mapError(toCloudSaveApiError))
 
-// Every route: session -> cloud_save flag (404 when off) -> per-user rate limit (§5.1, §11.4)
-const session = requireSession
-const feature = requireFeature('cloud_save')
 const limit = (name: keyof typeof cloudSaveRateLimits) => rateLimit(cloudSaveRateLimits[name])
 // Write routes also run at most CLOUD_SAVE_WRITE_CONCURRENCY at a time per user (a waiting writer holds a connection)
 const writes = writeConcurrency(CLOUD_SAVE_WRITE_CONCURRENCY)
-/** Writes must name the account they are for; reads are checked when they do (§10) */
-const bound = requireExpectedUser(true)
-const boundIfSent = requireExpectedUser(false)
 
 const savesHandler = {
-  list: cloudSave.saves.list
-    .use(session)
-    .use(feature)
-    .use(boundIfSent)
-    .use(limit('default'))
-    .handler(
-      handlerGen(function* ({ context }) {
-        const database = yield* Database
-        return { saves: yield* listSaves(database, context.user.id) }
-      }),
-    ),
+  list: cloudSave.saves.list.use(limit('default')).handler(
+    handlerGen(function* ({ context }) {
+      const database = yield* Database
+      return { saves: yield* listSaves(database, context.user.id) }
+    }),
+  ),
   create: cloudSave.saves.create
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('createSave'))
     .use(writes)
     .handler(
@@ -123,9 +125,6 @@ const savesHandler = {
       }),
     ),
   update: cloudSave.saves.update
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('default'))
     .use(writes)
     .handler(
@@ -137,9 +136,6 @@ const savesHandler = {
       }),
     ),
   delete: cloudSave.saves.delete
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('default'))
     .use(writes)
     .handler(
@@ -151,21 +147,13 @@ const savesHandler = {
 }
 
 const recordsHandler = {
-  changes: cloudSave.records.changes
-    .use(session)
-    .use(feature)
-    .use(boundIfSent)
-    .use(limit('changes'))
-    .handler(
-      handlerGen(function* ({ context, input }) {
-        const database = yield* Database
-        return yield* apiErrors(pullChanges(database, context.user.id, input.id, input.since, input.limit, input.mode))
-      }),
-    ),
+  changes: cloudSave.records.changes.use(limit('changes')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(pullChanges(database, context.user.id, input.id, input.since, input.limit, input.mode))
+    }),
+  ),
   mutate: cloudSave.records.mutate
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('mutations'))
     .use(rateLimit(cloudSaveRateLimits.mutationItems, (input: { mutations: unknown[] }) => input.mutations.length))
     .use(writes)
@@ -200,33 +188,32 @@ const recordsHandler = {
         return result
       }),
     ),
-  events: cloudSave.records.events
-    .use(session)
-    .use(feature)
-    .use(boundIfSent)
-    .use(limit('default'))
-    .handler(
-      handlerGen(function* ({ context, input }) {
-        const database = yield* Database
-        return yield* apiErrors(listRecordEvents(database, context.user.id, input.id, input.sheetId))
-      }),
-    ),
+  events: cloudSave.records.events.use(limit('default')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(listRecordEvents(database, context.user.id, input.id, input.sheetId))
+    }),
+  ),
   replace: cloudSave.records.replace
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('replace'))
     .use(writes)
     .handler(
       handlerGen(function* ({ context, input }) {
         const database = yield* Database
+        const catalog = yield* uploadCatalog
         return yield* apiErrors(
-          replaceRecords(database, context.user.id, input.id, {
-            ifRevision: input.ifRevision,
-            idempotencyKey: input.idempotencyKey,
-            source: input.source,
-            records: input.records,
-          }),
+          replaceRecords(
+            database,
+            context.user.id,
+            input.id,
+            {
+              ifRevision: input.ifRevision,
+              idempotencyKey: input.idempotencyKey,
+              source: input.source,
+              records: input.records,
+            },
+            catalog,
+          ),
         )
       }),
     ),
@@ -235,7 +222,7 @@ const recordsHandler = {
 /** Server imports (LXNS and Diving-Fish) one user may run at a time (§11.4) */
 export const SERVER_IMPORT_CONCURRENCY = 1
 // LXNS and Diving-Fish share one slot per user; they hold no write slot while they wait for the upstream
-const serverImportSlot = writeConcurrency(SERVER_IMPORT_CONCURRENCY)
+const serverImportSlot = writeConcurrency(SERVER_IMPORT_CONCURRENCY, serverImportConcurrency)
 const serverImports = requireFeature('server_imports')
 
 /** How long an LXNS or Diving-Fish fetch may take before the job fails (`timeout`) */
@@ -248,16 +235,15 @@ const API_IMPORT_TIMEOUT = '2 minutes'
 const serverImport = <R>(
   context: { user: { id: string }; refundRateLimit: () => void },
   input: { id: string; idempotencyKey: string; trigger: 'user' | 'auto' },
-  source: 'lxns' | 'diving-fish',
+  source: 'lxns' | 'diving-fish' | 'maishift-jp' | 'maishift-intl' | 'kamaitachi',
   fetch: Effect.Effect<UpstreamFetch, ServerImportFailure, R>,
 ) =>
-  // Starting and handing over are one unit: an interruption in between fails the new job (`interrupted`) instead of
-  // leaving it running
-  Effect.uninterruptibleMask((restore) =>
+  // The job belongs to this request's scope: an interruption anywhere after it started fails it (`interrupted`)
+  Effect.scoped(
     Effect.gen(function* () {
       const database = yield* Database
       const started = yield* apiErrors(
-        beginServerImport(database, {
+        acquireServerImport(database, {
           userId: context.user.id,
           saveId: input.id,
           source,
@@ -271,18 +257,13 @@ const serverImport = <R>(
         const { job, revision } = replayOutcome(started)
         return { job, revision }
       }
-      const { job, revision } = yield* restore(
-        runServerImport(database, started, fetch, { timeout: API_IMPORT_TIMEOUT }),
-      ).pipe(Effect.onInterrupt(() => failInterruptedImport(database, started.job.id)))
+      const { job, revision } = yield* runServerImport(database, started, fetch, { timeout: API_IMPORT_TIMEOUT })
       return { job, revision }
     }),
   )
 
 const importsHandler = {
   client: cloudSave.imports.client
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('clientImports'))
     .use(writes)
     .handler(
@@ -290,8 +271,9 @@ const importsHandler = {
         const database = yield* Database
         const startedAt = yield* Clock.currentTimeMillis
         const { id, ...chunk } = input
+        const catalog = yield* uploadCatalog
         const { result, replayed, hashMismatch } = yield* apiErrors(
-          applyClientImportChunk(database, context.user.id, id, chunk),
+          applyClientImportChunk(database, context.user.id, id, chunk, catalog),
         ).pipe(
           Effect.withSpan('import.job', {
             attributes: { 'import.source': input.source, 'import.fetched_by': 'client' },
@@ -323,10 +305,7 @@ const importsHandler = {
       }),
     ),
   lxns: cloudSave.imports.lxns
-    .use(session)
-    .use(feature)
     .use(serverImports)
-    .use(bound)
     .use(limit('serverImports'))
     .use(serverImportSlot)
     .handler(
@@ -343,48 +322,81 @@ const importsHandler = {
       }),
     ),
   divingFish: cloudSave.imports.divingFish
-    .use(session)
-    .use(feature)
     .use(serverImports)
-    .use(bound)
     .use(limit('serverImports'))
     .use(serverImportSlot)
     .handler(
       handlerGen(function* ({ context, input }) {
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            'diving-fish',
+            withViewer(viewer, (named, proof) => fetchDivingFishOauthImport(named, proof)),
+          )
+        }
         const query = input.username !== undefined ? { username: input.username } : { qq: input.qq! }
         return yield* serverImport(context, input, 'diving-fish', fetchDivingFishImport(query))
       }),
     ),
-  get: cloudSave.imports.get
-    .use(session)
-    .use(feature)
-    .use(boundIfSent)
-    .use(limit('default'))
+  maishift: cloudSave.imports.maishift
+    .use(serverImports)
+    .use(limit('serverImports'))
+    .use(serverImportSlot)
     .handler(
       handlerGen(function* ({ context, input }) {
-        const database = yield* Database
-        return yield* apiErrors(getImportJob(database, context.user.id, input.jobId))
+        const source = input.region === 'jp' ? 'maishift-jp' : 'maishift-intl'
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            source,
+            withViewer(viewer, (named, proof) => fetchMaishiftOauthImport(named, proof, input.region)),
+          )
+        }
+        return yield* serverImport(context, input, source, fetchMaishiftHandleImport(input.handle, input.region))
       }),
     ),
-  list: cloudSave.imports.list
-    .use(session)
-    .use(feature)
-    .use(boundIfSent)
-    .use(limit('default'))
+  kamaitachi: cloudSave.imports.kamaitachi
+    .use(serverImports)
+    .use(limit('serverImports'))
+    .use(serverImportSlot)
     .handler(
       handlerGen(function* ({ context, input }) {
-        const database = yield* Database
-        yield* apiErrors(findSave(database, context.user.id, input.id))
-        return yield* listImportJobs(database, context.user.id, input.id, input.limit)
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            'kamaitachi',
+            withViewer(viewer, (named, proof) => fetchKamaitachiOauthImport(named, proof)),
+          )
+        }
+        return yield* serverImport(context, input, 'kamaitachi', fetchKamaitachiPublicImport(input.user))
       }),
     ),
+  get: cloudSave.imports.get.use(limit('default')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(getImportJob(database, context.user.id, input.jobId))
+    }),
+  ),
+  list: cloudSave.imports.list.use(limit('default')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      yield* apiErrors(findSave(database, context.user.id, input.id))
+      return yield* listImportJobs(database, context.user.id, input.id, input.limit)
+    }),
+  ),
 }
 
 const snapshotsHandler = {
   create: cloudSave.snapshots.create
-    .use(session)
-    .use(feature)
-    .use(bound)
     .use(limit('default'))
     .use(writes)
     .handler(
@@ -394,46 +406,62 @@ const snapshotsHandler = {
         return yield* apiErrors(createSnapshot(database, context.user.id, id, snapshot))
       }),
     ),
-  list: cloudSave.snapshots.list
-    .use(session)
-    .use(feature)
-    .use(boundIfSent)
-    .use(limit('default'))
+  list: cloudSave.snapshots.list.use(limit('default')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(listSnapshots(database, context.user.id, input.id, input.limit))
+    }),
+  ),
+}
+
+const playlogsHandler = {
+  upload: cloudSave.playlogs.upload
+    .use(limit('mutations'))
+    .use(writes)
     .handler(
       handlerGen(function* ({ context, input }) {
         const database = yield* Database
-        return yield* apiErrors(listSnapshots(database, context.user.id, input.id, input.limit))
+        const catalog = yield* uploadCatalog
+        return yield* apiErrors(uploadPlaylogs(database, context.user.id, input.id, input.playlogs, catalog))
       }),
     ),
+  changes: cloudSave.playlogs.changes.use(limit('changes')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(pullPlaylogChanges(database, context.user.id, input.id, input.since, input.limit))
+    }),
+  ),
 }
 
 /**
  * `GET /me/export` is served as a stream by a direct Hono route in `app.ts` (registered ahead of the oRPC handler);
  * this procedure builds the same document in memory for in-process callers.
  */
-const exportHandler = cloudSave.export
-  .use(session)
-  .use(feature)
-  .use(limit('export'))
-  .handler(
-    handlerGen(function* ({ context }) {
-      const database = yield* Database
-      const exportedAt = new Date(yield* Clock.currentTimeMillis)
-      const parts = yield* Effect.promise(async () => {
-        const chunks: string[] = []
-        for await (const chunk of exportChunks(Effect.runPromise, database, context.user.id, exportedAt)) {
-          chunks.push(chunk)
-        }
-        return chunks
-      })
-      return { headers: exportHeaders(exportedAt), body: new Blob(parts, { type: 'application/json' }) }
-    }),
-  )
+const exportHandler = cloudSave.export.use(limit('export')).handler(
+  handlerGen(function* ({ context }) {
+    const database = yield* Database
+    const exportedAt = new Date(yield* Clock.currentTimeMillis)
+    const parts = yield* Effect.promise(async (signal) => {
+      const chunks: string[] = []
+      for await (const chunk of exportChunks(
+        (effect) => runApp(effect, { signal }),
+        database,
+        context.user.id,
+        exportedAt,
+      )) {
+        chunks.push(chunk)
+      }
+      return chunks
+    })
+    return { headers: exportHeaders(exportedAt), body: new Blob(parts, { type: 'application/json' }) }
+  }),
+)
 
 export const cloudSaveHandler = {
   saves: savesHandler,
   records: recordsHandler,
   imports: importsHandler,
   snapshots: snapshotsHandler,
+  playlogs: playlogsHandler,
   export: exportHandler,
 }

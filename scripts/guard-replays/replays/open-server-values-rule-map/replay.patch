@@ -1,0 +1,22 @@
+diff --git a/apps/web/src/components/cloud-save/ImportHistoryList.tsx b/apps/web/src/components/cloud-save/ImportHistoryList.tsx
+index 773b647dc922b9a3375ff84e52ceaad419a524f0..35ad38f719cecd879d1f4b12e868304d5727d14b 100644
+--- a/apps/web/src/components/cloud-save/ImportHistoryList.tsx
++++ b/apps/web/src/components/cloud-save/ImportHistoryList.tsx
+@@ -17,7 +17,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
+ import type { PlainMessage } from '@/i18n/message'
+ import {
+   IMPORT_COUNT_MESSAGES,
+-  impossibleRuleLabel,
++  IMPOSSIBLE_RULE_MESSAGES,
+   jobImpossibleScoreCount,
+ } from '@/components/rating/io/import/cloudImport'
+ import { useCatalogDocument } from '@/catalog/CatalogContext'
+@@ -183,7 +183,7 @@ const JobRejections: FC<{ rejections: readonly ImportRejectionDTO[]; total: numb
+                 : m.ratingCalculator_cloudSave_history_rejections_unknownChart({}, { locale })}
+             </span>
+             {': '}
+-            {rejection.rules.map((rule) => impossibleRuleLabel(rule, locale)).join(', ')}
++            {rejection.rules.map((rule) => IMPOSSIBLE_RULE_MESSAGES[rule]({}, { locale })).join(', ')}
+           </span>
+         ))}
+         {rejections.length < total && (

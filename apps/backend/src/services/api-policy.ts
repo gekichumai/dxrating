@@ -44,6 +44,15 @@ const TAGS: OpenAPI.TagObject[] = [
   { name: 'Analytics', description: 'Charts that are viewed most on DXRating.' },
   { name: 'Comments', description: 'Chart comments. For DXRating apps; not covered by the stability policy.' },
   { name: 'Import', description: 'Score import. For DXRating apps; not covered by the stability policy.' },
+  {
+    name: 'Personal',
+    description:
+      'Scope-guarded endpoints authenticated with a Personal Access Token (`Authorization: Bearer dxr_pat_…`).',
+  },
+  {
+    name: 'App Update',
+    description: 'The update policy of DXRating’s apps. For DXRating apps; not covered by the stability policy.',
+  },
 ]
 
 /** Sets the info, the tags and their order, and puts /dxdata first */

@@ -1,0 +1,46 @@
+diff --git a/apps/backend/src/router.ts b/apps/backend/src/router.ts
+index 92a29f53d0668e9a9c807e67919ac3686c99d419..808ab872eb7467abbce47c6dbb79f5084f27ac16 100644
+--- a/apps/backend/src/router.ts
++++ b/apps/backend/src/router.ts
+@@ -427,7 +427,7 @@ const aliasesHandler = {
+   ),
+ }
+ 
+-import { fetchPublicNetAssetEffect, netGatewayStatusEffect, type NetGatewayStatus } from './lib/functions/client'
++import { fetchPublicNetAssetEffect, netGatewayStatusEffect, withMaimaiNETClient, type NetGatewayStatus } from './lib/functions/client'
+ import { netAssetFromSource } from './lib/functions/parsePlayerProfile'
+ import { shippedNetAssetIndex } from './services/net-assets/asset-index'
+ import { loadHostedAssetEffect, PLAYER_PROFILE_ASSETS_TIMEOUT } from './services/net-assets/player-profile'
+@@ -919,22 +919,16 @@ const songOgImageHandler = {
+ 
+ const maimaiHandler = {
+   fetchRecords: os.maimai.fetchRecords.handler(
+-    handlerGen(function* ({ input, context }) {
+-      const { id, password, region, playlogDetails } = input
+-      // A NET failure is an answer, not a server error: 503 for maintenance, 400 for a rejected login, 502 otherwise,
+-      // with a sentence in the request's language (gekichumai/dxrating-ios#242)
+-      return yield* runNetImport(
+-        region,
+-        { id, password },
+-        {
+-          kind: 'records',
+-          route: 'api',
+-          ...(playlogDetails
+-            ? { playlogDetails: { after: playlogDetails.after ? new Date(playlogDetails.after) : null } }
+-            : {}),
+-        },
+-        { locale: detectRequestLocale(context.reqHeaders) },
+-      ).pipe(Effect.mapError((error) => netImportOrpcError(error, context.resHeaders)))
++    handlerGen(function* ({ input }) {
++      const { id, password, region } = input
++      return yield* withMaimaiNETClient(region, (client) =>
++        Effect.gen(function* () {
++          yield* client.loginEffect({ id, password })
++          const recentRecords = yield* client.fetchRecentRecordsEffect()
++          const musicRecords = yield* client.fetchMusicRecordsEffect()
++          return { recentRecords, musicRecords }
++        }),
++      )
+     }),
+   ),
+ }

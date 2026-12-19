@@ -1,0 +1,13 @@
+diff --git a/formal/cloud-sync/CloudSync.cfg b/formal/cloud-sync/CloudSync.cfg
+index ad5136666f34c256bbca3fd54a12acb107e1469a..8461bdb195bbb9bfd57d57042dade2096de20396 100644
+--- a/formal/cloud-sync/CloudSync.cfg
++++ b/formal/cloud-sync/CloudSync.cfg
+@@ -6,7 +6,7 @@ CONSTANTS
+     MaxRev = 4
+     PageLimit = 1
+     MaxWriteFailures = 1
+-    Bug_36f797e5_FullPullPages = FALSE
++    Bug_36f797e5_FullPullPages = TRUE
+     Bug_f6fd8083_StaleAckPut = FALSE
+     Bug_945ce071_BaselineFromPull = FALSE
+     Bug_945ce071_DuplicateAckIssue = FALSE

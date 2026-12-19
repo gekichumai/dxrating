@@ -1,13 +1,13 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { buildSongCatalog, calculateBest50 } from '@gekichumai/maimai-domain'
+import { buildSongCatalog, calculateBest50, toRatingEntries } from '@gekichumai/maimai-domain'
 import { act, render } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { buildCatalogSlice, toCatalogMeta } from '@/catalog/catalogSource'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { setLoadedCatalogDocumentForTests } from '@/catalog/clientCatalog'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
 import { RatingCalculatorContext } from '@/models/context/RatingCalculatorContext'
-import { toRatingEntries } from '@/models/userRecords'
 import { computeSongHubRaises } from '../songHubRaise'
 import { SongChartsTable } from '../SongChartsTable'
 
@@ -90,5 +90,30 @@ describe('computeSongHubRaises CN bucket hints', () => {
     })
     expect(raise?.gain ?? 0).toBe(after.statistics.b50Sum - before.statistics.b50Sum)
     expect(raise).toBeUndefined()
+  })
+})
+describe('SongChartsTable chart anchors', () => {
+  const song = catalogSnapshot.songs.find((candidate) => candidate.id === 'dsng_d3kkdkrcqj')!
+  const sheets = song.sheets.map((sheet) => catalog.getById(sheet.id)!) as never
+  const master = song.sheets.find((sheet) => sheet.type === 'dx' && sheet.difficulty === 'master')!
+  const table = (
+    <CatalogSliceProvider slice={buildCatalogSlice(toCatalogMeta(catalogSnapshot), [song])}>
+      <RatingCalculatorContext.Provider value={{ entries: [], modifyEntries: {} as never }}>
+        <SongChartsTable songId={song.id} sheets={sheets} activeSheetId={master.id} />
+      </RatingCalculatorContext.Provider>
+    </CatalogSliceProvider>
+  )
+
+  it('gives every row its chart anchor, and highlights the active chart only after mount', async () => {
+    // The server render has no hash, so it never highlights: the markup matches the first client render
+    const html = renderToString(table)
+    expect(html).toContain('id="chart-dx-master"')
+    expect(html).not.toContain('bg-accent-subtle')
+
+    const { container } = render(table)
+    await act(async () => {})
+    const row = container.querySelector('#chart-dx-master')!
+    expect(row.className).toContain('bg-accent-subtle')
+    expect(container.querySelectorAll('tr.bg-accent-subtle')).toHaveLength(1)
   })
 })

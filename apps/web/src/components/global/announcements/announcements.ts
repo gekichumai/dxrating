@@ -1,4 +1,5 @@
-import { resolveLocalized, type PublicAnnouncement } from '@gekichumai/api-contract'
+import { resolveLocalized } from '@gekichumai/api-contract'
+import type { PublicAnnouncement } from '@/lib/serverTypes'
 
 /** Dismissed announcements, as `{ [id]: revision }`: an edit that bumps the revision shows the notice again */
 export const DISMISSED_ANNOUNCEMENTS_STORAGE_KEY = 'dxrating.announcements.dismissed'
@@ -51,7 +52,7 @@ export function localizeAnnouncement(
   return { title, body, linkLabel }
 }
 
-export function readDismissed(storage: Pick<Storage, 'getItem'> | undefined): DismissedAnnouncements {
+export function readDismissed(storage: Pick<Storage, 'getItem'> | null): DismissedAnnouncements {
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(DISMISSED_ANNOUNCEMENTS_STORAGE_KEY) ?? '{}')
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
@@ -68,7 +69,7 @@ export function readDismissed(storage: Pick<Storage, 'getItem'> | undefined): Di
  * as small as the list.
  */
 export function writeDismissed(
-  storage: Pick<Storage, 'setItem'> | undefined,
+  storage: Pick<Storage, 'setItem'> | null,
   dismissed: DismissedAnnouncements,
   served: readonly PublicAnnouncement[],
 ): DismissedAnnouncements {

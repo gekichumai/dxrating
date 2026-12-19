@@ -11,6 +11,7 @@ describe('publicAppContract', () => {
   it('exposes browser-callable routes without backend-only routes', () => {
     expect(Object.keys(publicAppContract)).toEqual([
       'announcements',
+      'appUpdate',
       'tags',
       'comments',
       'aliases',
@@ -18,6 +19,10 @@ describe('publicAppContract', () => {
       'arcades',
       'maimaiNet',
       'lxns',
+      'maishift',
+      'divingFish',
+      'kamaitachi',
+      'me',
     ])
     expect('maimai' in publicAppContract).toBe(false)
     expect('chartOgImage' in publicAppContract).toBe(false)

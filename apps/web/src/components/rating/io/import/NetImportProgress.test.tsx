@@ -8,7 +8,12 @@ import { importFromNETRecords } from './importFromNETRecords'
 import { netImportProgress } from './netImportProgressStore'
 
 vi.mock('./importFromNETRecords', () => ({ importFromNETRecords: vi.fn() }))
-const { netStatus } = vi.hoisted(() => ({ netStatus: { intl: false, jp: false } }))
+const { netStatus } = vi.hoisted(() => ({
+  netStatus: {
+    intl: { maintenance: false, until: null as number | null },
+    jp: { maintenance: false, until: null as number | null },
+  },
+}))
 vi.mock('./useMaimaiNetStatus', () => ({ useMaimaiNetStatus: () => netStatus }))
 const { site } = vi.hoisted(() => ({ site: { region: 'intl' } }))
 vi.mock('@/models/context/useAppContext', () => ({
@@ -24,8 +29,8 @@ beforeEach(() => {
     removeItem: (key: string) => storage.delete(key),
   })
   netImportProgress.update(null)
-  netStatus.intl = false
-  netStatus.jp = false
+  netStatus.intl = { maintenance: false, until: null }
+  netStatus.jp = { maintenance: false, until: null }
   site.region = 'intl'
   sessionStorage.clear()
 })
@@ -76,6 +81,42 @@ describe('floating NET import progress', () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('opens on a result that asks for it, once, and stays compact otherwise', () => {
+    start()
+    render(<NetImportProgress />, { wrapper: NetImportSettingsProvider })
+    const trigger = screen.getByRole('button', { name: /Show import progress/ })
+    act(() => netImportProgress.finish('success', <span>Recap</span>))
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+    act(() => netImportProgress.finish('success', <span>Recap</span>, { reveal: true }))
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Recap')).toBeTruthy()
+    // Closed by the visitor, it stays closed until another result asks
+    fireEvent.click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('stays open when the click that confirmed the import is what brings its result', async () => {
+    start()
+    render(
+      <>
+        <button type="button" onClick={() => netImportProgress.finish('success', <span>Recap</span>, { reveal: true })}>
+          Confirm
+        </button>
+        <NetImportProgress />
+      </>,
+      { wrapper: NetImportSettingsProvider },
+    )
+    // Click-away listens from the tick after it mounts
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(screen.getByRole('button', { name: /Collapse import progress/ }).getAttribute('aria-expanded')).toBe('true')
+    // A later click outside closes it as usual
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    fireEvent.click(document.body)
+    expect(screen.getByRole('button', { name: /Show import progress/ }).getAttribute('aria-expanded')).toBe('false')
   })
 
   it('renders no server markup even when a client import snapshot exists', () => {
@@ -190,9 +231,10 @@ describe('SEGA maintenance notice', () => {
   }
 
   it('warns before anyone types credentials while the selected region is in maintenance, until dismissed', async () => {
-    netStatus.intl = true
+    netStatus.intl = { maintenance: true, until: null }
     openSettings()
     expect(screen.getByText('maimai NET (International) is under maintenance')).toBeTruthy()
+    expect(screen.getByText(/Importing will work again once SEGA restores it/)).toBeTruthy()
     const notice = screen.getByRole('alert')
     fireEvent.click(within(notice).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
@@ -200,8 +242,26 @@ describe('SEGA maintenance notice', () => {
   })
 
   it('stays quiet when the selected region is up', () => {
-    netStatus.jp = true
+    netStatus.jp = { maintenance: true, until: Date.parse('2026-12-05T22:00:00Z') }
     openSettings()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it("says when importing works again, in the viewer's time, inside the server's daily window", () => {
+    const previous = process.env.TZ
+    process.env.TZ = 'America/Los_Angeles'
+    try {
+      // 2:00 JST, the end of the international window, is 9:00 AM the day before in Los Angeles
+      netStatus.intl = { maintenance: true, until: Date.parse('2026-12-05T17:00:00Z') }
+      openSettings()
+      expect(screen.getByText('maimai NET (International) is under maintenance')).toBeTruthy()
+      expect(
+        screen.getByText(
+          'maimai NET is in its daily maintenance. Importing will work again at 9:00 AM (your local time).',
+        ),
+      ).toBeTruthy()
+    } finally {
+      process.env.TZ = previous
+    }
   })
 })

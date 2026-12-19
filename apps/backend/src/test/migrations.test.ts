@@ -1,13 +1,13 @@
-import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { is } from 'drizzle-orm'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
-import { Pool } from 'pg'
-import { afterAll, describe, expect, it } from 'vitest'
+import type { Pool } from 'pg'
+import { describe, expect, it } from 'vitest'
 import * as appSchema from '../db/schema'
 import * as authSchema from '../db/auth-schema'
+import { withScratchDatabases } from './scratch-database'
 
 const backendDirectory = path.resolve(import.meta.dirname, '../..')
 const migrations = readMigrationFiles({ migrationsFolder: path.join(backendDirectory, 'drizzle') })
@@ -18,20 +18,8 @@ const expectedTables = Object.values({ ...appSchema, ...authSchema })
     return [`${table.schema ?? 'public'}.${table.name}`]
   })
   .sort()
-const testUrl = new URL(process.env.DATABASE_URL!)
-const adminUrl = new URL(testUrl)
-adminUrl.pathname = '/postgres'
-const admin = new Pool({ connectionString: adminUrl.toString() })
-const databases = new Set<string>()
-
-const createFixture = async (kind: string) => {
-  const name = `dxrating_effect4_${kind}_${randomUUID().replaceAll('-', '')}`
-  await admin.query(`CREATE DATABASE "${name}"`)
-  databases.add(name)
-  const url = new URL(testUrl)
-  url.pathname = `/${name}`
-  return { url: url.toString(), pool: new Pool({ connectionString: url.toString() }) }
-}
+const withFixture = (kind: string, run: (fixture: { url: string; pool: Pool }) => Promise<void>) =>
+  withScratchDatabases(process.env.DATABASE_URL!, 'dxrating_effect4', async (create) => run(await create(kind)))
 
 const migrate = (url: string) => {
   execFileSync(process.execPath, ['src/migrate.ts'], {
@@ -56,18 +44,9 @@ const applicationTables = (pool: Pool) =>
   `)
     .then((result) => result.rows)
 
-afterAll(async () => {
-  try {
-    for (const name of databases) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`)
-  } finally {
-    await admin.end()
-  }
-})
-
 describe('native Effect deployment migrations', () => {
-  it('initializes the complete schema and is idempotent on a fresh database', async () => {
-    const fixture = await createFixture('fresh')
-    try {
+  it('initializes the complete schema and is idempotent on a fresh database', () =>
+    withFixture('fresh', async (fixture) => {
       migrate(fixture.url)
       const applied = await ledger(fixture.pool)
       expect(applied).toHaveLength(migrations.length)
@@ -84,14 +63,10 @@ describe('native Effect deployment migrations', () => {
       ).toEqual([{ data_type: 'jsonb' }])
       migrate(fixture.url)
       expect(await ledger(fixture.pool)).toEqual(applied)
-    } finally {
-      await fixture.pool.end()
-    }
-  })
+    }))
 
-  it('upgrades an old ledger without replaying SQL or changing application tables and rows', async () => {
-    const fixture = await createFixture('legacy')
-    try {
+  it('upgrades an old ledger without replaying SQL or changing application tables and rows', () =>
+    withFixture('legacy', async (fixture) => {
       migrate(fixture.url)
       await fixture.pool.query('INSERT INTO public."user" (id, name, email) VALUES ($1, $2, $3)', [
         'migration-sentinel',
@@ -128,8 +103,5 @@ describe('native Effect deployment migrations', () => {
       migrate(fixture.url)
       expect(await ledger(fixture.pool)).toEqual(beforeLedger)
       expect(await readSentinel()).toEqual(beforeSentinel)
-    } finally {
-      await fixture.pool.end()
-    }
-  })
+    }))
 })

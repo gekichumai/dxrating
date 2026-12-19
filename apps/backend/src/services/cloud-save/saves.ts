@@ -74,10 +74,11 @@ export const lockSave = (database: DatabaseService, userId: string, saveId: stri
         id: string
         user_id: string
         revision: bigint
+        playlog_revision: bigint
         record_count: number
       }>(
         'CloudSave.lockSave',
-        `SELECT id, user_id, revision, record_count FROM score_saves
+        `SELECT id, user_id, revision, playlog_revision, record_count FROM score_saves
        WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE`,
         [saveId, userId],
       ),
@@ -91,6 +92,7 @@ export const lockSave = (database: DatabaseService, userId: string, saveId: stri
       id: row.id,
       userId: row.user_id,
       revision: Number(row.revision),
+      playlogRevision: Number(row.playlog_revision),
       recordCount: row.record_count,
       now: clock[0]!.now,
     } satisfies LockedSave
@@ -116,6 +118,7 @@ export interface SaveRow {
   game_version: string | null
   client_profile_key: string | null
   revision: bigint
+  playlog_revision: bigint
   tombstone_horizon: bigint
   record_count: number
   created_at: Date
@@ -123,8 +126,8 @@ export interface SaveRow {
   deleted_at: Date | null
 }
 
-export const SAVE_COLUMNS = `s.id, s.name, s.region, s.game_version, s.client_profile_key, s.revision, s.tombstone_horizon,
-  s.record_count, s.created_at, s.updated_at, s.deleted_at`
+export const SAVE_COLUMNS = `s.id, s.name, s.region, s.game_version, s.client_profile_key, s.revision, s.playlog_revision,
+  s.tombstone_horizon, s.record_count, s.created_at, s.updated_at, s.deleted_at`
 
 export interface SnapshotRow {
   id: bigint

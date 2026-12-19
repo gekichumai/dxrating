@@ -11,10 +11,12 @@ import MdiImageRemove from '~icons/mdi/image-remove'
 import type { FlattenedSheet } from '../../songs'
 import { MaterialSurface } from '../global/MaterialSurface'
 import { AddSheetAltNameButton } from '../sheet/AddSheetAltNameButton'
+import { GenreLink, NameSearchLink } from './SongFactLink'
 import { SheetAltNames } from '../sheet/SheetAltNames'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useServerAliases } from '@/models/useServerAliases'
 import { m } from '@/paraglide/messages'
+import { reportRejection } from '@/lib/rejections'
 
 // One outlined treatment for every search service: neutral ink (the brand glyph identifies the service), sentence
 // case, and a hover tint only where hover exists
@@ -71,7 +73,7 @@ export const SongHeader: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
   const newTab = m.sheet_searchLinks_newTab({}, { locale })
 
   const copyTitle = () => {
-    navigator.clipboard.writeText(song.title)
+    navigator.clipboard.writeText(song.title).catch(reportRejection)
     toast.success(m.sheet_copyTitle_toastSuccess({}, { locale }), { id: `copy-song-title-${song.songId}` })
   }
 
@@ -124,8 +126,18 @@ export const SongHeader: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
               </IconButton>
             </Tooltip>
           </div>
-          <div className="text-sm text-fg-1 break-words">{song.artist}</div>
-          <div className="text-sm text-fg-2">{song.category}</div>
+          <div className="text-sm text-fg-1 break-words">
+            <NameSearchLink songId={song.songId} surface="chart_page" fact="artist" name={song.artist}>
+              <span lang="ja" translate="no">
+                {song.artist}
+              </span>
+            </NameSearchLink>
+          </div>
+          <div className="text-sm text-fg-2">
+            <GenreLink songId={song.songId} surface="chart_page" genre={song.category}>
+              <span lang="ja">{song.category}</span>
+            </GenreLink>
+          </div>
           <div className="w-full flex flex-col pt-1">
             {song.searchAcronyms.length > 0 ? (
               <SheetAltNames altNames={song.searchAcronyms} />

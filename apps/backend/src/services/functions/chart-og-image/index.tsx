@@ -1,12 +1,11 @@
-import { Effect, Data } from 'effect'
+import { Effect, Data, Semaphore } from 'effect'
 import { coverPath, coverUrl, DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import type { SheetDifficulty } from '@gekichumai/maimai-domain'
 import { ImageResponse } from '@takumi-rs/image-response'
-import type { Handler } from 'hono'
 import { createHash } from 'node:crypto'
 import type { ReactElement } from 'react'
 import sharp from 'sharp'
-import { Sentry } from '../../../lib/functions/sentry'
+import { reportFailure } from '../../../lib/functions/sentry'
 import type { PublishedSong } from '../../mcp/catalog'
 import { fetchAssetEffect } from '../oneshot-renderer/assetFetcher'
 import { ChartOgCard, OG_FONT, OG_HEIGHT, OG_WIDTH, SongOgCard, type OgCardImages, type OgSheetBadge } from './card'
@@ -23,6 +22,50 @@ export class ChartOgRenderError extends Data.TaggedError('ChartOgRenderError')<{
     return this.cause instanceof Error ? this.cause.message : this.operation + ' failed'
   }
 }
+
+/** Every render slot is taken and the wait line is full; the route answers 429 with `Retry-After` */
+export class ChartOgBusyError extends Data.TaggedError('ChartOgBusyError')<{}> {
+  override get message() {
+    return 'The OG image renderer is busy; please retry shortly.'
+  }
+}
+
+/**
+ * OG images that render at once. Rendering and compressing are native work on the libuv threadpool (4 threads), which
+ * the rest of the process shares: DNS lookups for new database connections, file reads. On 2026-12-03 and 12-04
+ * PerplexityBot fetched 1,000-2,000 uncached OG images within ten minutes, three times; with every request rendering at
+ * once, renders took up to 115 s and new database connections missed their 5 s connect timeout for the whole burst,
+ * failing every other route that needed one (DXRATING-BACKEND-2J, -2K, -2N).
+ */
+export const OG_RENDER_CONCURRENCY = 2
+/** Requests that may wait for a render slot; one more is answered 429 at once rather than queued for minutes */
+export const OG_RENDER_MAX_WAITING = 8
+export const OG_RENDER_BUSY_RETRY_AFTER_SECONDS = 10
+
+/**
+ * Runs renders at most `concurrency` at a time, with at most `maxWaiting` more waiting; any other fails with
+ * `ChartOgBusyError` without starting. A place is taken and given back in one uninterruptible step.
+ */
+export const makeOgRenderGate = (concurrency: number, maxWaiting: number) => {
+  const permits = Semaphore.makeUnsafe(concurrency)
+  let admitted = 0
+  return <A, E, R>(render: Effect.Effect<A, E, R>): Effect.Effect<A, E | ChartOgBusyError, R> =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        if (admitted >= concurrency + maxWaiting) return false
+        admitted++
+        return true
+      }),
+      (entered): Effect.Effect<A, E | ChartOgBusyError, R> =>
+        entered ? Semaphore.withPermit(permits, render) : Effect.fail(new ChartOgBusyError()),
+      (entered) =>
+        Effect.sync(() => {
+          if (entered) admitted--
+        }),
+    )
+}
+
+const ogRenderGate = makeOgRenderGate(OG_RENDER_CONCURRENCY, OG_RENDER_MAX_WAITING)
 
 export const CHART_OG_IMAGE_WIDTH = OG_WIDTH
 export const CHART_OG_IMAGE_HEIGHT = OG_HEIGHT
@@ -54,13 +97,6 @@ const UTAGE_DIFFICULTY_COLORS = {
   textColor: '#ffffff',
 } satisfies Pick<DifficultyDisplay, 'color' | 'textColor'>
 
-const TYPE_DISPLAY: Record<TypeEnum, string> = {
-  [TypeEnum.DX]: 'DX',
-  [TypeEnum.STD]: 'Standard',
-  [TypeEnum.UTAGE]: 'Utage',
-  [TypeEnum.UTAGE2P]: 'Utage',
-}
-
 type ChartOgNoteCounts = Record<'tap' | 'hold' | 'slide' | 'touch' | 'break' | 'total', number | null>
 
 export type ChartOgImageData = {
@@ -72,7 +108,6 @@ export type ChartOgImageData = {
   coverUrl: string
   detailUrl: string
   type: TypeEnum
-  typeLabel: string
   difficulty: SheetDifficulty
   difficultyLabel: string
   difficultyColor: string
@@ -135,7 +170,6 @@ export function resolveChartOgImageData(
     coverUrl: coverUrl(song.id),
     detailUrl: buildChartOgDetailUrl(song.id, sheet.type, sheet.difficulty),
     type: sheet.type,
-    typeLabel: TYPE_DISPLAY[sheet.type],
     difficulty: sheetDifficulty,
     difficultyLabel: difficultyDisplay.title,
     difficultyColor: difficultyDisplay.color,
@@ -206,35 +240,6 @@ function isUtageType(type: TypeEnum) {
   return type === TypeEnum.UTAGE || type === TypeEnum.UTAGE2P
 }
 
-export function createChartOgImageHandler(lookupSong: ChartOgSongLookup, renderImage?: RenderChartOgImage): Handler {
-  return (c) =>
-    Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const songId = c.req.param('songId')
-          const type = c.req.param('type')
-          const difficulty = c.req.param('difficulty')
-          if (!songId || !type || !difficulty) return c.text('Chart not found', 404)
-
-          const output = yield* renderChartOgImageOutputEffect(
-            { songId, type, difficulty, locale: c.req.query('locale') },
-            lookupSong,
-            renderImage,
-          )
-          if (!output) return c.text('Chart not found', 404)
-
-          return new Response(output.body, {
-            headers: {
-              ...output.headers,
-              'Content-Length': String(output.body.size),
-            },
-          })
-        }),
-      ),
-      { signal: c.req.raw.signal },
-    )
-}
-
 export const renderChartOgImageOutputEffect = <E, R>(
   input: { songId: string; type: string; difficulty: string; locale?: string | undefined },
   lookupSong: ChartOgSongLookup<E, R>,
@@ -245,12 +250,14 @@ export const renderChartOgImageOutputEffect = <E, R>(
     if (!data) return null
     const locale = resolveOgLocale(input.locale)
 
-    const image = yield* renderImage
-      ? Effect.tryPromise({
-          try: () => renderImage(data, locale),
-          catch: (cause) => new ChartOgRenderError({ operation: 'render chart OG image', cause }),
-        })
-      : renderChartOgImageEffect(data, locale)
+    const image = yield* ogRenderGate(
+      renderImage
+        ? Effect.tryPromise({
+            try: () => renderImage(data, locale),
+            catch: (cause) => new ChartOgRenderError({ operation: 'render chart OG image', cause }),
+          })
+        : renderChartOgImageEffect(data, locale),
+    )
     return toImageOutput(image, CHART_OG_IMAGE_CONTENT_DISPOSITION)
   })
 
@@ -267,7 +274,9 @@ export const renderSongOgImageOutputEffect = <E, R>(
     // A song with one chart (most Utage songs) shows that chart's card rather than a row of one chip
     const onlySheet = song.sheets.length === 1 ? song.sheets[0] : undefined
     const chart = onlySheet ? resolveChartOgImageData(song, onlySheet.type, onlySheet.difficulty) : null
-    const image = yield* chart ? renderChartOgImageEffect(chart, locale) : renderSongOgImageEffect(data, locale)
+    const image = yield* ogRenderGate(
+      chart ? renderChartOgImageEffect(chart, locale) : renderSongOgImageEffect(data, locale),
+    )
     return toImageOutput(image, SONG_OG_IMAGE_CONTENT_DISPOSITION)
   })
 
@@ -409,7 +418,7 @@ const loadCover = (songId: string) =>
     Effect.map((cover): Buffer | null => cover),
     Effect.catch((error) =>
       Effect.sync(() => {
-        Sentry.captureException(error.cause, { level: 'warning', extra: { songId } })
+        reportFailure(error.cause, { level: 'warning', extra: { songId } })
         return null
       }),
     ),
@@ -447,37 +456,40 @@ const loadImages = (songId: string) =>
     } satisfies OgCardImages
   })
 
+// Native rendering has no cancellation API, so the render is uninterruptible from the moment it starts: a client that
+// leaves does not give the render slot back while its render still runs (makeOgRenderGate).
 const renderCard = (element: ReactElement, fonts: TakumiFont[]) =>
-  Effect.gen(function* () {
-    const response = yield* Effect.try({
-      try: () =>
-        new ImageResponse(element, {
-          width: OG_WIDTH,
-          height: OG_HEIGHT,
-          format: 'png',
-          fonts,
-          emoji: 'twemoji',
-        }),
-      catch: (cause) => new ChartOgRenderError({ operation: 'initialize OG renderer', cause }),
-    })
-    // Native rendering has no cancellation API; interruption only stops waiting for its result.
-    yield* Effect.tryPromise({
-      try: () => response.ready,
-      catch: (cause) => new ChartOgRenderError({ operation: 'render OG image', cause }),
-    })
-    const image = yield* Effect.tryPromise({
-      try: () => response.arrayBuffer(),
-      catch: (cause) => new ChartOgRenderError({ operation: 'read OG image', cause }),
-    })
-    // A 256-colour palette keeps the image near a quarter of its size (about 250 KB) with no visible change; some
-    // previewers (WhatsApp, LINE) skip images over about 600 KB. The quantizer is deterministic.
-    const compressed = yield* Effect.tryPromise({
-      try: () =>
-        sharp(Buffer.from(image)).png({ palette: true, quality: 95, colors: 256, compressionLevel: 9 }).toBuffer(),
-      catch: (cause) => new ChartOgRenderError({ operation: 'compress OG image', cause }),
-    })
-    return new Uint8Array(compressed)
-  })
+  Effect.uninterruptible(
+    Effect.gen(function* () {
+      const response = yield* Effect.try({
+        try: () =>
+          new ImageResponse(element, {
+            width: OG_WIDTH,
+            height: OG_HEIGHT,
+            format: 'png',
+            fonts,
+            emoji: 'twemoji',
+          }),
+        catch: (cause) => new ChartOgRenderError({ operation: 'initialize OG renderer', cause }),
+      })
+      yield* Effect.tryPromise({
+        try: () => response.ready,
+        catch: (cause) => new ChartOgRenderError({ operation: 'render OG image', cause }),
+      })
+      const image = yield* Effect.tryPromise({
+        try: () => response.arrayBuffer(),
+        catch: (cause) => new ChartOgRenderError({ operation: 'read OG image', cause }),
+      })
+      // A 256-colour palette keeps the image near a quarter of its size (about 250 KB) with no visible change; some
+      // previewers (WhatsApp, LINE) skip images over about 600 KB. The quantizer is deterministic.
+      const compressed = yield* Effect.tryPromise({
+        try: () =>
+          sharp(Buffer.from(image)).png({ palette: true, quality: 95, colors: 256, compressionLevel: 9 }).toBuffer(),
+        catch: (cause) => new ChartOgRenderError({ operation: 'compress OG image', cause }),
+      })
+      return new Uint8Array(compressed)
+    }),
+  )
 
 export const renderChartOgImageEffect = (data: ChartOgImageData, locale: OgLocale = 'en') =>
   Effect.gen(function* () {

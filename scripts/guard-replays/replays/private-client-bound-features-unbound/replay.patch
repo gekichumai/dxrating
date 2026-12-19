@@ -1,0 +1,20 @@
+diff --git a/apps/web/src/models/scores/ActiveSaveContext.tsx b/apps/web/src/models/scores/ActiveSaveContext.tsx
+index dec5069ebd36026b99cf509ab78ef5e699516c69..1f15bf81636fa4a602482f2dd66c50a4b828ef84 100644
+--- a/apps/web/src/models/scores/ActiveSaveContext.tsx
++++ b/apps/web/src/models/scores/ActiveSaveContext.tsx
+@@ -115,13 +115,13 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
+     return isPending ? undefined : null
+   },
+   async fetchFeatures(userId) {
+-    const { privateApiClientFor } = await import('../../lib/privateApi')
++    const { privateApiClient } = await import('../../lib/privateApi')
+     // The request names userId, so the server answers 409 instead of another account's features (gekichumai/meta#103).
+     // The session checks around it cover a backend that predates that check
+     await ensureSessionUser(userId)
+     let features: UserFeatures | null
+     try {
+-      features = await privateApiClientFor(userId).features.get()
++      features = await privateApiClient.features.get()
+     } catch (error) {
+       if (!isNotFound(error)) throw error
+       features = null

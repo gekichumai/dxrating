@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/hooks/useConditionalPasskey.ts b/apps/web/src/hooks/useConditionalPasskey.ts
+index 51fbb05f910d892767c2262f9ac3ea3978977487..53e6dff8e2b7f55ef19a88032e16b2f3c008ca8d 100644
+--- a/apps/web/src/hooks/useConditionalPasskey.ts
++++ b/apps/web/src/hooks/useConditionalPasskey.ts
+@@ -37,7 +37,6 @@ export function useConditionalPasskey(onSignedIn: () => void) {
+     signInWithConditionalPasskey().catch(() => {})
+     return () => {
+       active = false
+-      WebAuthnAbortService.cancelCeremony()
+     }
+   })
+ }
+\ No newline at end of file

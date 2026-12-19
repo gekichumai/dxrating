@@ -161,7 +161,8 @@ describe('credential hygiene through Sentry HTTP instrumentation', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
     })
-    expect(legacy.status).toBe(500)
+    // maimai NET's error page: 502 with its answer (runNetImport), still reported to Sentry
+    expect(legacy.status).toBe(502)
     await legacy.text()
 
     await Sentry.flush(5000)

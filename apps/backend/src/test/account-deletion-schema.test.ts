@@ -5,12 +5,17 @@ import { cleanDatabase, setupTestServer, signUp, teardownTestServer } from './se
 
 const CLOUD_SAVE_TABLES = [
   'feature_flag_overrides',
+  'personal_access_tokens',
+  'oauth_authorization_codes',
+  'oauth_grants',
+  'oauth_tokens',
   'score_saves',
   'score_import_jobs',
   'score_records',
   'score_record_events',
   'score_mutations',
   'score_save_snapshots',
+  'score_playlogs',
 ]
 
 // The API-level deletion test (account-deletion.test.ts) creates a save, mutations, a snapshot and a client
@@ -194,6 +199,67 @@ describe('Account deletion database relationships', () => {
         record_count: 2,
         game_version: 'circle',
       })
+      await insert('score_playlogs', {
+        save_id: saveId,
+        user_id: userId,
+        sheet_id: 'dsht_23456789ab',
+        played_at: new Date(),
+        achievement: 1005000,
+        source: 'maimai-net-jp',
+        fetched_by: 'server',
+        verification: 'verified',
+        entry_method: 'import',
+        import_job_id: serverJobId,
+        raw_payload_sha256: 'a'.repeat(64),
+        fetched_at: new Date(),
+        revision: 1,
+      })
+      await insert('personal_access_tokens', {
+        id: `dpat_${randomUUID()}`,
+        user_id: userId,
+        name: 'Pinned token',
+        token_prefix: 'dxr_pat_12345678',
+        token_hash: `hash_${randomUUID()}`,
+        scopes: ['scores:read'],
+        pinned_save_id: saveId,
+      })
+      const clientId = `dxr_cli_${randomUUID()}`
+      const grantId = `dgrt_${randomUUID()}`
+      await insert('oauth_clients', {
+        client_id: clientId,
+        client_name: 'Test MCP Client',
+        redirect_uris: ['http://127.0.0.1:41234/callback'],
+        registration_type: 'dcr',
+        token_endpoint_auth_method: 'none',
+        allowed_scopes: ['scores:read', 'imports:trigger'],
+      })
+      await insert('oauth_authorization_codes', {
+        code_hash: `code_${randomUUID()}`,
+        client_id: clientId,
+        user_id: userId,
+        redirect_uri: 'http://127.0.0.1:41234/callback',
+        scopes: ['scores:read'],
+        pinned_save_id: saveId,
+        code_challenge: 'a'.repeat(43),
+        code_challenge_method: 'S256',
+        expires_at: new Date(Date.now() + 300_000),
+      })
+      await insert('oauth_grants', {
+        id: grantId,
+        user_id: userId,
+        client_id: clientId,
+        scopes: ['scores:read'],
+        pinned_save_id: saveId,
+      })
+      await insert('oauth_tokens', {
+        id: `dtok_${randomUUID()}`,
+        grant_id: grantId,
+        user_id: userId,
+        access_token_hash: `at_${randomUUID()}`,
+        refresh_token_hash: `rt_${randomUUID()}`,
+        access_expires_at: new Date(Date.now() + 3_600_000),
+        refresh_expires_at: new Date(Date.now() + 30 * 86_400_000),
+      })
     }
     const counts = async (userId: string) => {
       const result: Record<string, number> = {}
@@ -214,12 +280,17 @@ describe('Account deletion database relationships', () => {
       await seed(survivorId)
       const seeded = {
         feature_flag_overrides: 1,
+        personal_access_tokens: 1,
+        oauth_authorization_codes: 1,
+        oauth_grants: 1,
+        oauth_tokens: 1,
         score_saves: 1,
         score_import_jobs: 2,
         score_records: 3,
         score_record_events: 1,
         score_mutations: 1,
         score_save_snapshots: 1,
+        score_playlogs: 1,
       }
       expect(await counts(deletedUserId)).toEqual(seeded)
 

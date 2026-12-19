@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/catalog/CatalogContext.tsx b/apps/web/src/catalog/CatalogContext.tsx
+index 187b1b4e741547d7b57c383c45dde1e7faea48a1..85c9b9764bc13d2852d18af9c1c2ac322dd0c975 100644
+--- a/apps/web/src/catalog/CatalogContext.tsx
++++ b/apps/web/src/catalog/CatalogContext.tsx
+@@ -109,9 +109,8 @@ export const useCompleteCatalogDocument = (): SongCatalogDocument | null => {
+ /** The complete song catalog under the selected game version, or null until it has loaded */
+ export const useCompleteSongCatalog = (): SongCatalog | null => {
+   const version = useAppContextDXDataVersion()
+-  const { region } = useAppContext()
+   const document = useCompleteCatalogDocument()
+-  return document ? getSongCatalog(document, version, region) : null
++  return document ? getSongCatalog(document, version) : null
+ }
+ 
+ /** For event handlers (imports and the like): resolves to the complete song catalog, waiting for it if needed */

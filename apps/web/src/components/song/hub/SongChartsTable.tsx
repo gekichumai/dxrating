@@ -1,12 +1,14 @@
 import { type DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import type { VersionedSheet } from '@gekichumai/maimai-domain'
-import { Link, useSearch } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { type FC, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
 import { FixedWidthText } from '@/components/global/FixedWidthText'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetDifficulty } from '@/components/sheet/SheetListItem'
+import { songHubChartAnchor } from '@/components/sheet/sheetLinks'
+import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { PlainMessage } from '@/i18n/message'
 import { captureAnalyticsEvent } from '@/lib/analytics'
@@ -14,6 +16,8 @@ import { m } from '@/paraglide/messages'
 import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { useUserRecords } from '@/models/useUserRecords'
 import type { FlattenedSheet } from '@/songs'
+import { NameSearchLink } from '../SongFactLink'
+import { linkableDesigner } from '../songFactPaths'
 import { computeSongHubRaises } from './songHubRaise'
 
 const formatAchievement = (value: number) => `${value.toFixed(4)}%`
@@ -34,13 +38,6 @@ const NOTE_TYPE_LABELS = {
   break: m.sheet_details_notesStatistics_break,
 } satisfies Record<(typeof NOTE_TYPES)[number], PlainMessage>
 
-const TYPE_LABELS = {
-  [TypeEnum.DX]: m.song_type_dx,
-  [TypeEnum.STD]: m.song_type_std,
-  [TypeEnum.UTAGE]: m.song_type_utage,
-  [TypeEnum.UTAGE2P]: m.song_type_utage2p,
-} satisfies Record<TypeEnum, PlainMessage>
-
 // DX and STD in their chart-type colours (tokens.css --chart-type-*), as on the song page's type tabs; utage keeps fg-2.
 // The DX gradient goes on the word itself, so it spans "DX" and not the width of the column's longest type name.
 const TYPE_LABEL_CLASSES: Record<TypeEnum, { label: string; text?: string }> = {
@@ -50,14 +47,17 @@ const TYPE_LABEL_CLASSES: Record<TypeEnum, { label: string; text?: string }> = {
   [TypeEnum.UTAGE2P]: { label: 'text-fg-2' },
 }
 
-/** Every chart of a song in one table, with the user's own score and the next rating step (client only) */
+/**
+ * Every chart of a song in one table, with the user's own score and the next rating step (client only). Each row's id
+ * is its chart's anchor (`songHubChartAnchor`), so a link to `/songs/<id>#chart-dx-master` scrolls to that row, and
+ * `activeSheetId` (the chart that hash names) is highlighted.
+ */
 export const SongChartsTable: FC<{
   songId: string
   sheets: readonly FlattenedSheet[]
   activeSheetId?: string
 }> = ({ songId, sheets, activeSheetId }) => {
   const locale = useLocale()
-  // Chart links stay on the hub URL's language variant (each `?locale=` variant is its own canonical page)
   // Rating hints need every scored chart: the route slice holds only this song, so wait for the complete catalog
   const completeCatalog = useCompleteSongCatalog()
   const { region } = useAppContext()
@@ -77,7 +77,7 @@ export const SongChartsTable: FC<{
   }, [mounted, entries, sheets, completeCatalog, version, region])
 
   const hasRecords = mounted && sheets.some((sheet) => bySheetId.has(sheet.id))
-  const typeLabels = [...new Set(sheets.map((sheet) => TYPE_LABELS[sheet.type]({}, { locale })))]
+  const typeLabels = [...new Set(sheets.map((sheet) => getSheetTypeDisplayName(sheet.type, locale)))]
 
   const reportedSongId = useRef<string | null>(null)
   useEffect(() => {
@@ -124,27 +124,30 @@ export const SongChartsTable: FC<{
               const record = mounted ? bySheetId.get(sheet.id) : undefined
               const raise = raises.get(sheet.id)
               const noteCounts = sheet.noteCounts
-              const designer = sheet.noteDesigner && sheet.noteDesigner !== '-' ? sheet.noteDesigner : '—'
+              const designer = linkableDesigner(sheet.noteDesigner)
               const unavailableEverywhere = sheet.serverIds.length === 0
               return (
                 <tr
                   key={sheet.id}
+                  id={songHubChartAnchor(sheet)}
                   className={clsx(
-                    // The whole row is the link target (stretched link below); hover tints the row where hover exists
-                    'relative border-t border-solid border-0 border-black/8 transition-[background-color] duration-150 hover:bg-black/4',
-                    sheet.id === activeSheetId && 'bg-accent-subtle',
+                    // The whole row is the link target (stretched link below); hover tints the row where hover exists.
+                    // A hash scroll stops with the row half way down the screen, so a row already in the top half (most
+                    // songs) leaves the page where it is, with the song's title still in view
+                    'relative scroll-mt-[50vh] border-t border-solid border-0 border-black/8 transition-[background-color] duration-150 hover:bg-black/4',
+                    // The server never sees the URL's hash, so the highlight waits for mount to match the SSR markup
+                    mounted && sheet.id === activeSheetId && 'bg-accent-subtle',
                   )}
                 >
                   <td className="px-1 py-1.5 whitespace-nowrap">
                     <Link
                       to="/songs/$songId/$type/$difficulty"
                       params={{ songId, type: sheet.type, difficulty: sheet.difficulty }}
-                      // Below 360px the type name stacks over the pill: side by side they took 142px of a 270px table
                       className="inline-flex items-center gap-1 no-underline text-inherit rounded-[var(--radius-sm)] after:absolute after:inset-0 after:content-[''] [@media(max-width:359.98px)]:flex-col [@media(max-width:359.98px)]:items-start [@media(max-width:359.98px)]:gap-0.5"
                     >
                       {/* As wide as the longest type name in this table, so every difficulty pill starts at the same x */}
                       <FixedWidthText
-                        text={TYPE_LABELS[sheet.type]({}, { locale })}
+                        text={getSheetTypeDisplayName(sheet.type, locale)}
                         sizers={typeLabels}
                         className={clsx('shrink-0 text-xs', TYPE_LABEL_CLASSES[sheet.type].label)}
                         textClassName={TYPE_LABEL_CLASSES[sheet.type].text}
@@ -170,15 +173,25 @@ export const SongChartsTable: FC<{
                       {noteCounts?.total ? (noteCounts[noteType] ?? 0).toLocaleString('en-US') : '—'}
                     </td>
                   ))}
-                  <td
-                    className="hidden sm:table-cell pl-3 pr-1 py-1.5 max-w-40 lg:max-w-none truncate"
-                    title={designer}
-                  >
-                    <span translate="no">{designer}</span>
+                  <td className="hidden sm:table-cell pl-3 pr-1 py-1.5 max-w-40 lg:max-w-none truncate">
+                    {designer ? (
+                      // Above the row's stretched link, so it opens the search for the designer, not the chart
+                      <NameSearchLink
+                        songId={songId}
+                        surface="song_hub"
+                        fact="designer"
+                        name={designer}
+                        className="relative z-1"
+                      >
+                        <span translate="no">{designer}</span>
+                      </NameSearchLink>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="px-1 py-1.5 whitespace-nowrap text-right">
                     {record ? (
-                      <span className="font-semibold">{formatAchievement(record.entry.achievementRate)}</span>
+                      <span className="font-semibold">{formatAchievement(record.best.achievementRate)}</span>
                     ) : (
                       '—'
                     )}

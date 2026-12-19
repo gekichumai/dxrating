@@ -141,6 +141,12 @@ describe('cloud save cleanup', () => {
         created_at: new Date(daysBefore(200).getTime() + i * 60_000),
       })
     }
+    await pool.query(
+      `INSERT INTO score_playlogs (save_id, user_id, sheet_id, played_at, achievement, source, fetched_by, verification, entry_method, revision)
+       SELECT 'dsav_live', $1, $2, $3::timestamptz + (n * interval '1 minute'), 1000000, 'manual', 'client', 'client_reported', 'keypad', n
+       FROM generate_series(1, 1005) AS n`,
+      [USER, sheetId(4), daysBefore(10)],
+    )
   })
 
   it('applies every retention rule relative to the clock, and is idempotent', async () => {
@@ -152,6 +158,7 @@ describe('cloud save cleanup', () => {
       mutationsPurged: 1,
       savesPurged: 1,
       snapshotsPurged: 5,
+      playlogsPurged: 5,
       jobsAbandoned: 1,
     } satisfies CleanupReport)
     expect(await jobStates()).toEqual([
@@ -183,6 +190,11 @@ describe('cloud save cleanup', () => {
     expect(await count(`score_records WHERE save_id = 'dsav_gone'`)).toBe(0)
     expect(await count(`score_save_snapshots`)).toBe(100)
     expect((await pool.query(`SELECT min(b15_sum) AS min FROM score_save_snapshots`)).rows[0].min).toBe(5)
+    expect(await count(`score_playlogs WHERE save_id = 'dsav_live'`)).toBe(1000)
+    expect(
+      (await pool.query(`SELECT min(revision)::integer AS min FROM score_playlogs WHERE save_id = 'dsav_live'`)).rows[0]
+        .min,
+    ).toBe(6)
 
     expect(await cleanup()).toEqual({
       ran: true,
@@ -191,6 +203,7 @@ describe('cloud save cleanup', () => {
       mutationsPurged: 0,
       savesPurged: 0,
       snapshotsPurged: 0,
+      playlogsPurged: 0,
       jobsAbandoned: 0,
     })
     expect(
@@ -269,6 +282,7 @@ describe('cloud save cleanup schedule', () => {
           mutationsPurged: 0,
           savesPurged: 0,
           snapshotsPurged: 0,
+          playlogsPurged: 0,
           jobsAbandoned: 0,
         }
       })
@@ -304,6 +318,7 @@ describe('cloud save cleanup and shutdown', () => {
         mutationsPurged: 0,
         savesPurged: 0,
         snapshotsPurged: 0,
+        playlogsPurged: 0,
         jobsAbandoned: 0,
       }),
     )

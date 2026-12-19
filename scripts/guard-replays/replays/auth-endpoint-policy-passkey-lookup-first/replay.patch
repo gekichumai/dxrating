@@ -1,0 +1,15 @@
+diff --git a/apps/backend/src/lib/passkey-sign-up.ts b/apps/backend/src/lib/passkey-sign-up.ts
+index 1990a6e51522ec4c235e76c77994ac7f978d3a47..4ffc27d14e22bd047f5dd0a0b74e1467f525fcab 100644
+--- a/apps/backend/src/lib/passkey-sign-up.ts
++++ b/apps/backend/src/lib/passkey-sign-up.ts
+@@ -98,9 +98,9 @@ export const passkeySignUp = ({ turnstileSecretKey }: { turnstileSecretKey: stri
+   requireSession: false,
+   resolveUser: async ({ ctx, context }: { ctx: GenericEndpointContext; context?: string | null }) => {
+     const { email, captcha } = parseContext(context)
+-    if (turnstileSecretKey) await verifyTurnstile(ctx, turnstileSecretKey, captcha)
+     // Checked again when the account is created; this answer only spares the visitor a ceremony that can't finish
+     await assertEmailFree(ctx, email)
++    if (turnstileSecretKey) await verifyTurnstile(ctx, turnstileSecretKey, captcha)
+     return { id: ctx.context.generateId({ model: 'user' }) || crypto.randomUUID(), name: email, displayName: email }
+   },
+   afterVerification: async ({

@@ -1,5 +1,10 @@
+import { credentials } from '@gekichumai/api-contract'
+import { oc } from '@orpc/contract'
+import { openapi } from '@orpc/openapi'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
+  credentialRoutesOf,
   FILTERED,
   holdCredentials,
   isCredentialPath,
@@ -8,6 +13,7 @@ import {
   scrubbingLogger,
   scrubSentryBreadcrumb,
   scrubSentryEvent,
+  scrubSentryLog,
   scrubUrl,
   scrubValue,
 } from './credential-hygiene'
@@ -22,9 +28,45 @@ describe('credential hygiene', () => {
     ]) {
       expect(isNetCredentialPath(path), path).toBe(true)
     }
-    expect(isCredentialPath('/api/v1/io/import/lxns/start')).toBe(true)
-    expect(isNetCredentialPath('/api/v1/io/import/lxns/start')).toBe(false)
+    for (const path of [
+      '/api/v1/io/import/lxns/start',
+      '/api/v1/io/import/lxns/complete',
+      '/api/v1/io/import/lxns/oauth_callback',
+      // LXNS routes added without a `credentials` mark
+      '/api/v1/io/import/lxns',
+      '/api/v1/io/import/lxns/personal',
+      '/api/v1/saves/dsav_x/imports/lxns',
+      '/api/auth/sign-in/email',
+    ]) {
+      expect(isCredentialPath(path), path).toBe(true)
+      expect(isNetCredentialPath(path), path).toBe(false)
+    }
     expect(isCredentialPath('/api/v1/saves/dsav_x/client-imports')).toBe(false)
+    expect(isCredentialPath('/api/v1/io/import/maimai-net/status')).toBe(false)
+  })
+
+  it('makes every procedure that takes a credential field a credential route', () => {
+    const contract = {
+      login: oc
+        .meta(openapi({ method: 'POST', path: '/login' }))
+        .input(z.object({ account: z.object({ apiToken: z.string() }).optional() })),
+      search: oc.meta(openapi({ method: 'GET', path: '/search' })).input(z.object({ query: z.string() })),
+      stored: oc.meta(openapi({ method: 'POST', path: '/stored' }), credentials('sega')),
+      personal: oc.meta(openapi({ method: 'POST', path: '/personal' })).input(z.object({ apiKey: z.string() })),
+      // #501: an OAuth completion outside the LXNS routes, taking the code and state
+      complete: oc
+        .meta(openapi({ method: 'POST', path: '/oauth/complete' }))
+        .input(z.object({ code: z.string(), state: z.string() })),
+      upload: oc
+        .meta(openapi({ method: 'POST', path: '/upload' }))
+        .input(z.object({ idempotencyKey: z.string(), clientProfileKey: z.string() })),
+    }
+    expect(credentialRoutesOf(contract)).toEqual([
+      { template: '/api/v1/login', kind: 'secret' },
+      { template: '/api/v1/stored', kind: 'sega' },
+      { template: '/api/v1/personal', kind: 'secret' },
+      { template: '/api/v1/oauth/complete', kind: 'secret' },
+    ])
   })
 
   it('replaces credential keys everywhere, and the SEGA ID keys on the NET routes only', () => {
@@ -122,6 +164,37 @@ describe('credential hygiene', () => {
     expect(logger.getContext()).toEqual({ ok: true })
   })
 
+  it('scrubs the token of a mailed password reset link, a path segment, from events, transactions, spans and logs', () => {
+    const link =
+      '/api/auth/reset-password/RESETTOKEN123?callbackURL=https%3A%2F%2Fdxrating.net%2Faccount%2Freset-password'
+    const event = scrubSentryEvent({
+      transaction: 'GET /api/auth/reset-password/RESETTOKEN123',
+      request: { url: `https://miruku.dxrating.net${link}` },
+      contexts: { trace: { data: { 'http.target': link, 'url.path': '/api/auth/reset-password/RESETTOKEN123' } } },
+      spans: [{ description: `GET ${link}`, data: { 'http.route': '/api/auth/reset-password/RESETTOKEN123' } }],
+      breadcrumbs: [{ message: `GET https://miruku.dxrating.net${link} 302` }],
+    })
+    expect(JSON.stringify(event)).not.toContain('RESETTOKEN123')
+    expect(event.transaction).toBe(`GET /api/auth/reset-password/${FILTERED}`)
+    expect(event.request.url).toMatch(
+      /^https:\/\/miruku\.dxrating\.net\/api\/auth\/reset-password\/\[Filtered\]\?callbackURL=/,
+    )
+    expect(
+      scrubSentryLog({ message: 'request', attributes: { path: '/api/auth/reset-password/RESETTOKEN123' } }),
+    ).toEqual({ message: 'request', attributes: { path: `/api/auth/reset-password/${FILTERED}` } })
+    // The route that sets the password takes the token in its body, never in the path
+    expect(scrubUrl('/api/auth/reset-password')).toBe('/api/auth/reset-password')
+  })
+
+  it('drops the parameters of a failed drizzle query, which Better Auth errors carry whole', () => {
+    const error = new Error('Failed query: select "id" from "user" where "email" = $1\nparams: leak@example.com,x')
+    error.stack = `Error: ${error.message}\n    at query (/app/node_modules/drizzle-orm/pg-core/session.js:1:1)`
+    const scrubbed = scrubValue(error)
+    expect(scrubbed.message).toBe(`Failed query: select "id" from "user" where "email" = $1\nparams: ${FILTERED}`)
+    expect(scrubbed.stack).not.toContain('leak@example.com')
+    expect(scrubbed.stack).toContain('at query (')
+  })
+
   it('scrubs credential query parameters in span data, trace data and breadcrumb queries', () => {
     const callback = '/api/v1/io/import/lxns/oauth_callback?code=OAUTHCODE&state=STATEVAL'
     const event = scrubSentryEvent({
@@ -160,5 +233,61 @@ describe('credential hygiene', () => {
     expect(crumb.data).toEqual({ url: 'https://maimaidx-eng.com/maimai-mobile/', 'http.query': `?ssid=${FILTERED}` })
     // a parameter merely ending in a credential name stays
     expect(scrubUrl('/x?zipcode=1&ssid=a')).toBe(`/x?zipcode=1&ssid=${FILTERED}`)
+  })
+
+  it('scrubs maishift PKCE codeVerifier, x-api-key header, and maishift credential routes', () => {
+    const scrubbed = scrubValue({
+      codeVerifier: 'SECRET-PKCE-VERIFIER',
+      'x-api-key': 'SECRET-MAISHIFT-API-KEY',
+      query: '?code_verifier=VERIFIER123&handle=alice',
+    })
+    expect(scrubbed).toEqual({
+      codeVerifier: FILTERED,
+      'x-api-key': FILTERED,
+      query: `?code_verifier=${FILTERED}&handle=alice`,
+    })
+
+    const event = scrubSentryEvent({
+      transaction: 'POST /api/v1/io/import/maishift/complete',
+      request: {
+        url: 'https://miruku.dxrating.net/api/v1/io/import/maishift/complete?code=C1&state=S1&code_verifier=V1',
+        headers: { 'x-api-key': 'SECRET-API-KEY' },
+        data: { code: 'C1', state: 'S1', codeVerifier: 'V1' },
+      },
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain('SECRET-API-KEY')
+    expect(serialized).not.toContain('V1')
+    expect(serialized).not.toContain('C1')
+  })
+
+  it('scrubs Diving-Fish and Kamaitachi OAuth callback paths and credentials', () => {
+    for (const path of [
+      '/api/v1/io/import/diving-fish/complete',
+      '/api/v1/io/import/diving-fish/oauth_callback',
+      '/api/v1/io/import/diving-fish/start',
+      '/api/v1/saves/dsav_x/imports/diving-fish',
+      '/api/v1/io/import/kamaitachi/complete',
+      '/api/v1/io/import/kamaitachi/oauth_callback',
+      '/api/v1/io/import/kamaitachi/start',
+      '/api/v1/saves/dsav_x/imports/kamaitachi',
+    ]) {
+      expect(isCredentialPath(path), path).toBe(true)
+    }
+
+    const cbUrl = scrubUrl('/api/v1/io/import/kamaitachi/oauth_callback?code=TACHICODE&context=CTXVAL')
+    expect(cbUrl).not.toContain('TACHICODE')
+
+    const event = scrubSentryEvent({
+      transaction: 'POST /api/v1/io/import/diving-fish/complete',
+      request: {
+        url: 'https://miruku.dxrating.net/api/v1/io/import/diving-fish/complete?code=DFCODE&state=DFSTATE',
+        data: { code: 'DFCODE', state: 'DFSTATE', access_token: 'DFAT' },
+      },
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain('DFCODE')
+    expect(serialized).not.toContain('DFSTATE')
+    expect(serialized).not.toContain('DFAT')
   })
 })

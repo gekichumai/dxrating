@@ -1,0 +1,13 @@
+diff --git a/packages/api-contract/src/private/features.ts b/packages/api-contract/src/private/features.ts
+index 6877217d97825c5d3470d734f0eba7ac535cdf7b..ce9ee90f37ea1a9d40d2cf2456fdb5e7a0c0559f 100644
+--- a/packages/api-contract/src/private/features.ts
++++ b/packages/api-contract/src/private/features.ts
+@@ -43,7 +43,7 @@ export const featuresContract = {
+   optInCloudSave: oc
+     .meta(
+       openapi({
+-        method: 'POST',
++        method: 'PUT',
+         path: '/me/features/cloud-save/opt-in',
+         summary: 'Opt in to the cloud save beta',
+         tags: PRIVATE_CLOUD_SAVE_TAGS,

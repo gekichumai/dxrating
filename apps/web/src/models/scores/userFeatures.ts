@@ -1,4 +1,5 @@
-import type { UserFeatures } from '@gekichumai/api-contract'
+import type { UserFeatures } from '@/lib/serverTypes'
+import { browserStorage } from '@/utils/persisted'
 
 /**
  * The features the server enables for the signed-in user (`GET /api/v1/me/features`, design §12.1). The web never
@@ -18,20 +19,12 @@ export const FEATURES_OFF: UserFeatures = Object.freeze({
 const SESSION_KEY_PREFIX = 'dxr-features:'
 const memoryCache = new Map<string, Promise<UserFeatures>>()
 
-/** Fetches the features; resolves `null` for a 404, rejects on other failures */
 /**
- * Reads the features of `userId`, the account the caller asks for. The request carries whatever session the browser
- * has when it leaves: an implementation rejects instead of answering for another account
+ * Reads the features of `userId`: resolves `null` for a 404, rejects on other failures. The answer is cached under
+ * `userId`, so an implementation names that account in the request (`privateApiClientFor`) and rejects instead of
+ * answering for another one
  */
 export type FetchUserFeatures = (userId: string) => Promise<UserFeatures | null>
-
-function sessionStorageOrNull(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.sessionStorage
-  } catch {
-    return null
-  }
-}
 
 function readCached(storage: Storage | null, userId: string): UserFeatures | null {
   try {
@@ -51,7 +44,7 @@ function readCached(storage: Storage | null, userId: string): UserFeatures | nul
 export function getUserFeatures(
   userId: string,
   fetchFeatures: FetchUserFeatures,
-  storage: Storage | null = sessionStorageOrNull(),
+  storage: Storage | null = browserStorage('session'),
 ): Promise<UserFeatures> {
   const cached = readCached(storage, userId)
   if (cached) return Promise.resolve(cached)
@@ -78,7 +71,7 @@ export function getUserFeatures(
 }
 
 /** Forgets the cached features (tests; a later opt-in flow re-reads them after opting in) */
-export function clearUserFeaturesCache(storage: Storage | null = sessionStorageOrNull()) {
+export function clearUserFeaturesCache(storage: Storage | null = browserStorage('session')) {
   memoryCache.clear()
   try {
     if (!storage) return

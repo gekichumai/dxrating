@@ -1,0 +1,16 @@
+diff --git a/apps/web/src/components/auth/LoginForm.tsx b/apps/web/src/components/auth/LoginForm.tsx
+index d73ff7d4c15574415a80eaeaaf0b7a1e15d11d38..5915192cf77e7ba06fd98f9e5262305a2150ea51 100644
+--- a/apps/web/src/components/auth/LoginForm.tsx
++++ b/apps/web/src/components/auth/LoginForm.tsx
+@@ -697,9 +697,9 @@ export const LoginForm = ({
+             options={{ locale }}
+             markup={{
+               terms: ({ children }) => (
+-                <InternalLink href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="link">
++                <a href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="link">
+                   {children}
+-                </InternalLink>
++                </a>
+               ),
+             }}
+           />

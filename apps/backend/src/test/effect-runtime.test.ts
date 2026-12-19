@@ -172,7 +172,7 @@ describe('native Effect database transactions', () => {
     expect(await rows()).toEqual([{ value: 'after' }, { value: 'outer' }])
   })
 
-  it('retains native query errors with the operation context', async () => {
+  it('keeps the operation, SQLSTATE and query text of a native query error, never the driver error', async () => {
     const exit = await Effect.runPromiseExit(
       database.query('Read missing column', (db) =>
         db.execute(sql`SELECT nonexistent_column FROM effect_transaction_probe`),
@@ -183,7 +183,9 @@ describe('native Effect database transactions', () => {
     const failure = Option.getOrThrow(Cause.findErrorOption(exit.cause))
     expect(failure).toBeInstanceOf(DatabaseError)
     expect(failure.operation).toBe('Read missing column')
-    expect(failure.cause).toBeInstanceOf(Error)
+    expect(failure.sqlState).toBe('42703')
+    expect(failure.query).toContain('nonexistent_column')
+    expect(failure).not.toHaveProperty('cause')
   })
 
   it('rejects a commit after a swallowed SQL error and makes the pool usable again', async () => {
@@ -419,20 +421,17 @@ describe('Effect framework boundary', () => {
   })
 })
 describe('Effect cache lifetime', () => {
-  it('expires entries at their TTL and makes invalidation visible immediately', async () => {
+  it('expires entries at their TTL', async () => {
     const runtime = ManagedRuntime.make(Layer.merge(ApplicationCacheLive, TestClock.layer()))
     try {
       await runtime.runPromise(
         Effect.gen(function* () {
           const cache = yield* ApplicationCache
-          yield* cache.set('tags:list', ['one'])
+          yield* cache.set('analytics:trending', ['one'])
           yield* TestClock.adjust('29 minutes')
-          expect(yield* cache.get('tags:list')).toEqual(['one'])
+          expect(yield* cache.get('analytics:trending')).toEqual(['one'])
           yield* TestClock.adjust('1 minute')
-          expect(yield* cache.get('tags:list')).toBeUndefined()
-          yield* cache.set('tags:list', ['two'])
-          yield* cache.delete('tags:list')
-          expect(yield* cache.get('tags:list')).toBeUndefined()
+          expect(yield* cache.get('analytics:trending')).toBeUndefined()
         }),
       )
     } finally {

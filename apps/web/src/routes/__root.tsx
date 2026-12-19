@@ -1,8 +1,6 @@
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { CircularProgress } from '@mui/material'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import posthog from 'posthog-js'
-import { PostHogProvider } from 'posthog-js/react'
 import clsx from 'clsx'
 import { type CSSProperties, Suspense, useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
@@ -23,12 +21,13 @@ import { NavigationOriginTracker } from '@/components/layout/navigationOrigins'
 import { ScrollRestorationKeeper } from '@/components/layout/ScrollRestorationKeeper'
 import { TopBar } from '@/components/layout/TopBar'
 import { VersionCustomizedThemeProvider } from '@/components/layout/VersionCustomizedThemeProvider'
-import { RegionVersionUpdatePrompt } from '@/components/global/preferences/RegionVersionUpdatePrompt'
 import { AnnouncementBanners } from '@/components/global/announcements/AnnouncementBanner'
 import { NoticeStack } from '@/components/global/NoticeStack'
 import { AppContextProvider } from '@/models/context/AppContext'
 import { RatingCalculatorContextProvider } from '@/models/context/RatingCalculatorContext'
 import { CatalogProvider } from '@/catalog/CatalogContext'
+import { authClient } from '@/lib/auth-client'
+import { resetQueriesOnAccountChange } from '@/lib/query'
 import { loadCatalogMeta } from '@/catalog/catalogSource'
 import { LocaleProvider, LocaleUrlSync, useLocale } from '@/i18n/LocaleProvider'
 import { buildNotFoundSeoMeta, buildRootSeoMeta, resolveRootHeadState, resolveSeoLocale } from '@/utils/seo'
@@ -38,6 +37,8 @@ import { useThemeColorSync } from '@/utils/useThemeColorSync'
 import { useRevealFocusInScrollFade } from '@/utils/useRevealFocusInScrollFade'
 import { ZOD_JITLESS_INLINE_SCRIPT } from '@/setup/zod-jitless'
 import { THEME_INLINE_SCRIPT } from '@/setup/theme-script'
+import { originTrialMeta } from '@/setup/origin-trials'
+import { scheduleAnalytics } from '@/setup/init-client'
 import { splitLocalePath } from '@/setup/locale'
 import { RENDERED_AT_META_NAME, RenderEnvironmentProvider, resolveRenderedAt } from '@/utils/renderEnvironment'
 // All app CSS is global and ships as one stylesheet: the base styles first, then utilities, then page styles whose
@@ -50,8 +51,9 @@ import '@/pages/rating-table.css'
 import '@/pages/legal.css'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
+import { buildAppleItunesAppMeta } from '@/utils/iosApp'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: import.meta.env.SSR ? 0 : undefined } } })
 
 const fallbackElement = (
   <div className="flex items-center justify-center h-50% w-full p-6">
@@ -76,6 +78,10 @@ export const Route = createRootRoute({
   head: ({ match, matches }) => {
     const locale = resolveSeoLocale([match, ...matches])
     const { isNotFound, includeRootTitle } = resolveRootHeadState(match, matches)
+    const page = {
+      pathname: matches[matches.length - 1]?.pathname ?? '/',
+      search: matches[matches.length - 1]?.search,
+    }
 
     return {
       meta: [
@@ -87,16 +93,16 @@ export const Route = createRootRoute({
         ...buildRootSeoMeta(locale, { includeTitle: includeRootTitle }),
         ...(isNotFound ? buildNotFoundSeoMeta(locale) : []),
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        // Safari's Smart App Banner for the iOS app; Safari hides it inside the app's own web views. Its "Open" hands
+        // the app this page when the app has a screen for it (never a page that doesn't exist)
+        { name: 'apple-itunes-app', content: buildAppleItunesAppMeta(isNotFound ? undefined : page) },
+        ...originTrialMeta(),
         {
           name: 'msapplication-config',
           content: 'https://shama.dxrating.net/favicon/pack/v1/browserconfig.xml',
         },
       ],
-      links: buildRootHeadLinks({
-        pathname: matches[matches.length - 1]?.pathname ?? '/',
-        search: matches[matches.length - 1]?.search,
-        locale,
-      }),
+      links: buildRootHeadLinks({ ...page, locale }),
       // The theme script first: it sets <html data-theme> before the body paints (setup/theme-script.ts)
       scripts: [{ children: THEME_INLINE_SCRIPT }, { children: ZOD_JITLESS_INLINE_SCRIPT }],
     }
@@ -177,6 +183,12 @@ const OAUTH_ERRORS: Partial<Record<string, PlainMessage>> = {
   access_denied: m.auth_userProfile_oauthError_access_denied,
 }
 
+const PAGES_WITH_OWN_ERRORS = new Set([
+  '/io/import/lxns/oauth_callback',
+  '/account/verify-email',
+  '/account/reset-password',
+])
+
 function OAuthErrorHandler() {
   const locale = useLocale()
 
@@ -184,8 +196,9 @@ function OAuthErrorHandler() {
     const params = new URLSearchParams(window.location.search)
     const error = params.get('error')
     if (!error) return
-    // The LXNS import callback carries its own ?status=error&error=… and explains it on the page
-    if (window.location.pathname === '/io/import/lxns/oauth_callback') return
+    // These pages carry their own ?error= and explain it themselves: the LXNS import callback
+    // (?status=error&error=…) and the landing pages of mailed verification and reset links
+    if (PAGES_WITH_OWN_ERRORS.has(splitLocalePath(window.location.pathname).pathname)) return
 
     // The raw provider code means nothing to people: keep it in the console for debugging, show plain copy
     console.warn('[oauth] sign-in returned an error', error, params.get('error_description') ?? '')
@@ -210,6 +223,11 @@ function OAuthErrorHandler() {
 
 function RootComponent() {
   const { locale, renderedAt } = Route.useRouteContext()
+  // After hydration: subscribing starts the session fetch, and the first client render must still see the session
+  // pending, as the server rendered it
+  useEffect(() => resetQueriesOnAccountChange(queryClient, authClient.$store.atoms.session), [])
+  // PostHog loads after hydration, so its chunk and init stay off the first load
+  useEffect(() => scheduleAnalytics(), [])
 
   return (
     <RenderEnvironmentProvider renderedAt={renderedAt}>
@@ -220,21 +238,18 @@ function RootComponent() {
               <QueryClientProvider client={queryClient}>
                 <VersionCustomizedThemeProvider>
                   <RatingCalculatorContextProvider>
-                    <PostHogProvider client={posthog}>
-                      <NetImportSettingsProvider>
-                        <LocaleUrlSync />
-                        <SideEffector />
-                        <CustomizedToaster />
-                        <NetImportProgress />
-                        <ImportReviewHost />
-                        <OAuthErrorHandler />
-                        <NoticeStack>
-                          <AnnouncementBanners />
-                          <RegionVersionUpdatePrompt />
-                        </NoticeStack>
-                        <AppLayout />
-                      </NetImportSettingsProvider>
-                    </PostHogProvider>
+                    <NetImportSettingsProvider>
+                      <LocaleUrlSync />
+                      <SideEffector />
+                      <CustomizedToaster />
+                      <NetImportProgress />
+                      <ImportReviewHost />
+                      <OAuthErrorHandler />
+                      <NoticeStack>
+                        <AnnouncementBanners />
+                      </NoticeStack>
+                      <AppLayout />
+                    </NetImportSettingsProvider>
                   </RatingCalculatorContextProvider>
                 </VersionCustomizedThemeProvider>
               </QueryClientProvider>

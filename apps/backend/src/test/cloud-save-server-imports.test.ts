@@ -9,6 +9,12 @@ vi.hoisted(() => {
   process.env.SERVER_IMPORTS = 'on'
   process.env.LXNS_CLIENT_ID = 'synthetic-client'
   process.env.LXNS_CLIENT_SECRET = 'synthetic-secret'
+  process.env.MAISHIFT_API_KEY = 'synthetic-maishift-api-key'
+  process.env.MAISHIFT_CLIENT_ID = 'synthetic-maishift-client-id'
+  process.env.DIVING_FISH_CLIENT_ID = 'synthetic-df-client-id'
+  process.env.DIVING_FISH_CLIENT_SECRET = 'synthetic-df-client-secret'
+  process.env.KAMAITACHI_CLIENT_ID = 'synthetic-tachi-client-id'
+  process.env.KAMAITACHI_CLIENT_SECRET = 'synthetic-tachi-client-secret'
 })
 
 // Every upstream is synthetic: maimai NET behind the NET client's undici fetch, LXNS and Diving-Fish behind the global
@@ -42,8 +48,11 @@ vi.mock('undici', async (original) => {
   }
 })
 
-/** Song titles the import catalog leaves out (a catalog that has not caught up with the game yet) */
-const catalogState = vi.hoisted(() => ({ missingTitles: new Set<string>() }))
+/**
+ * Song titles the import catalog leaves out (a catalog that has not caught up with the game yet), and `noteCounts.total`
+ * overrides by sheet ID (a dxdata note count gone wrong)
+ */
+const catalogState = vi.hoisted(() => ({ missingTitles: new Set<string>(), noteTotals: new Map<string, number>() }))
 
 // The published catalog is not in the test database: imports resolve through the bundled snapshot
 vi.mock('../services/cloud-save/import-catalog', async () => {
@@ -54,12 +63,20 @@ vi.mock('../services/cloud-save/import-catalog', async () => {
   const full = getSongCatalog(catalogSnapshot, VersionEnum.MAGiCAL)
   return {
     importCatalog: Effect.sync(() =>
-      catalogState.missingTitles.size === 0
+      catalogState.missingTitles.size === 0 && catalogState.noteTotals.size === 0
         ? full
         : getSongCatalog(
             {
               ...catalogSnapshot,
-              songs: catalogSnapshot.songs.filter((song) => !catalogState.missingTitles.has(song.title)),
+              songs: catalogSnapshot.songs
+                .filter((song) => !catalogState.missingTitles.has(song.title))
+                .map((song) => ({
+                  ...song,
+                  sheets: song.sheets.map((sheet) => {
+                    const total = catalogState.noteTotals.get(sheet.id)
+                    return total === undefined ? sheet : { ...sheet, noteCounts: { ...sheet.noteCounts, total } }
+                  }),
+                })),
             },
             VersionEnum.MAGiCAL,
           ),
@@ -70,29 +87,28 @@ vi.mock('../services/cloud-save/import-catalog', async () => {
 
 import { canonicalSha256 } from '../services/cloud-save/jobs'
 import { NET_IMPORT_GLOBAL_CONCURRENCY, runningNetImports } from '../services/cloud-save/net-import-route'
-import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
+import { CLOUD_SAVE_EXPECTED_USER_HEADER, NET_IMPORT_SSE_EVENTS } from '@gekichumai/api-contract'
 import { cloudSaveRateLimits } from '../services/rate-limit'
 import { CloudSaveBusy } from '../services/cloud-save/errors'
 import { SAVE_LOCK_TIMEOUT_MS } from '../services/cloud-save/saves'
-import {
-  beginServerImport,
-  failInterruptedImport,
-  runServerImport,
-  type UpstreamFetch,
-} from '../services/cloud-save/server-imports'
+import { acquireServerImport, runServerImport, type UpstreamFetch } from '../services/cloud-save/server-imports'
+import { fetchDivingFishImport } from '../services/cloud-save/upstream-imports'
 import { Database } from '../db/index'
 import { appRuntime } from '../runtime'
 import { runDatabase, session, api, sheetId } from './cloud-save-helpers'
+import { interruptAfterEachStep } from './interrupt-each-step'
 import { startImportJob } from '../services/cloud-save/jobs'
 import {
   CHARTS,
   createFakeNet,
   divingFishChart,
+  fixtureDxScore,
   lxnsEnvelope,
   lxnsScore,
   netRecord,
   postNetImport,
 } from './server-import-fixtures'
+import { syntheticHomePage } from './net-profile-fixtures'
 import { cleanDatabase, getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 
 const SEGA_ID = 'synthetic-sega-id'
@@ -169,6 +185,7 @@ beforeEach(async () => {
   upstream.http = undefined
   upstream.httpCalls.length = 0
   catalogState.missingTitles.clear()
+  catalogState.noteTotals.clear()
 })
 
 describe('maimai NET server import', () => {
@@ -190,6 +207,8 @@ describe('maimai NET server import', () => {
       'fetch:music:in-progress:remaster',
       'fetch:music:in-progress:utage',
       'fetch:music:completed',
+      'fetch:recent:in-progress',
+      'fetch:recent:completed',
       'concluded',
     ])
     const done = response.events.at(-1)!
@@ -234,11 +253,74 @@ describe('maimai NET server import', () => {
       achievement: 1010000,
       combo_flag: 'app',
     })
-    // the recent page is not fetched, nor anything after the music pages
-    expect(net.calls.filter((call) => call.includes('/record') && !call.includes('musicGenre'))).toEqual([])
+    // the recent page is also fetched (best effort for playlogs), with no detail pages when empty
+    expect(net.calls.filter((call) => call.includes('/record') && !call.includes('musicGenre'))).toEqual([
+      'GET https://maimaidx.jp/maimai-mobile/record',
+    ])
 
     const pulled = await api(user.cookie, 'GET', `/saves/${user.saveId}/changes?since=0`)
     expect(pulled.body.records.map((r: any) => r.provenance.verification)).toEqual(['verified', 'verified', 'verified'])
+  })
+
+  it('answers the player profile with the job (dxrating-ios#245), and stores none of it', async () => {
+    const iconName = '5e7e5e7e5e7e5e7e'
+    const assetId = 'dpa_jobprofile000001'
+    await pool.query(
+      `INSERT INTO net_asset_vocabulary (id, kind, source_key, source_url, cdn_path, resolved_by, resolved_at)
+       VALUES ($1, 'icon', $2, $3, $4, 'manual', now())`,
+      [
+        assetId,
+        iconName,
+        `https://maimaidx.jp/maimai-mobile/img/Icon/${iconName}.png`,
+        `assetbundle/net-icon/${assetId}.png`,
+      ],
+    )
+    try {
+      const user = await newUser()
+      const net = createFakeNet({
+        id: SEGA_ID,
+        password: PASSWORD,
+        records: NET_RECORDS,
+        profile: { home: (origin) => syntheticHomePage(origin, iconName) },
+      })
+      upstream.net = net.fetch
+      const body = netBody()
+      const response = await postNetImport(user.cookie, user.saveId, body)
+      const done = response.events.at(-1)!
+      expect(done.event).toBe('done')
+      expect(done.data.job).toMatchObject({ status: 'succeeded', counts: { inserted: 3 } })
+      expect(done.data.playerProfile).toEqual({
+        name: 'ＳＹＮＴＨ☆',
+        title: { text: 'シンセティック', rarity: 'gold' },
+        iconUrl: `https://shama.dxrating.net/assetbundle/net-icon/${assetId}.png`,
+      })
+      expect(NET_IMPORT_SSE_EVENTS.done.parse(done.data)).toEqual(done.data)
+      // the NET file name never leaves the server, and nothing about the player is stored with the job
+      expect(JSON.stringify(response.events)).not.toContain(iconName)
+      const job = await jobRow(done.data.job.id)
+      expect(JSON.stringify(job)).not.toContain('ＳＹＮＴＨ')
+      const fetched = await api(user.cookie, 'GET', `/imports/${done.data.job.id}`)
+      expect(fetched.status).toBe(200)
+      expect(JSON.stringify(fetched.body)).not.toContain('playerProfile')
+      // a replay answers the job as stored: no profile
+      const replay = await postNetImport(user.cookie, user.saveId, body)
+      expect(replay.events.at(-1)!.data.playerProfile).toBeUndefined()
+      expect((await pool.query(`SELECT seen_count FROM net_asset_vocabulary WHERE id = $1`, [assetId])).rows).toEqual([
+        { seen_count: 2 },
+      ])
+    } finally {
+      await pool.query(`DELETE FROM net_asset_vocabulary`)
+    }
+  })
+
+  it('answers no profile, and still succeeds, when maimai NET shows none', async () => {
+    const user = await newUser()
+    upstream.net = createFakeNet({ id: SEGA_ID, password: PASSWORD, records: NET_RECORDS }).fetch
+    const response = await postNetImport(user.cookie, user.saveId, netBody({ region: 'intl' }))
+    const done = response.events.at(-1)!
+    expect(done.event).toBe('done')
+    expect(done.data.job.status).toBe('succeeded')
+    expect('playerProfile' in done.data).toBe(false)
   })
 
   it('falls back to a hash of the SEGA ID when the friend code page cannot be read', async () => {
@@ -355,6 +437,40 @@ describe('maimai NET server import', () => {
     const replay = await postNetImport(user.cookie, user.saveId, body)
     expect(replay.events).toEqual([{ event: 'done', data: first.events.at(-1)!.data }])
     expect(net.calls.length).toBe(calls)
+  })
+
+  it('rejects impossible scores (meta#82) against the chart maximum maimai NET shows, and imports the rest', async () => {
+    const user = await newUser()
+    const net = createFakeNet({
+      id: SEGA_ID,
+      password: PASSWORD,
+      friendCode: FRIEND_CODE,
+      records: [
+        // the catalog says 372 notes (1116), NET says 1,500: NET's own maximum decides, so 1,300 is possible
+        { ...netRecord(CHARTS.kiminoDxMaster, '100.6000%', ['ap']), dxScore: '1,300 / 1,500' },
+        // above the maximum
+        { ...netRecord(CHARTS.kiminoDxExpert, '99.0000%'), dxScore: '1,600 / 1,500' },
+        // AP+ below 101%
+        netRecord(CHARTS.kiminoStdMaster, '100.9000%', ['applus']),
+      ],
+    })
+    upstream.net = net.fetch
+
+    const response = await postNetImport(user.cookie, user.saveId, netBody())
+    const done = response.events.at(-1)!
+    expect(done.event).toBe('done')
+    expect(done.data.job).toMatchObject({
+      status: 'succeeded',
+      counts: { fetched: 3, inserted: 1, rejected: 2 },
+      rejections: [
+        { sheetId: CHARTS.kiminoDxExpert.sheetId, rules: ['R3'] },
+        { sheetId: CHARTS.kiminoStdMaster.sheetId, rules: ['R5'] },
+      ],
+      rejectionsTotal: 2,
+    })
+    expect((await records(user.saveId)).map((r) => [r.sheet_id, r.dx_score])).toEqual([
+      [CHARTS.kiminoDxMaster.sheetId, 1300],
+    ])
   })
 
   it('short-circuits an automatic import of an unchanged payload', async () => {
@@ -596,6 +712,34 @@ describe('maimai NET server import', () => {
     expect(third.data.job.counts).toMatchObject({ inserted: 0, unchanged: 3, skippedUnknownSheet: 1 })
     expect(await saveRevision(user.saveId)).toBe(revision)
   })
+
+  it('imports a score a wrong note count rejected once the catalog is fixed, though the payload is unchanged (meta#102)', async () => {
+    const user = await newUser()
+    upstream.net = createFakeNet({
+      id: SEGA_ID,
+      password: PASSWORD,
+      friendCode: FRIEND_CODE,
+      records: [
+        netRecord(CHARTS.kiminoDxMaster, '100.5000%', ['fc', 'fs']),
+        // NET shows no chart maximum, so dxdata's note count decides: 550 fits 203 notes (609), not 150 (450)
+        { ...netRecord(CHARTS.ourFightingStdBasic, '99.0000%'), dxScore: '550 / 0' },
+      ],
+    }).fetch
+    catalogState.noteTotals.set(CHARTS.ourFightingStdBasic.sheetId, 150)
+    const first = (await postNetImport(user.cookie, user.saveId, netBody({ trigger: 'auto' }))).events.at(-1)!
+    expect(first.data.job.counts).toMatchObject({ inserted: 1, rejected: 1 })
+    expect(first.data.job.rejections).toEqual([{ sheetId: CHARTS.ourFightingStdBasic.sheetId, rules: ['R3'] }])
+
+    // dxdata is fixed: the same payload now passes, so the job merges and the real score lands
+    catalogState.noteTotals.clear()
+    const second = (await postNetImport(user.cookie, user.saveId, netBody({ trigger: 'auto' }))).events.at(-1)!
+    expect(second.data.job.rawPayloadSha256).toBe(first.data.job.rawPayloadSha256)
+    expect(second.data.job.counts).toMatchObject({ inserted: 1, unchanged: 1, rejected: 0 })
+    expect((await records(user.saveId)).map((r) => [r.sheet_id, r.dx_score])).toContainEqual([
+      CHARTS.ourFightingStdBasic.sheetId,
+      550,
+    ])
+  })
 })
 
 describe('LXNS server import', () => {
@@ -658,6 +802,45 @@ describe('LXNS server import', () => {
         [CHARTS.kiminoDxExpert.sheetId, 971234, 'verified', '123456789'],
         [CHARTS.kiminoDxMaster.sheetId, 1005000, 'verified', '123456789'],
       ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    )
+  })
+
+  it('rejects impossible LXNS scores (meta#82) row by row, without the DX rules (a CN provider)', async () => {
+    const user = await newUser()
+    await seedToken(user.userId, new Date(Date.now() + 3_600_000))
+    const impossible = [
+      lxnsScore(CHARTS.kiminoDxMaster, 100.5),
+      // an AP below 100.5%
+      lxnsScore(CHARTS.kiminoDxExpert, 100.2, { fc: 'ap' }),
+      // AP+ below 101%
+      lxnsScore(CHARTS.kiminoStdMaster, 100.9, { fc: 'app' }),
+      // the maximum DX score in dxdata (3 × 203 notes) without AP+: R4 for another provider, but CN note counts often
+      // differ from dxdata's, so LXNS skips R3, R4 and R7 and the record is imported
+      lxnsScore(CHARTS.ourFightingStdBasic, 100.8, { fc: 'fcp', dx_score: 609 }),
+      // a lamp LXNS does not have: this row alone is rejected (R2), not the whole response
+      lxnsScore(CHARTS.kiminoDxMaster, 99, { fs: 'fdx' }),
+    ]
+    upstream.http = async (url) => {
+      if (url.pathname === '/api/v0/user/maimai/player') return lxnsEnvelope({ name: 'SYNTH', friend_code: 123456789 })
+      if (url.pathname === '/api/v0/user/maimai/player/scores') return lxnsEnvelope(impossible)
+      return undefined
+    }
+    const response = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/lxns`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+    })
+    expect(response.body.job).toMatchObject({
+      status: 'succeeded',
+      counts: { fetched: 5, inserted: 2, rejected: 3 },
+      rejections: [
+        { sheetId: CHARTS.kiminoDxExpert.sheetId, rules: ['R6'] },
+        { sheetId: CHARTS.kiminoStdMaster.sheetId, rules: ['R5'] },
+        { sheetId: CHARTS.kiminoDxMaster.sheetId, rules: ['R2'] },
+      ],
+      rejectionsTotal: 3,
+    })
+    expect((await records(user.saveId)).map((r) => r.sheet_id).sort()).toEqual(
+      [CHARTS.kiminoDxMaster.sheetId, CHARTS.ourFightingStdBasic.sheetId].sort(),
     )
   })
 
@@ -886,7 +1069,9 @@ describe('Diving-Fish server import', () => {
     charts = { dx: [{ ...divingFishChart(CHARTS.kiminoDxMaster, 100.6), fc: 'ap' }], sd: [] }
     const exact = await run()
     expect(exact.body.job).toMatchObject({ status: 'succeeded', counts: { inserted: 1 } })
-    expect((await records(user.saveId)).map((r) => [r.achievement, r.dx_score])).toEqual([[1006000, 1500]])
+    expect((await records(user.saveId)).map((r) => [r.achievement, r.dx_score])).toEqual([
+      [1006000, fixtureDxScore(CHARTS.kiminoDxMaster)],
+    ])
   })
 
   it('queries by QQ and fails the job for an unknown player', async () => {
@@ -925,30 +1110,85 @@ describe('Diving-Fish server import', () => {
 describe('server import flags and provenance', () => {
   it('fails a started job that an interruption kept from running, and leaves a finished one alone', async () => {
     const user = await newUser()
-    const start = (source: 'lxns' | 'diving-fish') =>
-      runDatabase((database) =>
-        beginServerImport(database, {
-          userId: user.userId,
-          saveId: user.saveId,
-          source,
-          trigger: 'user',
-          idempotencyKey: key(),
-        }),
-      )
+    const input = (source: 'lxns' | 'diving-fish') => ({
+      userId: user.userId,
+      saveId: user.saveId,
+      source,
+      trigger: 'user' as const,
+      idempotencyKey: key(),
+    })
     // interrupted between the job row and the hand-over
-    const interrupted = await start('lxns')
-    const exit = await runDatabase((database) =>
-      Effect.exit(Effect.interrupt.pipe(Effect.onInterrupt(() => failInterruptedImport(database, interrupted.job.id)))),
+    let interruptedJob = ''
+    const exit = await appRuntime.runPromiseExit(
+      Effect.scoped(
+        Effect.flatMap(Database, (database) =>
+          acquireServerImport(database, input('lxns')).pipe(
+            Effect.tap((started) => Effect.sync(() => (interruptedJob = started.job.id))),
+            Effect.andThen(Effect.interrupt),
+          ),
+        ),
+      ),
     )
     expect(Exit.hasInterrupts(exit)).toBe(true)
-    expect(await jobRow(interrupted.job.id)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
+    expect(await jobRow(interruptedJob)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
     // the source is free again: no 409 for 15 minutes
-    expect((await start('lxns')).replayed).toBe(false)
+    expect(
+      (await runDatabase((database) => Effect.scoped(acquireServerImport(database, input('lxns'))))).replayed,
+    ).toBe(false)
 
-    const finished = await start('diving-fish')
-    await pool.query(`UPDATE score_import_jobs SET status = 'succeeded' WHERE id = $1`, [finished.job.id])
-    await runDatabase((database) => failInterruptedImport(database, finished.job.id))
-    expect(await jobRow(finished.job.id)).toMatchObject({ status: 'succeeded', error_code: null })
+    let finishedJob = ''
+    await appRuntime.runPromiseExit(
+      Effect.scoped(
+        Effect.flatMap(Database, (database) =>
+          acquireServerImport(database, input('diving-fish')).pipe(
+            Effect.tap((started) =>
+              Effect.promise(async () => {
+                finishedJob = started.job.id
+                await pool.query(`UPDATE score_import_jobs SET status = 'succeeded' WHERE id = $1`, [finishedJob])
+              }),
+            ),
+            Effect.andThen(Effect.interrupt),
+          ),
+        ),
+      ),
+    )
+    expect(await jobRow(finishedJob)).toMatchObject({ status: 'succeeded', error_code: null })
+  })
+
+  it('leaves no job running when the import is interrupted after any step', async () => {
+    const user = await newUser()
+    upstream.http = (url) =>
+      url.hostname === 'www.diving-fish.com'
+        ? Response.json({
+            nickname: 'SYNTH',
+            rating: 1,
+            username: 'synth',
+            charts: { dx: [divingFishChart(CHARTS.kiminoDxMaster, 100.5)], sd: [] },
+          })
+        : undefined
+    const steps = await interruptAfterEachStep({
+      program: (database) =>
+        acquireServerImport(database, {
+          userId: user.userId,
+          saveId: user.saveId,
+          source: 'diving-fish',
+          trigger: 'user',
+          idempotencyKey: key(),
+        }).pipe(
+          Effect.flatMap((started) =>
+            runServerImport(database, started, fetchDivingFishImport({ username: 'synth' }), { timeout: '1 minute' }),
+          ),
+        ),
+      released: async (step) => {
+        const { rows } = await pool.query(`SELECT status FROM score_import_jobs WHERE save_id = $1`, [user.saveId])
+        expect(rows.length).toBeGreaterThan(0)
+        expect(
+          rows.filter((row) => row.status === 'running'),
+          `job still running after interruption at step ${step}`,
+        ).toEqual([])
+      },
+    })
+    expect(steps).toBeGreaterThan(3)
   })
 
   it('answers busy within the lock timeout when another writer holds the save, before any upstream fetch', async () => {
@@ -961,13 +1201,15 @@ describe('server import flags and provenance', () => {
       const startedAt = Date.now()
       const exit = await appRuntime.runPromiseExit(
         Effect.flatMap(Database, (database) =>
-          beginServerImport(database, {
-            userId: user.userId,
-            saveId: user.saveId,
-            source: 'lxns',
-            trigger: 'user',
-            idempotencyKey: key(),
-          }),
+          Effect.scoped(
+            acquireServerImport(database, {
+              userId: user.userId,
+              saveId: user.saveId,
+              source: 'lxns',
+              trigger: 'user',
+              idempotencyKey: key(),
+            }),
+          ),
         ),
       )
       const elapsed = Date.now() - startedAt
@@ -999,15 +1241,7 @@ describe('server import flags and provenance', () => {
 
   it('fails a running job as interrupted when the runner is aborted from outside', async () => {
     const user = await newUser()
-    const started = await runDatabase((database) =>
-      beginServerImport(database, {
-        userId: user.userId,
-        saveId: user.saveId,
-        source: 'lxns',
-        trigger: 'user',
-        idempotencyKey: key(),
-      }),
-    )
+    let jobId = ''
     let signalEntered = () => {}
     const entered = new Promise<void>((resolve) => {
       signalEntered = resolve
@@ -1015,15 +1249,28 @@ describe('server import flags and provenance', () => {
     const fetch: Effect.Effect<UpstreamFetch> = Effect.sync(() => signalEntered()).pipe(Effect.andThen(Effect.never))
     const abort = new AbortController()
     const run = appRuntime.runPromiseExit(
-      Effect.flatMap(Database, (database) => runServerImport(database, started, fetch, { timeout: '1 minute' })),
+      Effect.flatMap(Database, (database) =>
+        Effect.scoped(
+          acquireServerImport(database, {
+            userId: user.userId,
+            saveId: user.saveId,
+            source: 'lxns',
+            trigger: 'user',
+            idempotencyKey: key(),
+          }).pipe(
+            Effect.tap((started) => Effect.sync(() => (jobId = started.job.id))),
+            Effect.flatMap((started) => runServerImport(database, started, fetch, { timeout: '1 minute' })),
+          ),
+        ),
+      ),
       { signal: abort.signal },
     )
     await entered
-    expect(await jobRow(started.job.id)).toMatchObject({ status: 'running' })
+    expect(await jobRow(jobId)).toMatchObject({ status: 'running' })
     abort.abort()
     const exit = await run
     expect(Exit.hasInterrupts(exit)).toBe(true)
-    expect(await jobRow(started.job.id)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
+    expect(await jobRow(jobId)).toMatchObject({ status: 'failed', error_code: 'interrupted' })
     expect(await records(user.saveId)).toHaveLength(0)
   })
 
@@ -1077,6 +1324,9 @@ describe('server import flags and provenance', () => {
     for (const [path, body] of [
       ['lxns', { idempotencyKey: key(), trigger: 'user' }],
       ['diving-fish', { idempotencyKey: key(), trigger: 'user', username: 'synth' }],
+      ['diving-fish', { idempotencyKey: key(), trigger: 'user', mode: 'oauth' }],
+      ['kamaitachi', { idempotencyKey: key(), trigger: 'user', mode: 'oauth' }],
+      ['kamaitachi', { idempotencyKey: key(), trigger: 'user', mode: 'public', user: 'alice' }],
     ] as const) {
       const response = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/${path}`, body)
       expect(response.status, path).toBe(404)
@@ -1130,8 +1380,347 @@ describe('server import flags and provenance', () => {
     expect(stored.filter((r) => r.verification === 'verified').every((r) => r.fetched_by === 'server')).toBe(true)
   })
 
+  it('imports verified maishift OAuth and public @handle records into cloud save', async () => {
+    const user = await newUser()
+    await pool.query(
+      `INSERT INTO maishift_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope)
+       VALUES ($1, 'ms-old-access', 'ms-old-refresh', $2, 'records offline.access')`,
+      [user.userId, new Date(Date.now() - 60_000)],
+    )
+
+    const maishiftRecordsPayload = {
+      handle: 'alice',
+      region: 'jp',
+      version: 1,
+      syncedAt: '2026-12-01T00:00:00Z',
+      records: [
+        {
+          chartId: 101,
+          title: CHARTS.kiminoDxMaster.title,
+          type: 'DX',
+          difficulty: 'MASTER',
+          level: '13',
+          internalLevel: 132,
+          achievement: 1005000,
+          combo: 'FULL_COMBO',
+          sync: 'NONE',
+          dxScore: 950,
+          dxScoreMax: 1116,
+        },
+      ],
+      best: { new: [], old: [101] },
+    }
+
+    const handleRecordsPayload = {
+      handle: 'bob',
+      region: 'intl',
+      version: 1,
+      syncedAt: '2026-12-01T00:00:00Z',
+      records: [
+        {
+          chartId: 202,
+          title: CHARTS.kiminoStdMaster.title,
+          type: 'STANDARD',
+          difficulty: 'MASTER',
+          level: '12',
+          internalLevel: 125,
+          achievement: 991234,
+          combo: 'NONE',
+          sync: 'FULL_SYNC',
+          dxScore: 700,
+          dxScoreMax: 825,
+        },
+      ],
+      best: { new: [202], old: [] },
+    }
+
+    upstream.http = async (url, init) => {
+      if (url.href === 'https://maimai.shiftpsh.com/api/oauth/token') {
+        return Response.json({
+          access_token: 'ms-new-access',
+          refresh_token: 'ms-new-refresh',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          scope: 'records offline.access',
+        })
+      }
+      if (url.pathname === '/api/v1/songs') {
+        return Response.json({ region: url.searchParams.get('region') ?? 'jp', songs: [] })
+      }
+      if (url.href === 'https://maimai.shiftpsh.com/api/v1/me/records?region=jp') {
+        if (new Headers(init?.headers).get('authorization') !== 'Bearer ms-new-access') {
+          return Response.json({ error: { code: 'invalid_token', message: 'bad' } }, { status: 401 })
+        }
+        return Response.json(maishiftRecordsPayload)
+      }
+      if (url.href === 'https://maimai.shiftpsh.com/api/v1/profiles/bob/records?region=intl') {
+        return Response.json(handleRecordsPayload)
+      }
+      return undefined
+    }
+
+    const oauthRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/maishift`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'oauth',
+      region: 'jp',
+    })
+    expect(oauthRes.status).toBe(200)
+    expect(oauthRes.body.job).toMatchObject({
+      source: 'maishift-jp',
+      status: 'succeeded',
+      sourceAccountId: 'alice',
+      sourceAccountKind: 'maishift_handle',
+      counts: { fetched: 1, inserted: 1 },
+    })
+
+    const handleRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/maishift`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'handle',
+      handle: '@bob',
+      region: 'intl',
+    })
+    expect(handleRes.status).toBe(200)
+    expect(handleRes.body.job).toMatchObject({
+      source: 'maishift-intl',
+      status: 'succeeded',
+      sourceAccountId: 'bob',
+      sourceAccountKind: 'maishift_handle',
+      counts: { fetched: 1, inserted: 1 },
+    })
+
+    const stored = await records(user.saveId)
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoDxMaster.sheetId)).toMatchObject({
+      achievement: 1005000,
+      verification: 'verified',
+      source: 'maishift-jp',
+      source_account_id: 'alice',
+    })
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoStdMaster.sheetId)).toMatchObject({
+      achievement: 991234,
+      verification: 'verified',
+      source: 'maishift-intl',
+      source_account_id: 'bob',
+    })
+  })
+
+  it('imports verified Diving-Fish OAuth records (df_oauth + B50 overlay + masked count)', async () => {
+    const user = await newUser()
+    await pool.query(
+      `INSERT INTO diving_fish_oauth_tokens (user_id, access_token, refresh_token, expires_at, scope)
+       VALUES ($1, 'df-old-access', 'df-old-refresh', $2, 'openid profile prober.records.read')`,
+      [user.userId, new Date(Date.now() - 60_000)],
+    )
+
+    upstream.http = async (url, init) => {
+      if (url.href === 'https://auth.diving-fish.com/oauth/token') {
+        return Response.json({
+          access_token: 'df-new-access',
+          refresh_token: 'df-new-refresh',
+          expires_in: 3600,
+        })
+      }
+      if (url.href === 'https://www.diving-fish.com/api/maimaidxprober/player/records') {
+        if (new Headers(init?.headers).get('authorization') !== 'Bearer df-new-access') {
+          return Response.json({ message: 'unauthorized' }, { status: 401 })
+        }
+        return Response.json({
+          username: 'df_oauth_alice',
+          nickname: 'Alice',
+          rating: 15500,
+          additional_rating: 10,
+          plate: null,
+          records: [
+            divingFishChart(CHARTS.kiminoDxMaster, 100.5),
+            { ...divingFishChart(CHARTS.kiminoDxExpert, 99.1), dxScore: 0 }, // masked row
+          ],
+        })
+      }
+      if (url.href === 'https://www.diving-fish.com/api/maimaidxprober/query/player') {
+        return Response.json({
+          charts: {
+            dx: [divingFishChart(CHARTS.kiminoDxMaster, 100.5)],
+            sd: [],
+          },
+        })
+      }
+      return undefined
+    }
+
+    const res = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/diving-fish`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'oauth',
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.job).toMatchObject({
+      source: 'diving-fish',
+      status: 'succeeded',
+      sourceAccountId: 'df_oauth_alice',
+      sourceAccountKind: 'df_oauth',
+      counts: { fetched: 2, inserted: 1, skippedMasked: 1 },
+    })
+
+    const stored = await records(user.saveId)
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoDxMaster.sheetId)).toMatchObject({
+      achievement: 1005000,
+      verification: 'verified',
+      source: 'diving-fish',
+      source_account_id: 'df_oauth_alice',
+      best50_bucket: 'b15',
+    })
+  })
+
+  it('imports verified Kamaitachi OAuth and public records into cloud save and applies note-count validation', async () => {
+    const user = await newUser()
+    await pool.query(
+      `INSERT INTO kamaitachi_oauth_tokens (user_id, access_token, tachi_user_id, tachi_username)
+       VALUES ($1, 'tachi-access-1', '101', 'tachi_alice')`,
+      [user.userId],
+    )
+
+    const tachiAuthHeaders: (string | null)[] = []
+    upstream.http = async (url, init) => {
+      if (url.href === 'https://kamai.tachi.ac/api/v1/users/101/games/maimaidx/pbs/all') {
+        tachiAuthHeaders.push(new Headers(init?.headers).get('authorization'))
+        return Response.json({
+          success: true,
+          body: {
+            pbs: [
+              {
+                chartID: 'c-dx-master',
+                songID: 1,
+                scoreData: { percent: 100.5, lamp: 'ALL PERFECT', dxScore: fixtureDxScore(CHARTS.kiminoDxMaster) },
+                isPrimary: true,
+              },
+              {
+                chartID: 'c-bad-dx',
+                songID: 2,
+                scoreData: { percent: 99.0, lamp: 'FULL COMBO', dxScore: 9999 }, // impossible dxScore -> R3
+                isPrimary: true,
+              },
+            ],
+            charts: [
+              {
+                chartID: 'c-dx-master',
+                songID: 1,
+                difficulty: 'DX Master',
+                level: '13',
+                levelNum: 13.2,
+                isPrimary: true,
+                data: { inGameID: CHARTS.kiminoDxMaster.internalId },
+              },
+              {
+                chartID: 'c-bad-dx',
+                songID: 2,
+                difficulty: 'Basic',
+                level: '7',
+                levelNum: 7.0,
+                isPrimary: true,
+                data: { inGameID: CHARTS.ourFightingStdBasic.internalId },
+              },
+            ],
+            songs: [
+              { id: 1, title: CHARTS.kiminoDxMaster.title, artist: 'supercell', altTitles: [] },
+              { id: 2, title: CHARTS.ourFightingStdBasic.title, artist: 'SEGA', altTitles: [] },
+            ],
+          },
+        })
+      }
+      if (url.href === 'https://kamai.tachi.ac/api/v1/users/tachi_bob/games/maimaidx/pbs/all') {
+        const song = {
+          id: 'S19d35e0d483de1de978',
+          title: CHARTS.kiminoStdMaster.title,
+          artist: 'supercell',
+          altTitles: [],
+        }
+        return Response.json({
+          success: true,
+          body: {
+            pbs: [
+              {
+                chartID: 'c-std-master',
+                songID: 'S19d35e0d483de1de978',
+                scoreData: { percent: 99.25, lamp: 'FULL COMBO+' },
+                isPrimary: true,
+              },
+            ],
+            charts: [
+              {
+                chartID: 'c-std-master',
+                song,
+                difficulty: 'Master',
+                level: '12',
+                levelNum: 12.5,
+                isPrimary: true,
+                data: { inGameID: CHARTS.kiminoStdMaster.internalId },
+              },
+            ],
+            songs: [song],
+          },
+        })
+      }
+      return undefined
+    }
+
+    const oauthRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/kamaitachi`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'oauth',
+    })
+    expect(tachiAuthHeaders).toEqual(['Bearer tachi-access-1'])
+    expect(oauthRes.status).toBe(200)
+    expect(oauthRes.body.job).toMatchObject({
+      source: 'kamaitachi',
+      status: 'succeeded',
+      sourceAccountId: '101',
+      sourceAccountKind: 'kamaitachi_user_id',
+      counts: { fetched: 2, inserted: 1, rejected: 1 },
+      rejections: [{ sheetId: CHARTS.ourFightingStdBasic.sheetId, rules: ['R3'] }],
+    })
+
+    const publicRes = await api(user.cookie, 'POST', `/saves/${user.saveId}/imports/kamaitachi`, {
+      idempotencyKey: key(),
+      trigger: 'user',
+      mode: 'public',
+      user: 'tachi_bob',
+    })
+    expect(publicRes.status).toBe(200)
+    expect(publicRes.body.job).toMatchObject({
+      source: 'kamaitachi',
+      status: 'succeeded',
+      sourceAccountId: 'tachi_bob',
+      sourceAccountKind: 'kamaitachi_user_id',
+      counts: { fetched: 1, inserted: 1 },
+    })
+
+    const stored = await records(user.saveId)
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoDxMaster.sheetId)).toMatchObject({
+      achievement: 1005000,
+      combo_flag: 'ap',
+      verification: 'verified',
+      source: 'kamaitachi',
+      source_account_id: '101',
+    })
+    expect(stored.find((r) => r.sheet_id === CHARTS.kiminoStdMaster.sheetId)).toMatchObject({
+      achievement: 992500,
+      combo_flag: 'fcp',
+      verification: 'verified',
+      source: 'kamaitachi',
+      source_account_id: 'tachi_bob',
+    })
+  })
+
   it('keeps the server import routes out of the public spec', async () => {
-    const spec = JSON.stringify(await (await fetch(`${getBaseUrl()}/spec.json`)).json())
-    expect(spec).not.toMatch(/\/saves|imports\/lxns|imports\/diving-fish|client-imports|\/imports\//)
+    const spec = (await (await fetch(`${getBaseUrl()}/spec.json`)).json()) as {
+      paths?: Record<string, unknown>
+    }
+    for (const path of Object.keys(spec.paths ?? {})) {
+      expect(path).not.toMatch(/^\/saves(?:\/|$)|imports\/(?:lxns|diving-fish|maishift|kamaitachi)|client-imports/)
+    }
+    expect(JSON.stringify(spec)).not.toMatch(
+      /imports\/lxns|imports\/diving-fish|imports\/maishift|imports\/kamaitachi|client-imports/,
+    )
   })
 })

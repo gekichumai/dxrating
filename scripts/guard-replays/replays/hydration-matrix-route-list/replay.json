@@ -1,0 +1,9 @@
+{
+  "mistake": "A new server-rendered page route is added without an entry in the hydration matrix, and only the Playwright e2e job noticed.",
+  "history": [
+    "#743 e3cc4eeb (the /daily route was not in the hydration matrix PAGES list; Web CI run 46987528576; fixed in a802919d)"
+  ],
+  "guard": "apps/web/e2e/hydration-pages.test.mts (pnpm test:completeness, no browser) compares src/routes with PAGES in apps/web/e2e/hydration-pages.ts",
+  "check": "pnpm test:completeness",
+  "expect": "src/routes/daily.tsx renders on the server but is not in the hydration matrix"
+}

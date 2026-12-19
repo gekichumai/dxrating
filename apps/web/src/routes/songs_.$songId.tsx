@@ -4,6 +4,7 @@ import { getCatalogDocument } from '@/catalog/catalogSource'
 import { findSongById, resolveSongRouteParam } from '@/catalog/songLookup'
 import { type SupportedLocale, toSupportedLocale } from '@/setup/locale'
 import { SongHubPage } from '@/pages/SongHubPage'
+import { buildSongHubLinks } from '@/components/song/hub/songHubLinks'
 import { m } from '@/paraglide/messages'
 import { getSearchAcronymsWithServerAliases } from '@/songs'
 import { buildSongHubSeo, formatSeoTitle, resolveSeoLocale } from '@/utils/seo'
@@ -102,13 +103,15 @@ export const Route = createFileRoute('/songs_/$songId')({
     }
   },
   loader: async ({ params }) => {
-    const resolution = await resolveSongRouteParam(await getCatalogDocument(), params.songId)
+    const catalogDocument = await getCatalogDocument()
+    const resolution = await resolveSongRouteParam(catalogDocument, params.songId)
     if (!resolution || !('song' in resolution)) {
       throw notFound()
     }
     const { song } = resolution
-    // The song is the page's catalog slice: SSR and hydration render it before the complete catalog loads
-    return { song, catalogSongs: [song] }
+    // The song is the page's catalog slice: SSR and hydration render it before the complete catalog loads. The links
+    // into the rest of the site need the whole catalog, so they are worked out here and carried as data
+    return { song, catalogSongs: [song], links: buildSongHubLinks(catalogDocument, song) }
   },
   head: ({ loaderData, match, matches }) => {
     const locale = resolveSeoLocale([match, ...matches])

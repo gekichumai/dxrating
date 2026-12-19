@@ -1,5 +1,6 @@
 import type { DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
 import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
+import { m } from '@/paraglide/messages'
 import type { SupportedLocale } from '@/setup/locale'
 
 const CHART_OG_IMAGE_ORIGIN = 'https://miruku.dxrating.net'
@@ -38,20 +39,28 @@ export function buildSongOgImageUrl({ songId, locale }: { songId: string; locale
   return `${CHART_OG_IMAGE_ORIGIN}/api/v1/songs/${encodeURIComponent(songId)}/og-image${localeQuery(locale)}`
 }
 
-export function buildSongOgImageAlt({ title, artist }: { title: string; artist: string }) {
-  return `${title} by ${artist} - every chart's level on DXRating`
+/** The song card's alt text, in the page's language */
+export function buildSongOgImageAlt({ title, artist }: { title: string; artist: string }, locale: SupportedLocale) {
+  return m.song_seo_hubOgImageAlt({ title, artist }, { locale })
 }
 
-export function buildChartOgImageAlt({
-  title,
-  artist,
-  type,
-  difficulty,
-}: {
-  title: string
-  artist: string
-  type: TypeEnum
-  difficulty: DifficultyEnum | string
-}) {
-  return `${title} by ${artist} - ${getSheetTitleLabel({ type, difficulty })} chart on DXRating`
+/** The chart card's alt text, in the page's language, with the chart type's full name */
+export function buildChartOgImageAlt(
+  {
+    title,
+    artist,
+    type,
+    difficulty,
+  }: {
+    title: string
+    artist: string
+    type: TypeEnum
+    difficulty: DifficultyEnum | string
+  },
+  locale: SupportedLocale,
+) {
+  return m.song_seo_ogImageAlt(
+    { title, artist, sheetLabel: getSheetTitleLabel({ type, difficulty }, locale) },
+    { locale },
+  )
 }
