@@ -9,9 +9,7 @@ const oc = contractBuilder.errors({})
 export const PRIVATE_DAILY_PUZZLE_TAGS = ['internal', 'daily-puzzle']
 
 /**
- * The daily song puzzle (gekichumai/meta#99), a web experiment behind the PostHog flag `daily-song-puzzle`. A private
- * route, not part of `publicContractRoutes`: the web calls it through `dailyPuzzleApiClient`, the public OpenAPI
- * document leaves it out (`internal`), and the experiment can change or remove it without breaking a public API caller.
+ * The web app uses `dailyPuzzleApiClient` to play the daily song puzzle without a signed-in session.
  *
  * `today` names the running puzzle and never the answer. `guess` compares one guessed song with a puzzle's answer and
  * returns the clues; it names the answer only when the guess solves the puzzle or is the last one allowed.

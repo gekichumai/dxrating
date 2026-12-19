@@ -8,7 +8,12 @@ on:
       - 'apps/web/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
       - 'scripts/guard-replays/**'
+      - 'scripts/e2e-plan.mts'
+      - 'scripts/check-changed.mts'
       - '.github/workflows/web.yml'
   pull_request:
     branches:
@@ -17,8 +22,17 @@ on:
       - 'apps/web/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
       - 'scripts/guard-replays/**'
+      - 'scripts/e2e-plan.mts'
+      - 'scripts/check-changed.mts'
       - '.github/workflows/web.yml'
+  merge_group:
+  # Every spec and replay, whatever the day's merges touched
+  schedule:
+    - cron: '17 18 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -55,10 +69,92 @@ jobs:
       - name: Run web tests
         run: pnpm --filter @gekichumai/dxrating-web exec vitest run
 
-  e2e:
-    name: Web e2e (production build)
+  # What the e2e jobs run: on a pull request, what the change can reach; everything on any other event, and whenever the
+  # planner cannot tell
+  e2e-plan:
+    name: Web e2e plan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      replays: ${{ steps.plan.outputs.replays }}
+    steps:
+      # On a pull request this is the merge with main, whose first parent is main: the diff between them is the change
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: '.node-version'
+
+      - name: Plan
+        id: plan
+        run: node scripts/e2e-plan.mts ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+
+  e2e-specs:
+    name: Web e2e specs (${{ matrix.shard }})
+    needs: e2e-plan
+    if: needs.e2e-plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.e2e-plan.outputs.shards) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Each shard builds for itself: that is faster than waiting for a build job and its artifact.
+      # A placeholder release turns the browser SDK on, as in deployed builds. There is no SENTRY_AUTH_TOKEN, so nothing
+      # is uploaded; VITE_E2E_BUILD turns the Worker's Sentry off, and the tests stub the tunnel, so nothing is sent.
+      # A build time 12 hours back puts the header's "built N hr. ago" on every page, as in deployed builds, with a
+      # midnight of the matrix's time zones between it and the render most hours of the day (gekichumai/meta#99)
+      - name: Build
+        run: VITE_BUILD_TIME="$(date --utc --date='12 hours ago' +%FT%TZ)" pnpm --filter @gekichumai/dxrating-web exec vite build
+        timeout-minutes: 10
+        env:
+          SENTRY_RELEASE: dxrating@pr-0+0000000
+          VITE_E2E_BUILD: '1'
+
+      # The runner's preinstalled Google Chrome: `playwright install` hangs after the download on this Node version
+      - name: Run Playwright
+        run: pnpm --filter @gekichumai/dxrating-web exec playwright test --shard=${{ matrix.shard }}
+        timeout-minutes: 15
+        env:
+          E2E_EXPECT_SENTRY: '1'
+          E2E_CHROMIUM_PATH: /usr/bin/google-chrome
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-traces-specs-${{ strategy.job-index }}
+          path: apps/web/test-results/
+          retention-days: 7
+
+  # Builds the app with past mistakes put back (layout overflow, hydration), once for each batch of replays
+  e2e-replays:
+    name: Web e2e guard replays
+    needs: e2e-plan
+    if: needs.e2e-plan.outputs.replays != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         # Full history without old file contents: a guard replay whose code changed since it was recorded is merged
@@ -80,30 +176,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # A placeholder release turns the browser SDK on, as in deployed builds. There is no SENTRY_AUTH_TOKEN, so nothing
-      # is uploaded; VITE_E2E_BUILD turns the Worker's Sentry off, and the tests stub the tunnel, so nothing is sent.
-      # A build time 12 hours back puts the header's "built N hr. ago" on every page, as in deployed builds, with a
-      # midnight of the matrix's time zones between it and the render most hours of the day (gekichumai/meta#99)
-      - name: Build
-        run: VITE_BUILD_TIME="$(date --utc --date='12 hours ago' +%FT%TZ)" pnpm --filter @gekichumai/dxrating-web exec vite build
-        timeout-minutes: 10
-        env:
-          SENTRY_RELEASE: dxrating@pr-0+0000000
-          VITE_E2E_BUILD: '1'
-
-      # The runner's preinstalled Google Chrome: `playwright install` hangs after the download on this Node version
-      - name: Run Playwright
-        run: pnpm --filter @gekichumai/dxrating-web exec playwright test
-        timeout-minutes: 15
-        env:
-          E2E_EXPECT_SENTRY: '1'
-          E2E_CHROMIUM_PATH: /usr/bin/google-chrome
-
-      # Each replay rebuilds the app with a past mistake put back (layout overflow, hydration), so it runs after the
-      # tests of this build
       - name: Guard replays (e2e)
-        run: node scripts/guard-replays/run.ts --needs e2e
-        timeout-minutes: 35
+        run: node scripts/guard-replays/run.ts --needs e2e ${{ needs.e2e-plan.outputs.replays }}
+        timeout-minutes: 20
         env:
           E2E_CHROMIUM_PATH: /usr/bin/google-chrome
 
@@ -111,6 +186,25 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-traces
+          name: playwright-traces-replays
           path: apps/web/test-results/
           retention-days: 7
+
+  # One check for the whole of e2e, whatever the plan ran. A skipped job is a pass only because the plan skipped it.
+  e2e:
+    name: Web e2e (production build)
+    needs: [e2e-plan, e2e-specs, e2e-replays]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the e2e jobs
+        env:
+          PLAN: ${{ needs.e2e-plan.result }}
+          SPECS: ${{ needs.e2e-specs.result }}
+          REPLAYS: ${{ needs.e2e-replays.result }}
+        run: |
+          echo "plan: $PLAN, specs: $SPECS, guard replays: $REPLAYS"
+          [ "$PLAN" = success ]
+          [ "$SPECS" = success ] || [ "$SPECS" = skipped ]
+          [ "$REPLAYS" = success ] || [ "$REPLAYS" = skipped ]
