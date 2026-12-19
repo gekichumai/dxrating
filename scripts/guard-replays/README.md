@@ -21,6 +21,8 @@ Each guard in this repo (a lint rule, a type, a test, a formal model) exists bec
    | `setup` | Optional. A command to run once before the check, such as the production build. It must pass. |
    | `batch` | Optional, with `setup`. Replays that name the same batch are applied together and share one run of the setup; in CI, each batch of `e2e` replays is one job. Their patches must change different files, and neither `expect` may contain the other, or one mistake could pass for the other; the runner refuses such a batch. Put a replay whose `expect` is taken in another batch. |
 
+   A Playwright `check` ends with `--retries=0 --trace=off`. Its tests are meant to fail, and on CI a failed test that keeps its trace hangs until the 60-second test timeout (gekichumai/dxrating#815).
+
 4. Run `pnpm guard:replays --only <id>`.
 
 ## When a replay fails

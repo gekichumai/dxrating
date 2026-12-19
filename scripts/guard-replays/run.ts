@@ -294,7 +294,6 @@ function replayTogether(entries: Entry[]) {
       const { id, replay } = entry
       ran++
       const result = timed(replay.check)
-      console.log(`TEMP ${id}\n${result.output.slice(0, 12000)}`)
       if (result.status === 0) {
         failures.push(
           `${id}: the guard let the mistake through. \`${replay.check}\` passed with ${replay.history.join(', ')} reintroduced.`,
