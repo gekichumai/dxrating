@@ -49,15 +49,11 @@ describe('Oneshot Renderer', () => {
       await rm(assetCacheDir, { recursive: true, force: true })
     }
 
-    // The renderer depends on font files (ASSETS_LOCAL_CACHE_DIR).
-    // In test env without fonts, it may fail. We verify the endpoint is reachable.
-    if (res.status === 200) {
-      const contentType = res.headers.get('content-type') ?? ''
-      expect(contentType).toMatch(/image\/(svg\+xml|png)/)
-    } else {
-      // Endpoint is reachable but failed due to missing assets — acceptable in test env
-      expect(res.status).toBeGreaterThanOrEqual(400)
-    }
+    // The test database has no published song catalog (every test that publishes one drops it again), so the endpoint
+    // answers 503 before the renderer runs; the empty asset cache and the unreachable asset host keep a renderer that
+    // did run from fetching anything
+    expect(res.status).toBe(503)
+    expect(await res.text()).toBe('The song catalog is still loading')
   })
 })
 

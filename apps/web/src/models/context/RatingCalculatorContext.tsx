@@ -22,8 +22,15 @@ import {
   RATING_ENTRIES_STORAGE_KEY,
   reportMigration,
 } from '../../catalog/savedDataMigration'
+import { ActiveSaveContext, useActiveSaveDecision } from '../scores/ActiveSaveContext'
+import type { CloudScoreRepository } from '../scores/CloudScoreRepository'
 import { LocalScoreRepository } from '../scores/LocalScoreRepository'
 import { ScoreRepositoryContext } from '../scores/useScoreRepository'
+import { type CloudSaveUi, CloudSaveUiContext } from '../scores/CloudSaveUiContext'
+import { CloudSaveDemoBoundary } from '../scores/CloudSaveDemoBoundary'
+import { CloudMigrationProvider } from '../scores/CloudMigrationContext'
+import { browserStorage } from '@/utils/persisted'
+import { reportRejection } from '@/lib/rejections'
 
 /**
  * The rating calculator's view of the score repository, kept source compatible: `entries` are the saved entries and
@@ -36,19 +43,9 @@ export interface RatingCalculatorContext {
   modifyEntries: ListActions<PlayEntry>
 }
 
-/** The browser's localStorage, or nothing on the server and where the browser refuses it */
-function getBrowserStorage(): Storage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
-
 /** `react-use` `useList` actions over the repository, each a wholesale replacement of the saved entries */
 function createListActions(
-  repository: Pick<LocalScoreRepository, 'entries' | 'replaceEntries'>,
+  repository: Pick<LocalScoreRepository | CloudScoreRepository, 'entries' | 'replaceEntries'>,
   initialEntries: readonly PlayEntry[],
 ): ListActions<PlayEntry> {
   const set: ListActions<PlayEntry>['set'] = (next) => {
@@ -109,8 +106,12 @@ export const RatingCalculatorContext = createContext<RatingCalculatorContext>({
 
 export const RatingCalculatorContextProvider: FC<PropsWithChildren<object>> = ({ children }) => {
   // The visitor's save is read in the browser only: on the server the repository is empty (no scores in SSR)
-  const [repository] = useState(() => new LocalScoreRepository(getBrowserStorage()))
-  const [initialEntries] = useState(() => repository.entries())
+  const [localRepository] = useState(() => new LocalScoreRepository(browserStorage('local')))
+  // A cloud save replaces the local one only when the server enables it for the signed-in user (ActiveSaveContext);
+  // otherwise this is the local save, as it always was
+  const activeSave = useActiveSaveDecision()
+  const repository: LocalScoreRepository | CloudScoreRepository = activeSave.cloudRepository ?? localRepository
+  const initialEntries = useMemo(() => repository.entries(), [repository])
   const modifyEntries = useMemo(() => createListActions(repository, initialEntries), [repository, initialEntries])
   const subscribe = useCallback((onChange: () => void) => repository.subscribe(onChange), [repository])
   const getEntries = useCallback(() => repository.entries() as PlayEntry[], [repository])
@@ -125,9 +126,13 @@ export const RatingCalculatorContextProvider: FC<PropsWithChildren<object>> = ({
 
   // Duplicate entries of a chart keep the best 50 hint the calculator keeps: ranked by rating, under the selected version
   const songCatalog = useSongCatalog()
+  const resolveInternalLevel = useCallback(
+    (sheetId: string) => songCatalog.getById(sheetId)?.internalLevelValue,
+    [songCatalog],
+  )
   useEffect(() => {
-    repository.setInternalLevelResolver((sheetId) => songCatalog.getById(sheetId)?.internalLevelValue)
-  }, [repository, songCatalog])
+    repository.setInternalLevelResolver(resolveInternalLevel)
+  }, [repository, resolveInternalLevel])
 
   // Migrations resolve saved sheet IDs against the catalog: they wait for the complete one
   const completeCatalogDocument = useCompleteCatalogDocument()
@@ -136,32 +141,53 @@ export const RatingCalculatorContextProvider: FC<PropsWithChildren<object>> = ({
   // Re-runs on every change of the entries, so a later import is migrated too; a pass that matches nothing changes
   // nothing, and a change while the legacy map loads cancels the pass in favor of the one for the new entries.
   useEffect(() => {
+    // Cloud saves hold public sheet IDs only
+    if (repository.kind !== 'local') return
     if (!completeCatalogDocument || !hasLegacySheetRecords(entries)) return
     let cancelled = false
-    void loadLegacySongIds().then((legacySongIds) => {
-      if (cancelled) return
-      const result = migrateLegacySheetRecords(entries, getMigrationCatalog(completeCatalogDocument), legacySongIds)
-      if (result.migrated === 0) return
-      backUpBeforeMigration(window.localStorage, RATING_ENTRIES_STORAGE_KEY, JSON.stringify(entries))
-      repository.applyMigration(result.records)
-      reportMigration('rating-entries', result)
-    })
+    loadLegacySongIds()
+      .then((legacySongIds) => {
+        if (cancelled) return
+        const result = migrateLegacySheetRecords(entries, getMigrationCatalog(completeCatalogDocument), legacySongIds)
+        if (result.migrated === 0) return
+        backUpBeforeMigration(browserStorage('local'), RATING_ENTRIES_STORAGE_KEY, JSON.stringify(entries))
+        repository.applyMigration(result.records)
+        reportMigration('rating-entries', result)
+      })
+      .catch(reportRejection)
     return () => {
       cancelled = true
     }
   }, [entries, completeCatalogDocument, repository])
 
   useEffect(() => {
-    if (!completeCatalogDocument) return
-    void migrateStoredFavoriteSheetIds(window.localStorage, completeCatalogDocument)
+    const storage = browserStorage('local')
+    if (!completeCatalogDocument || !storage) return
+    migrateStoredFavoriteSheetIds(storage, completeCatalogDocument).catch(reportRejection)
   }, [completeCatalogDocument])
 
   const value = useMemo(() => ({ entries, modifyEntries }), [entries, modifyEntries])
 
+  // The cloud save surfaces render only while a cloud save is active
+  const { cloudRepository, listSaves, setActiveSaveId } = activeSave
+  const cloudSaveUi = useMemo<CloudSaveUi | null>(
+    () => (cloudRepository ? { controller: cloudRepository, listSaves, setActiveSaveId } : null),
+    [cloudRepository, listSaves, setActiveSaveId],
+  )
+
   return (
-    <ScoreRepositoryContext.Provider value={repository}>
-      <RatingCalculatorContext.Provider value={value}>{children}</RatingCalculatorContext.Provider>
-    </ScoreRepositoryContext.Provider>
+    <ActiveSaveContext.Provider value={activeSave}>
+      <ScoreRepositoryContext.Provider value={repository}>
+        <CloudSaveUiContext.Provider value={cloudSaveUi}>
+          <RatingCalculatorContext.Provider value={value}>
+            {/* Offers the first sign-in migration of the local save; nothing for anonymous visitors or with cloud save off */}
+            <CloudMigrationProvider localRepository={localRepository} resolveInternalLevel={resolveInternalLevel}>
+              <CloudSaveDemoBoundary>{children}</CloudSaveDemoBoundary>
+            </CloudMigrationProvider>
+          </RatingCalculatorContext.Provider>
+        </CloudSaveUiContext.Provider>
+      </ScoreRepositoryContext.Provider>
+    </ActiveSaveContext.Provider>
   )
 }
 

@@ -33,10 +33,15 @@ describe('AppContext', () => {
   })
 
   it.each([
-    ['circle-plus', 'jp', 'circle-plus'],
-    ['circle', 'intl', 'circle'],
+    ['magical', 'jp', 'magical'],
+    ['circle-plus', 'jp', 'magical'],
+    ['buddies', 'jp', 'magical'],
+    ['circle-plus', 'intl', 'circle-plus'],
+    ['circle', 'intl', 'circle-plus'],
+    ['prism-plus', 'cn', 'prism-plus'],
+    ['prism', 'cn', 'prism-plus'],
     ['circle-plus', '_generic', 'circle-plus'],
-    ['prism', 'cn', 'prism'],
+    ['buddies', '_generic', 'buddies'],
   ])('restores %s in %s as %s', (version, region, expected) => {
     mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version, region }))
     const { result } = renderHook(() => useAppContext(), { wrapper: AppContextProvider })
@@ -47,7 +52,7 @@ describe('AppContext', () => {
   it('should load values from localStorage if they exist', async () => {
     const storedState: AppContextStates = {
       version: 'buddies',
-      region: 'jp',
+      region: '_generic',
     }
     mockLocalStorage.getItem.mockReturnValue(JSON.stringify(storedState))
 
@@ -57,7 +62,7 @@ describe('AppContext', () => {
 
     await waitFor(() => {
       expect(result.current.version).toBe('buddies')
-      expect(result.current.region).toBe('jp')
+      expect(result.current.region).toBe('_generic')
     })
   })
 
@@ -69,15 +74,33 @@ describe('AppContext', () => {
     })
 
     act(() => {
-      result.current.setVersionAndRegion('buddies', 'jp')
+      result.current.setVersionAndRegion('buddies', '_generic')
     })
 
     expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
       'app-context',
       JSON.stringify({
         version: 'buddies',
-        region: 'jp',
+        region: '_generic',
       }),
+    )
+  })
+
+  it("uses the region's current version whatever version a regional choice names", () => {
+    mockLocalStorage.getItem.mockReturnValue(null)
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    act(() => {
+      result.current.setVersionAndRegion('circle', 'intl')
+    })
+
+    expect(result.current.version).toBe('circle-plus')
+    expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
+      'app-context',
+      JSON.stringify({ version: 'circle-plus', region: 'intl' }),
     )
   })
 
@@ -92,11 +115,11 @@ describe('AppContext', () => {
     })
 
     act(() => {
-      result.current.setVersionAndRegion('prism', 'intl')
+      result.current.setVersionAndRegion('prism', '_generic')
     })
 
     expect(result.current.version).toBe('prism')
-    expect(result.current.region).toBe('intl')
+    expect(result.current.region).toBe('_generic')
   })
 
   it('should handle malformed localStorage data', () => {
@@ -108,5 +131,69 @@ describe('AppContext', () => {
 
     expect(result.current.version).toBe('magical')
     expect(result.current.region).toBe('jp')
+  })
+
+  it('writes a stored CN PRiSM choice back as PRiSM PLUS, the CN latest', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'prism', region: 'cn' }))
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('prism-plus')
+    expect(result.current.region).toBe('cn')
+    expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
+      'app-context',
+      JSON.stringify({ version: 'prism-plus', region: 'cn' }),
+    )
+  })
+
+  it('keeps the migrated CN choice when the storage write fails', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'prism', region: 'cn' }))
+    mockLocalStorage.setItem.mockImplementation(() => {
+      throw new Error('storage unavailable')
+    })
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('prism-plus')
+    expect(result.current.region).toBe('cn')
+  })
+
+  it('writes a stored International CiRCLE choice back as CiRCLE PLUS, the International latest', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'circle', region: 'intl' }))
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('circle-plus')
+    expect(result.current.region).toBe('intl')
+    expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
+      'app-context',
+      JSON.stringify({ version: 'circle-plus', region: 'intl' }),
+    )
+  })
+
+  it('leaves a generic CiRCLE choice alone', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'circle', region: '_generic' }))
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('circle')
+  })
+
+  it('leaves a generic PRiSM choice alone', () => {
+    mockLocalStorage.getItem.mockReturnValue(JSON.stringify({ version: 'prism', region: '_generic' }))
+
+    const { result } = renderHook(() => useAppContext(), {
+      wrapper: AppContextProvider,
+    })
+
+    expect(result.current.version).toBe('prism')
   })
 })

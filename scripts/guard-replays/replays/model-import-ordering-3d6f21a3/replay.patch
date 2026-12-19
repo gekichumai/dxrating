@@ -1,0 +1,13 @@
+diff --git a/formal/import-ordering/ImportOrdering.cfg b/formal/import-ordering/ImportOrdering.cfg
+index a0bf2c63c00fe70e88678b50c4bcc031473c319b..48c948ca775dcf62c9b7f29d0ee4ab0e006b2178 100644
+--- a/formal/import-ordering/ImportOrdering.cfg
++++ b/formal/import-ordering/ImportOrdering.cfg
+@@ -1,7 +1,7 @@
+ SPECIFICATION Spec
+ CONSTANTS
+   MaxClock = 7
+-  Bug_3d6f21a3 = FALSE
++  Bug_3d6f21a3 = TRUE
+   Bug_0d12d685_LockTime = FALSE
+   Bug_20fd1229 = FALSE
+   Bug_b4850bef = FALSE

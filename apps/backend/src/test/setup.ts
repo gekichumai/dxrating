@@ -1,3 +1,4 @@
+import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 // env.ts is loaded via vitest setupFiles before this file is imported,
 // so process.env is already populated when config.ts parses.
 
@@ -5,10 +6,20 @@ import * as path from 'node:path'
 import { serve } from '@hono/node-server'
 import type { ServerType } from '@hono/node-server'
 import { app } from '../app'
-import { pool as appPool } from '../db/index'
-import { shutdownApp } from '../runtime'
+import { Database, pool as appPool } from '../db/index'
+import * as authSchema from '../db/auth-schema'
+import * as schema from '../db/schema'
+import { appRuntime, shutdownApp } from '../runtime'
+import { config } from '../config'
+import { assertSafeTestDatabaseUrl } from './test-database-safety'
 import pg from 'pg'
+import { is } from 'drizzle-orm'
 import { readMigrationFiles } from 'drizzle-orm/migrator'
+import { PgTable } from 'drizzle-orm/pg-core'
+import { Effect } from 'effect'
+
+// env.ts checked process.env; this checks what the app under test connects to, whatever the env files say.
+assertSafeTestDatabaseUrl(config.databaseUrl)
 
 const TEST_PORT = Number(process.env.PORT || 3001)
 const BASE_URL = `http://localhost:${TEST_PORT}`
@@ -107,14 +118,25 @@ export function extractSessionCookie(res: Response): string {
     .join('; ')
 }
 
+/** The user each test session cookie signs in, so requests name their account as the web does */
+const userIdByCookie = new Map<string, string>()
+
+/** Requests with `cookie` send `X-DXRating-Expected-User: userId` from now on (cloud save writes require it) */
+export function bindCookieToUser(cookie: string, userId: string) {
+  userIdByCookie.set(cookie, userId)
+}
+
+/**
+ * `fetch` with the session cookie. A cookie bound with {@link bindCookieToUser} also names its user in
+ * `X-DXRating-Expected-User`, unless `init.headers` sets that header itself (an empty value sends none).
+ */
 export async function authenticatedFetch(url: string, cookie: string, init?: RequestInit) {
-  return fetch(url, {
-    ...init,
-    headers: {
-      ...init?.headers,
-      Cookie: cookie,
-    },
-  })
+  const headers = new Headers(init?.headers)
+  const userId = userIdByCookie.get(cookie)
+  if (!headers.has(CLOUD_SAVE_EXPECTED_USER_HEADER) && userId) headers.set(CLOUD_SAVE_EXPECTED_USER_HEADER, userId)
+  else if (headers.get(CLOUD_SAVE_EXPECTED_USER_HEADER) === '') headers.delete(CLOUD_SAVE_EXPECTED_USER_HEADER)
+  headers.set('Cookie', cookie)
+  return fetch(url, { ...init, headers })
 }
 
 // --- DB cleanup helper ---
@@ -136,6 +158,8 @@ export async function cleanDatabase() {
   await pool.query('DELETE FROM arcade.chains')
   await pool.query('DELETE FROM arcade.games')
   await pool.query('DELETE FROM arcade.crawl_runs')
+  await pool.query('DELETE FROM announcements')
+  await pool.query('DELETE FROM app_update_policies')
   await pool.query('DELETE FROM tag_songs')
   await pool.query('DELETE FROM tags')
   await pool.query('DELETE FROM tag_groups')
@@ -143,6 +167,15 @@ export async function cleanDatabase() {
   await pool.query('DELETE FROM song_aliases')
   await pool.query('DELETE FROM lxns_oauth_states')
   await pool.query('DELETE FROM lxns_oauth_tokens')
+  await pool.query('DELETE FROM score_mutations')
+  await pool.query('DELETE FROM score_save_snapshots')
+  await pool.query('DELETE FROM score_record_events')
+  await pool.query('DELETE FROM score_records')
+  await pool.query('DELETE FROM score_import_jobs')
+  await pool.query('DELETE FROM score_playlogs')
+  await pool.query('DELETE FROM personal_access_tokens')
+  await pool.query('DELETE FROM score_saves')
+  await pool.query('DELETE FROM feature_flag_overrides')
   await pool.query('DELETE FROM profiles')
   await pool.query('DELETE FROM passkey')
   await pool.query('DELETE FROM session')
@@ -150,4 +183,6 @@ export async function cleanDatabase() {
   await pool.query('DELETE FROM verification')
   await pool.query('DELETE FROM "user"')
   await pool.end()
+  const tables = [...Object.values(schema), ...Object.values(authSchema)].filter((value) => is(value, PgTable))
+  await appRuntime.runPromise(Effect.flatMap(Database, (database) => database.wroteOutside(tables)))
 }

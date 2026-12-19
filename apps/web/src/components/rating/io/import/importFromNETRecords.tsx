@@ -1,62 +1,62 @@
-import type { VersionEnum } from '@gekichumai/dxdata'
+import { TypeEnum, type VersionEnum } from '@gekichumai/dxdata'
 import { normalizeMaimaiNetRecords, type SongCatalog } from '@gekichumai/maimai-domain'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
-import * as Sentry from '@sentry/tanstackstart-react'
-import i18n from 'i18next'
+import * as Sentry from '@/lib/telemetry'
 import { WebHaptics } from 'web-haptics'
 import toast from 'react-hot-toast'
 import { reviewAndApplyImport } from '@/models/scores/importReview'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
 import type { MusicRecord, RecentRecord } from './ImportFromNETRecordsListItem'
 import { importResultToPlayEntries } from './importResultToPlayEntries'
-import { NetImportError, type NetImportErrorCode, unexpectedErrorSubtitle } from './netImportErrorFeedback'
-import { captureAnalyticsEvent } from '@/lib/analytics'
+import { importErrorKindOf } from './importErrorKind'
+import {
+  NET_IMPORT_ERROR_MESSAGES,
+  NetImportError,
+  type NetImportErrorCode,
+  isNetImportErrorCode,
+  netImportErrorCodeOf,
+  unexpectedErrorSubtitle,
+} from './netImportErrorFeedback'
+import type { PlainMessage } from '@/i18n/message'
+import { getLocale } from '@/paraglide/runtime'
+import { captureAnalyticsEvent, captureRatingImportSucceeded } from '@/lib/analytics'
+import { m } from '@/paraglide/messages'
 import { netImportProgress } from './netImportProgressStore'
+import { netCredentials, netImportLastSuccess } from './netImportStorage'
+import {
+  FETCH_STATE_PROGRESS,
+  type FetchNetRecordProgressState,
+  isFetchNetRecordProgressState,
+} from './netImportStages'
+import {
+  importFallbackEntries,
+  importPath,
+  impossibleScoreCount,
+  impossibleScoresNotice,
+  jobImpossibleScoreCount,
+  runServerImportToEnd,
+  summarizeImportJob,
+} from './cloudImport'
+import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
+import { SessionRecap } from '@/components/rating/session/SessionRecap'
+import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
+import { recapHasNews, recapRevealsItself, type SessionRecapInput } from '@/components/rating/session/recapModel'
+import { DXVersionToDXDataVersionEnumMap, readStoredAppContext } from '@/models/context/AppContext'
+import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
+import { netAutoImportFailures } from './netImportStorage'
 
-const ERROR_CODE_I18N: Record<NetImportErrorCode, string> = {
-  NET_MAINTENANCE: 'rating-calculator:io.import.net-records.errors.maintenance',
-  INVALID_CREDENTIALS: 'rating-calculator:io.import.net-records.errors.invalid-credentials',
-  AIME_CARD_UNAVAILABLE: 'rating-calculator:io.import.net-records.errors.aime-card-unavailable',
-  UNKNOWN_ERROR: 'rating-calculator:io.import.net-records.errors.unknown',
-  INTERNAL_ERROR: 'rating-calculator:io.import.net-records.errors.internal',
-  TOKEN_ERROR: 'rating-calculator:io.import.net-records.errors.token',
+const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
+
+/** maimai NET's names of the chart types */
+const NET_SHEET_TYPES = { standard: TypeEnum.STD, dx: TypeEnum.DX, utage: TypeEnum.UTAGE } as const
+
+const ERROR_CODE_DETAIL_MESSAGES: Partial<Record<NetImportErrorCode, PlainMessage>> = {
+  NET_MAINTENANCE: m.ratingCalculator_io_import_netRecords_errors_maintenanceDetail,
+  LOGIN_RESTRICTED: m.ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail,
+  AIME_CARD_UNAVAILABLE: m.ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail,
 }
 
-const ERROR_CODE_DETAIL_I18N: Partial<Record<NetImportErrorCode, string>> = {
-  NET_MAINTENANCE: 'rating-calculator:io.import.net-records.errors.maintenance-detail',
-  AIME_CARD_UNAVAILABLE: 'rating-calculator:io.import.net-records.errors.aime-card-unavailable-detail',
-}
-
-export type FetchNetRecordProgressState =
-  | 'ready'
-  | 'auth:in-progress'
-  | 'auth:succeeded'
-  | 'fetch:recent:in-progress'
-  | 'fetch:recent:completed'
-  | 'fetch:music:in-progress:basic'
-  | 'fetch:music:in-progress:advanced'
-  | 'fetch:music:in-progress:expert'
-  | 'fetch:music:in-progress:master'
-  | 'fetch:music:in-progress:remaster'
-  | 'fetch:music:in-progress:utage'
-  | 'fetch:music:completed'
-  | 'concluded'
-
-const FETCH_STATE_PROGRESS: Record<FetchNetRecordProgressState, number> = {
-  ready: 0.01,
-  'auth:in-progress': 0.08,
-  'auth:succeeded': 0.2,
-  'fetch:recent:in-progress': 0.2,
-  'fetch:recent:completed': 0.3,
-  'fetch:music:in-progress:basic': 0.4,
-  'fetch:music:in-progress:advanced': 0.5,
-  'fetch:music:in-progress:expert': 0.6,
-  'fetch:music:in-progress:master': 0.7,
-  'fetch:music:in-progress:remaster': 0.8,
-  'fetch:music:in-progress:utage': 0.9,
-  'fetch:music:completed': 1,
-  concluded: 1,
-}
+export type { FetchNetRecordProgressState }
 
 interface AuthParams {
   region: 'jp' | 'intl'
@@ -85,10 +85,9 @@ const fetchNetRecords = async (
         }
 
         if (event === 'progress') {
-          const { state } = JSON.parse(message.data) as {
-            state: FetchNetRecordProgressState
-          }
-          onProgress?.(state, FETCH_STATE_PROGRESS[state])
+          // The route may report a stage this build does not know; the next known one moves the bar
+          const { state } = JSON.parse(message.data) as { state: string }
+          if (isFetchNetRecordProgressState(state)) onProgress?.(state, FETCH_STATE_PROGRESS[state])
         } else if (event === 'data') {
           const data = JSON.parse(message.data) as {
             music: MusicRecord[]
@@ -97,8 +96,8 @@ const fetchNetRecords = async (
           resolve(data)
         } else if (event === 'error') {
           const parsed = JSON.parse(message.data) as { code?: string; error?: string }
-          if (parsed.code && parsed.code in ERROR_CODE_I18N) {
-            reject(new NetImportError(parsed.code as NetImportErrorCode, parsed.error))
+          if (parsed.code && isNetImportErrorCode(parsed.code)) {
+            reject(new NetImportError(parsed.code, parsed.error))
           } else {
             reject(new Error(parsed.error ?? 'unknown error'))
           }
@@ -106,9 +105,12 @@ const fetchNetRecords = async (
           console.warn('Unknown event', message)
         }
       },
-      onerror: (ev) => {
-        reject(new Error(ev))
-        throw new Error(ev)
+      // The error as thrown (a rejected fetch's TypeError, onopen's CloudImportHttpError…), so its kind reaches the
+      // failure event; throwing it stops the retries
+      onerror: (ev: unknown) => {
+        const error = ev instanceof Error ? ev : new Error(String(ev))
+        reject(error)
+        throw error
       },
       async onopen(response) {
         if (response.ok) {
@@ -116,19 +118,24 @@ const fetchNetRecords = async (
           return // everything's good
         }
 
-        // if the server responds with an error, DO NOT retry
-        throw new Error(await response.text())
+        // if the server responds with an error, DO NOT retry. The status goes to the failure event; the text only to
+        // the toast
+        throw new CloudImportHttpError(response.status, undefined, null, (await response.text()) || undefined)
       },
-    })
+    }).catch(reject)
   })
 }
 
 const haptics = new WebHaptics()
 
-export const NET_IMPORT_LAST_SUCCESS_KEY = 'net-import-last-success'
-export const NET_IMPORT_COOLDOWN_MS = 15 * 60 * 1000 // 15 minutes
-
 let importInFlight = false
+
+export interface CloudNetImportOptions {
+  /** `auto` for the automatic import; `user` when the user asked (the default with credentials passed in) */
+  trigger?: 'user' | 'auto'
+  /** The automatic import's key, one per save and 15 minutes (`autoNetImportKey`) */
+  idempotencyKey?: string
+}
 
 export const importFromNETRecords = async (
   catalog: SongCatalog,
@@ -136,6 +143,7 @@ export const importFromNETRecords = async (
   mode: 'merge' | 'replace',
   onProgress?: (state: FetchNetRecordProgressState, progress: number) => void,
   authParams?: AuthParams,
+  cloud?: CloudNetImportOptions,
 ) => {
   if (importInFlight) {
     console.warn('[importFromNETRecords] Import already in progress, skipping duplicate call')
@@ -144,26 +152,22 @@ export const importFromNETRecords = async (
   importInFlight = true
   const importStart = performance.now()
   const trigger = authParams ? 'manual' : 'automatic'
+  // The maimai NET region signed in to, not the site's (the `region` super property): every import event carries it
+  const saved = netCredentials.get()
+  const netRegion = (authParams ?? saved)?.region
   captureAnalyticsEvent('rating_import_started', {
     source: 'maimai_net',
     mode,
     trigger,
+    region: netRegion,
   })
+  // Whether this import signs in with the saved credentials, whose failures pace the automatic import
+  const usesSavedCredentials =
+    saved !== null && (!authParams || credentialsFingerprint(authParams) === credentialsFingerprint(saved))
 
-  const t = i18n.t.bind(i18n)
   netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
   try {
-    const storedAuthParams = (() => {
-      const stored = localStorage.getItem('import-net-records')
-      if (!stored) return null
-      const parsed = JSON.parse(stored) as {
-        region: 'jp' | 'intl'
-        username: string
-        password: string
-      }
-      return parsed
-    })()
-    const params = authParams ?? storedAuthParams
+    const params = authParams ?? netCredentials.get()
     if (!params) {
       captureAnalyticsEvent('rating_import_failed', {
         source: 'maimai_net',
@@ -172,10 +176,65 @@ export const importFromNETRecords = async (
         mode,
         trigger,
       })
-      netImportProgress.finish('error', t('rating-calculator:io.import.net-records.no-credentials'))
+      netImportProgress.finish('error', m.ratingCalculator_io_import_netRecords_noCredentials())
       return
     }
     const { region, username, password } = params
+
+    const path = importPath(repository)
+    if (path === 'server') {
+      // A cloud save: the server signs in to maimai NET, fetches and merges the records (verified), and this page
+      // pulls them after. The same progress toast; the records never pass through the browser
+      let stage: FetchNetRecordProgressState = 'ready'
+      const job = await runServerImportToEnd(
+        repository,
+        'maimai-net',
+        {
+          region,
+          id: username,
+          password,
+          trigger: cloud?.trigger ?? (authParams ? 'user' : 'auto'),
+          idempotencyKey: cloud?.idempotencyKey,
+        },
+        (progress) => {
+          if (isFetchNetRecordProgressState(progress.stage)) stage = progress.stage
+          onProgress?.(stage, progress.progress)
+          netImportProgress.update({ status: 'running', stage, progress: progress.progress })
+        },
+      ).catch((error: unknown) => {
+        // The stream's error codes are the ones the old route reports; a replayed or polled job carries them in
+        // lowercase
+        const code = error instanceof ServerImportFailedError ? netImportErrorCodeOf(error.code) : null
+        if (code) throw new NetImportError(code, error instanceof Error ? error.message : undefined)
+        throw error
+      })
+      haptics.trigger('success')
+      netImportProgress.finish(
+        'success',
+        <div className="flex flex-col">
+          <span>
+            {m.ratingCalculator_cloudSave_import_success({
+              source: `maimai NET (${String(region).toUpperCase()})`,
+              summary: summarizeImportJob(job, getLocale()),
+            })}
+          </span>
+          <ImpossibleScoresLine count={jobImpossibleScoreCount(job)} />
+        </div>,
+      )
+      netImportLastSuccess.set(Date.now())
+      netAutoImportFailures.remove()
+      captureRatingImportSucceeded({
+        source: 'maimai_net',
+        duration_ms: performance.now() - importStart,
+        entry_count: job.counts.fetched,
+        warning_count: 0,
+        mode,
+        trigger,
+        region,
+      })
+      return
+    }
+
     const data = await fetchNetRecords({ region, username, password }, (state, progress) => {
       onProgress?.(state, progress)
       netImportProgress.update({ status: 'running', stage: state, progress })
@@ -186,27 +245,55 @@ export const importFromNETRecords = async (
       console.warn('[importFromNETRecords]', warning.message, warning.row)
     }
 
-    // merge: a higher achievement replaces the saved values of its chart. A manual import is always previewed; an
-    // automatic one only when it would lower or remove a saved score
-    const { applied } = await reviewAndApplyImport(
-      repository,
-      entries,
-      { source: 'maimai-net', mode },
-      { trigger: trigger === 'manual' ? 'manual' : 'automatic' },
-    )
-    if (!applied) {
-      captureAnalyticsEvent('rating_import_failed', {
-        source: 'maimai_net',
-        duration_ms: performance.now() - importStart,
-        error_code: 'cancelled_by_user',
-        mode,
-        trigger,
+    // The save before and after a local import, for the recap; a cloud save's fallback upload has none
+    let recapInput: SessionRecapInput | null = null
+    if (path === 'client-fallback') {
+      // A cloud save with server imports off (§7.4): the one case where this page uploads what it fetched. The
+      // records are client_reported and never shown as verified. It only merges, so it is not previewed
+      await importFallbackEntries(repository, entries, 'maimai-net', {
+        claimedSource: `maimai-net-${region}`,
+        trigger: cloud?.trigger ?? (authParams ? 'user' : 'auto'),
+        idempotencyKey: cloud?.idempotencyKey,
       })
-      netImportProgress.update(null)
-      toast(t('rating-calculator:io.import.review.cancelled'), { id: 'import-review-cancelled' })
-      return
+    } else {
+      // merge: a higher achievement replaces the saved values of its chart. A manual import is always previewed; an
+      // automatic one only when it would lower or remove a saved score
+      const { applied, plan } = await reviewAndApplyImport(
+        repository,
+        entries,
+        { source: 'maimai-net', mode },
+        { trigger: trigger === 'manual' ? 'manual' : 'automatic' },
+      )
+      if (!applied) {
+        captureAnalyticsEvent('rating_import_failed', {
+          source: 'maimai_net',
+          duration_ms: performance.now() - importStart,
+          error_code: 'cancelled_by_user',
+          mode,
+          trigger,
+          region,
+        })
+        netImportProgress.update(null)
+        toast(m.ratingCalculator_io_import_review_cancelled(), { id: 'import-review-cancelled' })
+        return
+      }
+      recapInput = { previousEntries: plan.previousEntries, nextEntries: plan.nextEntries, recent: data.recent }
     }
 
+    // The visitor asked for a manual import and waits on it; an automatic one opens the panel only when it has news
+    const recap = recapInput
+    const reveal =
+      recap !== null &&
+      recapRevealsItself(trigger, () => {
+        // The version and region the recap is read against: the visitor's choice, as the rating calculator shows it
+        const { version, region } = readStoredAppContext()
+        return recapHasNews({
+          input: recap,
+          catalog,
+          version: DXVersionToDXDataVersionEnumMap[version],
+          region,
+        })
+      })
     const lastRecord = data.recent.at(0)
     const lastRecordPlayedAt = lastRecord?.play.timestamp ? new Date(lastRecord.play.timestamp).toLocaleString() : null
     haptics.trigger('success')
@@ -214,36 +301,48 @@ export const importFromNETRecords = async (
       'success',
       <div className="flex flex-col">
         <span>
-          {t('rating-calculator:io.import.net-records.imported', {
+          {m.ratingCalculator_io_import_netRecords_imported({
             count: entries.length,
             region: String(region).toUpperCase(),
           })}
         </span>
-        {lastRecord && (
-          <>
-            <span className="text-sm text-secondary">{t('rating-calculator:io.import.net-records.latest-play')}</span>
-            <span className="text-xs text-secondary">
-              {lastRecord.sheet.songId} [{lastRecord.sheet.type}]
-            </span>
-            {lastRecordPlayedAt && (
+        <ImpossibleScoresLine count={impossibleScoreCount(importResult.warnings)} />
+        {recapInput ? (
+          <SessionRecap
+            id={`maimai-net-${importStart}`}
+            input={recapInput}
+            source="maimai_net"
+            catalog={catalog}
+            trigger={trigger}
+            revealed={reveal}
+            now={Date.now()}
+          />
+        ) : (
+          lastRecord && (
+            <>
+              <span className="text-sm text-secondary">{m.ratingCalculator_io_import_netRecords_latestPlay()}</span>
               <span className="text-xs text-secondary">
-                {t('rating-calculator:io.import.net-records.date', {
-                  date: lastRecordPlayedAt,
-                })}
+                {`${lastRecord.sheet.songId} [${getSheetTypeDisplayName(NET_SHEET_TYPES[lastRecord.sheet.type] ?? lastRecord.sheet.type, getLocale())}]`}
               </span>
-            )}
-            {/* <span className="text-xs text-secondary">
-                      Rating:
-                    </span> */}
-          </>
+              {lastRecordPlayedAt && (
+                <span className="text-xs text-secondary">
+                  {m.ratingCalculator_io_import_netRecords_date({
+                    date: lastRecordPlayedAt,
+                  })}
+                </span>
+              )}
+            </>
+          )
         )}
       </div>,
+      { reveal },
     )
 
-    localStorage.setItem(NET_IMPORT_LAST_SUCCESS_KEY, Date.now().toString())
+    netImportLastSuccess.set(Date.now())
+    netAutoImportFailures.remove()
 
     const duration = performance.now() - importStart
-    captureAnalyticsEvent('rating_import_succeeded', {
+    captureRatingImportSucceeded({
       source: 'maimai_net',
       duration_ms: duration,
       entry_count: entries.length,
@@ -262,23 +361,48 @@ export const importFromNETRecords = async (
       attributes: { region, mode },
     })
   } catch (error) {
+    // An error without an import code says what kind it was (its class and HTTP status, never its message)
+    const errorKind = error instanceof NetImportError ? undefined : importErrorKindOf(error)
     captureAnalyticsEvent('rating_import_failed', {
       source: 'maimai_net',
       duration_ms: performance.now() - importStart,
       error_code: error instanceof NetImportError ? error.code.toLowerCase() : 'unknown',
       mode,
       trigger,
+      region: netRegion,
+      ...errorKind,
     })
+    // An import that reached SEGA with the saved credentials and failed moves the next automatic one (or pauses it)
+    if (usesSavedCredentials && netRegion && !(error instanceof ImportAlreadyRunningError)) {
+      netAutoImportFailures.set(
+        recordNetSyncFailure({
+          failure: netSyncFailureOf(error instanceof NetImportError ? error.code : null),
+          region: netRegion,
+          state: netAutoImportFailures.get(),
+          credentials: credentialsFingerprint(saved),
+          now: Date.now(),
+        }),
+      )
+    }
     Sentry.metrics.count('net_import.failure', 1, {
-      attributes: { error_code: error instanceof NetImportError ? error.code : 'unknown' },
+      attributes: {
+        error_code: error instanceof NetImportError ? error.code : 'unknown',
+        ...(errorKind && { error_kind: errorKind.error_kind }),
+      },
     })
 
     const title =
       error instanceof NetImportError
-        ? t(ERROR_CODE_I18N[error.code])
-        : t('rating-calculator:io.import.net-records.errors.unknown')
-    const translatedDetail = error instanceof NetImportError ? ERROR_CODE_DETAIL_I18N[error.code] : undefined
-    const subtitle = translatedDetail ? t(translatedDetail) : unexpectedErrorSubtitle(error)
+        ? ERROR_CODE_MESSAGES[error.code]()
+        : error instanceof ImportAlreadyRunningError
+          ? m.ratingCalculator_cloudSave_import_errors_alreadyRunning()
+          : m.ratingCalculator_io_import_netRecords_errors_unknown()
+    const translatedDetail = error instanceof NetImportError ? ERROR_CODE_DETAIL_MESSAGES[error.code] : undefined
+    const subtitle = translatedDetail
+      ? translatedDetail()
+      : error instanceof ImportAlreadyRunningError
+        ? null
+        : unexpectedErrorSubtitle(error)
 
     netImportProgress.finish(
       'error',
@@ -292,4 +416,10 @@ export const importFromNETRecords = async (
   } finally {
     importInFlight = false
   }
+}
+
+/** The impossible scores an import left out (meta#82), under its success line; nothing when there were none */
+function ImpossibleScoresLine({ count }: { count: number }) {
+  const notice = impossibleScoresNotice(count, getLocale())
+  return notice ? <span className="text-sm text-secondary">{notice}</span> : null
 }

@@ -2,10 +2,11 @@ import type { ComboFlag, SyncFlag } from '@gekichumai/maimai-domain'
 import { TypeEnum } from '@gekichumai/dxdata'
 import clsx from 'clsx'
 import type { CSSProperties, FC } from 'react'
-import { useTranslation } from 'react-i18next'
 import { achievementRankLabel, COMBO_LABELS, SYNC_LABELS } from '@/components/completion/completion'
-import { getSheetTypeAltTextKey } from '@/components/sheet/sheetTypeAssets'
+import { getSheetTypeAltText } from '@/components/sheet/sheetTypeAssets'
+import { SHEET_TYPE_BADGE_LABELS } from '@/components/song/sheetDisplay'
 import { FixedWidthText } from '@/components/global/FixedWidthText'
+import { useLocale } from '@/i18n/LocaleProvider'
 import { DIFFICULTIES, DIFFICULTY_SHORT_TITLES } from '@/models/difficulties'
 
 /**
@@ -72,25 +73,25 @@ export const RankBadge: FC<{ achievementRate: number; className?: string }> = ({
 }
 
 /**
- * DX or STD. DX follows the official でらっくす plate: white with the blue outline and multicoloured lettering, each
- * stop deepened to 4.5:1 on white (the plate's yellow cannot reach it and is skipped). STD is the plate's solid blue.
+ * DX or STD, in the colours of the game's own chart-type plates (tokens.css --chart-type-*, from
+ * packages/maimai-domain/src/chart-type-colors.ts): DX is the white でらっくす plate with the blue outline and
+ * multicoloured lettering, STD the solid blue plate. Both plates look the same in light and dark themes.
  */
-const DX_LETTERING: CSSProperties = {
-  backgroundImage: 'linear-gradient(90deg, #D32F2F, #B35600, #3E7D1C, #0277A8)',
-  WebkitBackgroundClip: 'text',
-}
-
 export const SheetTypeBadge: FC<{ type: TypeEnum; className?: string }> = ({ type, className }) => {
-  const { t } = useTranslation(['sheet'])
-  const label = t(getSheetTypeAltTextKey(type))
+  const locale = useLocale()
+  const label = getSheetTypeAltText(type, locale)
   if (type === TypeEnum.DX) {
     return (
       <span
-        className={clsx(BADGE, 'bg-[#fff] border-[1.5px] border-solid border-[#007CDB] px-[5px]', className)}
+        className={clsx(
+          BADGE,
+          'bg-chart-dx-plate border-[1.5px] border-solid border-chart-dx-outline px-[5px]',
+          className,
+        )}
         title={label}
       >
-        <span aria-hidden className="bg-clip-text text-transparent" style={DX_LETTERING}>
-          DX
+        <span aria-hidden className="dx-lettering-on-plate">
+          {SHEET_TYPE_BADGE_LABELS[TypeEnum.DX]}
         </span>
         <span className="sr-only">{label}</span>
       </span>
@@ -98,10 +99,14 @@ export const SheetTypeBadge: FC<{ type: TypeEnum; className?: string }> = ({ typ
   }
   return (
     <span
-      className={clsx(BADGE, type === TypeEnum.STD ? 'bg-[#1D6FD8] text-white' : 'bg-[#6B21A8] text-white', className)}
+      className={clsx(
+        BADGE,
+        type === TypeEnum.STD ? 'bg-chart-std text-chart-std-ink' : 'bg-[#6B21A8] text-white',
+        className,
+      )}
       title={label}
     >
-      <span aria-hidden>{type === TypeEnum.STD ? 'STD' : type === TypeEnum.UTAGE2P ? '宴 2P' : '宴'}</span>
+      <span aria-hidden>{SHEET_TYPE_BADGE_LABELS[type]}</span>
       <span className="sr-only">{label}</span>
     </span>
   )
@@ -118,11 +123,13 @@ const LEVEL_WIDTH_SAMPLE = '00.0'
  * list the level and whatever follows the pill line up on every row. Short names (BAS … Re:MAS) keep it compact; the
  * full name is in the title and read out to screen readers.
  */
-export const DifficultyLevelBadge: FC<{ difficulty: string; level: string; className?: string }> = ({
-  difficulty,
-  level,
-  className,
-}) => {
+export const DifficultyLevelBadge: FC<{
+  difficulty: string
+  level: string
+  className?: string
+  /** On the level half, e.g. to hide it where the level has a column of its own */
+  levelClassName?: string
+}> = ({ difficulty, level, className, levelClassName }) => {
   const entry = DIFFICULTIES[difficulty as keyof typeof DIFFICULTIES]
   const solid = entry?.solid ?? '#6B7280'
   const fullTitle = entry?.title ?? difficulty
@@ -146,7 +153,10 @@ export const DifficultyLevelBadge: FC<{ difficulty: string; level: string; class
       </span>
       <span
         aria-hidden
-        className="flex items-center px-1.5 text-fg-1 num bg-[color-mix(in_oklab,var(--difficulty-solid)_14%,transparent)] dark:bg-[color-mix(in_oklab,var(--difficulty-solid)_30%,transparent)]"
+        className={clsx(
+          'flex items-center px-1.5 text-fg-1 num bg-[color-mix(in_oklab,var(--difficulty-solid)_14%,transparent)] dark:bg-[color-mix(in_oklab,var(--difficulty-solid)_30%,transparent)]',
+          levelClassName,
+        )}
       >
         <FixedWidthText text={level} sizers={[LEVEL_WIDTH_SAMPLE]} className="justify-items-end" />
       </span>

@@ -1,4 +1,4 @@
-import { type DifficultyEnum, type ServerEnum, TypeEnum } from '@gekichumai/dxdata'
+import { coverUrl, type DifficultyEnum, type ServerEnum, TypeEnum } from '@gekichumai/dxdata'
 import { IconButton, ListItemButton, ListItemText, type ListItemTextProps } from '@mui/material'
 import clsx from 'clsx'
 import {
@@ -10,7 +10,6 @@ import {
   type ReactNode,
   useState,
 } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useWebHaptics } from 'web-haptics/react'
 import toast from 'react-hot-toast'
 import { match } from 'ts-pattern'
@@ -29,7 +28,12 @@ import { SheetAltNames } from './SheetAltNames'
 import { SheetDialogContent, type SheetDialogContentProps } from './SheetDialogContent'
 import { buildSheetPath } from './sheetLinks'
 import { SHEET_TABLE_ROW_COLUMNS, SheetRowLayoutContext, useSheetRowLayout } from './sheetRowLayout'
-import { getSheetTypeAltTextKey, SHEET_TYPE_IMAGES, SHEET_TYPE_UTAGE_2P_END_ADORNMENT_IMAGE } from './sheetTypeAssets'
+import { getSheetTypeAltText, SHEET_TYPE_IMAGES, SHEET_TYPE_UTAGE_2P_END_ADORNMENT_IMAGE } from './sheetTypeAssets'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import { isPlainNavigationClick, LinkBehavior } from '@/components/global/InternalLink'
+import { VersionLink } from '@/components/song/SongFactLink'
+import { reportRejection } from '@/lib/rejections'
 
 export interface SheetListItemAnalyticsProps {
   source: SheetViewSource
@@ -37,6 +41,21 @@ export interface SheetListItemAnalyticsProps {
   queryPresent?: boolean
   resultCount?: number
 }
+
+/** Records that a chart was opened from a list row or a grid tile */
+export const captureSheetContentViewed = (sheet: FlattenedSheet, analytics?: SheetListItemAnalyticsProps) =>
+  captureAnalyticsEvent('sheet_content_viewed', {
+    song_id: sheet.songId,
+    sheet_type: sheet.type,
+    sheet_difficulty: sheet.difficulty,
+    source: analytics?.source ?? 'unknown',
+    position: analytics?.position,
+    query_present: analytics?.queryPresent,
+    result_count: analytics?.resultCount,
+    sheet_version: sheet.version,
+    internal_level: sheet.internalLevelValue,
+    is_rating_eligible: sheet.isRatingEligible,
+  })
 
 export const SheetListItem: FC<{
   size?: 'small' | 'medium'
@@ -87,25 +106,14 @@ export const SheetListItem: FC<{
         )}
 
         <ListItemButton
-          component="a"
+          component={LinkBehavior}
           href={buildSheetPath(sheet)}
           onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return
+            if (!isPlainNavigationClick(e)) return
             e.preventDefault()
             setOpen(true)
-            haptic.trigger('medium')
-            captureAnalyticsEvent('sheet_content_viewed', {
-              song_id: sheet.songId,
-              sheet_type: sheet.type,
-              sheet_difficulty: sheet.difficulty,
-              source: analytics?.source ?? 'unknown',
-              position: analytics?.position,
-              query_present: analytics?.queryPresent,
-              result_count: analytics?.resultCount,
-              sheet_version: sheet.version,
-              internal_level: sheet.internalLevelValue,
-              is_rating_eligible: sheet.isRatingEligible,
-            })
+            haptic.trigger('medium')?.catch(reportRejection)
+            captureSheetContentViewed(sheet, analytics)
           }}
           // Horizontal padding comes from CSS classes (!px-4 unless the list passes its own inset). Gutters must not depend
           // on the viewport in JS (a window-width hook renders "mobile" on the server and changed the class during
@@ -148,7 +156,8 @@ export interface SheetListItemContentViewProps extends HTMLAttributes<HTMLDivEle
   isTypeUtage?: boolean
   size?: 'small' | 'medium'
   enableSheetImage?: boolean
-  imageName?: string
+  /** Public song ID (`dsng_…`) whose cover the row shows */
+  songId?: string
   imageAlt?: string
   ListItemTextProps?: ListItemTextProps
 }
@@ -162,7 +171,7 @@ export const SheetListItemContentView: FC<SheetListItemContentViewProps> = memo(
     size = 'medium',
     className,
     enableSheetImage = true,
-    imageName,
+    songId,
     imageAlt,
     ListItemTextProps,
     ...rest
@@ -180,9 +189,9 @@ export const SheetListItemContentView: FC<SheetListItemContentViewProps> = memo(
         )}
         {...rest}
       >
-        {enableSheetImage && imageName && imageAlt && (
+        {enableSheetImage && songId && imageAlt && (
           <SheetImage
-            name={imageName}
+            songId={songId}
             size={size}
             alt={imageAlt}
             className={clsx(isTable && 'lg:col-start-1 lg:row-start-1 lg:!h-10 lg:!w-10 lg:!min-h-10 lg:!min-w-10')}
@@ -221,7 +230,7 @@ SheetListItemContentView.displayName = 'SheetListItemContentView'
 
 export const SheetListItemContent: FC<SheetListItemContentProps> = memo(
   ({ sheet, size = 'medium', className, enableSheetImage = true, SheetTitleProps, ListItemTextProps, ...rest }) => {
-    const { t } = useTranslation(['sheet'])
+    const locale = useLocale()
     const isTable = useSheetRowLayout() === 'table'
 
     return (
@@ -232,8 +241,8 @@ export const SheetListItemContent: FC<SheetListItemContentProps> = memo(
         size={size}
         className={className}
         enableSheetImage={enableSheetImage}
-        imageName={sheet.imageName}
-        imageAlt={t('sheet:cover-art-alt', { title: sheet.title })}
+        songId={sheet.songId}
+        imageAlt={m.sheet_coverArtAlt({ title: sheet.title }, { locale })}
         ListItemTextProps={ListItemTextProps}
         {...rest}
       >
@@ -255,7 +264,7 @@ export const SheetListItemContent: FC<SheetListItemContentProps> = memo(
           <SheetTitle
             {...SheetTitleProps}
             sheet={sheet}
-            className={clsx('font-semibold', size === 'small' ? 'text-sm' : 'text-lg', SheetTitleProps?.className)}
+            className={clsx(size === 'small' ? 'item-title !text-sm' : 'item-title', SheetTitleProps?.className)}
           />
         )}
       </SheetListItemContentView>
@@ -286,7 +295,7 @@ export const SheetDifficulty: FC<{
   serverIds?: readonly ServerEnum[]
   isLocked?: boolean
 }> = ({ difficulty, serverIds, isLocked }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   const difficultyConfig = difficulty ? DIFFICULTIES[difficulty] : undefined
   const allUnavailable = (serverIds ?? []).length === 0
   if (!difficultyConfig) return null
@@ -320,38 +329,57 @@ export const SheetDifficulty: FC<{
       )}
       <span className="sr-only">
         {difficultyConfig.title}
-        {allUnavailable && ` ${t('sheet:badge.unavailable')}`}
-        {isLocked && ` ${t('sheet:badge.locked')}`}
+        {allUnavailable && ` ${m.sheet_badge_unavailable({}, { locale })}`}
+        {isLocked && ` ${m.sheet_badge_locked({}, { locale })}`}
       </span>
     </span>
   )
 }
 
-const SheetType: FC<{ type: TypeEnum; difficulty: DifficultyEnum }> = ({ type, difficulty }) => {
-  const { t } = useTranslation(['sheet'])
+/**
+ * The chart-type badge, with the in-game artwork. `compact` is the size for a grid tile's jacket: 18px tall, and 14px
+ * for a Utage 2P chart, whose two-part artwork would otherwise be wider than a phone's three-column tile.
+ */
+export const SheetType: FC<{ type: TypeEnum; difficulty: DifficultyEnum; compact?: boolean }> = ({
+  type,
+  difficulty,
+  compact = false,
+}) => {
+  const locale = useLocale()
   const isUtage = type === TypeEnum.UTAGE || type === TypeEnum.UTAGE2P
-  const altText = t(getSheetTypeAltTextKey(type))
+  const altText = getSheetTypeAltText(type, locale)
 
   if (isUtage) {
     const isUtage2P = type === TypeEnum.UTAGE2P
+    // The artwork is 95.875 × 26 and the 2P end overlaps it by 27px; the compact sizes keep those proportions
+    const artworkSize = !compact ? 'h-26px w-95.875px' : isUtage2P ? 'h-[14px] w-[51.6px]' : 'h-[18px] w-[66.4px]'
 
     return (
       <div className="inline-flex items-center">
-        <div className="relative h-26px w-95.875px flex items-center justify-center text-center select-none">
+        <div className={clsx('relative flex items-center justify-center text-center select-none', artworkSize)}>
           <img
             src={SHEET_TYPE_IMAGES[TypeEnum.UTAGE]}
             alt={altText}
             className="absolute inset-0 h-full w-full object-contain touch-callout-none"
             draggable={false}
           />
-          <span aria-hidden="true" className="relative text-shadow-[0_0_0.5rem_#FFFFFF99] text-white text-xs">
+          <span
+            aria-hidden="true"
+            className={clsx(
+              'relative text-shadow-[0_0_0.5rem_#FFFFFF99] text-white',
+              !compact ? 'text-xs' : isUtage2P ? 'text-[0.5rem] leading-none' : 'text-[0.5625rem] leading-none',
+            )}
+          >
             {difficulty.replace(/[【】]/g, '')}
           </span>
         </div>
         {isUtage2P && (
           <img
             src={SHEET_TYPE_UTAGE_2P_END_ADORNMENT_IMAGE}
-            className="h-26px w-95.875px ml-[-27px] touch-callout-none"
+            className={clsx(
+              'touch-callout-none',
+              compact ? 'h-[14px] w-[51.6px] ml-[-14.5px]' : 'h-26px w-95.875px ml-[-27px]',
+            )}
             alt=""
             aria-hidden="true"
             draggable={false}
@@ -365,7 +393,7 @@ const SheetType: FC<{ type: TypeEnum; difficulty: DifficultyEnum }> = ({ type, d
     <img
       key={type}
       src={SHEET_TYPE_IMAGES[type]}
-      className="h-26px w-70px touch-callout-none"
+      className={clsx('touch-callout-none', compact ? 'h-[18px] w-[48.5px]' : 'h-26px w-70px')}
       alt={altText}
       draggable={false}
     />
@@ -437,7 +465,7 @@ export const SheetListItemSummary: FC<SheetListItemSummaryProps> = memo(
           {...titleProps}
           className={clsx(
             SHEET_HEADING_CLASS,
-            'font-semibold text-lg',
+            'item-title',
             // In a table row the heading dissolves, so its title and its badges become separate cells
             isTable && 'lg:contents',
             titleProps?.className,
@@ -496,16 +524,17 @@ SheetListItemSummary.displayName = 'SheetListItemSummary'
 
 export const SheetImage: FC<
   Omit<ImgHTMLAttributes<HTMLImageElement>, 'alt'> & {
-    name: string
+    /** Public song ID (`dsng_…`) */
+    songId: string
     size?: 'small' | 'medium' | 'large'
     alt: string
   }
 > = memo(
-  ({ name, size = 'medium', alt, className, ...props }) => {
+  ({ songId, size = 'medium', alt, className, ...props }) => {
     return (
       <FadedImage
-        key={name}
-        src={`https://shama.dxrating.net/images/cover/v2/${name}.jpg`}
+        key={songId}
+        src={coverUrl(songId)}
         className={clsx(
           'overflow-hidden outline outline-1 -outline-offset-1 outline-black/10',
           match(size)
@@ -523,7 +552,10 @@ export const SheetImage: FC<
     )
   },
   (prev, next) =>
-    prev.name === next.name && prev.size === next.size && prev.alt === next.alt && prev.className === next.className,
+    prev.songId === next.songId &&
+    prev.size === next.size &&
+    prev.alt === next.alt &&
+    prev.className === next.className,
 )
 
 export interface SheetTitleProps {
@@ -532,6 +564,8 @@ export interface SheetTitleProps {
   enableAltNames?: boolean
   enableClickToCopy?: boolean
   enableVersion?: boolean
+  /** Links the version to its page of new songs (the dialog; a list row is one button, so it stays text there) */
+  linkVersion?: boolean
   /** The heading element: `h3` in lists; the sheet dialog passes its labelled dialog title */
   headingComponent?: ElementType
 
@@ -543,10 +577,11 @@ export const SheetTitle: FC<SheetTitleProps> = ({
   enableAltNames,
   enableClickToCopy,
   enableVersion = true,
+  linkVersion = false,
   headingComponent: Heading = 'h3',
   className,
 }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   const { title, searchAcronyms, difficulty, type, version } = sheet
   return (
     <div className="flex flex-col">
@@ -563,12 +598,13 @@ export const SheetTitle: FC<SheetTitleProps> = ({
         {enableClickToCopy && (
           <IconButton
             size="small"
-            className="shrink-0 !-mt-1"
-            aria-label={t('sheet:copy-title.tooltip')}
-            title={t('sheet:copy-title.tooltip')}
+            // Centred on the title's first line: 22.5px tall below md (text-lg, leading-tight), 26px from md, the button 26px
+            className="shrink-0 !-mt-[2px] md:!mt-0"
+            aria-label={m.sheet_copyTitle_tooltip({}, { locale })}
+            title={m.sheet_copyTitle_tooltip({}, { locale })}
             onClick={() => {
-              navigator.clipboard.writeText(title)
-              toast.success(t('sheet:copy-title.toast-success'), {
+              navigator.clipboard.writeText(title).catch(reportRejection)
+              toast.success(m.sheet_copyTitle_toastSuccess({}, { locale }), {
                 id: `copy-sheet-title-${title}`,
               })
             }}
@@ -589,7 +625,15 @@ export const SheetTitle: FC<SheetTitleProps> = ({
 
       {enableVersion && (
         <div className="text-sm">
-          <span className="text-fg-2">ver. {version}</span>
+          <span className="text-fg-2">
+            {linkVersion ? (
+              <VersionLink songId={sheet.songId} surface="sheet_dialog" version={version}>
+                ver. {version}
+              </VersionLink>
+            ) : (
+              `ver. ${version}`
+            )}
+          </span>
         </div>
       )}
     </div>

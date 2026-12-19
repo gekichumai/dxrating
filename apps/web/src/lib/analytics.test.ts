@@ -1,31 +1,48 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  achievementRateBand,
+  attachAnalyticsClient,
+  captureAnalyticsEvent,
+  createRatingImportTracker,
+  detectAnalyticsDeployment,
+  detectAnalyticsPlatform,
+  discardAnalyticsQueue,
+  identifyAnalyticsUser,
+  registerAnalyticsContext,
+  registerBaseAnalyticsContext,
+  resetAnalyticsForTests,
+  resetAnalyticsUser,
+  sanitizeAnalyticsEvent,
+  sanitizeAnalyticsUrl,
+  watchFirstEngagement,
+} from './analytics'
+import { resetPersistentStorageRequestForTests } from '@/utils/persistentStorage'
 
-const posthog = vi.hoisted(() => ({
+/** The browser's StorageManager, with `persist()` answering `granted` */
+const stubStorageManager = (granted: boolean | undefined) => {
+  const persist = vi.fn(async () => granted ?? false)
+  vi.stubGlobal('navigator', {
+    ...globalThis.navigator,
+    storage: granted === undefined ? undefined : { persist, persisted: async () => false },
+  })
+  return persist
+}
+
+const fakePostHog = () => ({
   capture: vi.fn(),
   get_property: vi.fn(),
   identify: vi.fn(),
   register: vi.fn(),
   reset: vi.fn(),
-}))
+})
 
-vi.mock('posthog-js', () => ({ default: posthog }))
-
-import {
-  achievementRateBand,
-  captureAnalyticsEvent,
-  createRatingImportTracker,
-  detectAnalyticsDeployment,
-  detectAnalyticsPlatform,
-  identifyAnalyticsUser,
-  registerBaseAnalyticsContext,
-  resetAnalyticsUser,
-  sanitizeAnalyticsEvent,
-  sanitizeAnalyticsUrl,
-} from './analytics'
+const posthog = fakePostHog()
 
 describe('analytics', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetAnalyticsForTests()
+    attachAnalyticsClient(posthog)
   })
 
   it('captures typed events with their properties', () => {
@@ -110,7 +127,7 @@ describe('analytics', () => {
   })
 
   it('registers platform, deployment, region and version as super properties', () => {
-    registerBaseAnalyticsContext({
+    registerBaseAnalyticsContext(posthog, {
       platform: 'web',
       deployment: 'production',
       game_version: 'circle-plus',
@@ -143,8 +160,47 @@ describe('analytics', () => {
     expect(posthog.capture).toHaveBeenCalledTimes(2)
   })
 
+  describe('keeping the storage', () => {
+    beforeEach(() => {
+      window.localStorage.clear()
+      resetPersistentStorageRequestForTests()
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('asks after the first successful import, once per page, and reports the answer', async () => {
+      const persist = stubStorageManager(true)
+
+      createRatingImportTracker('json').failed('bad_file')
+      expect(persist).not.toHaveBeenCalled()
+
+      createRatingImportTracker('json').succeeded(3)
+      await vi.waitFor(() =>
+        expect(posthog.capture).toHaveBeenCalledWith(
+          'storage_persist_requested',
+          expect.objectContaining({ granted: true, trigger: 'import' }),
+        ),
+      )
+
+      createRatingImportTracker('json').succeeded(4)
+      await vi.waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(7))
+      expect(persist).toHaveBeenCalledOnce()
+    })
+
+    it('reports nothing more where the browser has no storage manager', async () => {
+      stubStorageManager(undefined)
+
+      createRatingImportTracker('json').succeeded(3)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(posthog.capture).not.toHaveBeenCalledWith('storage_persist_requested', expect.anything())
+    })
+  })
+
   it('restores platform and deployment after an identity reset', () => {
-    registerBaseAnalyticsContext({
+    registerBaseAnalyticsContext(posthog, {
       platform: 'web',
       deployment: 'production',
       game_version: 'magical',
@@ -163,5 +219,138 @@ describe('analytics', () => {
     resetAnalyticsUser()
     expect(posthog.reset).toHaveBeenCalledOnce()
     expect(posthog.register).toHaveBeenCalledWith({ platform: 'web', deployment: 'production' })
+  })
+})
+
+describe('analytics before PostHog loads', () => {
+  beforeEach(() => {
+    resetAnalyticsForTests()
+  })
+
+  it('keeps calls made before PostHog loads and runs them in order once it does', () => {
+    captureAnalyticsEvent('song_hub_viewed', { song_id: 'song', has_records: false })
+    identifyAnalyticsUser('user-1')
+    registerAnalyticsContext({
+      app_surface: 'web',
+      game_version: 'circle-plus',
+      region: 'jp',
+      language: 'ja',
+      calculated_rating: 0,
+      rating_entry_count: 0,
+    })
+
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+
+    expect(client.capture).toHaveBeenCalledWith('song_hub_viewed', { song_id: 'song', has_records: false })
+    expect(client.identify).toHaveBeenCalledWith('user-1')
+    expect(client.register).toHaveBeenCalledWith(expect.objectContaining({ region: 'jp', language: 'ja' }))
+    expect(client.capture.mock.invocationCallOrder[0]).toBeLessThan(client.identify.mock.invocationCallOrder[0])
+    expect(client.identify.mock.invocationCallOrder[0]).toBeLessThan(client.register.mock.invocationCallOrder[0])
+  })
+
+  it('reads the identity when the call runs, not when it was made', () => {
+    identifyAnalyticsUser('user-1')
+
+    const client = fakePostHog()
+    client.get_property.mockReturnValue('user-1')
+    attachAnalyticsClient(client)
+
+    expect(client.identify).not.toHaveBeenCalled()
+    expect(client.reset).not.toHaveBeenCalled()
+  })
+
+  it('keeps a failing queued call from stopping the rest', () => {
+    captureAnalyticsEvent('about_dialog_opened', {})
+    captureAnalyticsEvent('tab_switched', { tab: 'rating', source: 'top_navigation' })
+
+    const client = fakePostHog()
+    client.capture.mockImplementationOnce(() => {
+      throw new Error('SDK error')
+    })
+    attachAnalyticsClient(client)
+
+    expect(client.capture).toHaveBeenLastCalledWith('tab_switched', { tab: 'rating', source: 'top_navigation' })
+  })
+
+  it('drops queued calls when PostHog cannot load', () => {
+    captureAnalyticsEvent('about_dialog_opened', {})
+    discardAnalyticsQueue()
+    captureAnalyticsEvent('about_dialog_opened', {})
+
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+
+    expect(client.capture).not.toHaveBeenCalled()
+  })
+})
+describe('engaged', () => {
+  const engagedCalls = (client: ReturnType<typeof fakePostHog>) =>
+    client.capture.mock.calls.filter(([event]) => event === 'engaged')
+
+  beforeEach(() => {
+    resetAnalyticsForTests()
+  })
+
+  it('fires once per page load, on the first real input', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('pointerdown'))
+    page.dispatchEvent(new Event('keydown'))
+    page.dispatchEvent(new Event('wheel'))
+    page.dispatchEvent(new Event('touchstart'))
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger: 'pointerdown', ms_since_load: expect.any(Number) }]])
+  })
+
+  it.each(['keydown', 'wheel', 'touchstart'] as const)('counts %s as the first input', (trigger) => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event(trigger))
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger, ms_since_load: expect.any(Number) }]])
+  })
+
+  it('never fires on load alone, nor on a scroll the page made itself', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    watchFirstEngagement(page)
+
+    // Scroll restoration and anchor jumps fire `scroll` with nobody there
+    page.dispatchEvent(new Event('scroll'))
+    page.dispatchEvent(new Event('load'))
+    attachAnalyticsClient(client)
+    client.capture('$pageview')
+
+    expect(engagedCalls(client)).toEqual([])
+  })
+
+  it('listens once even when it is asked to watch again', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('keydown'))
+
+    expect(engagedCalls(client)).toHaveLength(1)
+  })
+
+  it('keeps an input made before PostHog loads and sends it once it does', () => {
+    const page = new EventTarget()
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('touchstart'))
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger: 'touchstart', ms_since_load: expect.any(Number) }]])
   })
 })

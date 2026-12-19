@@ -1,0 +1,14 @@
+diff --git a/apps/backend/src/config.ts b/apps/backend/src/config.ts
+index e97d00e823b8abf63488ac7056d63d21edc86e87..fc8a913ce1e6766b5933b17c3d990e73a1911249 100644
+--- a/apps/backend/src/config.ts
++++ b/apps/backend/src/config.ts
+@@ -20,8 +20,8 @@ const readEnvironmentFiles = (processEnv: Environment, cwd: string): Environment
+ }
+ 
+ const mergeEnvironment = (files: EnvironmentFiles, processEnv: Environment): Environment => ({
+-  ...files.local,
+   ...Object.fromEntries(Object.entries(processEnv).filter(([, value]) => value !== undefined)),
++  ...files.local,
+   ...files.vault,
+ })
+ 

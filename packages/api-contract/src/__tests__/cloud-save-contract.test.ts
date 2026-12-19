@@ -5,11 +5,16 @@ import { describe, expect, it } from 'vitest'
 import { publicAppContract, publicContractRoutes } from '../contract.ts'
 import { isPublicSpecProcedure } from '../spec-filter.ts'
 import {
+  ChangesInputSchema,
   ClientImportInputSchema,
+  CLOUD_SAVE_MAX_SNAPSHOT_DETAIL_LENGTH,
   cloudSaveContract,
+  CreateSnapshotInputSchema,
   CreateSaveInputSchema,
   DivingFishImportInputSchema,
   ImportRecordSchema,
+  KamaitachiImportInputSchema,
+  MaishiftImportInputSchema,
   MutationSchema,
   MutationsInputSchema,
   NetImportInputSchema,
@@ -57,10 +62,14 @@ describe('cloudSaveContract', () => {
       'POST imports.client',
       'POST imports.lxns',
       'POST imports.divingFish',
+      'POST imports.maishift',
+      'POST imports.kamaitachi',
       'GET imports.get',
       'GET imports.list',
       'POST snapshots.create',
       'GET snapshots.list',
+      'POST playlogs.upload',
+      'GET playlogs.changes',
       'GET export',
     ])
     for (const [, contract] of entries) {
@@ -138,7 +147,18 @@ describe('provenance claims are never trusted', () => {
     for (const source of ['aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local']) {
       expect(ClientImportInputSchema.safeParse({ ...clientImport, source }).success, source).toBe(true)
     }
-    for (const source of ['demo', 'maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'manual', 'maimai-net']) {
+    for (const source of [
+      'demo',
+      'maimai-net-jp',
+      'maimai-net-intl',
+      'lxns',
+      'diving-fish',
+      'maishift-jp',
+      'maishift-intl',
+      'kamaitachi',
+      'manual',
+      'maimai-net',
+    ]) {
       expect(ClientImportInputSchema.safeParse({ ...clientImport, source }).success, source).toBe(false)
       expect(
         ReplaceInputSchema.safeParse({ id: saveId, ifRevision: 0, idempotencyKey: 'replace-0001', source, records: [] })
@@ -169,6 +189,29 @@ describe('input validation', () => {
       expect(ImportRecordSchema.safeParse({ ...record, achievement }).success, String(achievement)).toBe(false)
     }
     expect(ImportRecordSchema.safeParse({ ...record, comboFlag: 'fdx' }).success).toBe(false)
+  })
+
+  it('refuses timestamps PostgreSQL cannot store (year 0, a 5-digit year in UTC)', () => {
+    const at = (clientEditedAt: string) =>
+      MutationSchema.safeParse({
+        mutationId: '01927b5e-8f3a-7c2d-9e4f-000000000000',
+        op: 'delete',
+        sheetId,
+        clientEditedAt,
+      }).success
+    expect(at('2026-11-01T00:00:00.000Z')).toBe(true)
+    expect(at('0001-01-01T00:00:00.000Z')).toBe(true)
+    expect(at('0000-01-01T00:00:00.000Z')).toBe(false)
+    expect(at('0001-01-01T00:30:00+01:00')).toBe(false)
+    expect(at('9999-12-31T23:30:00-01:00')).toBe(false)
+  })
+
+  it('refuses U+0000 and lone surrogates, which PostgreSQL text and JSONB cannot store', () => {
+    expect(ImportRecordSchema.safeParse({ ...record, providerRecordId: '123' }).success).toBe(true)
+    expect(ImportRecordSchema.safeParse({ ...record, providerRecordId: '1\u00002' }).success).toBe(false)
+    expect(ImportRecordSchema.safeParse({ ...record, providerRecordId: '1\ud800' }).success).toBe(false)
+    expect(ImportRecordSchema.safeParse({ ...record, providerRecordId: '\udc00' }).success).toBe(false)
+    expect(ImportRecordSchema.safeParse({ ...record, providerRecordId: '\ud83c\udfb5' }).success).toBe(true)
   })
 
   it('limits mutations to 500 and requires UUIDv7 IDs', () => {
@@ -268,6 +311,41 @@ describe('input validation', () => {
     expect(ClientImportInputSchema.safeParse({ ...clientImport, chunkIndex: 4, chunkCount: 4 }).success).toBe(false)
   })
 
+  it('bounds the depth and size of snapshot details without overflowing the stack', () => {
+    const snapshot = { id: saveId, atRevision: 3, b15Sum: 1, b35Sum: 2, b50Sum: 3, recordCount: 4, gameVersion: '25' }
+    const nested = (depth: number) => {
+      let value: unknown = 1
+      for (let i = 0; i < depth; i++) value = [value]
+      return value
+    }
+    expect(CreateSnapshotInputSchema.safeParse(snapshot).success).toBe(true)
+    const b50 = { entries: Array.from({ length: 50 }, (_, i) => ({ sheetId, rating: 300 + i, achievement: 1005000 })) }
+    expect(CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: b50 }).success).toBe(true)
+    expect(CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: { a: nested(15) } }).success).toBe(true)
+    expect(CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: { a: nested(16) } }).success).toBe(false)
+    // 200k levels deep: rejected, not a RangeError
+    expect(CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: { a: nested(200_000) } }).success).toBe(false)
+    const long = (n: number) => ({ a: 'x'.repeat(n - '{"a":""}'.length) })
+    expect(
+      CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: long(CLOUD_SAVE_MAX_SNAPSHOT_DETAIL_LENGTH) }).success,
+    ).toBe(true)
+    expect(
+      CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: long(CLOUD_SAVE_MAX_SNAPSHOT_DETAIL_LENGTH + 1) })
+        .success,
+    ).toBe(false)
+    expect(
+      CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: { a: Array.from({ length: 100_000 }, () => 0) } })
+        .success,
+    ).toBe(false)
+    expect(CreateSnapshotInputSchema.safeParse({ ...snapshot, detail: [1] }).success).toBe(false)
+  })
+
+  it('takes a changes mode, incremental by default', () => {
+    expect(ChangesInputSchema.parse({ id: saveId, since: '3' })).toMatchObject({ since: 3, mode: 'incremental' })
+    expect(ChangesInputSchema.parse({ id: saveId, since: '3', mode: 'full' })).toMatchObject({ mode: 'full' })
+    expect(ChangesInputSchema.safeParse({ id: saveId, mode: 'all' }).success).toBe(false)
+  })
+
   it('validates idempotency keys', () => {
     for (const key of ['auto-net-dsav_abc-1730620800', 'migrate-device1-preset-japan', crypto.randomUUID()]) {
       expect(ClientImportInputSchema.safeParse({ ...clientImport, idempotencyKey: key }).success, key).toBe(true)
@@ -281,11 +359,26 @@ describe('input validation', () => {
     const df = { id: saveId, idempotencyKey: 'import-df-0001', trigger: 'user' }
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player' }).success).toBe(true)
     expect(DivingFishImportInputSchema.safeParse({ ...df, qq: '123456' }).success).toBe(true)
+    expect(DivingFishImportInputSchema.safeParse({ ...df, mode: 'oauth' }).success).toBe(true)
+    expect(DivingFishImportInputSchema.safeParse({ ...df, mode: 'oauth', username: 'player' }).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse(df).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player', qq: '123456' }).success).toBe(false)
     expect(DivingFishImportInputSchema.safeParse({ ...df, username: 'player', trigger: 'migration' }).success).toBe(
       false,
     )
+
+    const tachiBase = { id: saveId, idempotencyKey: 'import-tachi-0001', trigger: 'user' }
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'oauth' }).success).toBe(true)
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'public', user: 'tachi_user' }).success).toBe(
+      true,
+    )
+    expect(KamaitachiImportInputSchema.safeParse({ ...tachiBase, mode: 'public' }).success).toBe(false)
+
+    const maishiftBase = { id: saveId, idempotencyKey: 'import-ms-0001', trigger: 'user', region: 'intl' }
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'oauth' }).success).toBe(true)
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'handle', handle: '@demo' }).success).toBe(true)
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'handle' }).success).toBe(false)
+    expect(MaishiftImportInputSchema.safeParse({ ...maishiftBase, mode: 'oauth', region: 'cn' }).success).toBe(false)
 
     const net = { idempotencyKey: 'import-net-0001', trigger: 'user', region: 'jp', id: 'segaid', password: 'secret' }
     expect(NetImportInputSchema.safeParse(net).success).toBe(true)

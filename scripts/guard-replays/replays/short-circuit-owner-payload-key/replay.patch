@@ -1,0 +1,22 @@
+diff --git a/apps/backend/src/services/cloud-save/merge.ts b/apps/backend/src/services/cloud-save/merge.ts
+index 72b6f7d0ed097d71532a7b59697a0f618bc6911b..06a692a1d5ffa652ab71311d842f4df00cde387f 100644
+--- a/apps/backend/src/services/cloud-save/merge.ts
++++ b/apps/backend/src/services/cloud-save/merge.ts
+@@ -160,7 +160,7 @@ const shortCircuitPath = (
+     if (scope === 'chunk') return { kind: 'merge', reason: 'chunk' } satisfies ImportMergePath
+     const { rows } = yield* database.raw<{ id: string; save_revision: string | null; records_sha256: string | null }>(
+       'CloudSave.previousJobHash',
+-      `SELECT id, counts->>'saveRevision' AS save_revision, counts->>'recordsSha256' AS records_sha256
++      `SELECT id, counts->>'saveRevision' AS save_revision, raw_payload_sha256 AS records_sha256
+        FROM score_import_jobs
+        WHERE save_id = $1 AND source = $2 AND source_account_id IS NOT DISTINCT FROM $3
+          AND status = 'succeeded' AND id <> $4
+@@ -172,7 +172,7 @@ const shortCircuitPath = (
+     if (previous.save_revision === null || previous.save_revision !== String(save.revision)) {
+       return { kind: 'merge', reason: 'save-changed' } satisfies ImportMergePath
+     }
+-    if (previous.records_sha256 !== recordsSha256) {
++    if (previous.records_sha256 !== job.raw_payload_sha256) {
+       return { kind: 'merge', reason: 'records-changed' } satisfies ImportMergePath
+     }
+     return { kind: 'skip', reason: 'unchanged', previousJobId: previous.id } satisfies ImportMergePath

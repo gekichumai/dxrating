@@ -1,7 +1,6 @@
 import { ButtonBase, Divider, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material'
 import clsx from 'clsx'
 import { type ComponentType, type ReactNode, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import MdiChevronDown from '~icons/mdi/chevron-down'
 import MdiCodeBraces from '~icons/mdi/code-braces'
 import MdiAccountGroupOutline from '~icons/mdi/account-group-outline'
@@ -16,12 +15,19 @@ import { LocaleSelector } from '../global/preferences/LocaleSelector'
 import { DisplayPreferencesMenu, ThemeSelector } from '../global/preferences/ThemeSelector'
 import { UserChip } from '../global/preferences/UserChip'
 import { About } from '../global/site-meta/About'
+import { SyncStatusIndicator } from '../cloud-save/SyncStatusIndicator'
+import { useCloudSaveStatus } from '../../models/scores/CloudSaveUiContext'
 import { type HeaderTint, headerTintStyle } from './headerTints'
+import { useLocale } from '@/i18n/LocaleProvider'
+import type { PlainMessage } from '@/i18n/message'
+import { m } from '@/paraglide/messages'
+import { LinkBehavior } from '@/components/global/InternalLink'
 
 // Every header action keeps a hue of its own: a coloured glyph on a soft wash of it (styles/header-tints.css). The
 // community links are their solid brand discs with a white logo, as before the glass pill
 const COMMUNITY_LINKS: {
   key: 'discord' | 'qq' | 'github'
+  label: PlainMessage
   // Brand names stay untranslated; only the QQ group needs a localized short label.
   shortLabel?: string
   href: string
@@ -30,6 +36,7 @@ const COMMUNITY_LINKS: {
 }[] = [
   {
     key: 'discord',
+    label: m.root_externalLinks_discord,
     shortLabel: 'Discord',
     href: 'https://discord.gg/8CFgUPxyrU',
     Icon: DiscordLogo,
@@ -37,12 +44,14 @@ const COMMUNITY_LINKS: {
   },
   {
     key: 'qq',
+    label: m.root_externalLinks_qq,
     href: 'https://qun.qq.com/universal-share/share?ac=1&authKey=Msn1eQwZatECqVPNu99z7yM9encUTFgkQlCrknZJ3mLKemZ1g2JLHskeZctaBa1z&busi_data=eyJncm91cENvZGUiOiI3MTU2MDczNjAiLCJ0b2tlbiI6Ii8wMDM4NkpOdDVOanRzTVdSQm5tKzZHbXNONFczTTVHa0M3a3dtcWU1TUxkYjFuQ3U5VEMzQ0srVWlDQjkvQVMiLCJ1aW4iOiIyNDAzOTAxNTExIn0%3D&data=e0__RlsOEZs1-dsLtR44_xvw9lEyXAdlviDKcK_XqyeS6gjDkceHeVGEiuGDKodjINLGUGNIWdmb9IdEmcYeWw&svctype=4&tempid=h5_group_info',
     Icon: QqLogo,
     tint: 'qq',
   },
   {
     key: 'github',
+    label: m.root_externalLinks_github,
     shortLabel: 'GitHub',
     href: 'https://github.com/gekichumai/dxrating',
     Icon: MdiGithub,
@@ -73,28 +82,30 @@ const Tinted = ({ tint, children }: { tint: HeaderTint; children: ReactNode }) =
 
 const PILL_DIVIDER = <span className="mx-1 h-5 w-px shrink-0 bg-black/12" aria-hidden />
 
-// Small screens fold the community and developer links into one menu so the header stays a single row
-const CommunityMenu = () => {
-  const { t } = useTranslation(['root'])
+// Small screens fold the community and developer links into one menu so the header stays a single row. `compact` keeps
+// the single glyph on wider phones too, where the three brand discs would push the pill into the logo
+const CommunityMenu = ({ compact = false }: { compact?: boolean }) => {
+  const locale = useLocale()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 
   return (
     <>
       <ButtonBase
         onClick={(e) => setAnchorEl(e.currentTarget)}
-        aria-label={t('root:external-links.community')}
-        title={t('root:external-links.community')}
+        aria-label={m.root_externalLinks_community({}, { locale })}
+        title={m.root_externalLinks_community({}, { locale })}
         aria-haspopup="menu"
         aria-expanded={anchorEl ? 'true' : undefined}
         className={clsx(
           HEADER_ACTION_CLASS_NAME,
-          'header-tint header-tint-target 2xs:w-auto 2xs:gap-0.5 2xs:pl-1 2xs:pr-1.5 2xs:!bg-transparent 2xs:hover:!bg-white/60',
+          'header-tint header-tint-target',
+          !compact && '2xs:w-auto 2xs:gap-0.5 2xs:pl-1 2xs:pr-1.5 2xs:!bg-transparent 2xs:hover:!bg-white/60',
         )}
         style={headerTintStyle('discord')}
       >
         {/* Below 375px one tinted glyph; wider phones show the three brand discs, as before the glass header */}
-        <MdiAccountGroupOutline aria-hidden className="size-5 2xs:hidden" />
-        <span className="hidden 2xs:flex items-center" aria-hidden>
+        <MdiAccountGroupOutline aria-hidden className={clsx('size-5', !compact && '2xs:hidden')} />
+        <span className={clsx('hidden items-center', !compact && '2xs:flex')} aria-hidden>
           {COMMUNITY_LINKS.map(({ key, Icon, tint }, index) => (
             <span
               key={key}
@@ -108,50 +119,50 @@ const CommunityMenu = () => {
             </span>
           ))}
         </span>
-        <MdiChevronDown aria-hidden className="hidden 2xs:block size-4 text-fg-2" />
+        <MdiChevronDown aria-hidden className={clsx('hidden size-4 text-fg-2', !compact && '2xs:block')} />
       </ButtonBase>
 
       <Menu transitionDuration={0} anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
-        {COMMUNITY_LINKS.map(({ key, shortLabel, href, Icon, tint }) => (
+        {COMMUNITY_LINKS.map(({ key, label, shortLabel, href, Icon, tint }) => (
           <MenuItem
             key={key}
-            component="a"
+            component={LinkBehavior}
             href={href}
             target="_blank"
             rel="noopener"
-            title={t(`root:external-links.${key}`)}
+            title={label({}, { locale })}
             onClick={() => setAnchorEl(null)}
           >
             <ListItemIcon className="header-tint" style={headerTintStyle(tint)}>
               <Icon aria-hidden className="size-5 text-[var(--tint-ink)]" />
             </ListItemIcon>
-            <ListItemText>{shortLabel ?? t('root:external-links.qq-short')}</ListItemText>
+            <ListItemText>{shortLabel ?? m.root_externalLinks_qqShort({}, { locale })}</ListItemText>
           </MenuItem>
         ))}
         <Divider />
         <MenuItem
-          component="a"
+          component={LinkBehavior}
           href={MCP_GUIDE_URL}
           target="_blank"
           rel="noopener"
-          title={t('root:external-links.mcp')}
+          title={m.root_externalLinks_mcp({}, { locale })}
           onClick={() => setAnchorEl(null)}
         >
           <ListItemIcon className="header-tint" style={headerTintStyle('mcp')}>
             <McpLogo aria-hidden className="size-5 text-[var(--tint-ink)]" />
           </ListItemIcon>
-          <ListItemText>{t('root:external-links.mcp-short')}</ListItemText>
+          <ListItemText>{m.root_externalLinks_mcpShort({}, { locale })}</ListItemText>
         </MenuItem>
         <MenuItem
-          component="a"
+          component={LinkBehavior}
           href={DEVELOPERS_URL}
-          title={t('root:external-links.developers')}
+          title={m.root_externalLinks_developers({}, { locale })}
           onClick={() => setAnchorEl(null)}
         >
           <ListItemIcon className="header-tint" style={headerTintStyle('api')}>
             <MdiCodeBraces aria-hidden className="size-5 text-[var(--tint-ink)]" />
           </ListItemIcon>
-          <ListItemText>{t('root:external-links.developers-short')}</ListItemText>
+          <ListItemText>{m.root_externalLinks_developersShort({}, { locale })}</ListItemText>
         </MenuItem>
       </Menu>
     </>
@@ -160,7 +171,9 @@ const CommunityMenu = () => {
 
 /** The header's top row: the site name and build on the left, one glass pill of actions on the right. */
 export const TopBar = () => {
-  const { t } = useTranslation(['root'])
+  const locale = useLocale()
+  // The sync pill only renders on a cloud save; without it the header is exactly the local-save layout
+  const hasSyncPill = useCloudSaveStatus() != null
 
   return (
     <div className="page-gutter flex items-center justify-between gap-2 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pt-[calc(env(safe-area-inset-top)+1rem)]">
@@ -175,12 +188,12 @@ export const TopBar = () => {
       <div className="glass-thin !rounded-full flex items-center shrink-0 p-[3px] gap-0.5 [&_.MuiIconButton-root]:size-9 [&_.MuiIconButton-root]:p-0 [&_.MuiIconButton-root]:text-xl">
         <div className="hidden sm:flex items-center gap-0.5">
           <ButtonBase
-            component="a"
+            component={LinkBehavior}
             href={MCP_GUIDE_URL}
             target="_blank"
             rel="noopener"
-            aria-label={t('root:external-links.mcp')}
-            title={t('root:external-links.mcp')}
+            aria-label={m.root_externalLinks_mcp({}, { locale })}
+            title={m.root_externalLinks_mcp({}, { locale })}
             className={clsx(DEVELOPER_PILL_SEGMENT_CLASS_NAME, 'header-tint')}
             style={headerTintStyle('mcp')}
           >
@@ -188,10 +201,10 @@ export const TopBar = () => {
             MCP
           </ButtonBase>
           <ButtonBase
-            component="a"
+            component={LinkBehavior}
             href={DEVELOPERS_URL}
-            aria-label={t('root:external-links.developers')}
-            title={t('root:external-links.developers')}
+            aria-label={m.root_externalLinks_developers({}, { locale })}
+            title={m.root_externalLinks_developers({}, { locale })}
             className={clsx(DEVELOPER_PILL_SEGMENT_CLASS_NAME, 'header-tint')}
             style={headerTintStyle('api')}
           >
@@ -199,15 +212,15 @@ export const TopBar = () => {
             API
           </ButtonBase>
           {PILL_DIVIDER}
-          {COMMUNITY_LINKS.map(({ key, href, Icon, tint }) => (
+          {COMMUNITY_LINKS.map(({ key, label, href, Icon, tint }) => (
             <ButtonBase
               key={key}
-              component="a"
+              component={LinkBehavior}
               href={href}
               target="_blank"
               rel="noopener"
-              aria-label={t(`root:external-links.${key}`)}
-              title={t(`root:external-links.${key}`)}
+              aria-label={label({}, { locale })}
+              title={label({}, { locale })}
               className={clsx(HEADER_ACTION_CLASS_NAME, 'header-brand-disc')}
               style={headerTintStyle(tint)}
             >
@@ -217,8 +230,14 @@ export const TopBar = () => {
           {PILL_DIVIDER}
         </div>
 
-        <div className="flex sm:hidden">
-          <CommunityMenu />
+        {/* Below 375px a cloud save's sync pill takes the community menu's place, so the pill keeps the local-save
+            width and clears the logo (320px phones). From 375px up the menu is back as its single glyph: the three
+            brand discs would push the pill into the logo up to the sm breakpoint */}
+        <div
+          className={hasSyncPill ? 'hidden 2xs:flex sm:hidden' : 'flex sm:hidden'}
+          data-sync-pill={hasSyncPill ? 'true' : undefined}
+        >
+          <CommunityMenu compact={hasSyncPill} />
         </div>
 
         {/* Phones get one combined language + appearance button so the row keeps its width (DisplayPreferencesMenu) */}
@@ -238,6 +257,8 @@ export const TopBar = () => {
         <Tinted tint="about">
           <About />
         </Tinted>
+        {/* Cloud saves only: without one the header is exactly the local-save layout */}
+        <SyncStatusIndicator className="header-tint header-tint-target" style={headerTintStyle('sync')} />
         <Tinted tint="account">
           <UserChip />
         </Tinted>

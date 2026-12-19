@@ -1,31 +1,31 @@
 import { X509Certificate } from 'node:crypto'
 import tls from 'node:tls'
 import { Effect } from 'effect'
-import { Response, type RequestInit } from 'undici'
+import type { RequestInit } from 'undici'
 import { describe, expect, it, vi } from 'vitest'
 import {
   MAIMAI_NET_INTERMEDIATE_CERTIFICATES,
   MaimaiNETIntlClient,
   NetImportError,
   type NetImportErrorCode,
+  type NetPage,
 } from './client'
+import { DOMParser } from 'xmldom-qsa'
+import { parseFriendCode } from './parseFriendCode'
 import { URLS } from './URLS'
 
 class StubIntlClient extends MaimaiNETIntlClient {
   override fetchEffect = (url: string, _init?: RequestInit, errorRedirectCode?: NetImportErrorCode) => {
     if (url === URLS.INTL.LOGIN_PAGE) {
-      return Effect.succeed(new Response('', { status: 200 }))
+      return Effect.succeed<NetPage>({ kind: 'Page', status: 200, html: '' })
     }
 
     if (url === URLS.INTL.LOGIN_ENDPOINT) {
-      return Effect.succeed(
-        new Response(null, {
-          status: 302,
-          headers: {
-            location: 'https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic',
-          },
-        }),
-      )
+      return Effect.succeed<NetPage>({
+        kind: 'Redirect',
+        status: 302,
+        location: 'https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic',
+      })
     }
 
     return Effect.fail(new NetImportError(errorRedirectCode ?? 'UNKNOWN_ERROR'))
@@ -88,5 +88,36 @@ describe('maimai NET TLS certificates', () => {
     expect(issuer).toBeDefined()
     if (!issuer) throw new Error('issuer root certificate is missing')
     expect(intermediate.verify(issuer.publicKey)).toBe(true)
+  })
+})
+// Edge cases on small pages; the recorded 中国 page is read in net-pages.test.ts. No 日本 or International friend code
+// page is recorded yet (design §16.4)
+describe('friend code page', () => {
+  const parse = (html: string) =>
+    parseFriendCode(new DOMParser({ errorHandler: () => {} }).parseFromString(html, 'text/html'))
+
+  it('reads the one code of the see-through block', () => {
+    expect(
+      parse(`<html><body><div class="wrapper">
+        <div class="name_block f_l f_16">ＳＹＮＴＨ</div>
+        <div class="see_through_block m_t_5 m_b_5 p_5 t_c f_15">9012345678901</div>
+      </div></body></html>`),
+    ).toBe('9012345678901')
+  })
+
+  it('falls back to the one element whose whole text is a code', () => {
+    expect(
+      parse('<html><body><div><span>Friend code</span><div class="code"> 9012345678901 </div></div></body></html>'),
+    ).toBe('9012345678901')
+  })
+
+  it('answers null for a page without exactly one code (a login page, two candidates)', () => {
+    expect(parse('<html><body><form><input name="segaId" /></form></body></html>')).toBeNull()
+    expect(parse('<html><body><div>90123456789</div><div>12345678901</div></body></html>')).toBeNull()
+    expect(
+      parse(
+        '<html><body><div class="see_through_block">90123456789</div><div class="see_through_block">12345678901</div></body></html>',
+      ),
+    ).toBeNull()
   })
 })

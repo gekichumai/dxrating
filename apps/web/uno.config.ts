@@ -68,6 +68,18 @@ export default defineConfig({
         positive: 'var(--status-positive)',
         warning: 'var(--status-warning)',
       },
+      // The DX and STD chart-type labels (tokens.css): `bg-chart-std text-chart-std-ink`, `text-chart-std-text`, …
+      chart: {
+        std: {
+          DEFAULT: 'var(--chart-type-std)',
+          ink: 'var(--chart-type-std-ink)',
+          text: 'var(--chart-type-std-text)',
+        },
+        dx: {
+          plate: 'var(--chart-type-dx-plate)',
+          outline: 'var(--chart-type-dx-outline)',
+        },
+      },
     },
     fontFamily: {
       mono: '"IBM Plex Mono", "JetBrains Mono", Menlo, Consolas, Courier, monospace',
@@ -128,16 +140,33 @@ export default defineConfig({
     'material-surface-thin': 'rounded-[var(--radius-lg)]',
     // An inline link that reads as a link: accent text that passes 4.5:1 on glass, underlined
     link: 'text-accent-strong underline decoration-1 underline-offset-2 hover:decoration-2',
+    // A fact that leads somewhere (a song's artist, genre or version): it keeps the fact's own ink, with a faint
+    // underline that turns accent on hover, so a table of facts still reads as a table and not as a list of links
+    'fact-link':
+      'text-inherit underline decoration-1 underline-offset-3 decoration-[color-mix(in_oklab,currentColor_35%,transparent)] transition-[color,text-decoration-color] duration-150 hover:text-accent-strong hover:decoration-current',
     // Secondary text: never zinc-400/500 or opacity, which fail contrast on glass
     'text-secondary': 'text-fg-2',
     // Page frame: one gutter (with the safe-area insets) and one header treatment for every content page
     'page-gutter':
       'w-full page-max-width mx-auto pl-[calc(env(safe-area-inset-left)+1rem)] pr-[calc(env(safe-area-inset-right)+1rem)]',
+    // Heading tiers. Each tier steps down in size and in weight or ink, never up, on every page (Torus has 400 and
+    // 600 only, so ink carries the step where weight cannot):
+    //   T1 page-title       24/30px  600  fg-1        one per page
+    //   T2 section-title    18px     600  fg-1 → 80%  sections of a page or panel
+    //   T3 item-title       16px     400  fg-1        a named thing inside a section: a chart, a card, a group
+    // Spacing between tiers is the rhythm in tokens.css: `page-stack` (36px) and `section-stack` (12px)
     'page-title': 'text-2xl sm:text-3xl font-semibold leading-tight tracking-[-0.01em] text-fg-1 text-balance',
     'page-description': 'text-sm sm:text-base leading-normal text-fg-2 text-pretty max-w-[65ch]',
-    // Section heading inside a page or glass panel
-    'section-title': 'text-base font-semibold leading-snug text-fg-1',
+    'page-header': 'flex flex-col gap-2',
+    'page-stack': 'w-full flex flex-col gap-[var(--rhythm-3)]',
+    'section-stack': 'w-full flex flex-col gap-[var(--rhythm-1)]',
+    'section-title': 'text-lg font-semibold leading-snug text-[color-mix(in_oklab,var(--fg-1)_80%,var(--fg-2))]',
+    'item-title': 'text-base font-normal leading-snug text-fg-1',
     'chunks-horizontal-2': 'flex flex-col md:flex-row items-center justify-center gap-2 w-full',
+    // A control drawn smaller than 44px still takes a 44px tap: an invisible pseudo-element, centred on it, extends the
+    // hit area without changing the layout. Keep 44px clear around it so neighbours do not overlap
+    'touch-hit':
+      "relative after:absolute after:left-1/2 after:top-1/2 after:h-full after:min-h-11 after:w-full after:min-w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
   },
   presets: [
     presetWind({

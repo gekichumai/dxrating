@@ -1,3 +1,5 @@
+import { coverUrl } from '@gekichumai/dxdata'
+import { DifficultyLevelBadge, SheetTypeBadge } from '@/components/scores/ScoreBadges'
 import {
   Alert,
   Button,
@@ -30,7 +32,6 @@ import {
 } from '@tanstack/react-table'
 import clsx from 'clsx'
 import { type FC, type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import {
   type ItemProps,
   type ScrollerProps,
@@ -42,6 +43,8 @@ import {
 import IconMdiArrowUp from '~icons/mdi/arrow-up'
 import IconMdiChevronDown from '~icons/mdi/chevron-down'
 import IconMdiTrashCan from '~icons/mdi/trash-can'
+import { RecordProvenanceIcon } from '../components/cloud-save/ProvenanceBadge'
+import { CloudMigrationPrompt } from '../components/cloud-save/CloudMigrationPrompt'
 import {
   type ComboFlag,
   type PlayEntry,
@@ -57,17 +60,23 @@ import { ImportMenu } from '../components/rating/io/ImportMenu'
 import { ImportUndoBanner } from '../components/rating/io/import/ImportUndoBanner'
 import { RenderToOneShotImageButton } from '../components/rating/io/export/RenderToOneShotImageButton'
 import { useRatingEntries, useRatingView } from '../components/rating/useRatingEntries'
+import { saveTypedScore } from '../components/rating/saveTypedScore'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { DxScoreProgressText } from '../components/scores/DxScoreProgressText'
 import { SheetListItem, SheetListItemContent } from '../components/sheet/SheetListItem'
 import { useScoreEntries, useScoreRepository } from '../models/scores/useScoreRepository'
-import { achievementRateBand, captureAnalyticsEvent } from '../lib/analytics'
+import { type ActiveSave, hasActiveSaveSelection, useActiveSave } from '../models/scores/ActiveSaveContext'
+import { captureAnalyticsEvent } from '../lib/analytics'
 import { type FlattenedSheet, useSheets } from '../songs'
 import type { Rating } from '../utils/rating'
 import type { NextRatingTarget } from '@gekichumai/maimai-domain'
-import { DIFFICULTIES } from '../models/difficulties'
-import { difficultyInkClassName, difficultyInkStyle } from '@/utils/difficultyInk'
+import { COMPLETION_TARGET_LABELS } from '@/components/completion/completion'
 import { switchFocusRing } from '../components/rating/focusRing'
+import { DailyPuzzleRatingEntry } from '@/components/daily/DailyPuzzleRatingEntry'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import type { LocalizedString } from '@/paraglide/runtime'
+import { browserStorage } from '@/utils/persisted'
 
 export interface Entry {
   sheet: FlattenedSheet
@@ -101,6 +110,13 @@ const isDefaultSorting = (sorting: SortingState) =>
   sorting.length === DEFAULT_SORTING.length &&
   sorting.every((sort, index) => sort.id === DEFAULT_SORTING[index]?.id && sort.desc === DEFAULT_SORTING[index]?.desc)
 
+/**
+ * Whether the local save is the visitor's save for this load: no cloud save is active, and none can still open (the
+ * decision is made, or no cloud save is chosen in this browser)
+ */
+const isLocalSaveFinal = ({ kind, decided }: Pick<ActiveSave, 'kind' | 'decided'>) =>
+  kind === 'local' && (decided || !hasActiveSaveSelection(browserStorage('local')))
+
 const RatingCalculatorRowActions: FC<{
   entry: PlayEntry
 }> = ({ entry }) => {
@@ -108,7 +124,7 @@ const RatingCalculatorRowActions: FC<{
   const { data: sheets } = useSheets()
   const [dialogOpen, setDialogOpen] = useState(false)
   const entries = useScoreEntries()
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
 
   const handleClick = useCallback(() => {
     repository.delete([entry.sheetId])
@@ -119,10 +135,12 @@ const RatingCalculatorRowActions: FC<{
   return (
     <>
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('rating-calculator:table.remove-dialog.title')}</DialogTitle>
+        <DialogTitle>{m.ratingCalculator_table_removeDialog_title({}, { locale })}</DialogTitle>
         <DialogContent>{sheet && <SheetListItemContent sheet={sheet} />}</DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>{t('rating-calculator:table.remove-dialog.cancel')}</Button>
+          <Button onClick={() => setDialogOpen(false)}>
+            {m.ratingCalculator_table_removeDialog_cancel({}, { locale })}
+          </Button>
 
           <Button
             color="error"
@@ -136,14 +154,14 @@ const RatingCalculatorRowActions: FC<{
               })
             }}
           >
-            {t('rating-calculator:table.remove-dialog.remove')}
+            {m.ratingCalculator_table_removeDialog_remove({}, { locale })}
           </Button>
         </DialogActions>
       </Dialog>
 
       <IconButton
         size="small"
-        aria-label={`${t('rating-calculator:table.remove-dialog.remove')} ${sheet?.title ?? ''}`}
+        aria-label={`${m.ratingCalculator_table_removeDialog_remove({}, { locale })} ${sheet?.title ?? ''}`}
         className="rating-row-remove"
         onClick={() => setDialogOpen(true)}
       >
@@ -165,41 +183,38 @@ export const RatingCalculator = () => {
   const [showOnlyB50, setShowOnlyB50] = useState(false)
   const ratingView = useRatingView()
   const navigate = useNavigate()
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
+  const activeSave = useActiveSave()
 
   const { allEntries } = useRatingEntries()
 
   const onSubmit = useCallback(
     (entry: PlayEntry) => {
-      // The saved entries, not the resolved ones: those are empty while the catalog loads
-      const existingEntry = entries.find((existingEntry) => existingEntry.sheetId === entry.sheetId)
-      repository.setManual(entry, 'typed')
-
       const sheet = sheets?.find((sheet) => sheet.id === entry.sheetId)
-      if (sheet) {
-        captureAnalyticsEvent('rating_calculator_entry_saved', {
-          action: existingEntry ? 'updated' : 'added',
-          achievement_rate_band: achievementRateBand(entry.achievementRate),
-          entry_count: existingEntry ? entries.length : entries.length + 1,
-          song_id: sheet.songId,
-          sheet_type: sheet.type,
-          sheet_difficulty: sheet.difficulty,
-        })
-      }
+      saveTypedScore(repository, sheet, entry, 'calculator')
     },
-    [entries, repository, sheets],
+    [repository, sheets],
   )
 
-  if (!sheets) return null
+  const isEmpty = entries.length === 0 && allEntries.length === 0
+
+  // Before the complete catalog has loaded, only the empty state renders: its onboarding needs no chart data, and it is
+  // the largest text of a first visit, so waiting for the catalog's download held LCP back by seconds. Records need the
+  // catalog for their statistics and rows, so a visitor with records still waits; the local save is read
+  // synchronously, so they never see the onboarding first. An empty local save that a cloud save chosen in this
+  // browser may still replace waits for the catalog too, as before
+  if (!sheets && (!isEmpty || !isLocalSaveFinal(activeSave))) return null
 
   // No saved record at all: one onboarding panel and the add form, without the zero-filled statistics or the export,
   // delete and view controls, which need records. Everything comes back with the first record.
-  if (entries.length === 0 && allEntries.length === 0) {
+  if (isEmpty) {
     return (
-      <div className="rating-calculator rating-calculator--empty page-gutter py-4 pb-global">
+      // No bottom padding of its own: the explainer below is the page's last content and carries pb-global
+      <div className="rating-calculator rating-calculator--empty page-gutter py-4">
         <RatingOnboarding />
         <ImportUndoBanner />
         <div id={RATING_ADD_ENTRY_ID} className="glass rating-records w-full">
+          {/* Rendered while the catalog loads too (its chart field disabled), so its height never changes (CLS) */}
           <RatingCalculatorAddEntryForm onSubmit={onSubmit} />
         </div>
       </div>
@@ -207,7 +222,8 @@ export const RatingCalculator = () => {
   }
 
   return (
-    <div className="rating-calculator flex-container w-full pb-global">
+    // No bottom padding of its own: the explainer below is the page's last content and carries pb-global
+    <div className="rating-calculator flex-container w-full">
       <div className="rating-overview">
         <section className="glass rating-summary px-4 py-3" aria-labelledby="rating-breakdown-title">
           <RatingCalculatorStatistics titleId="rating-breakdown-title" />
@@ -217,8 +233,8 @@ export const RatingCalculator = () => {
           <section className="glass w-full px-4 py-3" aria-labelledby="rating-records-title">
             <h2 id="rating-records-title" className="section-title m-0">
               {allEntries?.length
-                ? t('rating-calculator:auto-save.saved-records', { count: allEntries.length })
-                : t('rating-calculator:auto-save.title')}
+                ? m.ratingCalculator_autoSave_savedRecords({ count: allEntries.length }, { locale })
+                : m.ratingCalculator_autoSave_title({}, { locale })}
             </h2>
 
             <div className="rating-oneshot mt-2">
@@ -231,13 +247,21 @@ export const RatingCalculator = () => {
               <ExportMenu />
               <ClearButton />
             </div>
+
+            {/* Signed in with cloud save on: the offer to back the local save up (never automatic) */}
+            <CloudMigrationPrompt />
           </section>
           <ImportUndoBanner />
+          <DailyPuzzleRatingEntry />
         </div>
       </div>
 
       <div className="glass rating-records w-full">
-        <div className="rating-table-controls" role="group" aria-label={t('rating-calculator:quick-actions.title')}>
+        <div
+          className="rating-table-controls"
+          role="group"
+          aria-label={m.ratingCalculator_quickActions_title({}, { locale })}
+        >
           <FormControlLabel
             control={
               <Switch
@@ -253,7 +277,7 @@ export const RatingCalculator = () => {
                 }}
               />
             }
-            label={t('rating-calculator:quick-actions.show-only-b50')}
+            label={m.ratingCalculator_quickActions_showOnlyB50({}, { locale })}
           />
 
           <FormControlLabel
@@ -263,21 +287,24 @@ export const RatingCalculator = () => {
                 checked={ratingView === 'ap50'}
                 onChange={() => {
                   const enabled = ratingView !== 'ap50'
-                  void navigate({ to: '/rating', search: enabled ? { view: 'ap50' } : {}, replace: true })
+                  navigate({ to: '/rating', search: enabled ? { view: 'ap50' } : {}, replace: true })
                   captureAnalyticsEvent('rating_calculator_view_changed', { setting: 'ap50', enabled })
                 }}
               />
             }
-            label={t('rating-calculator:quick-actions.ap50')}
+            label={m.ratingCalculator_quickActions_ap50({}, { locale })}
           />
 
           <Button component={Link} to="/me/records" size="small" variant="text">
-            {t('toplists:entry-link')}
+            {m.toplists_entryLink({}, { locale })}
+          </Button>
+          <Button component={Link} to="/me/history" size="small" variant="text">
+            {m.history_title({}, { locale })}
           </Button>
         </div>
         {ratingView === 'ap50' && (
           <Alert severity="info" className="mb-2">
-            {t('rating-calculator:quick-actions.ap50-hint')}
+            {m.ratingCalculator_quickActions_ap50Hint({}, { locale })}
           </Alert>
         )}
         <RatingCalculatorAddEntryForm onSubmit={onSubmit} />
@@ -286,7 +313,9 @@ export const RatingCalculator = () => {
         {allEntries.length > 0 ? (
           <RatingCalculatorTableContent showOnlyB50={showOnlyB50} />
         ) : (
-          <div className="w-full text-sm py-8 px-4 text-center">{t('rating-calculator:table.no-entries')}</div>
+          <div className="w-full text-sm py-8 px-4 text-center">
+            {m.ratingCalculator_table_noEntries({}, { locale })}
+          </div>
         )}
       </div>
     </div>
@@ -296,45 +325,59 @@ export const RatingCalculator = () => {
 const RatingCalculatorIncludedInCell: FC<{
   row: Row<Entry>
 }> = memo(({ row }) => {
-  const includedIn = row.original.includedIn
-  if (!includedIn) return null
+  const { includedIn, comboFlag, syncFlag } = row.original
+  if (!includedIn && !comboFlag && !syncFlag) return null
 
   return (
-    <span
-      className={clsx(
-        'inline-block num w-12 leading-none py-1.5 rounded-full text-center text-xs font-semibold select-none',
-        // A pale fill with a deep label of the same hue (>=4.5:1); both ends mirror on the dark theme
-        includedIn === 'b15' && 'bg-amber-100 text-amber-900',
-        includedIn === 'b35' && 'bg-cyan-100 text-cyan-900',
+    <span className="rating-bucket-stack">
+      {includedIn && (
+        <span
+          className={clsx(
+            'rating-bucket-badge inline-block num w-12 leading-none py-1.5 rounded-[var(--radius-sm)] text-center text-xs font-semibold select-none',
+            // A pale fill with a deep label of the same hue (>=4.5:1); both ends mirror on the dark theme
+            includedIn === 'b15' && 'bg-amber-100 text-amber-900',
+            includedIn === 'b35' && 'bg-cyan-100 text-cyan-900',
+          )}
+        >
+          {includedIn.toUpperCase()}
+        </span>
       )}
-    >
-      {includedIn.toUpperCase()}
+      {/* Phones have no combo and sync columns: the lamps stack under the bucket, which says how the record counts,
+          and the chart cell keeps its room for a two-line title */}
+      {(comboFlag || syncFlag) && (
+        <span className="rating-mobile-flags">
+          <RatingCalculatorComboFlagCell row={row} />
+          <RatingCalculatorSyncFlagCell row={row} />
+        </span>
+      )}
     </span>
   )
 })
 RatingCalculatorIncludedInCell.displayName = 'memo(RatingCalculatorIncludedInCell)'
 
-// Pale fills with deep labels of the same hue (>=4.5:1 at 12px); the adaptive palette mirrors both on the dark theme
+// Pale fills with deep labels of the same hue (>=4.5:1 at 12px); the adaptive palette mirrors both on the dark theme.
+// Labels are the shared ones (completion.ts), so a sync lamp reads FDX here as everywhere else
 const COMBO_FLAG_CONFIG: Record<NonNullable<ComboFlag>, { label: string; className: string; rank: number }> = {
-  fc: { label: 'FC', className: 'bg-green-100 text-green-800', rank: 1 },
-  fcp: { label: 'FC+', className: 'bg-green-200 text-green-900', rank: 2 },
-  ap: { label: 'AP', className: 'bg-amber-100 text-amber-800', rank: 3 },
-  app: { label: 'AP+', className: 'bg-amber-200 text-amber-900', rank: 4 },
+  fc: { label: COMPLETION_TARGET_LABELS.fc, className: 'bg-green-100 text-green-800', rank: 1 },
+  fcp: { label: COMPLETION_TARGET_LABELS.fcp, className: 'bg-green-200 text-green-900', rank: 2 },
+  ap: { label: COMPLETION_TARGET_LABELS.ap, className: 'bg-amber-100 text-amber-800', rank: 3 },
+  app: { label: COMPLETION_TARGET_LABELS.app, className: 'bg-amber-200 text-amber-900', rank: 4 },
 }
 
 const SYNC_FLAG_CONFIG: Record<NonNullable<SyncFlag>, { label: string; className: string; rank: number }> = {
   sync: { label: 'SYNC', className: 'bg-sky-100 text-sky-800', rank: 1 },
-  fs: { label: 'FS', className: 'bg-blue-100 text-blue-800', rank: 2 },
+  fs: { label: COMPLETION_TARGET_LABELS.fs, className: 'bg-blue-100 text-blue-800', rank: 2 },
   fsp: { label: 'FS+', className: 'bg-blue-200 text-blue-900', rank: 3 },
-  fsd: { label: 'FSD', className: 'bg-fuchsia-100 text-fuchsia-800', rank: 4 },
-  fsdp: { label: 'FSD+', className: 'bg-fuchsia-200 text-fuchsia-900', rank: 5 },
+  fsd: { label: COMPLETION_TARGET_LABELS.fsd, className: 'bg-fuchsia-100 text-fuchsia-800', rank: 4 },
+  fsdp: { label: COMPLETION_TARGET_LABELS.fsdp, className: 'bg-fuchsia-200 text-fuchsia-900', rank: 5 },
 }
 
-// The same 24px box as the B15/B35 pill, so the chips in a row share a height and a centre line
+// The same 24px box as the B15/B35 badge, so the badges in a row share a height and a centre line. Badges take the
+// --radius-sm token (tokens.css), not a pill
 const FlagPill: FC<{ label: string; className: string }> = ({ label, className }) => (
   <span
     className={clsx(
-      'inline-flex items-center justify-center h-6 min-w-12 px-2 rounded-full text-xs font-semibold leading-none select-none',
+      'inline-flex items-center justify-center h-6 min-w-12 px-2 rounded-[var(--radius-sm)] text-xs font-semibold leading-none select-none',
       className,
     )}
   >
@@ -362,7 +405,6 @@ RatingCalculatorSyncFlagCell.displayName = 'memo(RatingCalculatorSyncFlagCell)'
 
 const RatingChartCell: FC<{ row: Row<Entry> }> = ({ row }) => {
   const { sheet, achievementRate } = row.original
-  const difficulty = DIFFICULTIES[sheet.difficulty as keyof typeof DIFFICULTIES]
   return (
     <SheetListItem
       sheet={sheet}
@@ -370,31 +412,23 @@ const RatingChartCell: FC<{ row: Row<Entry> }> = ({ row }) => {
       analytics={{ source: 'rating_calculator' }}
       SheetDialogContentProps={{ currentAchievementRate: achievementRate }}
     >
-      <img
-        className="rating-chart-cover"
-        src={`https://shama.dxrating.net/images/cover/v2/${sheet.imageName}.jpg`}
-        alt=""
-        loading="lazy"
-        width={40}
-        height={40}
-      />
+      <img className="rating-chart-cover" src={coverUrl(sheet.songId)} alt="" loading="lazy" width={40} height={40} />
       <span className="rating-chart-copy">
         <span className="rating-chart-title" title={sheet.title} lang="ja" translate="no">
           {sheet.title}
         </span>
+        {/* The shared two-tone pill (difficulty | level) and type badge, as on the top lists; desktop has a column of
+            its own for the level, so the pill keeps only its difficulty half there */}
         <span className="rating-chart-meta">
-          <span className={difficultyInkClassName} style={difficultyInkStyle(sheet.difficulty)}>
-            {difficulty?.title ?? sheet.difficulty}
+          <DifficultyLevelBadge
+            difficulty={sheet.difficulty}
+            level={sheetLevelLabel(sheet)}
+            levelClassName="rating-chart-meta-level"
+          />
+          <SheetTypeBadge type={sheet.type} />
+          <span aria-hidden className="rating-chart-meta-narrow-level num">
+            {sheetLevelLabel(sheet)}
           </span>
-          <span>
-            {sheet.type.toUpperCase()}
-            {/* Desktop has a column of its own for the level */}
-            <span className="rating-chart-meta-level"> · {sheetLevelLabel(sheet)}</span>
-          </span>
-        </span>
-        <span className="rating-mobile-flags">
-          <RatingCalculatorComboFlagCell row={row} />
-          <RatingCalculatorSyncFlagCell row={row} />
         </span>
       </span>
     </SheetListItem>
@@ -418,7 +452,13 @@ const RatingCalculatorDxScoreCell: FC<{
 
 const RatingCalculatorAchievementRateCell: FC<{
   row: Row<Entry>
-}> = ({ row }) => <span className="num">{row.original.achievementRate.toFixed(4)}%</span>
+}> = ({ row }) => (
+  <>
+    <span className="num">{row.original.achievementRate.toFixed(4)}%</span>
+    {/* Cloud saves only: where the score came from */}
+    <RecordProvenanceIcon sheetId={row.original.sheetId} className="rating-provenance-icon ms-1" />
+  </>
+)
 
 const RATING_COLUMN_IDS = [
   'chart',
@@ -471,24 +511,30 @@ const RatingCalculatorRatingCell: FC<{
 const RatingCalculatorNextTarget: FC<{
   row: Row<Entry>
 }> = ({ row }) => {
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
   const target = row.original.nextTarget
   if (!target) return null
   const parts = [
     target.next
-      ? t('rating-calculator:table.next-target.next', {
-          achievement: target.next.achievement.toFixed(4),
-          rating: target.next.rating,
-          gain: target.next.gain,
-        })
+      ? m.ratingCalculator_table_nextTarget_next(
+          {
+            achievement: target.next.achievement.toFixed(4),
+            rating: target.next.rating,
+            gain: target.next.gain,
+          },
+          { locale },
+        )
       : null,
     target.allPerfect
-      ? t('rating-calculator:table.next-target.ap', {
-          rating: target.allPerfect.rating,
-          gain: target.allPerfect.gain,
-        })
+      ? m.ratingCalculator_table_nextTarget_ap(
+          {
+            rating: target.allPerfect.rating,
+            gain: target.allPerfect.gain,
+          },
+          { locale },
+        )
       : null,
-  ].filter((part): part is string => part !== null)
+  ].filter((part): part is LocalizedString => part !== null)
   const description = parts.join(' · ')
   return (
     <span className="rating-next-target num" title={description}>
@@ -539,7 +585,7 @@ const RatingTableSortButton: FC<{
   quiet: boolean
   onClick?: (event: unknown) => void
 }> = ({ label, canSort, sorted, priority, showPriority, quiet, onClick }) => {
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
   const shownSorted = quiet ? false : sorted
   return (
     <button
@@ -559,7 +605,7 @@ const RatingTableSortButton: FC<{
         </span>
       )}
       {sorted && priority !== null && (
-        <span className="sr-only">{t('rating-calculator:table.sort-priority', { n: priority })}</span>
+        <span className="sr-only">{m.ratingCalculator_table_sortPriority({ n: priority }, { locale })}</span>
       )}
     </button>
   )
@@ -567,7 +613,7 @@ const RatingTableSortButton: FC<{
 
 function RatingCalculatorTableContent({ showOnlyB50 }: { showOnlyB50: boolean }) {
   const { allEntries } = useRatingEntries()
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
 
   const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING)
   const defaultSorting = isDefaultSorting(sorting)
@@ -576,7 +622,7 @@ function RatingCalculatorTableContent({ showOnlyB50 }: { showOnlyB50: boolean })
     () => [
       columnHelper.display({
         id: 'chart',
-        header: t('rating-calculator:table.headers.chart'),
+        header: m.ratingCalculator_table_headers_chart({}, { locale }),
         cell: ({ row }) => <RatingChartCell row={row} />,
         meta: {
           cellProps: {
@@ -586,13 +632,13 @@ function RatingCalculatorTableContent({ showOnlyB50 }: { showOnlyB50: boolean })
       }),
       columnHelper.accessor((entry) => entry.includedIn ?? undefined, {
         id: 'includedIn',
-        header: t('rating-calculator:table.headers.included-in'),
+        header: m.ratingCalculator_table_headers_includedIn({}, { locale }),
         cell: RatingCalculatorIncludedInCell,
         sortUndefined: 'last',
       }),
       columnHelper.accessor('comboFlag', {
         id: 'comboFlag',
-        header: t('rating-calculator:table.headers.combo'),
+        header: m.ratingCalculator_table_headers_combo({}, { locale }),
         cell: RatingCalculatorComboFlagCell,
         sortingFn: (a, b) => {
           const rankA = a.original.comboFlag ? COMBO_FLAG_CONFIG[a.original.comboFlag].rank : 0
@@ -602,7 +648,7 @@ function RatingCalculatorTableContent({ showOnlyB50 }: { showOnlyB50: boolean })
       }),
       columnHelper.accessor('syncFlag', {
         id: 'syncFlag',
-        header: t('rating-calculator:table.headers.sync'),
+        header: m.ratingCalculator_table_headers_sync({}, { locale }),
         cell: RatingCalculatorSyncFlagCell,
         sortingFn: (a, b) => {
           const rankA = a.original.syncFlag ? SYNC_FLAG_CONFIG[a.original.syncFlag].rank : 0
@@ -613,23 +659,23 @@ function RatingCalculatorTableContent({ showOnlyB50 }: { showOnlyB50: boolean })
       // Desktop only (hidden under 1024px in rating-table.css), like the combo and sync columns under 768px
       columnHelper.accessor((entry) => entry.sheet.internalLevelValue, {
         id: 'internalLevel',
-        header: t('rating-calculator:table.headers.internal-level'),
+        header: m.ratingCalculator_table_headers_internalLevel({}, { locale }),
         cell: RatingCalculatorInternalLevelCell,
       }),
       columnHelper.accessor((entry) => entry.dxScore, {
         id: 'dxScore',
-        header: t('rating-calculator:table.headers.dx-score'),
+        header: m.ratingCalculator_table_headers_dxScore({}, { locale }),
         cell: RatingCalculatorDxScoreCell,
         sortUndefined: 'last',
       }),
       columnHelper.accessor('achievementRate', {
         id: 'achievementRate',
-        header: t('rating-calculator:table.headers.achievement-rate'),
+        header: m.ratingCalculator_table_headers_achievementRate({}, { locale }),
         cell: RatingCalculatorAchievementRateCell,
       }),
       columnHelper.accessor('rating.ratingAwardValue', {
         id: 'rating',
-        header: t('rating-calculator:table.headers.rating'),
+        header: m.ratingCalculator_table_headers_rating({}, { locale }),
         cell: ({ row }) => (
           <div className="rating-value-cell">
             <span className="rating-value-stack">
@@ -649,11 +695,11 @@ function RatingCalculatorTableContent({ showOnlyB50 }: { showOnlyB50: boolean })
       }),
       columnHelper.display({
         id: 'actions',
-        header: t('rating-calculator:table.headers.actions'),
+        header: m.ratingCalculator_table_headers_actions({}, { locale }),
         cell: ({ row }) => <RatingCalculatorRowActions entry={row.original} />,
       }),
     ],
-    [t],
+    [locale],
   )
 
   const data = useMemo(() => {

@@ -2,22 +2,20 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import { getCatalogDocument } from '@/catalog/catalogSource'
 import { resolveSongRouteParam } from '@/catalog/songLookup'
 import { TolerancePage } from '@/pages/tools/TolerancePage'
-import { createServerI18n } from '@/setup/init-i18n'
-import { keepLocaleSearch } from '@/setup/locale'
+import { m } from '@/paraglide/messages'
 import { buildSheetToleranceSeo, formatSeoTitle, resolveSeoLocale } from '@/utils/seo'
 import { toToleranceSheet } from '../../../tools/tolerance'
 
 /** A chart's tolerance calculator, beside the chart's own page. Rendered from the bundled catalog only. */
 export const Route = createFileRoute('/songs/$songId/$type/$difficulty_/tolerance')({
   ssr: true,
-  loader: async ({ params, location }) => {
+  loader: async ({ params }) => {
     const resolution = await resolveSongRouteParam(await getCatalogDocument(), params.songId)
     if (!resolution) throw notFound()
     if ('redirectSongId' in resolution) {
       throw redirect({
         to: '/songs/$songId/$type/$difficulty/tolerance',
         params: { songId: resolution.redirectSongId, type: params.type, difficulty: params.difficulty },
-        ...keepLocaleSearch(location.search),
         statusCode: 308,
         replace: true,
       })
@@ -31,7 +29,7 @@ export const Route = createFileRoute('/songs/$songId/$type/$difficulty_/toleranc
   head: ({ loaderData, match, matches }) => {
     const locale = resolveSeoLocale([match, ...matches])
     const sheet = loaderData?.sheet
-    if (!sheet) return { meta: [{ title: formatSeoTitle(createServerI18n(locale).t('song:not-found.title')) }] }
+    if (!sheet) return { meta: [{ title: formatSeoTitle(m.song_notFound_title({}, { locale })) }] }
 
     const seo = buildSheetToleranceSeo(locale, sheet)
     return {

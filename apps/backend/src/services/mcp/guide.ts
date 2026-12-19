@@ -11,7 +11,7 @@ import {
   type GuideText,
   type Section,
 } from './guide-text'
-import { MCP_GUIDE_URL, MCP_HOST, MCP_PUBLIC_URL, MCP_SERVER_CARD_URL, REPOSITORY } from './listing'
+import { MCP_GUIDE_URL, MCP_HOST, MCP_PUBLIC_URL, MCP_SERVER_CARD_URL, MY_MCP_PUBLIC_URL, REPOSITORY } from './listing'
 import { GUIDE_SCRIPT, GUIDE_STYLE } from './guide-assets'
 import { ICONS, SITE_URL } from './output'
 
@@ -127,6 +127,9 @@ export function sanitizeGuideVia(value: string | null | undefined): string | und
 
 /** The endpoint the Server URL, the snippets and the prompt give: tagged <origin>.guide when there is an origin */
 export const guideEndpointUrl = (origin?: string) => (origin ? `${MCP_PUBLIC_URL}?via=${origin}.guide` : MCP_PUBLIC_URL)
+/** The personal OAuth-protected endpoint, carrying the same ?via=<origin>.guide attribution */
+export const guideMyEndpointUrl = (origin?: string) =>
+  origin ? `${MY_MCP_PUBLIC_URL}?via=${origin}.guide` : MY_MCP_PUBLIC_URL
 
 /** The tools the guide lists, in its order */
 export const GUIDE_TOOLS = Object.keys(GUIDE_TEXTS[0].tools)
@@ -136,8 +139,11 @@ const PLACEHOLDER = /\{([a-z][a-z0-9.-]*)\}/g
 /** The values of the placeholders of the texts */
 function placeholders(text: GuideText, via?: string): Map<string, string> {
   const url = guideEndpointUrl(via)
+  const myUrl = guideMyEndpointUrl(via)
   const values = new Map<string, string>([
     ['url', url],
+    ['myurl', myUrl],
+    ['security', `${SITE_URL}/account/security`],
     ['guide', MCP_GUIDE_URL],
     ['md', `${origin()}${GUIDE_MARKDOWN_PATH}?lang=${text.lang}${via ? `&via=${via}` : ''}`],
     ['llms', `${origin()}${GUIDE_LLMS_PATH}${via ? `?via=${via}` : ''}`],
@@ -192,6 +198,7 @@ function markdownBlocks(blocks: Block[], expand: (s: string) => string, url: str
 function renderMarkdown(text: GuideText, llms: boolean, via?: string): string {
   const expand = expander(text, via)
   const url = guideEndpointUrl(via)
+  const myUrl = guideMyEndpointUrl(via)
   const section = (s: Section) => `## ${s.heading}\n\n${markdownBlocks(s.blocks, expand, url)}`
   const app = (id: AppId) =>
     `#### ${APP_NAMES[id]}\n\n${markdownBlocks(text.apps[id], expand, url)}\n\n${text.docs}${APP_DOCS[id]}`
@@ -206,7 +213,8 @@ function renderMarkdown(text: GuideText, llms: boolean, via?: string): string {
     `## ${text.agentHeading}`,
     expand(text.agentIntro),
     `\`\`\`text\n${expand(text.agentPrompt)}\n\`\`\``,
-    `## ${text.installHeading}`,
+    `## ${text.installHeading}: ${text.publicMode.heading} (${text.publicMode.badge})`,
+    expand(text.publicMode.intro),
     ['| | |', '|---|---|', `| ${text.urlLabel} | \`${url}\` |`]
       .concat(text.facts.map(([label, value]) => `| ${label} | ${expand(value)} |`))
       .join('\n'),
@@ -217,11 +225,20 @@ function renderMarkdown(text: GuideText, llms: boolean, via?: string): string {
     `### ${text.codingTools}`,
     ...CODING_TOOLS.map(app),
     `### ${text.other.heading}\n\n${markdownBlocks(text.other.blocks, expand, url)}`,
+    `## ${text.personalMode.heading} (${text.personalMode.badge})`,
+    expand(text.personalMode.intro),
+    `| ${text.personalMode.urlLabel} | \`${myUrl}\` |`,
+    `### ${text.personalMode.oauthHeading}\n\n${expand(text.personalMode.oauthBody)}`,
+    `### ${text.personalMode.patHeading}\n\n${expand(text.personalMode.patBody)}`,
     section(text.tryIt),
     `## ${text.toolsHeading}`,
     expand(text.toolsIntro),
     [`| ${text.toolHead[0]} | ${text.toolHead[1]} |`, '|---|---|']
       .concat(GUIDE_TOOLS.map((name) => `| \`${name}\` | ${expand(text.tools[name])} |`))
+      .join('\n'),
+    `### ${expand(text.personalMode.toolsHeading)}`,
+    [`| ${text.toolHead[0]} | Scope | ${text.toolHead[1]} |`, '|---|---|---|']
+      .concat(text.personalMode.tools.map((t) => `| \`${t.name}\` | \`${t.scope}\` | ${expand(t.description)} |`))
       .join('\n'),
     section(text.data),
     section(text.limits),
@@ -427,6 +444,7 @@ const unlabel = (s: string) => s.replace(/\s*[:：]\s*$/, '')
 function renderHtml(text: GuideText, via?: string): string {
   const expand = expander(text, via)
   const url = guideEndpointUrl(via)
+  const myUrl = guideMyEndpointUrl(via)
   const ui = text.ui
   const blocks = (b: Block[], prompts = false) => htmlBlocks(b, expand, ui.copy, url, prompts)
   const page = (t: GuideText) => `${MCP_GUIDE_URL}?lang=${t.lang}`
@@ -484,6 +502,10 @@ function renderHtml(text: GuideText, via?: string): string {
   const tools = GUIDE_TOOLS.map(
     (name) => `<li><code>${name}</code><span>${inlineHtml(expand(text.tools[name]))}</span></li>`,
   )
+  const personalTools = text.personalMode.tools.map(
+    (t) =>
+      `<li><code>${escapeHtml(t.name)}</code><span><span class="scope">${escapeHtml(t.scope)}</span>${inlineHtml(expand(t.description))}</span></li>`,
+  )
   const facts = text.facts.map(
     ([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${inlineHtml(expand(value))}</dd></div>`,
   )
@@ -505,6 +527,8 @@ function renderHtml(text: GuideText, via?: string): string {
       .join('')}</p>`,
     '</section>',
     '<section class="panel setup" id="install" aria-labelledby="url">',
+    `<div class="mode-head"><h3>${escapeHtml(text.publicMode.heading)}</h3><span class="mode-tag">${escapeHtml(text.publicMode.badge)}</span></div>`,
+    `<p class="mode-sub">${inlineHtml(expand(text.publicMode.intro))}</p>`,
     `<h2 class="kicker" id="url">${escapeHtml(text.urlLabel)}</h2>`,
     `<div class="field" data-c="${escapeHtml(url)}"><code>${escapeHtml(url)}</code>${copyButton(ui.copy, 'solid')}</div>`,
     `<nav class="clients" aria-label="${escapeHtml(ui.appNav)}" data-tabs><div class="seg">` +
@@ -515,7 +539,22 @@ function renderHtml(text: GuideText, via?: string): string {
     others,
     '</div>',
     '</section>',
-    section({ id: 'tools', heading: ui.canDo, blocks: [] }, `<ul class="tools">${tools.join('')}</ul>`),
+    '<section class="panel personal-panel" id="my-mcp" aria-labelledby="my-mcp-h">',
+    `<div class="mode-head"><h2 id="my-mcp-h">${escapeHtml(text.personalMode.heading)}</h2><span class="mode-tag">${escapeHtml(text.personalMode.badge)}</span></div>`,
+    `<p class="mode-sub">${inlineHtml(expand(text.personalMode.intro))}</p>`,
+    `<div class="kicker" id="myurl">${escapeHtml(text.personalMode.urlLabel)}</div>`,
+    `<div class="field" data-c="${escapeHtml(myUrl)}"><code>${escapeHtml(myUrl)}</code>${copyButton(ui.copy, 'solid')}</div>`,
+    '<ul class="personal-ways">',
+    `<li><strong>${escapeHtml(text.personalMode.oauthHeading)}</strong>${inlineHtml(expand(text.personalMode.oauthBody))}</li>`,
+    `<li><strong>${inlineHtml(expand(text.personalMode.patHeading))}</strong>${inlineHtml(expand(text.personalMode.patBody))}</li>`,
+    '</ul>',
+    '</section>',
+    section(
+      { id: 'tools', heading: ui.canDo, blocks: [] },
+      `<ul class="tools">${tools.join('')}</ul>` +
+        `<h3 class="tools-sub">${inlineHtml(expand(text.personalMode.toolsHeading))}</h3>` +
+        `<ul class="tools">${personalTools.join('')}</ul>`,
+    ),
     '<details class="adv panel" id="advanced">',
     `<summary>${escapeHtml(ui.advanced)}</summary>`,
     '<div class="adv-b">',
@@ -550,7 +589,7 @@ function renderHtml(text: GuideText, via?: string): string {
 /** robots.txt of the host: the guide and the card may be crawled; the endpoint, which only takes POSTs, not */
 const ROBOTS =
   `# DXRating MCP server. Setup guide: ${MCP_GUIDE_URL}  For agents: ${origin()}${GUIDE_LLMS_PATH}\n` +
-  'User-agent: *\nAllow: /\nAllow: /mcp/server-card\nDisallow: /mcp\n'
+  'User-agent: *\nAllow: /\nAllow: /mcp/server-card\nDisallow: /mcp\nDisallow: /my/mcp\n'
 
 interface RenderedGuide {
   pages: Map<string, { html: string; markdown: string }>

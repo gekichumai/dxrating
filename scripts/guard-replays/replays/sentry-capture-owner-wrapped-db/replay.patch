@@ -1,0 +1,13 @@
+diff --git a/apps/backend/src/lib/functions/sentry.ts b/apps/backend/src/lib/functions/sentry.ts
+index df290b785b4050d10e0741c74d8d5575461acafa..370504561095e7aa6ac503ee44a485e2e59c4d00 100644
+--- a/apps/backend/src/lib/functions/sentry.ts
++++ b/apps/backend/src/lib/functions/sentry.ts
+@@ -61,7 +61,7 @@ export function classifyFailure(error: unknown): FailureClass {
+   const chain = causeChain(error)
+   if (chain.some(isExpectedLink)) return { report: false }
+ 
+-  const database = chain.find((link) => link instanceof DatabaseError)
++  const database = error instanceof DatabaseError ? error : undefined
+   const net = chain.find((link) => link instanceof NetImportError)
+   return {
+     report: true,

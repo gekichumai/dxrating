@@ -1,6 +1,7 @@
 import { SERVER_BADGE_ORDER } from '@/models/constants'
 import { CommentActions } from '../comments/CommentActions'
 import { filterComments, useCommentVisibility } from '../comments/commentVisibility'
+import { useSheetComments } from '../comments/useSheetComments'
 import { MULTIVER_AVAILABLE_VERSIONS, TypeEnum, VERSION_ID_MAP, VERSION_SLUG_MAP } from '@gekichumai/dxdata'
 import { Button, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, TextField } from '@mui/material'
 import clsx from 'clsx'
@@ -15,9 +16,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useAsyncFn } from 'react-use'
-import useSWR from 'swr'
 import { match } from 'ts-pattern'
 import MdiCheck from '~icons/mdi/check'
 import MdiClose from '~icons/mdi/close'
@@ -28,12 +27,19 @@ import { useAuth } from '../../hooks/useAuth'
 import { useAppContextDXDataVersion } from '../../models/context/useAppContext'
 import type { FlattenedSheet } from '../../songs'
 import { formatSheetReleaseDateParts } from '../../utils/dateFormatting'
-import { useRenderedAt } from '../../utils/renderEnvironment'
+import { useMinuteNow } from '../../utils/useTime'
 import { MaterialSurface } from '../global/MaterialSurface'
 import { AchievementRatingTable } from '../sheet/AchievementRatingTable'
 import { SheetTags } from '../sheet/tags/SheetTags'
 import { SheetDifficulty } from '../sheet/SheetListItem'
-import { SHEET_TYPE_IMAGES, getSheetTypeAltTextKey } from '../sheet/sheetTypeAssets'
+import { SHEET_TYPE_IMAGES, getSheetTypeAltText } from '../sheet/sheetTypeAssets'
+import { ConstantLink, GenreLink, NameSearchLink, VersionLink } from './SongFactLink'
+import { linkableDesigner } from './songFactPaths'
+import { QuickScoreEntry } from './QuickScoreEntry'
+import { useLocale } from '@/i18n/LocaleProvider'
+import type { PlainMessage } from '@/i18n/message'
+import { m } from '@/paraglide/messages'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 // Hairline dividers only: rows carry no fill, so the glass panel behind them stays the one surface
 const tableSx = {
@@ -59,7 +65,7 @@ const Section: FC<PropsWithChildren<{ title: ReactNode }>> = ({ title, children 
 }
 
 const DeltaArrow: FC<{ delta: number }> = ({ delta }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   const direction = match(delta)
     .when(
       (d) => d > 0,
@@ -72,10 +78,10 @@ const DeltaArrow: FC<{ delta: number }> = ({ delta }) => {
     .otherwise(() => 'neutral')
   const altText =
     delta > 0
-      ? t('sheet:internal-level-history.delta.increased')
+      ? m.sheet_internalLevelHistory_delta_increased({}, { locale })
       : delta < 0
-        ? t('sheet:internal-level-history.delta.decreased')
-        : t('sheet:internal-level-history.delta.unchanged')
+        ? m.sheet_internalLevelHistory_delta_decreased({}, { locale })
+        : m.sheet_internalLevelHistory_delta_unchanged({}, { locale })
 
   return (
     <img
@@ -88,13 +94,14 @@ const DeltaArrow: FC<{ delta: number }> = ({ delta }) => {
 }
 
 const InternalLevelHistory: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   const appVersion = useAppContextDXDataVersion()
   const scrollableContainer = useRef<HTMLDivElement>(null)
   const multiverInternalLevelValues = useMemo(
     () =>
       MULTIVER_AVAILABLE_VERSIONS.map((version) => ({
         version,
+        // oxlint-disable-next-line no-restricted-properties -- the raw per-version table, shown as is
         internalLevelValue: sheet.multiverInternalLevelValue?.[version],
         available: VERSION_ID_MAP.get(version)! >= VERSION_ID_MAP.get(sheet.version)!,
       })).reduce(
@@ -145,7 +152,7 @@ const InternalLevelHistory: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
                         ? '/images/versions/magical/logo.webp'
                         : `https://shama.dxrating.net/images/version-title/${VERSION_SLUG_MAP.get(version)}.png`
                     }
-                    alt={t('sheet:version-title-alt', { version })}
+                    alt={m.sheet_versionTitleAlt({ version }, { locale })}
                     className={clsx(
                       'h-40.75px w-83px min-w-[83px] -ml-1 touch-callout-none',
                       !available && 'opacity-50',
@@ -165,8 +172,8 @@ const InternalLevelHistory: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
                       <span aria-hidden>{available ? '—' : '／'}</span>
                       <span className="sr-only">
                         {available
-                          ? t('sheet:internal-level-history.no-value')
-                          : t('sheet:internal-level-history.not-in-version')}
+                          ? m.sheet_internalLevelHistory_noValue({}, { locale })
+                          : m.sheet_internalLevelHistory_notInVersion({}, { locale })}
                       </span>
                     </span>
                   ) : (
@@ -181,38 +188,22 @@ const InternalLevelHistory: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
           </TableBody>
         </Table>
       ) : (
-        <p className="m-0 text-sm text-fg-2">{t('sheet:internal-level-history.empty')}</p>
+        <p className="m-0 text-sm text-fg-2">{m.sheet_internalLevelHistory_empty({}, { locale })}</p>
       )}
     </div>
   )
 }
 
 const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t, i18n } = useTranslation(['auth', 'sheet', 'global'])
-  const { session, user, ensureAuthenticated, openLoginDialog, LoginDialog } = useAuth()
+  const locale = useLocale()
+  const { session, user, ensureAuthenticated, openLoginDialog, loginDialog } = useAuth()
   const visibility = useCommentVisibility(user?.id)
   const [content, setContent] = useState<string>('')
-  const {
-    data: comments,
-    isLoading: isLoadingComments,
-    mutate,
-  } = useSWR(['comments.list', user?.id ?? null, sheet.songId, sheet.type, sheet.difficulty], async () => {
-    const data = await client.comments.list({
-      songId: sheet.songId,
-      sheetId: sheet.id,
-      sheetType: sheet.type,
-      sheetDifficulty: sheet.difficulty,
-    })
-    return data.map((c) => ({
-      ...c,
-      // ISO, so it is a valid <time dateTime> and parses the same everywhere
-      created_at: new Date(c.created_at).toISOString(),
-    }))
-  })
+  const { data: comments, isLoading: isLoadingComments, refetch } = useSheetComments(sheet)
   // Comments load on the client only, so formatting them in the app locale cannot cause a hydration mismatch
   const dateFormat = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }),
-    [i18n.language],
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    [locale],
   )
 
   const [{ loading: submitting }, handleSubmit] = useAsyncFn(async () => {
@@ -228,21 +219,21 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
     }
     await client.comments.create(payload)
 
-    mutate()
+    refetch().catch(reportRejection)
     setContent('')
-  }, [sheet, content, ensureAuthenticated])
+  }, [sheet, content, ensureAuthenticated, refetch])
 
   const visibleComments = filterComments(comments ?? [], visibility)
 
   return (
     <div className="flex flex-col gap-3">
-      <LoginDialog />
+      {loginDialog}
 
       <div className="flex gap-2 relative">
         <TextField
           className="flex-grow"
-          placeholder={t('sheet:comments.placeholder')}
-          inputProps={{ 'aria-label': t('sheet:comments.input-label') }}
+          placeholder={m.sheet_comments_placeholder({}, { locale })}
+          inputProps={{ 'aria-label': m.sheet_comments_inputLabel({}, { locale }) }}
           value={content}
           onChange={(e) => setContent(e.target.value)}
           minRows={1}
@@ -251,8 +242,8 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
           data-attr="comment-input"
           disabled={!session}
         />
-        <Button variant="contained" onClick={handleSubmit} disabled={!content || submitting}>
-          {submitting ? <CircularProgress size={24} /> : t('global:submit')}
+        <Button variant="contained" onClick={asyncHandler(handleSubmit)} disabled={!content || submitting}>
+          {submitting ? <CircularProgress size={24} /> : m.global_submit({}, { locale })}
         </Button>
 
         {!session && (
@@ -262,7 +253,7 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
             onClick={openLoginDialog}
           >
             <span className="font-semibold text-sm text-accent-strong underline underline-offset-2">
-              {t('auth:form.login-or-register-to-comment')}
+              {m.auth_form_loginOrRegisterToComment({}, { locale })}
             </span>
           </button>
         )}
@@ -276,7 +267,7 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
             <li key={comment.id} className="glass-inset flex flex-col gap-1 px-3 py-2">
               <div className="text-fg-2 flex items-center gap-1">
                 <span className="text-sm font-semibold text-fg-1">
-                  {comment.display_name ?? t('sheet:comments.anonymous')}
+                  {comment.display_name ?? m.sheet_comments_anonymous({}, { locale })}
                 </span>
                 <CommentActions comment={comment} />
                 <time className="text-xs ml-auto num" dateTime={comment.created_at}>
@@ -294,7 +285,7 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
           ))}
         </ul>
       ) : (
-        <p className="glass-inset m-0 p-4 text-center text-sm text-fg-2">{t('sheet:comments.empty')}</p>
+        <p className="glass-inset m-0 p-4 text-center text-sm text-fg-2">{m.sheet_comments_empty({}, { locale })}</p>
       )}
     </div>
   )
@@ -302,7 +293,7 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
 
 /** The utage kind (宴 / 協 / 光 …) as the list shows it, since utage charts have no difficulty pill */
 const UtageKindBadge: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   const kind = sheet.difficulty.replace(/[【】]/g, '')
   return (
     <span className="relative inline-flex h-26px w-95.875px items-center justify-center select-none">
@@ -315,20 +306,22 @@ const UtageKindBadge: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
       <span className="relative text-white text-xs text-shadow-[0_1px_0_rgb(0_0_0_/_0.35)]" aria-hidden>
         {kind}
       </span>
-      <span className="sr-only">{`${t(getSheetTypeAltTextKey(sheet.type))} ${kind}`}</span>
+      <span className="sr-only">{`${getSheetTypeAltText(sheet.type, locale)} ${kind}`}</span>
     </span>
   )
 }
 
+// Its own component, so the clock that keeps "N days ago" current re-renders only this line
+const SheetReleaseDate: FC<{ releaseDate: string }> = ({ releaseDate }) => {
+  const locale = useLocale()
+  const now = useMinuteNow()
+  const parts = useMemo(() => formatSheetReleaseDateParts(releaseDate, locale, now), [releaseDate, locale, now])
+
+  return <p className="m-0 text-sm text-fg-2">{m.sheet_releaseDate(parts, { locale })}</p>
+}
+
 /** The chart at a glance: difficulty and internal level, release date and tags (sits under the chart tabs) */
 export const SongSheetSummary: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t, i18n } = useTranslation(['sheet'])
-  const renderedAt = useRenderedAt()
-  const releaseDateParts = useMemo(
-    () => (sheet.releaseDate ? formatSheetReleaseDateParts(sheet.releaseDate, i18n.language, renderedAt) : null),
-    [sheet.releaseDate, i18n.language, renderedAt],
-  )
-
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 flex-wrap">
@@ -340,9 +333,15 @@ export const SongSheetSummary: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
         ) : (
           <>
             <SheetDifficulty difficulty={sheet.difficulty} serverIds={sheet.serverIds} isLocked={sheet.isLocked} />
-            <span className="text-2xl font-semibold leading-tight display-num text-fg-1">
+            {/* The internal level leads to its table (13+, 14 …), where the chart sits among its neighbours */}
+            <ConstantLink
+              songId={sheet.songId}
+              surface="chart_page"
+              level={sheet.level}
+              className="text-2xl font-semibold leading-tight display-num"
+            >
               {sheet.internalLevelValue.toFixed(1)}
-            </span>
+            </ConstantLink>
           </>
         )}
       </div>
@@ -354,7 +353,7 @@ export const SongSheetSummary: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
         </p>
       )}
 
-      {releaseDateParts && <p className="m-0 text-sm text-fg-2">{t('sheet:release-date', releaseDateParts)}</p>}
+      {sheet.releaseDate ? <SheetReleaseDate releaseDate={sheet.releaseDate} /> : null}
 
       <div className="flex flex-wrap gap-1">
         <SheetTags sheet={sheet} />
@@ -378,8 +377,16 @@ const DetailRow: FC<PropsWithChildren<{ label: ReactNode; indent?: boolean }>> =
 
 const NOTE_TYPES = ['tap', 'hold', 'slide', 'touch', 'break'] as const
 
+const NOTE_TYPE_LABELS = {
+  tap: m.sheet_details_notesStatistics_tap,
+  hold: m.sheet_details_notesStatistics_hold,
+  slide: m.sheet_details_notesStatistics_slide,
+  touch: m.sheet_details_notesStatistics_touch,
+  break: m.sheet_details_notesStatistics_break,
+} satisfies Record<(typeof NOTE_TYPES)[number], PlainMessage>
+
 const RegionalAvailability: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   return (
     <ul className="m-0 p-0 list-none flex flex-wrap items-center gap-1.5">
       {SERVER_BADGE_ORDER.map((region) => {
@@ -405,8 +412,8 @@ const RegionalAvailability: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
             </span>
             <span className="sr-only">
               {available
-                ? t('sheet:details.region-available', { region: label })
-                : t('sheet:details.region-unavailable', { region: label })}
+                ? m.sheet_details_regionAvailable({ region: label }, { locale })
+                : m.sheet_details_regionUnavailable({ region: label }, { locale })}
             </span>
           </li>
         )
@@ -417,46 +424,72 @@ const RegionalAvailability: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
 
 export const SongSheetContent: FC<{ sheet: FlattenedSheet; isActive?: boolean }> = memo(
   ({ sheet, isActive = true }) => {
-    const { t } = useTranslation(['sheet', 'song', 'global'])
-    const designer = sheet.noteDesigner && sheet.noteDesigner !== '-' ? sheet.noteDesigner : '—'
+    const locale = useLocale()
+    const designer = linkableDesigner(sheet.noteDesigner)
 
     return (
       <>
+        <QuickScoreEntry sheet={sheet} />
+
         {!sheet.isTypeUtage && (
-          <Section title={t('sheet:internal-level-history.title')}>
+          <Section title={m.sheet_internalLevelHistory_title({}, { locale })}>
             <InternalLevelHistory sheet={sheet} />
           </Section>
         )}
 
-        <Section title={t('sheet:details.title')}>
+        <Section title={m.sheet_details_title({}, { locale })}>
           <Table size="small" sx={tableSx} className="num">
             <TableBody>
-              <DetailRow label={t('sheet:details.category')}>
-                <span lang="ja">{sheet.category}</span>
+              <DetailRow label={m.sheet_details_category({}, { locale })}>
+                <GenreLink songId={sheet.songId} surface="chart_page" genre={sheet.category}>
+                  <span lang="ja">{sheet.category}</span>
+                </GenreLink>
               </DetailRow>
-              <DetailRow label={t('sheet:details.song-artist')}>
-                <span lang="ja" translate="no" className="break-words">
-                  {sheet.artist}
-                </span>
+              <DetailRow label={m.sheet_details_songArtist({}, { locale })}>
+                <NameSearchLink
+                  songId={sheet.songId}
+                  surface="chart_page"
+                  fact="artist"
+                  name={sheet.artist}
+                  className="break-words"
+                >
+                  <span lang="ja" translate="no">
+                    {sheet.artist}
+                  </span>
+                </NameSearchLink>
               </DetailRow>
-              {sheet.version && <DetailRow label={t('song:hub.version')}>{sheet.version}</DetailRow>}
+              {sheet.version && (
+                <DetailRow label={m.song_hub_version({}, { locale })}>
+                  <VersionLink songId={sheet.songId} surface="chart_page" version={sheet.version} />
+                </DetailRow>
+              )}
 
               {!sheet.isTypeUtage && (
                 <>
-                  <DetailRow label={t('sheet:details.bpm')}>{sheet.bpm}</DetailRow>
-                  <DetailRow label={t('sheet:details.chart-designer')}>
-                    <span translate="no" className="break-words">
-                      {designer}
-                    </span>
+                  <DetailRow label={m.sheet_details_bpm({}, { locale })}>{sheet.bpm}</DetailRow>
+                  <DetailRow label={m.sheet_details_chartDesigner({}, { locale })}>
+                    {designer ? (
+                      <NameSearchLink
+                        songId={sheet.songId}
+                        surface="chart_page"
+                        fact="designer"
+                        name={designer}
+                        className="break-words"
+                      >
+                        <span translate="no">{designer}</span>
+                      </NameSearchLink>
+                    ) : (
+                      '—'
+                    )}
                   </DetailRow>
 
                   {(sheet.noteCounts.tap ?? 0) > 0 && (
                     <>
-                      <DetailRow label={t('sheet:details.notes-statistics.title')}>
+                      <DetailRow label={m.sheet_details_notesStatistics_title({}, { locale })}>
                         <span className="font-semibold">{sheet.noteCounts.total?.toLocaleString('en-US')}</span>
                       </DetailRow>
                       {NOTE_TYPES.map((noteType) => (
-                        <DetailRow key={noteType} label={t(`sheet:details.notes-statistics.${noteType}`)} indent>
+                        <DetailRow key={noteType} label={NOTE_TYPE_LABELS[noteType]({}, { locale })} indent>
                           {sheet.noteCounts[noteType] ?? 0}
                         </DetailRow>
                       ))}
@@ -465,18 +498,18 @@ export const SongSheetContent: FC<{ sheet: FlattenedSheet; isActive?: boolean }>
                 </>
               )}
 
-              <DetailRow label={t('sheet:details.regional-availability')}>
+              <DetailRow label={m.sheet_details_regionalAvailability({}, { locale })}>
                 <RegionalAvailability sheet={sheet} />
               </DetailRow>
 
-              <DetailRow label={t('sheet:details.unlock')}>
+              <DetailRow label={m.sheet_details_unlock({}, { locale })}>
                 {sheet.isLocked ? (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-sm)] bg-status-warning text-on-accent text-xs font-semibold">
                     <MdiLock aria-hidden className="h-3.5 w-3.5" />
-                    {t('sheet:details.unlock-status.required')}
+                    {m.sheet_details_unlockStatus_required({}, { locale })}
                   </span>
                 ) : (
-                  t('sheet:details.unlock-status.not-required')
+                  m.sheet_details_unlockStatus_notRequired({}, { locale })
                 )}
               </DetailRow>
             </TableBody>
@@ -484,13 +517,13 @@ export const SongSheetContent: FC<{ sheet: FlattenedSheet; isActive?: boolean }>
         </Section>
 
         {isActive && (
-          <Section title={t('sheet:comments.title')}>
+          <Section title={m.sheet_comments_title({}, { locale })}>
             <Comments sheet={sheet} />
           </Section>
         )}
 
         {!sheet.isTypeUtage && (
-          <Section title={t('sheet:details.achievement-to-rating.title')}>
+          <Section title={m.sheet_details_achievementToRating_title({}, { locale })}>
             <AchievementRatingTable internalLevelValue={sheet.internalLevelValue} />
           </Section>
         )}

@@ -1,0 +1,9 @@
+{
+  "mistake": "A maimai NET page kind is registered with no recording of its own page: the nameplate collection page is read, with the player block's recording standing in for it.",
+  "history": [
+    "#704 d07aaf3c (the nameplate parser was written against a synthetic page, with no recording of the nameplate page, and read on every import until review switched it off)"
+  ],
+  "guard": "NetPage's recordings type in src/lib/functions/net-pages.ts: a non-empty tuple of `${kind}-${string}.html`, so the backend typecheck rejects a kind with no recording of its own page",
+  "check": "pnpm --filter @gekichumai/oneshot-renderer build >/dev/null && pnpm --filter @gekichumai/backend exec tsc --noEmit",
+  "expect": "is not assignable to type '`nameplate-${string}.html`'"
+}

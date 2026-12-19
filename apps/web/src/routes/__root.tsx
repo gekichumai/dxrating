@@ -1,13 +1,9 @@
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router'
 import { CircularProgress } from '@mui/material'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import i18n from 'i18next'
-import posthog from 'posthog-js'
-import { PostHogProvider } from 'posthog-js/react'
 import clsx from 'clsx'
-import { type CSSProperties, Suspense, useEffect, useMemo, useRef } from 'react'
+import { type CSSProperties, Suspense, useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
-import { I18nextProvider, useTranslation } from 'react-i18next'
 import { NetImportSettingsProvider } from '@/components/rating/io/import/NetImportSettingsContext'
 import { NetImportProgress } from '@/components/rating/io/import/NetImportProgress'
 import { ImportReviewHost } from '@/components/rating/io/import/ImportReviewDialog'
@@ -19,15 +15,21 @@ import { VersionRegionSwitcher } from '@/components/global/preferences/VersionRe
 import { AppTabs } from '@/components/layout/AppTabs'
 import { ThemedBody } from '@/components/layout/ThemedBody'
 import { useResolvedPathname } from '@/components/layout/useResolvedPathname'
+import { NavigationProgress } from '@/components/layout/NavigationProgress'
+import { SkipToContentLink } from '@/components/layout/SkipToContentLink'
+import { NavigationOriginTracker } from '@/components/layout/navigationOrigins'
+import { ScrollRestorationKeeper } from '@/components/layout/ScrollRestorationKeeper'
 import { TopBar } from '@/components/layout/TopBar'
 import { VersionCustomizedThemeProvider } from '@/components/layout/VersionCustomizedThemeProvider'
-import { RegionVersionUpdatePrompt } from '@/components/global/preferences/RegionVersionUpdatePrompt'
+import { AnnouncementBanners } from '@/components/global/announcements/AnnouncementBanner'
+import { NoticeStack } from '@/components/global/NoticeStack'
 import { AppContextProvider } from '@/models/context/AppContext'
 import { RatingCalculatorContextProvider } from '@/models/context/RatingCalculatorContext'
 import { CatalogProvider } from '@/catalog/CatalogContext'
+import { authClient } from '@/lib/auth-client'
+import { resetQueriesOnAccountChange } from '@/lib/query'
 import { loadCatalogMeta } from '@/catalog/catalogSource'
-import { createServerI18n } from '@/setup/init-i18n'
-import { LocaleProvider } from '@/i18n/LocaleProvider'
+import { LocaleProvider, LocaleUrlSync, useLocale } from '@/i18n/LocaleProvider'
 import { buildNotFoundSeoMeta, buildRootSeoMeta, resolveRootHeadState, resolveSeoLocale } from '@/utils/seo'
 import { buildRootHeadLinks } from '@/utils/rootHeadLinks'
 import { useVersionTheme } from '@/utils/useVersionTheme'
@@ -35,16 +37,23 @@ import { useThemeColorSync } from '@/utils/useThemeColorSync'
 import { useRevealFocusInScrollFade } from '@/utils/useRevealFocusInScrollFade'
 import { ZOD_JITLESS_INLINE_SCRIPT } from '@/setup/zod-jitless'
 import { THEME_INLINE_SCRIPT } from '@/setup/theme-script'
+import { originTrialMeta } from '@/setup/origin-trials'
+import { scheduleAnalytics } from '@/setup/init-client'
+import { splitLocalePath } from '@/setup/locale'
 import { RENDERED_AT_META_NAME, RenderEnvironmentProvider, resolveRenderedAt } from '@/utils/renderEnvironment'
 // All app CSS is global and ships as one stylesheet: the base styles first, then utilities, then page styles whose
 // classes are scoped to their page (rating-table, legal-*)
 import '@/index.css'
 import 'virtual:uno.css'
 import '@/components/layout/app-chrome.css'
+import '@/components/layout/navigation-feedback.css'
 import '@/pages/rating-table.css'
 import '@/pages/legal.css'
+import type { PlainMessage } from '@/i18n/message'
+import { m } from '@/paraglide/messages'
+import { buildAppleItunesAppMeta } from '@/utils/iosApp'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: import.meta.env.SSR ? 0 : undefined } } })
 
 const fallbackElement = (
   <div className="flex items-center justify-center h-50% w-full p-6">
@@ -54,11 +63,10 @@ const fallbackElement = (
 
 export const Route = createRootRoute({
   notFoundComponent: NotFoundContent,
+  // The page's language is the one its URL path names (`/ja/…`, meta#52), on the server and after every client
+  // navigation, so <html lang> and the head follow Back and Forward between languages
   beforeLoad: (ctx) => ({
-    locale: resolveSeoLocale([
-      { context: (ctx as { serverContext?: unknown }).serverContext },
-      { context: ctx.context },
-    ]),
+    locale: splitLocalePath(new URL(ctx.location.publicHref, 'https://dxrating.net').pathname).locale,
     renderedAt: resolveRenderedAt([
       { context: (ctx as { serverContext?: unknown }).serverContext },
       { context: ctx.context },
@@ -70,6 +78,10 @@ export const Route = createRootRoute({
   head: ({ match, matches }) => {
     const locale = resolveSeoLocale([match, ...matches])
     const { isNotFound, includeRootTitle } = resolveRootHeadState(match, matches)
+    const page = {
+      pathname: matches[matches.length - 1]?.pathname ?? '/',
+      search: matches[matches.length - 1]?.search,
+    }
 
     return {
       meta: [
@@ -81,15 +93,16 @@ export const Route = createRootRoute({
         ...buildRootSeoMeta(locale, { includeTitle: includeRootTitle }),
         ...(isNotFound ? buildNotFoundSeoMeta(locale) : []),
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        // Safari's Smart App Banner for the iOS app; Safari hides it inside the app's own web views. Its "Open" hands
+        // the app this page when the app has a screen for it (never a page that doesn't exist)
+        { name: 'apple-itunes-app', content: buildAppleItunesAppMeta(isNotFound ? undefined : page) },
+        ...originTrialMeta(),
         {
           name: 'msapplication-config',
           content: 'https://shama.dxrating.net/favicon/pack/v1/browserconfig.xml',
         },
       ],
-      links: buildRootHeadLinks({
-        pathname: matches[matches.length - 1]?.pathname ?? '/',
-        search: matches[matches.length - 1]?.search,
-      }),
+      links: buildRootHeadLinks({ ...page, locale }),
       // The theme script first: it sets <html data-theme> before the body paints (setup/theme-script.ts)
       scripts: [{ children: THEME_INLINE_SCRIPT }, { children: ZOD_JITLESS_INLINE_SCRIPT }],
     }
@@ -161,24 +174,40 @@ function RouteChangeAnnouncer() {
   return <output ref={announcerRef} aria-live="polite" aria-atomic="true" className="sr-only" />
 }
 
+// Better Auth's ?error= codes that have their own copy; any other code falls back to the default message
+const OAUTH_ERRORS: Partial<Record<string, PlainMessage>> = {
+  email_doesnt_match: m.auth_userProfile_oauthError_email_doesnt_match,
+  unable_to_link_account: m.auth_userProfile_oauthError_unable_to_link_account,
+  account_already_linked_to_different_user: m.auth_userProfile_oauthError_account_already_linked_to_different_user,
+  default: m.auth_userProfile_oauthError_default,
+  access_denied: m.auth_userProfile_oauthError_access_denied,
+}
+
+const PAGES_WITH_OWN_ERRORS = new Set([
+  '/io/import/lxns/oauth_callback',
+  '/account/verify-email',
+  '/account/reset-password',
+])
+
 function OAuthErrorHandler() {
-  const { t } = useTranslation(['auth'])
+  const locale = useLocale()
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const error = params.get('error')
     if (!error) return
-    // The LXNS import callback carries its own ?status=error&error=… and explains it on the page
-    if (window.location.pathname === '/io/import/lxns/oauth_callback') return
+    // These pages carry their own ?error= and explain it themselves: the LXNS import callback
+    // (?status=error&error=…) and the landing pages of mailed verification and reset links
+    if (PAGES_WITH_OWN_ERRORS.has(splitLocalePath(window.location.pathname).pathname)) return
 
     // The raw provider code means nothing to people: keep it in the console for debugging, show plain copy
     console.warn('[oauth] sign-in returned an error', error, params.get('error_description') ?? '')
     if (error === 'access_denied') {
       // Cancelling at the provider is a choice, not a failure
-      toast(t('auth:user-profile.oauth-error.access_denied'), { id: 'oauth-error' })
+      toast(m.auth_userProfile_oauthError_access_denied({}), { id: 'oauth-error' })
     } else {
-      const message = t(`auth:user-profile.oauth-error.${error}` as const, { defaultValue: '' })
-      toast.error(message || t('auth:user-profile.oauth-error.default'), { id: 'oauth-error' })
+      const message = Object.hasOwn(OAUTH_ERRORS, error) ? OAUTH_ERRORS[error]?.({}, { locale }) : undefined
+      toast.error(message || m.auth_userProfile_oauthError_default({}), { id: 'oauth-error' })
     }
 
     params.delete('error')
@@ -187,59 +216,63 @@ function OAuthErrorHandler() {
       ? `${window.location.pathname}?${params.toString()}${window.location.hash}`
       : `${window.location.pathname}${window.location.hash}`
     window.history.replaceState({}, '', cleanURL)
-  }, [t])
+  }, [locale])
 
   return null
 }
 
 function RootComponent() {
   const { locale, renderedAt } = Route.useRouteContext()
-  const routeI18n = useMemo(() => (import.meta.env.SSR ? createServerI18n(locale) : i18n), [locale])
+  // After hydration: subscribing starts the session fetch, and the first client render must still see the session
+  // pending, as the server rendered it
+  useEffect(() => resetQueriesOnAccountChange(queryClient, authClient.$store.atoms.session), [])
+  // PostHog loads after hydration, so its chunk and init stay off the first load
+  useEffect(() => scheduleAnalytics(), [])
 
   return (
     <RenderEnvironmentProvider renderedAt={renderedAt}>
-      <I18nextProvider i18n={routeI18n}>
-        <LocaleProvider initialLocale={locale}>
-          <AppContextProvider>
-            <RootDocument>
-              <CatalogProvider>
-                <QueryClientProvider client={queryClient}>
-                  <VersionCustomizedThemeProvider>
-                    <RatingCalculatorContextProvider>
-                      <PostHogProvider client={posthog}>
-                        <NetImportSettingsProvider>
-                          <SideEffector />
-                          <CustomizedToaster />
-                          <NetImportProgress />
-                          <ImportReviewHost />
-                          <OAuthErrorHandler />
-                          <RegionVersionUpdatePrompt />
-                          <AppLayout />
-                        </NetImportSettingsProvider>
-                      </PostHogProvider>
-                    </RatingCalculatorContextProvider>
-                  </VersionCustomizedThemeProvider>
-                </QueryClientProvider>
-              </CatalogProvider>
-            </RootDocument>
-          </AppContextProvider>
-        </LocaleProvider>
-      </I18nextProvider>
+      <LocaleProvider initialLocale={locale}>
+        <AppContextProvider>
+          <RootDocument>
+            <CatalogProvider>
+              <QueryClientProvider client={queryClient}>
+                <VersionCustomizedThemeProvider>
+                  <RatingCalculatorContextProvider>
+                    <NetImportSettingsProvider>
+                      <LocaleUrlSync />
+                      <SideEffector />
+                      <CustomizedToaster />
+                      <NetImportProgress />
+                      <ImportReviewHost />
+                      <OAuthErrorHandler />
+                      <NoticeStack>
+                        <AnnouncementBanners />
+                      </NoticeStack>
+                      <AppLayout />
+                    </NetImportSettingsProvider>
+                  </RatingCalculatorContextProvider>
+                </VersionCustomizedThemeProvider>
+              </QueryClientProvider>
+            </CatalogProvider>
+          </RootDocument>
+        </AppContextProvider>
+      </LocaleProvider>
     </RenderEnvironmentProvider>
   )
 }
 
 function AppLayout() {
-  const { t } = useTranslation(['root'])
+  const locale = useLocale()
   const pathname = useResolvedPathname()
   const isLegalPage = isLegalPath(pathname)
 
   return (
     <div className="h-full w-full relative">
-      <a href="#main-content" className="skip-to-content">
-        {t('root:skip-to-content')}
-      </a>
+      <SkipToContentLink>{m.root_skipToContent({}, { locale })}</SkipToContentLink>
       <RouteChangeAnnouncer />
+      <NavigationProgress />
+      <NavigationOriginTracker />
+      <ScrollRestorationKeeper />
       <VersionBackground />
 
       <div className="h-full w-full relative">

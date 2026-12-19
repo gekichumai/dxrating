@@ -10,22 +10,21 @@ import { SongSheetContent, SongSheetSummary } from '../components/song/SongSheet
 import { SongSheetTabs } from '../components/song/SongSheetTabs'
 import { constantTableLevelOf, constantTablePath } from '@/components/chartDiscovery/constantTables'
 import { versionPagePath, versionSlug } from '@/components/chartDiscovery/versionPages'
-import { useTranslation } from 'react-i18next'
-import { keepLocaleSearch, withLocaleQuery } from '@/setup/locale'
+import { localizePath } from '@/setup/locale'
 import { buildSheetPath } from '../components/sheet/sheetLinks'
 import { getVisibleSongPageSheets } from './songPageSheets'
 import { useSongSheets } from './useSongSheets'
 import { ToleranceCalculator } from '@/components/tools/ToleranceCalculator'
+import { InternalLink, LinkBehavior } from '@/components/global/InternalLink'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
 
 const routeApi = getRouteApi('/songs/$songId/$type/$difficulty')
 
 export const SongPage: FC = () => {
   const { songId, type, difficulty } = routeApi.useParams()
-  // Switching charts stays on the URL's language variant (each `?locale=` variant is its own canonical page)
-  const search = routeApi.useSearch()
-  const localeSearch = keepLocaleSearch(search)
   const navigate = useNavigate()
-  const { t } = useTranslation(['constants', 'versions', 'song', 'tools'])
+  const locale = useLocale()
   const { song, flattenedSheets } = useSongSheets(songId)
 
   const availableTypes = useMemo(() => {
@@ -51,21 +50,19 @@ export const SongPage: FC = () => {
         type: newType,
         difficulty: getHighestDifficulty(sheetsOfType),
       },
-      ...localeSearch,
       // The chart tabs switch within one page: replacing the entry keeps Back (and the back arrow) leaving the song
       replace: true,
     })
   }
 
-  const handleDifficultyChange = (newDifficulty: DifficultyEnum) => {
+  const handleDifficultyChange = (newDifficulty: DifficultyEnum, newType: TypeEnum = activeType) => {
     navigate({
       to: '/songs/$songId/$type/$difficulty',
       params: {
         songId,
-        type: activeType,
+        type: newType,
         difficulty: newDifficulty,
       },
-      ...localeSearch,
       // The chart tabs switch within one page: replacing the entry keeps Back (and the back arrow) leaving the song
       replace: true,
     })
@@ -77,11 +74,15 @@ export const SongPage: FC = () => {
 
   return (
     <div className="max-w-2xl mx-auto px-4 pt-6 pb-global flex flex-col gap-4">
-      <SongBackLink search={search} className="self-start -ml-2 -mb-2" />
+      <SongBackLink className="self-start -ml-2 -mb-2" />
 
       {headerSheet && <SongHeader sheet={headerSheet} />}
 
-      <MaterialSurface as="section" className="p-3 flex flex-col gap-3" aria-label={t('song:chart-section-label')}>
+      <MaterialSurface
+        as="section"
+        className="p-3 flex flex-col gap-3"
+        aria-label={m.song_chartSectionLabel({}, { locale })}
+      >
         <SongSheetTabs
           sheets={song.sheets}
           availableTypes={availableTypes}
@@ -90,14 +91,14 @@ export const SongPage: FC = () => {
           onTypeChange={handleTypeChange}
           onDifficultyChange={handleDifficultyChange}
           hrefFor={(sheetType, sheetDifficulty) =>
-            withLocaleQuery(
+            localizePath(
               buildSheetPath({
                 songId,
                 type: sheetType,
                 difficulty:
                   sheetDifficulty ?? getHighestDifficulty(flattenedSheets.filter((s) => s.type === sheetType)),
               }),
-              search,
+              locale,
             )
           }
         />
@@ -108,18 +109,17 @@ export const SongPage: FC = () => {
 
         {/* The chart's own tools sit beside the hub link, so the tolerance page is one tap from the chart header */}
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <Link to="/songs/$songId" params={{ songId: song.id }} {...localeSearch} className="link">
-            {t('song:hub.all-charts-link')}
+          <Link to="/songs/$songId" params={{ songId: song.id }} className="link">
+            {m.song_hub_allChartsLink({}, { locale })}
             <span aria-hidden> →</span>
           </Link>
           {activeSheet && (
             <Link
               to="/songs/$songId/$type/$difficulty/tolerance"
               params={{ songId: activeSheet.songId, type: activeSheet.type, difficulty: activeSheet.difficulty }}
-              {...localeSearch}
               className="link"
             >
-              {t('tools:tolerance.chart-link')}
+              {m.tools_tolerance_chartLink({}, { locale })}
               <span aria-hidden> →</span>
             </Link>
           )}
@@ -133,19 +133,19 @@ export const SongPage: FC = () => {
       {activeSheet && <ToleranceCalculator key={activeSheet.id} sheet={activeSheet} source="chart_page" />}
 
       {(constantTableLevel || (activeSheet && versionSlug(activeSheet.version))) && (
-        <nav className="flex flex-col gap-2 text-sm" aria-label={t('song:related-pages')}>
+        <nav className="flex flex-col gap-2 text-sm" aria-label={m.song_relatedPages({}, { locale })}>
           {constantTableLevel && (
-            <a href={constantTablePath(constantTableLevel)} className="link self-start">
-              {t('constants:chart-link', { level: constantTableLevel })}
+            <InternalLink href={constantTablePath(constantTableLevel)} className="link self-start">
+              {m.constants_chartLink({ level: constantTableLevel }, { locale })}
               <span aria-hidden> →</span>
-            </a>
+            </InternalLink>
           )}
 
           {activeSheet && versionSlug(activeSheet.version) && (
-            <a href={versionPagePath(activeSheet.version)} className="link self-start">
-              {t('versions:chart-link', { version: activeSheet.version })}
+            <InternalLink href={versionPagePath(activeSheet.version)} className="link self-start">
+              {m.versions_chartLink({ version: activeSheet.version }, { locale })}
               <span aria-hidden> →</span>
-            </a>
+            </InternalLink>
           )}
         </nav>
       )}

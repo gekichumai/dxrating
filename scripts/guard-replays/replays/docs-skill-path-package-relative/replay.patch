@@ -1,0 +1,12 @@
+diff --git a/.claude/skills/verify/features/song-page.md b/.claude/skills/verify/features/song-page.md
+index e2756a367babe1cb7101d433d0d0c6746f0d3b1a..45d8613a188238ef4ea4b7c6c04e48fcec63e8e5 100644
+--- a/.claude/skills/verify/features/song-page.md
++++ b/.claude/skills/verify/features/song-page.md
+@@ -29,6 +29,6 @@ ## Driving it with agent-browser
+ ## Gotchas
+ 
+ - Without a backend the notice "Song data may be out of date" is shown; ignore it.
+-- "My score" cells show `—` because a fresh browser has no local save. The Playwright spec `apps/web/e2e/layout-overflow.spec.ts` seeds one in localStorage; do not seed state by hand to make a recipe pass.
++- "My score" cells show `—` because a fresh browser has no local save. The Playwright spec `e2e/layout-overflow.spec.ts` seeds one in localStorage; do not seed state by hand to make a recipe pass.
+ - Chart pages for charts not in the selected game version/region show "Not available in any region" labels; that is data, not a failure.
+ - Tab changes are client-side navigations; re-snapshot after clicking.

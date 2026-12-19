@@ -1,11 +1,9 @@
-import * as Sentry from '@sentry/tanstackstart-react'
 import { createRouter } from '@tanstack/react-router'
 import { getGlobalStartContext } from '@tanstack/react-start'
 import { routeTree } from './routeTree.gen'
-import { initI18n } from './setup/init-i18n'
-import { sentryScrubOptions } from './lib/sentryScrub'
-
-initI18n()
+import { scheduleErrorReporting } from './setup/error-reporting-loader'
+import { getClientLocale } from './i18n/runtime'
+import { DEFAULT_LOCALE, type SupportedLocale, localizePath, splitLocalePath, toSupportedLocale } from './setup/locale'
 
 export function getRouter() {
   const router = createRouter({
@@ -13,73 +11,46 @@ export function getRouter() {
     scrollRestoration: true,
     // On the client, the router reads the nonce back from the `csp-nonce` meta tag it renders.
     ssr: { nonce: readServerCspNonce() },
+    // The language lives in the path (`/ja/songs/…`; none for English, meta#52). Routes match the path without it, and
+    // every href the router builds (Link, navigate, redirect) gets the prefix of the language the page is in, so no
+    // call site handles the locale
+    rewrite: {
+      input: ({ url }) => {
+        const { locale, pathname } = splitLocalePath(url.pathname)
+        if (locale === DEFAULT_LOCALE) return undefined
+        url.pathname = pathname
+        return url
+      },
+      output: ({ url }) => {
+        const locale = typeof document === 'undefined' ? readServerLocale() : getClientLocale()
+        if (locale === DEFAULT_LOCALE || !isLocalizablePath(url.pathname)) return undefined
+        url.pathname = localizePath(url.pathname, locale)
+        return url
+      },
+    },
   })
 
-  // Only CI release and preview builds have a release; local builds never initialise Sentry
-  if (!router.isServer && import.meta.env.VITE_SENTRY_RELEASE) {
-    Sentry.init({
-      dsn: 'https://9346c04036724f129e00a750c8ab9415@o4506648698683392.ingest.us.sentry.io/4511398317064192',
-      tunnel: `${import.meta.env.VITE_BACKEND_URL}/api/v1/monitoring/tunnel`,
-      // The same release the Vite plugin uses for artifact uploads (see vite.config.ts)
-      release: import.meta.env.VITE_SENTRY_RELEASE,
-      environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? 'development',
-      integrations: [
-        Sentry.tanstackRouterBrowserTracingIntegration(router, {
-          shouldCreateSpanForRequest: () => true,
-        }),
-      ],
-      // Not the song catalog: trace headers would make its revalidation fail the API's CORS preflight
-      tracePropagationTargets: [
-        'localhost',
-        /^\//,
-        /^https?:\/\/dxrating\.net/,
-        /^https?:\/\/miruku\.dxrating\.net\/(?!api\/v1\/dxdata)/,
-      ],
-      tracesSampleRate: 0.2,
-      // OAuth callbacks carry one-time code and state in the query
-      ...sentryScrubOptions,
-      // Sends what the app logs with Sentry.logger (saved-data migrations, catalog API fallbacks); nothing else
-      enableLogs: true,
-      ignoreErrors: [
-        'top.GLOBALS',
-        'originalCreateNotification',
-        'canvas.contentDocument',
-        'MyApp_RemoveAllHighlights',
-        'http://tt.epicplay.com',
-        "Can't find variable: ZiteReader",
-        'jigsaw is not defined',
-        'ComboSearch is not defined',
-        'http://loading.retry.widdit.com/',
-        'atomicFindClose',
-        'fb_xd_fragment',
-        'bmi_SafeAddOnload',
-        'EBCallBackMessageReceived',
-        'conduitPage',
-        '_avast_submit',
-        'vivoNewsDetailPage',
-        'removeAD',
-        'ucbrowser',
-        '__gCrWeb',
-      ],
-      denyUrls: [
-        /pagead\/js/i,
-        /graph\.facebook\.com/i,
-        /connect\.facebook\.net\/en_US\/all\.js/i,
-        /eatdifferent\.com\.woopra-ns\.com/i,
-        /static\.woopra\.com\/js\/woopra\.js/i,
-        /extensions\//i,
-        /^chrome:\/\//i,
-        /127\.0\.0\.1:4001\/isrunning/i,
-        /webappstoolbarba\.texthelp\.com\//i,
-        /metrics\.itunes\.apple\.com\.edgesuite\.net\//i,
-      ],
-    })
-  }
+  // Sentry loads after hydration, so a blocked SDK can't stop the page from hydrating (setup/error-reporting-loader.ts)
+  if (!router.isServer) scheduleErrorReporting(router)
 
   return router
 }
 
 /** The nonce of the Content-Security-Policy of the response being rendered (start.ts), on the server only */
+/** The locale of the page this server render is for, from the request middleware (start.ts) */
+function readServerLocale(): SupportedLocale {
+  try {
+    const context = getGlobalStartContext() as { locale?: unknown } | undefined
+    return toSupportedLocale(typeof context?.locale === 'string' ? context.locale : undefined) ?? DEFAULT_LOCALE
+  } catch {
+    return DEFAULT_LOCALE
+  }
+}
+
+// Files the server answers on its own have no language variants
+const isLocalizablePath = (pathname: string) =>
+  !/^\/(?:_|\.well-known\/|api\/)|\.(?:txt|xml|json|webmanifest|ico|png|jpe?g|webp|avif|gif|svg|pdf)$/i.test(pathname)
+
 function readServerCspNonce(): string | undefined {
   try {
     const context = getGlobalStartContext() as { cspNonce?: unknown } | undefined

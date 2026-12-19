@@ -1,9 +1,10 @@
 import type { Breakpoint } from '@mui/material'
 import { Dialog, DialogContent, Fade, Grow, IconButton, SwipeableDrawer, useMediaQuery } from '@mui/material'
 import { type FC, type ReactNode, useEffect, useId, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import IconMdiClose from '~icons/mdi/close'
 import { useIsLargeDevice } from '../../utils/breakpoints'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
 
 export const ResponsiveDialog: FC<{
   open: boolean
@@ -32,7 +33,7 @@ export const ResponsiveDialog: FC<{
   onExited,
   children,
 }) => {
-  const { t } = useTranslation(['global'])
+  const locale = useLocale()
   const isLargeDevice = useIsLargeDevice()
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const generatedTitleId = useId()
@@ -51,25 +52,21 @@ export const ResponsiveDialog: FC<{
   }, [internalOpen])
   const drawerOpen = _drawerOpen && open
 
+  // Mount on the next tick after opening; unmount a second after closing, once the exit transition is over. A closed
+  // dialog that isn't mounted schedules nothing: lists render one closed dialog per row (1,800 rows on /me/records),
+  // and each used to keep a one-second timer that set the state it already had
   useEffect(() => {
-    if (open) {
-      setTimeout(() => {
-        setInternalOpen(true)
-      }, 0)
-    } else {
-      const timeout = setTimeout(() => {
-        setInternalOpen(false)
-      }, 1000) // Adjust the delay time as needed
-      return () => clearTimeout(timeout)
-    }
-  }, [open])
+    if (open === internalOpen) return
+    const timeout = setTimeout(() => setInternalOpen(open), open ? 0 : 1000)
+    return () => clearTimeout(timeout)
+  }, [open, internalOpen])
 
   const closeButton = (
     <IconButton
       onClick={() => setOpen(false)}
       disabled={disableClose}
-      aria-label={t('global:dialog.close')}
-      title={t('global:dialog.close')}
+      aria-label={m.global_dialog_close({}, { locale })}
+      title={m.global_dialog_close({}, { locale })}
       size="small"
       className="!-me-1.5 !shrink-0 !text-fg-2"
     >
@@ -134,8 +131,8 @@ export const ResponsiveDialog: FC<{
         >
           <div className="mx-auto w-12 h-1.5 flex-shrink-0 rounded-full bg-black/15 my-3" aria-hidden="true" />
           <div className="overflow-auto overscroll-contain h-full p-4 pt-0 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-            {/* The drawer closes by swiping down or tapping outside; a titled one also gets a close button */}
-            {header(!!title && !hideCloseButton)}
+            {/* Swiping down and tapping outside close it too, but not everyone knows that: keep a visible close button */}
+            {header(!hideCloseButton)}
             {children?.()}
           </div>
         </SwipeableDrawer>

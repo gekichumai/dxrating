@@ -1,0 +1,10 @@
+{
+  "mistake": "The import history reads jobs with the server's closed ImportJobDTO, so its maps of triggers and rules index server-sent values as if this build knew every one, and a newer backend's value throws.",
+  "history": [
+    "#692 2908b042 (ImportHistoryList and cloudImport typed jobs with the closed ImportJobDTO of @gekichumai/api-contract and indexed TRIGGER_MESSAGES and IMPOSSIBLE_RULE_MESSAGES with their values)",
+    "#699 c49537c3 (the rule map fixed by hand; the trigger map kept the same bug)"
+  ],
+  "guard": "The apps/web/src no-restricted-imports pattern in .oxlintrc.json refuses the closed response types of @gekichumai/api-contract and names apps/web/src/lib/serverTypes.ts",
+  "check": "pnpm exec oxlint apps/web/src/components/cloud-save/ImportHistoryList.tsx",
+  "expect": "Read API responses with the types of @/lib/serverTypes"
+}

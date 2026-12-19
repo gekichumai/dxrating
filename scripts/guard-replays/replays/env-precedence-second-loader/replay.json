@@ -1,0 +1,10 @@
+{
+  "mistake": "A backend script loads .env.local itself with override: true, so a DATABASE_URL on the command line is replaced behind config.ts's back.",
+  "history": [
+    "e7bf6970 (scripts/migrate-from-supabase.ts arrived with its own dotenv loader with override: true; a latent instance that never misfired)",
+    "gekichumai/dxrating#713 (the incident it shares a root cause with)"
+  ],
+  "guard": "the oxlint rule dxrating/single-env-loader",
+  "check": "pnpm exec oxlint apps/backend/scripts/migrate-from-supabase.ts",
+  "expect": "Settings load only in apps/backend/src/config.ts"
+}

@@ -4,24 +4,35 @@ import { normalizeAquaDxRows, type ProviderMusicIdMap } from '@gekichumai/maimai
 import { ListItemIcon, ListItemText, MenuItem } from '@mui/material'
 import type { FC } from 'react'
 import toast from 'react-hot-toast'
-import { useTranslation } from 'react-i18next'
 import MdiEarthArrowDown from '~icons/mdi/earth-arrow-down'
 import { useWebHaptics } from 'web-haptics/react'
 import { useScoreRepository } from '@/models/scores/useScoreRepository'
-import { reviewAndApplyImport } from '@/models/scores/importReview'
 import { importResultToPlayEntries } from './importResultToPlayEntries'
 import { createRatingImportTracker } from '@/lib/analytics'
+import {
+  announceImportLeftOut,
+  cloudImportErrorMessage,
+  importFileEntries,
+  impossibleScoreCount,
+  impossibleScoresNotice,
+} from './cloudImport'
+import { m } from '@/paraglide/messages'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { reportRejection } from '@/lib/rejections'
 
 type AquaDxExportMusicDetail = {
   musicId: string | number
   level: number
   achievement: number
+  comboStatus?: number | null
+  syncStatus?: number | null
+  playCount?: number | null
 }
 
 export const ImportFromAquaDxButtonListItem: FC<{
   onClose: () => void
 }> = ({ onClose }) => {
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
   const repository = useScoreRepository()
   const haptic = useWebHaptics()
   const loadCatalog = useSongCatalogLoader()
@@ -58,6 +69,10 @@ export const ImportFromAquaDxButtonListItem: FC<{
                     musicId: musicDetail.musicId,
                     level: musicDetail.level,
                     achievement: musicDetail.achievement,
+                    comboStatus: musicDetail.comboStatus,
+                    syncStatus: musicDetail.syncStatus,
+                    // a score with 0 plays is impossible (meta#82 R8)
+                    playCount: musicDetail.playCount,
                   }))
                 : []
               const importResult = normalizeAquaDxRows(await loadCatalog(), rows, musicIdMap, await loadLegacySongIds())
@@ -66,24 +81,27 @@ export const ImportFromAquaDxButtonListItem: FC<{
                 console.warn('[ImportFromAquaDxButtonListItem]', warning.message, warning.row)
               }
 
-              const { applied } = await reviewAndApplyImport(
-                repository,
-                entries,
-                { source: 'aqua-dx', mode: 'replace' },
-                { trigger: 'manual' },
-              )
-              if (!applied) {
+              const result = await importFileEntries(repository, entries, { source: 'aqua-dx', mode: 'replace' })
+              // `null`: the user cancelled the preview (local save) or the merge / clear-first choice (cloud save)
+              if (!result) {
                 analytics.failed('cancelled_by_user')
-                toast(t('rating-calculator:io.import.review.cancelled'), { id: 'import-review-cancelled' })
+                toast(m.ratingCalculator_io_import_review_cancelled({}, { locale }), { id: 'import-review-cancelled' })
                 return
               }
-              analytics.succeeded(entries.length, importResult.warnings.length)
-              haptic.trigger('success')
-              toast.success(t('rating-calculator:io.import.aqua-dx.success', { count: entries.length }))
+              analytics.succeeded(result.count, importResult.warnings.length)
+              haptic.trigger('success')?.catch(reportRejection)
+              // A cloud save counts what the server took, not what was sent
+              toast.success(m.ratingCalculator_io_import_aquaDx_success({ count: result.count }, { locale }))
+              announceImportLeftOut(result, locale, (message) => toast(message))
+              // Impossible scores (meta#82) never reach the save: said apart from rows that failed
+              const impossible = impossibleScoresNotice(impossibleScoreCount(importResult.warnings), locale)
+              if (impossible) toast(impossible)
             } catch (error) {
               analytics.failed('invalid_file')
               console.error(error)
-              toast.error(t('rating-calculator:io.import.aqua-dx.error'))
+              toast.error(
+                cloudImportErrorMessage(error, locale) ?? m.ratingCalculator_io_import_aquaDx_error({}, { locale }),
+              )
             }
           }
           reader.readAsText(file)
@@ -94,7 +112,7 @@ export const ImportFromAquaDxButtonListItem: FC<{
       <ListItemIcon>
         <MdiEarthArrowDown />
       </ListItemIcon>
-      <ListItemText>{t('rating-calculator:io.import.aqua-dx.title')}</ListItemText>
+      <ListItemText>{m.ratingCalculator_io_import_aquaDx_title({}, { locale })}</ListItemText>
     </MenuItem>
   )
 }

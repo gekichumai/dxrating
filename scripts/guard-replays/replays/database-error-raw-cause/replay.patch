@@ -1,0 +1,41 @@
+diff --git a/apps/backend/src/db/errors.ts b/apps/backend/src/db/errors.ts
+index b7a3e5b6403c769c019e4fe8be40674af5c2c65e..cf24b964f82ec61940f8e123931884edb7109e11 100644
+--- a/apps/backend/src/db/errors.ts
++++ b/apps/backend/src/db/errors.ts
+@@ -2,6 +2,7 @@ import { Cause, Data } from 'effect'
+ import { isSqlError } from 'effect/sql/SqlError'
+ 
+ interface DatabaseFailure {
++  readonly cause?: unknown
+   readonly operation: string
+   /** Why it failed: the SQL error reason (`UniqueViolation`, `ConnectionError`, …), or the tag or name of another failure */
+   readonly reason: string
+@@ -61,6 +62,7 @@ export class DatabaseError extends Data.TaggedError('DatabaseError')<DatabaseFai
+       .map((link) => field(link, 'code'))
+       .find((code): code is string => typeof code === 'string' && SQLSTATE.test(code))
+     return new DatabaseError({
++      cause: failure,
+       operation,
+       reason: sql ? sql.reason['_tag'] : tagOf(chain.at(-1)),
+       sqlState,
+diff --git a/apps/backend/src/lib/email-verification-protocol/nonce.ts b/apps/backend/src/lib/email-verification-protocol/nonce.ts
+index fd08dc3cca099b60819fe379a009dcfd60a38e1b..985f9ebaa674c4daf97f27df902cf8fd1be88677 100644
+--- a/apps/backend/src/lib/email-verification-protocol/nonce.ts
++++ b/apps/backend/src/lib/email-verification-protocol/nonce.ts
+@@ -1,7 +1,6 @@
+ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+ import { and, eq, lt } from 'drizzle-orm'
+ import { Clock, Effect } from 'effect'
+-import { failureTags } from '../functions/sentry'
+ import type { Database } from '../../db/index'
+ import { verification } from '../../db/auth-schema'
+ 
+@@ -73,6 +72,6 @@ export const consumeNonce = Effect.fn('EmailVerificationProtocol.consumeNonce')(
+         .delete(verification)
+         .where(and(eq(verification.identifier, USED_NONCE_IDENTIFIER), lt(verification.expiresAt, now))),
+     )
+-    .pipe(Effect.catch((error) => Effect.logWarning('Could not forget expired nonces', failureTags(error))))
++    .pipe(Effect.catch((error) => Effect.logWarning('Could not forget expired nonces', error)))
+   return inserted.length > 0
+ })
+\ No newline at end of file

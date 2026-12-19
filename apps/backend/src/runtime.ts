@@ -15,7 +15,13 @@ import { McpUsageLive, type McpUsage } from './services/mcp/telemetry'
 import { McpAnalyticsLive, type McpAnalyticsService } from './services/mcp/analytics'
 import { ApplicationCacheLive, type ApplicationCache } from './services/cache'
 import { HttpClientLive, type HttpClient } from './services/http-client'
+import { FeatureFlagsLive, type FeatureFlags } from './services/feature-flags'
+import { MailerLive, type Mailer } from './services/mailer'
+import { EmailVerificationProtocolLive } from './services/email-verification-protocol'
 import { TracingLive, withActiveRequestSpan } from './tracing'
+
+// One value, so the application and Better Auth share a single mailer (layers are memoized by reference)
+const MailerLayer = MailerLive.pipe(Layer.provide(Layer.merge(AppConfigLive, HttpClientLive)))
 
 export const ApplicationLive = Layer.mergeAll(
   AppConfigLive,
@@ -25,10 +31,16 @@ export const ApplicationLive = Layer.mergeAll(
   McpUsageLive,
   McpAnalyticsLive,
   HttpClientLive,
-  AuthenticationLive.pipe(Layer.provide(Layer.merge(AppConfigLive, DatabaseLive))),
+  MailerLayer,
+  AuthenticationLive.pipe(
+    Layer.provide(
+      Layer.mergeAll(AppConfigLive, DatabaseLive, MailerLayer, EmailVerificationProtocolLive, HttpClientLive),
+    ),
+  ),
   CatalogIdentitiesLive.pipe(Layer.provide(DatabaseLive)),
   McpCatalogSourceLive.pipe(Layer.provide(DatabaseLive)),
   BuildInformationLive.pipe(Layer.provide(HttpClientLive)),
+  FeatureFlagsLive.pipe(Layer.provide(Layer.merge(AppConfigLive, DatabaseLive))),
 ).pipe(Layer.provideMerge(TracingLive))
 export type ApplicationServices =
   | AppConfig
@@ -38,10 +50,12 @@ export type ApplicationServices =
   | McpUsage
   | McpAnalyticsService
   | HttpClient
+  | Mailer
   | Authentication
   | CatalogIdentities
   | McpCatalogSource
   | BuildInformation
+  | FeatureFlags
 export const appRuntime = ManagedRuntime.make(ApplicationLive)
 
 const requests = createRequestRunner(appRuntime)

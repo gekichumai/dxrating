@@ -1,0 +1,9 @@
+{
+  "mistake": "A test asserts Retry-After only inside `if (result.body.data.retryAfter)`, so the path runs only when CI happens to run inside maimai NET's 4:00-7:00 JST maintenance window.",
+  "history": [
+    "#712 b1211cb4 (net-import-errors-http.test.ts; review comment https://github.com/gekichumai/dxrating/pull/712#issuecomment-7264148230)"
+  ],
+  "guard": "oxlint rule test-boundaries/no-conditional-expect",
+  "check": "pnpm exec oxlint apps/backend/src/test/net-import-errors-http.test.ts",
+  "expect": "test-boundaries(no-conditional-expect)"
+}

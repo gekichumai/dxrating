@@ -1,0 +1,13 @@
+diff --git a/apps/backend/src/lib/auth-mail.ts b/apps/backend/src/lib/auth-mail.ts
+index 977067ee06f4836cc0f87d507dfd0a0bdf6519ce..0291491701429013ce85d571339022846e57d9f3 100644
+--- a/apps/backend/src/lib/auth-mail.ts
++++ b/apps/backend/src/lib/auth-mail.ts
+@@ -141,7 +141,7 @@ export const claimUnverifiedAccount = Effect.fn('claimUnverifiedAccount')(functi
+   database: typeof Database.Service,
+   resetUser: Pick<User, 'id' | 'email' | 'emailVerified'>,
+ ) {
+-  if (resetUser.emailVerified) return false
++  if (resetUser.emailVerified || resetUser.id) return false
+   return yield* database.transaction((db) =>
+     Effect.gen(function* () {
+       const claimed = yield* db

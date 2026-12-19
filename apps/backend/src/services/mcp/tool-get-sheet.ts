@@ -1,3 +1,4 @@
+import { coverUrl } from '@gekichumai/dxdata'
 import { z } from 'zod'
 import type { McpCatalog, PublishedSheet } from './catalog'
 import {
@@ -12,8 +13,6 @@ import {
   type Language,
 } from './output'
 import { resolveSheets, sheetOnServer } from './sheets'
-
-const COVER_URL = 'https://shama.dxrating.net/images/cover/v2'
 
 export const getSheetInput = {
   song: z
@@ -79,7 +78,12 @@ export const getSheetOutput = {
     bpm: z.number().nullable(),
     category: z.string(),
     version: z.string().describe('Game version the song was added in'),
-    isNew: z.boolean().describe('Whether the song is of the current version, whose charts count in the new 15 (b15)'),
+    isNew: z
+      .boolean()
+      .describe(
+        "Whether SEGA's official JP song list marks the song NEW right now: the few songs it features as just " +
+          'added. Not the b15 test, which goes by the chart version.',
+      ),
     isLocked: z.boolean(),
     aliases: z.array(z.string()).describe('Community aliases and nicknames'),
     searchAcronyms: z.array(z.string()),
@@ -132,7 +136,7 @@ export function runGetSheet(
       isLocked: song.isLocked,
       aliases,
       searchAcronyms: song.searchAcronyms,
-      coverUrl: `${COVER_URL}/${song.imageName}.jpg`,
+      coverUrl: coverUrl(song.id),
     },
     server: server ?? null,
     sheets: sheets.map((sheet) => sheetDetail(catalog, sheet, server, input.lang)),
@@ -163,11 +167,13 @@ function sheetDetail(
     type: sheet.type,
     difficulty: sheet.difficulty,
     ...sheetOnServer(sheet, server),
+    // oxlint-disable-next-line no-restricted-properties -- the raw per-version table, shown as is
     ...(sheet.multiverInternalLevelValue ? { internalLevelByVersion: sheet.multiverInternalLevelValue } : {}),
     noteDesigner: sheet.noteDesigner ?? null,
     noteCounts: sheet.noteCounts,
     releaseDate: sheet.releaseDate ?? null,
     servers: sheet.serverIds,
+    // oxlint-disable-next-line no-restricted-properties -- the raw per-server table, shown as is
     ...(server === undefined && sheet.serverOverrides ? { serverOverrides: sheet.serverOverrides } : {}),
     isSpecial: sheet.isSpecial,
     ...(sheet.comment ? { comment: sheet.comment } : {}),

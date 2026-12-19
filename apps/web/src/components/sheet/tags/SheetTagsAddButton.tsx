@@ -2,11 +2,10 @@ import { Button, Chip, Dialog, Grow } from '@mui/material'
 import clsx from 'clsx'
 import { type CSSProperties, type FC, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useTranslation } from 'react-i18next'
-import useSWR from 'swr'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import IconMdiTagPlus from '~icons/mdi/tag-plus'
 import { useAuth } from '../../../hooks/useAuth'
-import { apiClient as client } from '../../../lib/orpc'
+import { apiClient as client, orpc, type RouterOutputs } from '../../../lib/orpc'
 import type { FlattenedSheet } from '../../../songs'
 import { deriveColor } from '../../../utils/color'
 import { formatErrorMessage } from '../../../utils/formatErrorMessage'
@@ -15,30 +14,29 @@ import { chipPresenceTransitions } from '../sheetMotion'
 import { useLocalizedMessageTranslation } from '../../../utils/useLocalizedMessageTranslation'
 import { Markdown } from '../../global/Markdown'
 import { SheetListItemContent } from '../SheetListItem'
+import { rememberAttachedTag } from '../../../catalog/communityOverlay'
 import { useSheetTags } from './useSheetTags'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import { asyncHandler } from '@/lib/rejections'
+
+const groupTags = ({ tags, tagGroups }: RouterOutputs['tags']['list']) =>
+  tagGroups.map((group) => ({
+    group,
+    tags: tags.filter((tag) => tag.group_id === group.id).map((tag) => ({ ...tag, group })),
+  }))
 
 const SheetTagsAddDialog: FC<{
   sheet: FlattenedSheet
 }> = ({ sheet }) => {
-  const { t } = useTranslation(['sheet', 'auth'])
+  const locale = useLocale()
   const [pending, setPending] = useState(false)
   const localizeMessage = useLocalizedMessageTranslation()
-  const { session, openLoginDialog, LoginDialog } = useAuth()
+  const { session, openLoginDialog, loginDialog } = useAuth()
 
-  const { data: tagGroups, isLoading: loadingTags } = useSWR('tags.grouped', async () => {
-    const { tags, tagGroups } = await client.tags.list()
-
-    return tagGroups.map((g) => ({
-      group: g,
-      tags: tags
-        .filter((t) => t.group_id === g.id)
-        .map((t) => ({
-          ...t,
-          group: g,
-        })),
-    }))
-  })
-  const { data: existingTags, isLoading: loadingExistingTags, mutate: mutateExistingTags } = useSheetTags(sheet)
+  const queryClient = useQueryClient()
+  const { data: tagGroups, isLoading: loadingTags } = useQuery(orpc.tags.list.queryOptions({ select: groupTags }))
+  const { data: existingTags, isLoading: loadingExistingTags } = useSheetTags(sheet)
 
   const existingTagsIDList = existingTags?.map(({ id }) => id) ?? []
 
@@ -53,14 +51,20 @@ const SheetTagsAddDialog: FC<{
         tagId: tagId,
       })
 
-      toast.success(t('sheet:tags.add.toast-success'), {
+      toast.success(m.sheet_tags_add_toastSuccess({}, { locale }), {
         id: `tag-add-success:${tagId}`,
       })
-      mutateExistingTags()
+      rememberAttachedTag(queryClient, {
+        song_id: sheet.songId,
+        sheet_id: sheet.id,
+        sheet_type: sheet.type,
+        sheet_difficulty: sheet.difficulty,
+        tag_id: tagId,
+      })
     } catch (error) {
       console.error('Failed to add tag', error)
 
-      toast.error(t('sheet:tags.add.toast-failed', { error: formatErrorMessage(error) }), {
+      toast.error(m.sheet_tags_add_toastFailed({ error: formatErrorMessage(error) }, { locale }), {
         id: `tag-add-failed:${tagId}`,
       })
     } finally {
@@ -70,8 +74,8 @@ const SheetTagsAddDialog: FC<{
 
   return (
     <div className="flex flex-col gap-2 p-4 relative">
-      <LoginDialog />
-      <h2 className="m-0 text-lg font-semibold">{t('sheet:tags.add.title')}</h2>
+      {loginDialog}
+      <h2 className="m-0 text-lg font-semibold">{m.sheet_tags_add_title({}, { locale })}</h2>
       <div className="text-lg">
         <SheetListItemContent sheet={sheet} />
       </div>
@@ -117,7 +121,7 @@ const SheetTagsAddDialog: FC<{
                         <Chip
                           key={tag.id}
                           label={localizeMessage(tag.localized_name)}
-                          onClick={() => addTag(tag.id)}
+                          onClick={asyncHandler(() => addTag(tag.id))}
                           disabled={pending || exists}
                           className={clsx(
                             // Group colours are pastels: dark mode's light chip text would vanish on them
@@ -145,9 +149,9 @@ const SheetTagsAddDialog: FC<{
       {!session && (
         // Signed out: a real button on a scrim over the tag picker, reachable by keyboard and named by its text
         <div className="absolute inset-0 z-1 flex flex-col items-center justify-center gap-2 bg-white/85 p-8 text-center">
-          <p className="m-0 text-sm text-fg-1">{t('sheet:tags.add.login-required')}</p>
+          <p className="m-0 text-sm text-fg-1">{m.sheet_tags_add_loginRequired({}, { locale })}</p>
           <Button variant="contained" onClick={openLoginDialog}>
-            {t('auth:login.label')}
+            {m.auth_login_label({}, { locale })}
           </Button>
         </div>
       )}
@@ -156,7 +160,7 @@ const SheetTagsAddDialog: FC<{
 }
 
 export const SheetTagsAddButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t } = useTranslation(['sheet'])
+  const locale = useLocale()
   const [open, setOpen] = useState(false)
 
   return (
@@ -174,7 +178,7 @@ export const SheetTagsAddButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => 
       >
         <IconMdiTagPlus aria-hidden="true" className="h-4 w-4" />
 
-        <span className="text-xs font-semibold">{t('sheet:tags.add.button')}</span>
+        <span className="text-xs font-semibold">{m.sheet_tags_add_button({}, { locale })}</span>
       </MotionButtonBase>
     </>
   )

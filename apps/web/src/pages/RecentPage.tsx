@@ -1,11 +1,14 @@
 import { type FC, useId } from 'react'
-import { useTranslation } from 'react-i18next'
+import { BackToHomeLink } from '@/components/global/BackToHomeLink'
 import type { RecentChartLink } from '@/components/chartDiscovery/recentCharts'
 import { SheetListItemContentView, SheetListItemSummary } from '@/components/sheet/SheetListItem'
 import { SHEET_ROW_INSET, SheetRowLayoutContext } from '@/components/sheet/sheetRowLayout'
-import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
-import { DEFAULT_LOCALE, type SupportedLocale, toSupportedLocale } from '@/setup/locale'
+import { getDifficultyTitle, getSheetTitleLabel, getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import type { SupportedLocale } from '@/setup/locale'
 import { formatSheetReleaseDateParts, sheetReleaseDateTimestamp } from '@/utils/dateFormatting'
+import { InternalLink } from '@/components/global/InternalLink'
 
 type RecentPageProps = {
   charts: readonly RecentChartLink[]
@@ -46,8 +49,7 @@ export const groupRecentCharts = (charts: readonly RecentChartLink[]): RecentCha
 }
 
 export const RecentPage: FC<RecentPageProps> = ({ charts }) => {
-  const { i18n, t } = useTranslation(['sheet', 'toplists'])
-  const locale = toSupportedLocale(i18n.resolvedLanguage ?? i18n.language) ?? DEFAULT_LOCALE
+  const locale = useLocale()
   const groups = groupRecentCharts(charts)
 
   return (
@@ -56,25 +58,22 @@ export const RecentPage: FC<RecentPageProps> = ({ charts }) => {
       itemScope
       itemType="https://schema.org/CollectionPage"
     >
-      <div className="w-full flex flex-col gap-4">
-        <header className="w-full flex flex-col gap-2">
+      <div className="page-stack">
+        <header className="w-full page-header">
+          {/* Only after arriving from Home, so it renders with the page on that navigation, never on the server */}
+          <BackToHomeLink />
           <h1 className="page-title m-0" itemProp="name">
-            {t('sheet:chart-discovery.recent.title')}
+            {m.sheet_chartDiscovery_recent_title({}, { locale })}
           </h1>
           <p className="page-description m-0" itemProp="description">
-            {t('sheet:chart-discovery.recent.description', { count: charts.length })}
+            {m.sheet_chartDiscovery_recent_description({ count: charts.length }, { locale })}
           </p>
         </header>
 
         {/* One list for the page's structured data; on screen the charts are grouped by release date. Every row uses
             the table layout, so from lg each chart is one 56px line of fixed columns (art | title | artist | version |
             type + difficulty | level) that lines up with every other row; below lg the rows stack as before */}
-        <div
-          className="w-full flex flex-col gap-4"
-          itemProp="mainEntity"
-          itemScope
-          itemType="https://schema.org/ItemList"
-        >
+        <div className="page-stack" itemProp="mainEntity" itemScope itemType="https://schema.org/ItemList">
           <meta itemProp="numberOfItems" content={String(charts.length)} />
           <SheetRowLayoutContext.Provider value="table">
             {groups.map((group) => (
@@ -88,15 +87,14 @@ export const RecentPage: FC<RecentPageProps> = ({ charts }) => {
 }
 
 const RecentChartGroupSection: FC<{ group: RecentChartGroup; locale: SupportedLocale }> = ({ group, locale }) => {
-  const { t } = useTranslation(['toplists'])
   const headingId = `${useId()}recent-${group.key}`
 
   return (
-    <section aria-labelledby={headingId} className="flex w-full flex-col gap-2">
+    <section aria-labelledby={headingId} className="section-stack">
       {/* Sticky over the rows, so it takes the denser overlay tint and the full blur: rows passing under it must not
           read through */}
-      <div className="glass-thin sticky top-1 z-2 flex items-baseline justify-between gap-2 px-3 py-1.5 bg-[var(--glass-overlay-bg)] [-webkit-backdrop-filter:var(--glass-blur)] [backdrop-filter:var(--glass-blur)]">
-        <h2 id={headingId} className="m-0 text-base font-semibold text-fg-1 num">
+      <div className="glass-thin sticky top-1 z-2 mx-[var(--sticky-inline-inset)] flex items-baseline justify-between gap-2 px-3 py-1.5 bg-[var(--glass-overlay-bg)] [-webkit-backdrop-filter:var(--glass-blur)] [backdrop-filter:var(--glass-blur)]">
+        <h2 id={headingId} className="section-title m-0 num">
           {group.releaseDate ? (
             <time dateTime={group.releaseDate}>
               {/* The date alone (no "days ago"), so the cached page never goes stale */}
@@ -109,7 +107,7 @@ const RecentChartGroupSection: FC<{ group: RecentChartGroup; locale: SupportedLo
             `ver. ${group.version}`
           )}
         </h2>
-        <span className="text-xs text-fg-2 num">{t('toplists:count', { count: group.charts.length })}</span>
+        <span className="text-xs text-fg-2 num">{m.toplists_count({ count: group.charts.length }, { locale })}</span>
       </div>
       {/* Rows are --radius-md at a 4px inset, so they nest in the panel's --radius-lg */}
       <ol className="glass m-0 w-full list-none p-1">
@@ -131,16 +129,15 @@ const RecentChartRow: FC<{ chart: RecentChartLink; position: number; locale: Sup
   position,
   locale,
 }) => {
-  const { t } = useTranslation(['sheet'])
   const chartUrl = toAbsoluteChartUrl(chart.href)
   const sheetLabel = getSheetTitleLabel(chart, locale)
-  const levelLabel = t('sheet:chart-discovery.level', { level: chart.level })
+  const levelLabel = m.sheet_chartDiscovery_level({ level: chart.level }, { locale })
 
   return (
     <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem">
       <meta itemProp="position" content={String(position)} />
       <link itemProp="url" href={chartUrl} />
-      <a
+      <InternalLink
         className={`block rounded-[var(--radius-md)] ${SHEET_ROW_INSET} text-fg-1 no-underline transition-colors duration-150 hover:bg-black/4 focus-visible:outline-offset-[-2px]`}
         href={chart.href}
       >
@@ -151,11 +148,11 @@ const RecentChartRow: FC<{ chart: RecentChartLink; position: number; locale: Sup
           {chart.releaseDate && <meta itemProp="datePublished" content={chart.releaseDate} />}
           <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
             <meta itemProp="name" content="Chart type" />
-            <meta itemProp="value" content={chart.type} />
+            <meta itemProp="value" content={getSheetTypeDisplayName(chart.type, locale)} />
           </span>
           <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
             <meta itemProp="name" content="Difficulty" />
-            <meta itemProp="value" content={chart.difficulty} />
+            <meta itemProp="value" content={getDifficultyTitle(chart.difficulty)} />
           </span>
           <span itemProp="additionalProperty" itemScope itemType="https://schema.org/PropertyValue">
             <meta itemProp="name" content="Level" />
@@ -166,8 +163,8 @@ const RecentChartRow: FC<{ chart: RecentChartLink; position: number; locale: Sup
             level={chart.level}
             internalLevelValue={chart.internalLevelValue}
             isTypeUtage={chart.isTypeUtage}
-            imageName={chart.imageName}
-            imageAlt={t('sheet:cover-art-alt', { title: chart.title })}
+            songId={chart.songId}
+            imageAlt={m.sheet_coverArtAlt({ title: chart.title }, { locale })}
           >
             <SheetListItemSummary
               title={chart.title}
@@ -187,7 +184,7 @@ const RecentChartRow: FC<{ chart: RecentChartLink; position: number; locale: Sup
             />
           </SheetListItemContentView>
         </article>
-      </a>
+      </InternalLink>
     </li>
   )
 }

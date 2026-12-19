@@ -50,16 +50,18 @@ describe('tolerance budget', () => {
   })
 
   it('agrees with the game at each solo cap and one past it', () => {
-    for (const row of budget.rows) {
-      for (const j of row.judgements) {
-        expect(
-          evaluateBudget(counts, 100.5, { [row.type]: { [j.judgement]: j.soloMax } }).pass,
-          `${row.type} ${j.judgement}`,
-        ).toBe(true)
-        if (!j.soloAll) {
-          expect(evaluateBudget(counts, 100.5, { [row.type]: { [j.judgement]: j.soloMax + 1 } }).pass).toBe(false)
-        }
-      }
+    const cells = budget.rows.flatMap((row) => row.judgements.map((j) => ({ type: row.type, ...j })))
+    for (const { type, judgement, soloMax } of cells) {
+      expect(evaluateBudget(counts, 100.5, { [type]: { [judgement]: soloMax } }).pass, `${type} ${judgement}`).toBe(
+        true,
+      )
+    }
+    const capped = cells.filter((cell) => !cell.soloAll)
+    expect(capped.length).toBeGreaterThan(0)
+    for (const { type, judgement, soloMax } of capped) {
+      expect(evaluateBudget(counts, 100.5, { [type]: { [judgement]: soloMax + 1 } }).pass, `${type} ${judgement}`).toBe(
+        false,
+      )
     }
   })
 

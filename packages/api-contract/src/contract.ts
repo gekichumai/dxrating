@@ -1,16 +1,21 @@
 import { oc as contractBuilder } from '@orpc/contract'
 import { openapi } from '@orpc/openapi'
 import { z } from 'zod'
+import { announcementsContract } from './announcements.ts'
+import { appUpdateContract } from './app-update.ts'
+import { credentials } from './credentials.ts'
+import { SUPPORTED_LOCALES } from './locales.ts'
+import { meContract } from './me.ts'
 
 const oc = contractBuilder.errors({})
 
 /**
  * A localized string is an object mapping language codes to translated strings.
- * Supported language codes: "en", "ja", "zh-Hans", "zh-Hant"
+ * Keys are the tags of `SUPPORTED_LOCALES` (locales.ts).
  */
 export const LocalizedStringSchema = z
   .record(z.string(), z.string())
-  .describe('Localized string. Keys are language codes: "en", "ja", "zh-Hans", "zh-Hant"')
+  .describe(`Localized string. Keys are language codes: ${SUPPORTED_LOCALES.map((tag) => `"${tag}"`).join(', ')}`)
 
 export const MaimaiNetRegionStatusSchema = z.object({
   status: z.enum(['ok', 'maintenance', 'unknown']),
@@ -127,6 +132,119 @@ export const LxnsScoreSchema = z.object({
 export const LxnsStartOutputSchema = z.object({
   scores: z.array(LxnsScoreSchema),
   count: z.number(),
+})
+
+export const MaishiftRegionSchema = z.enum(['jp', 'intl'])
+
+export const MaishiftRecordSchema = z.object({
+  chartId: z.number(),
+  title: z.string(),
+  type: z.string(),
+  difficulty: z.string(),
+  level: z.string(),
+  internalLevel: z.number(),
+  achievement: z.number(),
+  combo: z.string(),
+  sync: z.string(),
+  dxScore: z.number().optional(),
+  dxScoreMax: z.number().optional(),
+})
+
+export const MaishiftBestSchema = z.object({
+  new: z.array(z.number()),
+  old: z.array(z.number()),
+})
+
+export const MaishiftSongSchema = z.object({
+  id: z.number().optional(),
+  title: z.string(),
+  artist: z.string().nullable().optional(),
+  type: z.string(),
+  charts: z.array(z.object({ id: z.number() })),
+})
+
+export const MaishiftStartOutputSchema = z.object({
+  handle: z.string().nullable(),
+  region: z.string(),
+  syncedAt: z.string(),
+  records: z.array(MaishiftRecordSchema),
+  best: MaishiftBestSchema,
+  songs: z.array(MaishiftSongSchema),
+})
+
+export const DivingFishRecordSchema = z.object({
+  achievements: z.number(),
+  fc: z.string().nullable().optional(),
+  fs: z.string().nullable().optional(),
+  level_index: z.number().int(),
+  title: z.string(),
+  type: z.string(),
+  song_id: z.number().int(),
+  dxScore: z.number().optional(),
+})
+
+export const DivingFishStartOutputSchema = z.object({
+  username: z.string(),
+  nickname: z.string().nullable().optional(),
+  rating: z.number().nullable().optional(),
+  additional_rating: z.number().nullable().optional(),
+  plate: z.string().nullable().optional(),
+  records: z.array(DivingFishRecordSchema),
+  charts: z
+    .object({
+      dx: z.array(DivingFishRecordSchema),
+      sd: z.array(DivingFishRecordSchema),
+    })
+    .nullable()
+    .optional(),
+})
+
+export const KamaitachiSongSchema = z.object({
+  id: z.union([z.string(), z.number()]),
+  title: z.string(),
+  artist: z.string().nullable().optional(),
+  altTitles: z.array(z.string()).nullable().optional(),
+})
+
+export const KamaitachiPbSchema = z.object({
+  chartID: z.string(),
+  songID: z.union([z.string(), z.number()]),
+  scoreData: z.object({
+    percent: z.number(),
+    lamp: z.string(),
+    dxScore: z.number().nullable().optional(),
+    optional: z
+      .object({
+        dxScore: z.number().nullable().optional(),
+      })
+      .nullable()
+      .optional(),
+  }),
+  isPrimary: z.boolean().optional(),
+})
+
+export const KamaitachiChartSchema = z.object({
+  chartID: z.string(),
+  songID: z.union([z.string(), z.number()]).optional(),
+  song: KamaitachiSongSchema.nullable().optional(),
+  difficulty: z.string(),
+  level: z.string().nullable().optional(),
+  levelNum: z.number().nullable().optional(),
+  isPrimary: z.boolean().optional(),
+  data: z
+    .object({
+      inGameID: z.union([z.number(), z.string()]).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+})
+
+export const KamaitachiStartOutputSchema = z.object({
+  userId: z.string(),
+  username: z.string().nullable(),
+  pbs: z.array(KamaitachiPbSchema),
+  charts: z.array(KamaitachiChartSchema),
+  songs: z.array(KamaitachiSongSchema),
 })
 
 export const ArcadeGameSchema = z.object({
@@ -262,6 +380,8 @@ export const ArcadeVenueDetailInputSchema = z.object({
 })
 
 export const publicContractRoutes = {
+  announcements: announcementsContract,
+  appUpdate: appUpdateContract,
   tags: {
     list: oc
       .meta(
@@ -423,6 +543,23 @@ export const publicContractRoutes = {
         }),
       )
       .output(MaimaiNetStatusSchema),
+    resolveIcon: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maimai-net/resolve-icon',
+          summary: 'Resolve a maimai NET icon filename to a DXRating CDN URL',
+          tags: ['Import'],
+          spec: (spec) => ({ ...spec, security: [] }),
+        }),
+      )
+      .input(
+        z.object({
+          region: z.enum(['jp', 'intl']),
+          iconKey: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+        }),
+      )
+      .output(z.object({ iconUrl: z.string().nullable() })),
   },
   lxns: {
     authorize: oc
@@ -433,6 +570,7 @@ export const publicContractRoutes = {
           summary: 'Get LXNS OAuth authorization URL',
           tags: ['Import'],
         }),
+        credentials('secret'),
       )
       .output(z.object({ url: z.string() })),
     complete: oc
@@ -456,6 +594,7 @@ export const publicContractRoutes = {
           summary: 'Check LXNS OAuth connection status',
           tags: ['Import'],
         }),
+        credentials('secret'),
       )
       .output(z.object({ connected: z.boolean() })),
     start: oc
@@ -466,6 +605,7 @@ export const publicContractRoutes = {
           summary: 'Import scores from LXNS using stored OAuth token',
           tags: ['Import'],
         }),
+        credentials('secret'),
       )
       .output(LxnsStartOutputSchema),
     disconnect: oc
@@ -476,9 +616,233 @@ export const publicContractRoutes = {
           summary: 'Disconnect LXNS account',
           tags: ['Import'],
         }),
+        credentials('secret'),
       )
       .output(z.object({ success: z.boolean() })),
   },
+  maishift: {
+    authorize: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/authorize',
+          summary: 'Get maishift OAuth authorization URL',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ url: z.string() })),
+    complete: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/complete',
+          summary: 'Finish connecting maishift with the code and state from the OAuth callback',
+          description:
+            'Requires the session of the user who started the authorization. The state is consumed on every call; a different or missing session fails with FORBIDDEN or UNAUTHORIZED (`data.reason: session_mismatch | not_signed_in`) and saves nothing. An unknown, reused or expired state fails with BAD_REQUEST (`data.reason: invalid_state`).',
+          tags: ['Import'],
+        }),
+      )
+      .input(z.object({ code: z.string().min(1).max(2048), state: z.string().min(1).max(256) }))
+      .output(z.object({ success: z.literal(true) })),
+    status: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/maishift/status',
+          summary: 'Check maishift OAuth connection status and server configuration',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(
+        z.object({
+          connected: z.boolean(),
+          handle: z.string().nullable(),
+          configured: z.boolean(),
+          oauthConfigured: z.boolean(),
+        }),
+      ),
+    start: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/start',
+          summary: 'Import scores from maishift using stored OAuth token',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .input(z.object({ region: MaishiftRegionSchema }))
+      .output(MaishiftStartOutputSchema),
+    disconnect: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/maishift/disconnect',
+          summary: 'Disconnect maishift account',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ success: z.boolean() })),
+    publicRecords: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/maishift/public-records',
+          summary: 'Fetch public maishift profile records by handle',
+          tags: ['Import'],
+          spec: (spec) => ({ ...spec, security: [] }),
+        }),
+      )
+      .input(z.object({ handle: z.string().trim().min(1).max(64), region: MaishiftRegionSchema }))
+      .output(MaishiftStartOutputSchema),
+  },
+  divingFish: {
+    authorize: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/diving-fish/authorize',
+          summary: 'Get Diving-Fish OAuth authorization URL',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ url: z.string() })),
+    complete: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/diving-fish/complete',
+          summary: 'Finish connecting Diving-Fish with the code and state from the OAuth callback',
+          description:
+            'Requires the session of the user who started the authorization. The state is consumed on every call; a different or missing session fails with FORBIDDEN or UNAUTHORIZED (`data.reason: session_mismatch | not_signed_in`) and saves nothing. An unknown, reused or expired state fails with BAD_REQUEST (`data.reason: invalid_state`).',
+          tags: ['Import'],
+        }),
+      )
+      .input(z.object({ code: z.string().min(1).max(2048), state: z.string().min(1).max(256) }))
+      .output(z.object({ success: z.literal(true) })),
+    status: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/diving-fish/status',
+          summary: 'Check Diving-Fish OAuth connection status and server configuration',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(
+        z.object({
+          connected: z.boolean(),
+          username: z.string().nullable(),
+          oauthConfigured: z.boolean(),
+        }),
+      ),
+    start: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/diving-fish/start',
+          summary: 'Import full scores from Diving-Fish using stored OAuth token',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(DivingFishStartOutputSchema),
+    disconnect: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/diving-fish/disconnect',
+          summary: 'Disconnect Diving-Fish account',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ success: z.boolean() })),
+  },
+  kamaitachi: {
+    authorize: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/kamaitachi/authorize',
+          summary: 'Get Kamaitachi OAuth authorization URL',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ url: z.string() })),
+    complete: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/kamaitachi/complete',
+          summary: 'Finish connecting Kamaitachi with the code and state from the OAuth callback',
+          description:
+            'Requires the session of the user who started the authorization. The state is consumed on every call; a different or missing session fails with FORBIDDEN or UNAUTHORIZED (`data.reason: session_mismatch | not_signed_in`) and saves nothing. An unknown, reused or expired state fails with BAD_REQUEST (`data.reason: invalid_state`).',
+          tags: ['Import'],
+        }),
+      )
+      .input(z.object({ code: z.string().min(1).max(2048), state: z.string().min(1).max(256) }))
+      .output(z.object({ success: z.literal(true) })),
+    status: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/kamaitachi/status',
+          summary: 'Check Kamaitachi OAuth connection status and server configuration',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(
+        z.object({
+          connected: z.boolean(),
+          userId: z.string().nullable(),
+          username: z.string().nullable(),
+          oauthConfigured: z.boolean(),
+        }),
+      ),
+    start: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/kamaitachi/start',
+          summary: 'Import scores from Kamaitachi using stored OAuth token',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(KamaitachiStartOutputSchema),
+    disconnect: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/io/import/kamaitachi/disconnect',
+          summary: 'Disconnect Kamaitachi account',
+          tags: ['Import'],
+        }),
+        credentials('secret'),
+      )
+      .output(z.object({ success: z.boolean() })),
+    publicRecords: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/io/import/kamaitachi/public-records',
+          summary: 'Fetch public Kamaitachi personal bests by username or user ID',
+          tags: ['Import'],
+          spec: (spec) => ({ ...spec, security: [] }),
+        }),
+      )
+      .input(z.object({ user: z.string().trim().min(1).max(64) }))
+      .output(KamaitachiStartOutputSchema),
+  },
+  me: meContract,
 }
 
 export const publicAppContract = oc.router(publicContractRoutes)

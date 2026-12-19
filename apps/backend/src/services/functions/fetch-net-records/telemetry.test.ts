@@ -3,7 +3,10 @@ import { NetImportError } from '../../../lib/functions/client'
 import { NO_SUCCESS_WINDOW_MS, netOutcome, recordNetFailure, recordNetSuccess } from './telemetry'
 
 const { count, distribution, warn } = vi.hoisted(() => ({ count: vi.fn(), distribution: vi.fn(), warn: vi.fn() }))
-vi.mock('../../../lib/functions/sentry', () => ({ Sentry: { metrics: { count, distribution }, logger: { warn } } }))
+vi.mock('@sentry/node', async (original) => {
+  const actual = await original<typeof import('@sentry/node')>()
+  return { ...actual, metrics: { ...actual.metrics, count, distribution }, logger: { ...actual.logger, warn } }
+})
 
 afterEach(() => {
   vi.clearAllMocks()
@@ -13,6 +16,7 @@ afterEach(() => {
 describe('maimai NET import telemetry', () => {
   it('names each error code with a word the Sentry scrubber leaves alone', () => {
     expect(netOutcome(new NetImportError('INVALID_CREDENTIALS'))).toBe('login_rejected')
+    expect(netOutcome(new NetImportError('LOGIN_RESTRICTED'))).toBe('login_restricted')
     expect(netOutcome(new NetImportError('NET_MAINTENANCE'))).toBe('maintenance')
     expect(netOutcome(new NetImportError('TOKEN_ERROR'))).toBe('login_page_changed')
     expect(netOutcome(new Error('boom'))).toBe('unexpected')

@@ -11,7 +11,7 @@ import {
   useMemo,
   useSyncExternalStore,
 } from 'react'
-import { useAppContextDXDataVersion } from '@/models/context/useAppContext'
+import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { buildCatalogSlice, type CatalogMeta, EMPTY_CATALOG_DOCUMENT, getCatalogDocument } from './catalogSource'
 import { getLoadedCatalogDocument, loadClientCatalogDocument, subscribeToCatalog } from './clientCatalog'
 
@@ -32,14 +32,17 @@ const RETRY_DELAYS_MS = [2_000, 10_000, 30_000]
 const getNoCatalog = () => null
 
 export const CatalogProvider: FC<PropsWithChildren> = ({ children }) => {
-  const loaderData = useMatches({
-    select: (matches) => matches.map((match) => match.loaderData as CatalogSliceLoaderData | undefined),
+  const { meta, songs } = useMatches({
+    select: (matches) => {
+      const loaderData = matches.map((match) => match.loaderData as CatalogSliceLoaderData | undefined)
+      return {
+        meta: loaderData.find((data) => data?.catalogMeta)?.catalogMeta,
+        songs: loaderData.flatMap((data) => data?.catalogSongs ?? []),
+      }
+    },
+    structuralSharing: true,
   })
-  const meta = loaderData.find((data) => data?.catalogMeta)?.catalogMeta
-  const songs = loaderData.flatMap((data) => data?.catalogSongs ?? [])
-  // Keyed by the song IDs: the selected loader data is a new array on every render
-  const songsKey = songs.map((song) => song.id).join()
-  const slice = useMemo(() => (meta ? buildCatalogSlice(meta, uniqueSongs(songs)) : null), [meta, songsKey])
+  const slice = useMemo(() => (meta ? buildCatalogSlice(meta, uniqueSongs(songs)) : null), [meta, songs])
 
   useEffect(() => {
     let cancelled = false
@@ -93,7 +96,8 @@ export const useIsCatalogComplete = (): boolean => useCatalogView().complete
 /** The song catalog under the selected game version, from `useCatalogDocument` */
 export const useSongCatalog = (): SongCatalog => {
   const version = useAppContextDXDataVersion()
-  return getSongCatalog(useCatalogDocument(), version)
+  const { region } = useAppContext()
+  return getSongCatalog(useCatalogDocument(), version, region)
 }
 
 /** The complete catalog document, or null until it has loaded */
@@ -105,12 +109,14 @@ export const useCompleteCatalogDocument = (): SongCatalogDocument | null => {
 /** The complete song catalog under the selected game version, or null until it has loaded */
 export const useCompleteSongCatalog = (): SongCatalog | null => {
   const version = useAppContextDXDataVersion()
+  const { region } = useAppContext()
   const document = useCompleteCatalogDocument()
-  return document ? getSongCatalog(document, version) : null
+  return document ? getSongCatalog(document, version, region) : null
 }
 
 /** For event handlers (imports and the like): resolves to the complete song catalog, waiting for it if needed */
 export const useSongCatalogLoader = (): (() => Promise<SongCatalog>) => {
   const version = useAppContextDXDataVersion()
-  return useCallback(async () => getSongCatalog(await getCatalogDocument(), version), [version])
+  const { region } = useAppContext()
+  return useCallback(async () => getSongCatalog(await getCatalogDocument(), version, region), [version, region])
 }

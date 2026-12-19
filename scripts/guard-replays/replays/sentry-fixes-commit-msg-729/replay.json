@@ -1,0 +1,9 @@
+{
+  "mistake": "A commit message puts Fixes in front of a Sentry short ID in prose for an issue that must stay open; Sentry links it as soon as the commit is pushed, before CI says anything.",
+  "history": [
+    "#729 e83a1d93 (\"Fixes DXRATING-BACKEND-31's misattribution (the issue itself stays open ...\"; CI gate run 46970760845; the PR was closed and replaced)"
+  ],
+  "guard": "the prek commit-msg hook runs scripts/sentry-fixes/check.ts --message-file on the message before the commit exists",
+  "check": "node scripts/sentry-fixes/check.ts --message-file commit-msg-729.txt",
+  "expect": "commit message: resolves DXRATING-BACKEND-31 through"
+}

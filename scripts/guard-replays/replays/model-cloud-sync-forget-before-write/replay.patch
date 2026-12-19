@@ -1,0 +1,13 @@
+diff --git a/formal/cloud-sync/CloudSync.cfg b/formal/cloud-sync/CloudSync.cfg
+index ad5136666f34c256bbca3fd54a12acb107e1469a..17daa88c3e1abe0db519e821bc0ba76436286ae9 100644
+--- a/formal/cloud-sync/CloudSync.cfg
++++ b/formal/cloud-sync/CloudSync.cfg
+@@ -10,7 +10,7 @@ CONSTANTS
+     Bug_f6fd8083_StaleAckPut = FALSE
+     Bug_945ce071_BaselineFromPull = FALSE
+     Bug_945ce071_DuplicateAckIssue = FALSE
+-    Bug_0b175c20_ForgetBeforeWrite = FALSE
++    Bug_0b175c20_ForgetBeforeWrite = TRUE
+ 
+ SYMMETRY TabSymmetry
+ 

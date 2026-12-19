@@ -1,0 +1,13 @@
+diff --git a/formal/session-ownership/SessionOwnership.cfg b/formal/session-ownership/SessionOwnership.cfg
+index 92977f591e3ed59f2490a910abea8c4f8776c689..3bd7f1494ba2187bf73aa9db69895b78efff2865 100644
+--- a/formal/session-ownership/SessionOwnership.cfg
++++ b/formal/session-ownership/SessionOwnership.cfg
+@@ -6,7 +6,7 @@ CONSTANTS
+   Bug_0d2a2e32 = FALSE
+   Bug_945ce071 = FALSE
+   Bug_61f5edfe = FALSE
+-  Bug_cc07485f = FALSE
++  Bug_cc07485f = TRUE
+   Bug_ListSavesUnbound = FALSE
+   Bug_ListClearsAnySave = FALSE
+   Bug_FeaturesUnbound = FALSE

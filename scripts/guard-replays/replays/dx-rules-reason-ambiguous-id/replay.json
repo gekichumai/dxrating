@@ -1,0 +1,10 @@
+{
+  "mistake": "The normalizer test for the ambiguous internal ID (dxdata 360) sent a Diving-Fish row through normalizeDivingFishRows and asserted only that nothing was rejected. Diving-Fish is a CN provider, which skips the DX rules anyway, so the ambiguous-ID check the test claimed to cover never decided anything.",
+  "history": [
+    "#691 5dd72a5f (the normalizer '360' test with a Diving-Fish row, song_id 360)",
+    "#697 337b46db (rewrote it through maimai NET with no maximum of its own after review)"
+  ],
+  "guard": "packages/maimai-domain/src/import-normalizers.ts: every normalizer returns a NormalizedImport whose checks[] report each validated row's dxRules ({ kind: 'skipped', reason } from scoreValidationChartOf), and score-validation.test.ts asserts reason 'ambiguous-id' on the normalizer result",
+  "check": "pnpm --filter @gekichumai/maimai-domain exec vitest run src/__tests__/score-validation.test.ts -t 'skips the DX rules on dxdata 360'",
+  "expect": "+       \"reason\": \"provider\","
+}

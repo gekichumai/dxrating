@@ -3,7 +3,9 @@ import { Effect, Data } from 'effect'
 import os from 'node:os'
 import path from 'node:path'
 import sharp from 'sharp'
-import { Sentry } from '../../../lib/functions/sentry'
+import { currentEnvironment } from '../../../config'
+import { reportFailure } from '../../../lib/functions/sentry'
+import { runApp } from '../../../runtime'
 
 export class RendererAssetError extends Data.TaggedError('RendererAssetError')<{
   readonly operation: string
@@ -14,12 +16,14 @@ export class RendererAssetError extends Data.TaggedError('RendererAssetError')<{
   }
 }
 
-export const getAssetSourceKey = () =>
-  JSON.stringify({
-    baseDir: process.env.ASSETS_BASE_DIR,
-    cacheDir: process.env.ASSETS_LOCAL_CACHE_DIR || path.join(os.tmpdir(), 'dxrating-assets'),
-    remoteUrl: process.env.ASSETS_REMOTE_URL || 'https://shama.dxrating.net',
+export const getAssetSourceKey = () => {
+  const environment = currentEnvironment()
+  return JSON.stringify({
+    baseDir: environment.ASSETS_BASE_DIR,
+    cacheDir: environment.ASSETS_LOCAL_CACHE_DIR || path.join(os.tmpdir(), 'dxrating-assets'),
+    remoteUrl: environment.ASSETS_REMOTE_URL || 'https://shama.dxrating.net',
   })
+}
 
 let source: string | undefined
 let loader: ReturnType<typeof createAssetLoader> | undefined
@@ -47,7 +51,7 @@ export const fetchAssetEffect = (relativePath: string) =>
       source = currentSource
       loader = createAssetLoader({
         ...JSON.parse(currentSource),
-        onCacheError: (error, path) => Sentry.captureException(error, { extra: { relativePath: path } }),
+        onCacheError: (error, path) => reportFailure(error, { extra: { relativePath: path } }),
       })
     }
     const load = loader
@@ -64,7 +68,7 @@ export const fetchImageAssetEffect = (relativePath: string) =>
       Effect.gen(function* () {
         yield* Effect.sync(() => {
           console.warn(`Image asset not found, using gray fallback: ${relativePath}`)
-          Sentry.captureException(error.cause, { level: 'warning', extra: { relativePath } })
+          reportFailure(error.cause, { level: 'warning', extra: { relativePath } })
         })
         return yield* fallbackImage
       }),
@@ -72,7 +76,5 @@ export const fetchImageAssetEffect = (relativePath: string) =>
   )
 
 // The shared renderer package accepts Promise loaders at its integration boundary.
-export const fetchAsset = (relativePath: string): Promise<Buffer> =>
-  Effect.runPromise(Effect.scoped(fetchAssetEffect(relativePath)))
-export const fetchImageAsset = (relativePath: string): Promise<Buffer> =>
-  Effect.runPromise(Effect.scoped(fetchImageAssetEffect(relativePath)))
+export const fetchAsset = (relativePath: string): Promise<Buffer> => runApp(fetchAssetEffect(relativePath))
+export const fetchImageAsset = (relativePath: string): Promise<Buffer> => runApp(fetchImageAssetEffect(relativePath))

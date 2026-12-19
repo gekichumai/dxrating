@@ -1,8 +1,10 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { Context, Effect, Layer } from 'effect'
+import { currentEnvironment, type Environment } from '../../config'
 import { classifyUserAgent } from '../api-usage'
 import { boundedToolName, classifyMcpClient, truncateBytes } from './telemetry'
+import { scrubAnalyticsEvent } from '../../lib/credential-hygiene'
 
 /**
  * Product analytics of the MCP endpoint, sent to PostHog (project 65078): one event per JSON-RPC message of a request,
@@ -183,6 +185,7 @@ export interface McpAnalyticsContext {
   readonly durationMs: number
   readonly status: number
   readonly rateLimited?: boolean
+  readonly authenticated?: boolean
   readonly deployment: string
 }
 
@@ -289,7 +292,9 @@ export function buildMcpAnalyticsEvents(
     if (method === 'tools/call') {
       const tool = boundedToolName(params?.name)
       properties.tool = tool
-      Object.assign(properties, argumentProperties(tool, params?.arguments))
+      if (!context.authenticated) {
+        Object.assign(properties, argumentProperties(tool, params?.arguments))
+      }
       if (isObject(result?.structuredContent)) {
         const list = Object.values(result.structuredContent).find(Array.isArray)
         if (list) properties.result_count = list.length
@@ -418,7 +423,8 @@ export function createMcpAnalytics(options: McpAnalyticsOptions): McpAnalytics {
     try {
       if (sampleRate < 1 && random() >= sampleRate) return
       const at = now()
-      const events = build(at)
+      // never a credential property, whatever a builder was given (design §7.2)
+      const events = build(at).map(scrubAnalyticsEvent)
       if (dailyCap > 0) {
         const today = utcDate(at)
         if (today !== day) {
@@ -455,7 +461,7 @@ const numberEnv = (value: string | undefined, fallback: number) => {
  * - MCP_ANALYTICS_SECRET: the secret of the daily distinct_id salt; default a random one per process
  * - MCP_ANALYTICS_SAMPLE_RATE: 0..1, default 1; MCP_ANALYTICS_DAILY_CAP: events per UTC day, default 0 (no cap)
  */
-export function mcpAnalyticsFromEnv(env: NodeJS.ProcessEnv = process.env): McpAnalytics {
+export function mcpAnalyticsFromEnv(env: Environment = currentEnvironment()): McpAnalytics {
   const production = env.NODE_ENV === 'production'
   const configured = env.MCP_POSTHOG_KEY?.trim()
   const apiKey = configured === 'off' ? undefined : configured || (production ? POSTHOG_PUBLIC_PROJECT_KEY : undefined)
@@ -502,12 +508,15 @@ export function mcpLogFields(input: {
   readonly clientAddress: string | undefined
   readonly via: string | undefined
   readonly requestBody?: unknown
+  readonly omitToolArguments?: boolean
 }): JsonObject {
   const { headers } = input
   const messages = (Array.isArray(input.requestBody) ? input.requestBody : [input.requestBody]).filter(isObject)
-  const calls = messages
-    .filter((m) => m.method === 'tools/call' && isObject(m.params))
-    .map((m) => truncateBytes(JSON.stringify((m.params as JsonObject).arguments ?? null), MAX_LOG_ARGUMENT_BYTES))
+  const calls = input.omitToolArguments
+    ? []
+    : messages
+        .filter((m) => m.method === 'tools/call' && isObject(m.params))
+        .map((m) => truncateBytes(JSON.stringify((m.params as JsonObject).arguments ?? null), MAX_LOG_ARGUMENT_BYTES))
   const asn = header(headers, 'cf-ipasn') ?? header(headers, 'x-asn')
   const country = header(headers, 'cf-ipcountry')
   return {

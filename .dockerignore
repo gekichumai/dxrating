@@ -5,7 +5,6 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
-!.npmrc
 !patches/
 !packages/tsconfig/
 !packages/api-contract/
@@ -13,6 +12,8 @@
 !packages/maimai-domain/
 !packages/oneshot-renderer/
 !apps/backend/
+# apps/admin-api/Dockerfile (gekichumai/meta#50)
+!apps/admin-api/
 
 # Keep local generated artifacts out of the Docker build context.
 **/.env

@@ -1,6 +1,7 @@
 import { VERSION_ID_MAP, VersionEnum, type VersionEnum as Version } from '@gekichumai/dxdata'
 import { match } from 'ts-pattern'
 import type { SongCatalog } from './song-catalog'
+import { LATEST_REGION_VERSIONS } from './region-versions.ts'
 import type { Best50Bucket, ComboFlag, RatingEntry, Region, VersionedSheet } from './types'
 
 export type RatingRank =
@@ -191,18 +192,17 @@ function getEntryBucket(
 }
 
 /**
- * The B50 bucket a chart competes in: an authoritative provider hint (CN Diving Fish imports) wins, otherwise the
- * chart version decides. The single rule shared by `calculateBest50` and features that project gains onto it.
+ * The B50 bucket a chart competes in: on CN, the chart's Diving-Fish hint (`CollapsedPlay.best50Bucket`) wins,
+ * otherwise the chart version decides. The single rule shared by `calculateBest50` and features that project gains
+ * onto it.
  */
 export function resolveBest50Bucket(
   sheetVersion: Version,
   appVersion: Version,
   region: Region,
-  source?: RatingEntry['source'],
+  best50Hint?: Best50Bucket | null,
 ): Best50Bucket | null {
-  if (region === 'cn' && source?.provider === 'diving-fish' && source.best50Bucket !== undefined) {
-    return source.best50Bucket
-  }
+  if (region === 'cn' && best50Hint) return best50Hint
   if (isB15Sheet(sheetVersion, appVersion, region)) return 'b15'
   if (isB35Sheet(sheetVersion, appVersion, region)) return 'b35'
   return null
@@ -239,6 +239,9 @@ export function isB15Sheet(sheetVersion: Version, appVersion: Version, region: R
   const appVersionId = VERSION_ID_MAP.get(appVersion)
   const sheetVersionId = VERSION_ID_MAP.get(sheetVersion)
   if (appVersionId === undefined || sheetVersionId === undefined) return false
+  // intl and cn get some charts later than Japan: at the server's current version, one whose Japanese version is newer
+  // was added there during this version, so it is new there. A past version never had it.
+  if (region !== 'jp' && appVersion === LATEST_REGION_VERSIONS[region] && sheetVersionId > appVersionId) return true
   const useCircleB15 = appVersionId >= VERSION_ID_MAP.get(VersionEnum.CiRCLE)!
   return useCircleB15
     ? appVersionId === sheetVersionId || appVersionId === sheetVersionId + 1

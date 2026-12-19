@@ -1,25 +1,28 @@
 import { Button, Dialog, Grow, TextField } from '@mui/material'
+import { useQueryClient } from '@tanstack/react-query'
 import { type FC, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useTranslation } from 'react-i18next'
 import { useAsyncFn } from 'react-use'
 import IconMdiPlus from '~icons/mdi/plus'
 import { useAuth } from '../../hooks/useAuth'
 import { apiClient as client } from '../../lib/orpc'
-import { useServerAliases } from '../../models/useServerAliases'
+import { rememberCreatedAlias } from '../../catalog/communityOverlay'
 import type { FlattenedSheet } from '../../songs'
 import { formatErrorMessage } from '../../utils/formatErrorMessage'
 import { MotionButtonBase } from '../../utils/motion'
 import { SheetListItemContent } from './SheetListItem'
 import { captureAnalyticsEvent } from '@/lib/analytics'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
 
 export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
-  const { t } = useTranslation(['sheet', 'auth'])
+  const locale = useLocale()
   const [open, setOpen] = useState(false)
-  const { session, openLoginDialog, LoginDialog } = useAuth()
+  const { session, openLoginDialog, loginDialog } = useAuth()
 
   const [newAltName, setNewAltName] = useState('')
-  const { mutate } = useServerAliases()
+  const queryClient = useQueryClient()
 
   const [{ loading }, handleAddAltName] = useAsyncFn(async () => {
     if (!session) return
@@ -30,7 +33,7 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
         name: newAltName.trim(),
       })
 
-      toast.success(t('sheet:aliases.toast-success', { name: newAltName.trim() }))
+      toast.success(m.sheet_aliases_toastSuccess({ name: newAltName.trim() }, { locale }))
       captureAnalyticsEvent('sheet_alias_created', {
         song_id: sheet.songId,
         sheet_type: sheet.type,
@@ -38,7 +41,8 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
       })
       setOpen(false)
       setNewAltName('')
-      mutate() // Trigger revalidation
+      // Show the new alias at once: the shared edge copy of the list can take a few minutes to include it
+      rememberCreatedAlias(queryClient, { song_id: sheet.songId, name: newAltName.trim() })
     } catch (e: any) {
       captureAnalyticsEvent('sheet_alias_failed', {
         song_id: sheet.songId,
@@ -46,13 +50,13 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
         sheet_difficulty: sheet.difficulty,
         error_code: 'request_failed',
       })
-      toast.error(t('sheet:aliases.toast-failed', { error: formatErrorMessage(e) }))
+      toast.error(m.sheet_aliases_toastFailed({ error: formatErrorMessage(e) }, { locale }))
     }
-  }, [newAltName, sheet.songId, mutate])
+  }, [session, newAltName, sheet.songId, sheet.type, sheet.difficulty, queryClient, locale])
 
   return (
     <>
-      <LoginDialog />
+      {loginDialog}
       <MotionButtonBase
         className="h-6 glass-inset inline-flex self-start items-center justify-center gap-1 px-2 cursor-pointer text-fg-1 hover:bg-white/80 active:bg-black/6 transition-colors duration-150 mt-1 -ml-2"
         onClick={() => {
@@ -66,7 +70,7 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
       >
         <IconMdiPlus aria-hidden="true" className="h-4 w-4" />
 
-        <span className="text-xs font-semibold">{t('sheet:aliases.add-new')}</span>
+        <span className="text-xs font-semibold">{m.sheet_aliases_addNew({}, { locale })}</span>
       </MotionButtonBase>
 
       <Dialog
@@ -79,7 +83,7 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
         }}
       >
         <div className="flex flex-col gap-2 p-4 w-full">
-          <h2 className="m-0 text-lg font-semibold">{t('sheet:aliases.dialog-title')}</h2>
+          <h2 className="m-0 text-lg font-semibold">{m.sheet_aliases_dialogTitle({}, { locale })}</h2>
           <div className="text-lg">
             <SheetListItemContent sheet={sheet} />
           </div>
@@ -87,13 +91,13 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
           {session ? (
             <div className="flex flex-col gap-2">
               <TextField
-                label={t('sheet:aliases.input-label')}
+                label={m.sheet_aliases_inputLabel({}, { locale })}
                 variant="outlined"
                 value={newAltName}
                 onChange={(e) => setNewAltName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    handleAddAltName()
+                    handleAddAltName().catch(reportRejection)
                   }
                 }}
                 data-attr="add-alias-input"
@@ -102,20 +106,20 @@ export const AddSheetAltNameButton: FC<{ sheet: FlattenedSheet }> = ({ sheet }) 
               <Button
                 variant="contained"
                 color="primary"
-                onClick={handleAddAltName}
+                onClick={asyncHandler(handleAddAltName)}
                 startIcon={<IconMdiPlus />}
                 disabled={newAltName.trim().length === 0 || newAltName.trim().length > 100 || loading}
                 type="submit"
               >
-                {loading ? t('sheet:aliases.adding') : t('sheet:aliases.add-button')}
+                {loading ? m.sheet_aliases_adding({}, { locale }) : m.sheet_aliases_addButton({}, { locale })}
               </Button>
             </div>
           ) : (
             // Signed out: say why and offer the one action, instead of a disabled form under an overlay
             <div className="flex flex-col items-start gap-2">
-              <p className="m-0 text-sm text-fg-2">{t('sheet:aliases.login-required')}</p>
+              <p className="m-0 text-sm text-fg-2">{m.sheet_aliases_loginRequired({}, { locale })}</p>
               <Button variant="contained" onClick={openLoginDialog}>
-                {t('auth:login.label')}
+                {m.auth_login_label({}, { locale })}
               </Button>
             </div>
           )}

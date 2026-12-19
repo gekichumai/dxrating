@@ -1,5 +1,8 @@
 import { Effect, Data, Option, Schedule } from 'effect'
 
+/** The `operation` of a {@link NetRequestError} for a request maimai NET did not answer at all (no status, no page) */
+export const NET_REQUEST_OPERATION = 'request maimai NET'
+
 export class NetRequestError extends Data.TaggedError('NetRequestError')<{
   readonly operation: string
   readonly cause: unknown
@@ -15,9 +18,10 @@ import { DOMParser, XMLSerializer } from 'xmldom-qsa'
 import { URLS } from './URLS'
 
 import { Agent, Headers, type RequestInit, fetch } from 'undici'
-import { parseMusicRecordNode } from './parseMusicRecordNode'
-import { parseRecentRecordNode } from './parseRecentRecordNode'
-import type { AchievementRecord } from './record'
+import { readNetPage } from './net-pages'
+import type { NoNotes } from './parsePlaylogDetail'
+import type { AchievementRecord, PlaylogDetail } from './record'
+import type { NetAssetReference, NetPlayerProfilePage } from './parsePlayerProfile'
 
 const parseNetResponse = <A>(parse: () => A) =>
   Effect.try({
@@ -33,6 +37,7 @@ export interface AuthParams {
 export type NetImportErrorCode =
   | 'NET_MAINTENANCE'
   | 'INVALID_CREDENTIALS'
+  | 'LOGIN_RESTRICTED'
   | 'AIME_CARD_UNAVAILABLE'
   | 'UNKNOWN_ERROR'
   | 'INTERNAL_ERROR'
@@ -49,7 +54,9 @@ export type NetStep =
   | 'aime_list'
   | 'aime_select'
   | 'home'
+  | 'image'
   | 'record_recent'
+  | 'record_playlog_detail'
   | `record_music_${string}`
   | 'other'
 
@@ -100,9 +107,11 @@ export function netStepOf(url: string): NetStep {
   if (path.includes('/aimeList/submit')) return 'aime_select'
   if (path.includes('/aimeList')) return 'aime_list'
   if (path.endsWith('/maimai-mobile/home/')) return 'home'
+  if (path.includes('/maimai-mobile/img/')) return 'image'
   if (path.includes('/record/musicGenre/search')) {
     return `record_music_${MUSIC_DIFFICULTY_NAMES[parsed.searchParams.get('diff') ?? ''] ?? 'other'}`
   }
+  if (path.includes('/maimai-mobile/record/playlogDetail')) return 'record_playlog_detail'
   if (/\/maimai-mobile\/record\/?$/.test(path)) return 'record_recent'
   // the international SEGA ID callback (?ssid=...) and the JP login page
   if (/\/maimai-mobile\/?$/.test(path)) return parsed.searchParams.has('ssid') ? 'login_callback' : 'login_page'
@@ -126,6 +135,54 @@ export function netErrorPageMessage(netErrorCode: string | undefined): string {
 }
 
 const MAINTENANCE_MESSAGE = 'maimai NET or the SEGA ID login is under maintenance.'
+
+/**
+ * What the international SEGA ID login shows in its `#error` box when it has locked the SEGA ID after failed logins:
+ * "The entered SEGA ID is currently subject to login restrictions. Please log in again after a while." Taken from
+ * production, not guessed: Sentry logs `maimai NET import failed` (dxrating-backend) carried exactly this text 147
+ * times in the 30 days to 2026-12-03, all `region:intl`, `step:login_submit`. Another try extends the lockout, so it
+ * is `LOGIN_RESTRICTED`, not `INVALID_CREDENTIALS` ("check the password"). The Japanese login has not shown a
+ * readable message for a refused login yet, so it has no equivalent here.
+ */
+const INTL_LOGIN_RESTRICTION_TEXT = /subject to login restrictions/i
+
+/** Whether the international login's error text says the SEGA ID is locked for a while */
+export const isIntlLoginRestriction = (errorText: string | undefined) =>
+  errorText !== undefined && INTL_LOGIN_RESTRICTION_TEXT.test(errorText)
+
+export type NetPage =
+  | { readonly kind: 'Page'; readonly status: 200; readonly html: string }
+  | { readonly kind: 'Redirect'; readonly status: number; readonly location: string }
+  | { readonly kind: 'UnexpectedStatus'; readonly status: number; readonly html: string }
+
+export type NetResponse =
+  | NetPage
+  | { readonly kind: 'Maintenance' }
+  | { readonly kind: 'ErrorPage'; readonly location: string }
+
+export function classifyNetResponse(status: number, location: string | null, html: string): NetResponse {
+  // JP NET answers 503 during emergency maintenance; the Aime gateway and NET redirect to a maintenance page
+  if (status === 503) return { kind: 'Maintenance' }
+  if (status >= 300 && status < 400 && location) {
+    if (URLS.CHECKLIST.MAINTENANCE_REDIRECT.test(location)) return { kind: 'Maintenance' }
+    if (URLS.CHECKLIST.ERROR.includes(location)) return { kind: 'ErrorPage', location }
+    return { kind: 'Redirect', status, location }
+  }
+  if (URLS.CHECKLIST.MAINTENANCE.some((text) => html.includes(text))) return { kind: 'Maintenance' }
+  return status === 200 ? { kind: 'Page', status, html } : { kind: 'UnexpectedStatus', status, html }
+}
+
+const unexpectedAnswerError = (url: string, answer: { status: number; html: string }, submittedId?: string) =>
+  new NetImportError('INTERNAL_ERROR', `unexpected maimai NET response status: ${answer.status} ${netStepOf(url)}`, {
+    step: netStepOf(url),
+    upstreamMessage: pageSignals(answer.html, submittedId),
+  })
+
+const parsePageEffect = (html: string) =>
+  Effect.try({
+    try: () => new DOMParser({ errorHandler: () => {} }).parseFromString(html, 'text/html'),
+    catch: () => new NetImportError('INTERNAL_ERROR', 'failed to parse record page'),
+  })
 
 const CAPTCHA_MARKERS = [
   'g-recaptcha',
@@ -276,6 +333,18 @@ type ClientFetchState =
   | 'fetch:music:completed'
   | 'concluded'
 
+/** What {@link Client.fetchPlayerProfileAtEffect} read; every field is optional */
+export interface NetPlayerProfile extends NetPlayerProfilePage {
+  readonly plate?: NetAssetReference
+}
+
+/** Icons are 128 px squares and nameplates 720 × 116 today, a few dozen KB each */
+export const MAX_NET_IMAGE_BYTES = 2 * 1024 * 1024
+
+export interface ClientOptions {
+  strictPages?: boolean
+}
+
 export type StateUpdateCallback = (newState: ClientFetchState) => void | Promise<void>
 
 export class Client {
@@ -283,9 +352,23 @@ export class Client {
   #agent: Agent | undefined
   onUpdate?: StateUpdateCallback
 
-  constructor(cb?: StateUpdateCallback) {
+  /** Fail on any record page that is not a 200 (cloud save imports); the legacy routes keep their behavior */
+  readonly strictPages: boolean
+
+  constructor(cb?: StateUpdateCallback, options: ClientOptions = {}) {
     this.onUpdate = cb
+    this.strictPages = options.strictPages ?? false
   }
+
+  /**
+   * The player's friend code from the friend code page, or `null` when the page cannot be read or does not show
+   * exactly one code (callers fall back to a hashed SEGA ID). Never fails.
+   */
+  protected fetchFriendCodeAtEffect = (url: string) =>
+    this.fetchStrictPageEffect(url).pipe(
+      Effect.map((page) => readNetPage('friend-code', page)),
+      Effect.orElseSucceed(() => null),
+    )
 
   setCookie(hostname: string, headers: Headers) {
     const existingCookies: Cookie[] = this.#cookies.get(hostname) ?? []
@@ -334,7 +417,7 @@ export class Client {
             dispatcher: this.#agent,
             signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
           }),
-        catch: (cause) => new NetRequestError({ operation: 'request maimai NET', cause }),
+        catch: (cause) => new NetRequestError({ operation: NET_REQUEST_OPERATION, cause }),
       })
       this.setCookie(requestURL.hostname, res.headers)
       return res
@@ -360,60 +443,116 @@ export class Client {
       return parseNetErrorCode(text)
     }).pipe(Effect.timeout('5 seconds'), Effect.option, Effect.map(Option.getOrUndefined))
 
-  fetchEffect = (url: string, init?: RequestInit, errorRedirectCode: NetImportErrorCode = 'UNKNOWN_ERROR') =>
+  fetchEffect = (
+    url: string,
+    init?: RequestInit,
+    errorRedirectCode: NetImportErrorCode = 'UNKNOWN_ERROR',
+  ): Effect.Effect<NetPage, NetImportError | NetRequestError> =>
     Effect.gen({ self: this }, function* () {
       const step = netStepOf(url)
       const res = yield* this.requestEffect(url, init)
-      const location = res.headers.get('location') ?? ''
-      // maimai NET answers 503 during emergency maintenance; the Aime gateway and NET redirect to a maintenance page
-      if (
-        res.status === 503 ||
-        (res.status >= 300 && res.status < 400 && URLS.CHECKLIST.MAINTENANCE_REDIRECT.test(location))
-      ) {
-        yield* this.releaseEffect(res)
-        return yield* Effect.fail(new NetImportError('NET_MAINTENANCE', MAINTENANCE_MESSAGE, { step }))
+      const html =
+        res.status >= 300 && res.status < 400
+          ? yield* this.releaseEffect(res).pipe(Effect.as(''))
+          : yield* Effect.tryPromise({
+              try: () => res.text(),
+              catch: (cause) => new NetRequestError({ operation: 'read maimai NET response', cause }),
+            })
+      const answer = classifyNetResponse(res.status, res.headers.get('location'), html)
+      switch (answer.kind) {
+        case 'Maintenance':
+          return yield* Effect.fail(new NetImportError('NET_MAINTENANCE', MAINTENANCE_MESSAGE, { step }))
+        case 'ErrorPage': {
+          const netErrorCode =
+            errorRedirectCode === 'AIME_CARD_UNAVAILABLE' ? undefined : yield* this.errorPageCodeEffect(answer.location)
+          return yield* Effect.fail(
+            new NetImportError(
+              errorRedirectCode,
+              errorRedirectCode === 'AIME_CARD_UNAVAILABLE'
+                ? 'SEGA ID authentication succeeded, but maimai NET did not provide a usable Aime card.'
+                : errorRedirectCode === 'INVALID_CREDENTIALS'
+                  ? 'maimai NET rejected the SEGA ID login.'
+                  : netErrorPageMessage(netErrorCode),
+              { step, netErrorCode },
+            ),
+          )
+        }
+        default:
+          return answer
       }
-      if (res.status === 302 && URLS.CHECKLIST.ERROR.includes(location)) {
-        yield* this.releaseEffect(res)
-        // the code tells a rejected password from a refusal of another kind (DXRATING-BACKEND-1W, the 11-01 outage)
-        const netErrorCode =
-          errorRedirectCode === 'AIME_CARD_UNAVAILABLE' ? undefined : yield* this.errorPageCodeEffect(location)
-        return yield* Effect.fail(
-          new NetImportError(
-            errorRedirectCode,
-            errorRedirectCode === 'AIME_CARD_UNAVAILABLE'
-              ? 'SEGA ID authentication succeeded, but maimai NET did not provide a usable Aime card.'
-              : errorRedirectCode === 'INVALID_CREDENTIALS'
-                ? 'maimai NET rejected the SEGA ID login.'
-                : netErrorPageMessage(netErrorCode),
-            { step, netErrorCode },
-          ),
-        )
-      }
-      return res
     })
 
+  /** A request whose answer only sets cookies: a page or a redirect; any other status fails */
+  protected stepEffect = (
+    url: string,
+    init?: RequestInit,
+    errorRedirectCode?: NetImportErrorCode,
+    submittedId?: string,
+  ) =>
+    this.fetchEffect(url, init, errorRedirectCode).pipe(
+      Effect.flatMap((answer) =>
+        answer.kind === 'UnexpectedStatus' ? Effect.fail(unexpectedAnswerError(url, answer, submittedId)) : Effect.void,
+      ),
+    )
+
+  /** The legacy routes parse whatever page NET answered (an empty one for a redirect) */
   fetchAsDOMEffect = (url: string, init?: RequestInit) =>
-    Effect.gen({ self: this }, function* () {
-      const res = yield* this.fetchEffect(url, init)
-      const text = yield* Effect.tryPromise({
-        try: () => res.text(),
-        catch: (cause) => new NetRequestError({ operation: 'read maimai NET response', cause }),
-      })
-      yield* this.checkMaintenanceEffect(text, netStepOf(url))
-      return yield* Effect.try({
-        try: () => new DOMParser({ errorHandler: () => {} }).parseFromString(text, 'text/html'),
-        catch: () => new NetImportError('INTERNAL_ERROR', 'failed to parse record page'),
-      })
-    })
+    this.fetchEffect(url, init).pipe(
+      Effect.flatMap((answer) => parsePageEffect(answer.kind === 'Redirect' ? '' : answer.html)),
+    )
+
+  /**
+   * A page that must be a real answer: anything but a 200 (a redirect to the login page, a server error) fails with
+   * `UNKNOWN_ERROR`, which the record page retry (#368) retries. Used by cloud save imports, which are all or
+   * nothing (design §7.1): a page that silently parsed as empty would drop records.
+   */
+  protected fetchStrictPageEffect = (url: string) =>
+    this.fetchEffect(url).pipe(
+      Effect.flatMap((answer) =>
+        answer.kind === 'Page'
+          ? parsePageEffect(answer.html)
+          : Effect.fail(
+              new NetImportError('UNKNOWN_ERROR', `maimai NET answered ${answer.status}`, { step: netStepOf(url) }),
+            ),
+      ),
+    )
 
   protected fetchRecordPageEffect = (url: string) =>
-    this.fetchAsDOMEffect(url).pipe(
+    (this.strictPages ? this.fetchStrictPageEffect(url) : this.fetchAsDOMEffect(url)).pipe(
       Effect.retry({
         times: 2,
         schedule: Schedule.exponential('500 millis'),
         while: (error) => error instanceof NetImportError && error.code === 'UNKNOWN_ERROR',
       }),
+    )
+
+  /**
+   * The recent page's records, each with its playlog detail `idx`. The progress states and failures are those of the
+   * recent records fetch.
+   */
+  protected fetchRecentPlaysAtEffect = (url: string) =>
+    Effect.gen({ self: this }, function* () {
+      yield* this.progress('fetch:recent:in-progress')
+      const recentRecordsPage = yield* this.fetchRecordPageEffect(url)
+      if (!recentRecordsPage) {
+        return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
+      }
+      const plays = yield* parseNetResponse(() => readNetPage('record-recent', recentRecordsPage))
+      yield* this.progress('fetch:recent:completed')
+      return plays
+    })
+
+  /**
+   * One play's playlog detail page, read: `'no-notes'` when its table counts no notes (a KALEIDXSCOPE stage), `null`
+   * when the page has no readable judgement table. Fails like any strict
+   * page (a redirect, an error page, maintenance), without the record page retry: details are best effort.
+   */
+  protected fetchPlaylogDetailAtEffect = (
+    base: string,
+    idx: string,
+  ): Effect.Effect<PlaylogDetail | NoNotes | null, NetImportError | NetRequestError> =>
+    this.fetchStrictPageEffect(`${base}?idx=${encodeURIComponent(idx)}`).pipe(
+      Effect.flatMap((page) => parseNetResponse(() => readNetPage('playlog-detail', page))),
     )
 
   protected progress = (state: ClientFetchState) =>
@@ -424,10 +563,55 @@ export class Client {
       catch: (cause) => new NetRequestError({ operation: 'publish maimai NET progress', cause }),
     })
 
-  protected checkMaintenanceEffect = (text: string, step?: NetStep) =>
-    Effect.try({
-      try: () => this.checkMaintenance(text, step),
-      catch: (error) => (error instanceof NetImportError ? error : new NetImportError('INTERNAL_ERROR')),
+  /**
+   * The home page a login ended on (JP logins read it as their last step), kept so the player profile (meta#88) does
+   * not read it a second time
+   */
+  protected loginHomePage: string | undefined
+
+  /**
+   * The player's name, title and icon (meta#88), after a login: the home page, reused from the login when it read one.
+   * The nameplate collection page is not read: no real one is recorded (`net-pages.ts`). Best effort: a page that fails
+   * or does not parse leaves its fields out, and nothing here ever fails.
+   */
+  protected fetchPlayerProfileAtEffect = (region: 'jp' | 'intl', homeURL: string) =>
+    Effect.gen({ self: this }, function* () {
+      const html = this.loginHomePage
+      const page = html === undefined ? this.fetchStrictPageEffect(homeURL) : parsePageEffect(html)
+      return yield* page.pipe(
+        Effect.map((document): NetPlayerProfile => readNetPage('player-block', document, region)),
+        Effect.orElseSucceed((): NetPlayerProfile => ({})),
+      )
+    })
+
+  /**
+   * The bytes of a public maimai NET image (an icon or a nameplate), at most {@link MAX_NET_IMAGE_BYTES}. The URL is
+   * one {@link NetAssetReference} rebuilt from a NET origin, so this never reaches anywhere else.
+   */
+  fetchImageEffect = (asset: NetAssetReference) =>
+    Effect.gen({ self: this }, function* () {
+      const response = yield* this.requestEffect(asset.sourceUrl)
+      const contentType = response.headers.get('content-type') ?? ''
+      const length = Number(response.headers.get('content-length') ?? 0)
+      if (response.status !== 200 || !contentType.startsWith('image/') || length > MAX_NET_IMAGE_BYTES) {
+        yield* this.releaseEffect(response)
+        return yield* Effect.fail(
+          new NetRequestError({
+            operation: 'fetch maimai NET image',
+            cause: new Error(`maimai NET answered ${response.status} ${contentType}`),
+          }),
+        )
+      }
+      const bytes = yield* Effect.tryPromise({
+        try: () => response.arrayBuffer(),
+        catch: (cause) => new NetRequestError({ operation: 'read maimai NET image', cause }),
+      })
+      if (bytes.byteLength > MAX_NET_IMAGE_BYTES) {
+        return yield* Effect.fail(
+          new NetRequestError({ operation: 'fetch maimai NET image', cause: new Error('image too large') }),
+        )
+      }
+      return new Uint8Array(bytes)
     })
 
   disposeEffect = () =>
@@ -439,12 +623,6 @@ export class Client {
       },
       catch: (cause) => new NetRequestError({ operation: 'close maimai NET connections', cause }),
     })
-
-  checkMaintenance(text: string, step?: NetStep) {
-    if (URLS.CHECKLIST.MAINTENANCE.some((m) => text.includes(m))) {
-      throw new NetImportError('NET_MAINTENANCE', MAINTENANCE_MESSAGE, { step })
-    }
-  }
 }
 
 export class MaimaiNETJpClient extends Client {
@@ -461,7 +639,7 @@ export class MaimaiNETJpClient extends Client {
         return yield* Effect.fail(new NetImportError('TOKEN_ERROR', undefined, { step: 'login_page', upstreamMessage }))
       }
 
-      const login = yield* this.fetchEffect(
+      yield* this.stepEffect(
         URLS.JP.LOGIN_ENDPOINT,
         {
           method: 'POST',
@@ -476,39 +654,29 @@ export class MaimaiNETJpClient extends Client {
           }),
         },
         'INVALID_CREDENTIALS',
+        id,
       )
-      if (URLS.CHECKLIST.ERROR.includes(login.headers.get('location') ?? '')) {
-        return yield* Effect.fail(new NetImportError('INVALID_CREDENTIALS'))
+      for (const url of [URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT]) {
+        yield* this.stepEffect(url)
       }
-
-      yield* Effect.tryPromise({
-        try: () => login.body?.cancel() ?? Promise.resolve(),
-        catch: (cause) => new NetRequestError({ operation: 'release maimai NET login response', cause }),
-      })
-      for (const url of [URLS.JP.LOGIN_AIMELIST, URLS.JP.LOGIN_AIMELIST_SUBMIT, URLS.JP.HOMEPAGE]) {
-        const response = yield* this.fetchEffect(url)
-        yield* Effect.tryPromise({
-          try: () => response.body?.cancel() ?? Promise.resolve(),
-          catch: (cause) => new NetRequestError({ operation: 'release maimai NET login response', cause }),
-        })
-      }
+      // the same checks as a step; the page is kept for the player profile (meta#88)
+      const home = yield* this.fetchEffect(URLS.JP.HOMEPAGE)
+      if (home.kind === 'UnexpectedStatus') return yield* Effect.fail(unexpectedAnswerError(URLS.JP.HOMEPAGE, home))
+      this.loginHomePage = home.kind === 'Page' ? home.html : undefined
 
       yield* this.progress('auth:succeeded')
     })
 
+  fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.JP.FRIEND_CODE_PAGE)
+
+  fetchPlayerProfileEffect = () => this.fetchPlayerProfileAtEffect('jp', URLS.JP.HOMEPAGE)
+
+  fetchRecentPlaysEffect = () => this.fetchRecentPlaysAtEffect(URLS.JP.RECORD_RECENT_PAGE)
+
   fetchRecentRecordsEffect = () =>
-    Effect.gen({ self: this }, function* () {
-      yield* this.progress('fetch:recent:in-progress')
-      const recentRecordsPage = yield* this.fetchRecordPageEffect(URLS.JP.RECORD_RECENT_PAGE)
-      if (!recentRecordsPage) {
-        return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
-      }
-      const records = yield* parseNetResponse(() =>
-        Array.from(recentRecordsPage.querySelectorAll('.wrapper > div.p_10')).flatMap(parseRecentRecordNode),
-      )
-      yield* this.progress('fetch:recent:completed')
-      return records
-    })
+    this.fetchRecentPlaysEffect().pipe(Effect.map((plays) => plays.map((play) => play.record)))
+
+  fetchPlaylogDetailEffect = (idx: string) => this.fetchPlaylogDetailAtEffect(URLS.JP.RECORD_PLAYLOG_DETAIL_PAGE, idx)
 
   fetchMusicRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
@@ -518,9 +686,7 @@ export class MaimaiNETJpClient extends Client {
         if (!musicRecordsPage) {
           return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse music records page'))
         }
-        const records = yield* parseNetResponse(() =>
-          Array.from(musicRecordsPage.querySelectorAll('.w_450.m_15.p_r.f_0')).flatMap(parseMusicRecordNode),
-        )
+        const records = yield* parseNetResponse(() => readNetPage('record-music', musicRecordsPage))
         musicRecords.push(...records)
         yield* this.progress(fetchState)
       }
@@ -534,13 +700,9 @@ export class MaimaiNETIntlClient extends Client {
     Effect.gen({ self: this }, function* () {
       yield* this.progress('auth:in-progress')
 
-      const loginPage = yield* this.fetchEffect(URLS.INTL.LOGIN_PAGE)
-      yield* Effect.tryPromise({
-        try: () => loginPage.body?.cancel() ?? Promise.resolve(),
-        catch: (cause) => new NetRequestError({ operation: 'release maimai NET login page', cause }),
-      })
+      yield* this.stepEffect(URLS.INTL.LOGIN_PAGE)
 
-      const loginResponse = yield* this.fetchEffect(URLS.INTL.LOGIN_ENDPOINT, {
+      const login = yield* this.fetchEffect(URLS.INTL.LOGIN_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -551,67 +713,45 @@ export class MaimaiNETIntlClient extends Client {
           retention: '1',
         }),
       })
-      if (loginResponse.status !== 302) {
-        const page = yield* Effect.tryPromise({
-          try: () => loginResponse.text(),
-          catch: (cause) => new NetRequestError({ operation: 'read maimai NET login response', cause }),
-        })
-        return yield* Effect.fail(
-          new NetImportError(
-            'INTERNAL_ERROR',
-            `unexpected login response status: ${loginResponse.status} ${URLS.INTL.LOGIN_ENDPOINT}`,
-            { step: 'login_submit', upstreamMessage: pageSignals(page, id) },
-          ),
-        )
-      }
-      const redirectURL = loginResponse.headers.get('location')
-      yield* Effect.tryPromise({
-        try: () => loginResponse.body?.cancel() ?? Promise.resolve(),
-        catch: (cause) => new NetRequestError({ operation: 'release maimai NET login response', cause }),
-      })
-      if (!redirectURL) {
-        return yield* Effect.fail(new NetImportError('INVALID_CREDENTIALS', undefined, { step: 'login_submit' }))
+      if (login.kind !== 'Redirect') {
+        return yield* Effect.fail(unexpectedAnswerError(URLS.INTL.LOGIN_ENDPOINT, login, id))
       }
 
-      const redirectDestinationResponse = yield* this.fetchEffect(redirectURL, undefined, 'AIME_CARD_UNAVAILABLE')
-
-      const redirectDestinationText = yield* Effect.tryPromise({
-        try: () => redirectDestinationResponse.text(),
-        catch: (cause) => new NetRequestError({ operation: 'read maimai NET login response', cause }),
-      })
-      yield* this.checkMaintenanceEffect(redirectDestinationText, 'login_callback')
-
-      if (redirectURL.startsWith('https://lng-tgk-aime-gw.am-all.net/common_auth/login')) {
+      const callback = yield* this.fetchEffect(login.location, undefined, 'AIME_CARD_UNAVAILABLE')
+      if (login.location.startsWith('https://lng-tgk-aime-gw.am-all.net/common_auth/login')) {
+        const page = callback.kind === 'Redirect' ? '' : callback.html
         const textDom = yield* parseNetResponse(() =>
-          new DOMParser({ errorHandler: () => {} }).parseFromString(redirectDestinationText, 'text/html'),
+          new DOMParser({ errorHandler: () => {} }).parseFromString(page, 'text/html'),
         )
         const errorString = textDom.querySelector('#error')?.textContent?.trim() ?? undefined
         return yield* Effect.fail(
-          new NetImportError('INVALID_CREDENTIALS', errorString, {
-            step: 'login_submit',
-            upstreamMessage: pageSignals(redirectDestinationText, id),
-          }),
+          new NetImportError(
+            isIntlLoginRestriction(errorString) ? 'LOGIN_RESTRICTED' : 'INVALID_CREDENTIALS',
+            errorString,
+            {
+              step: 'login_submit',
+              upstreamMessage: pageSignals(page, id),
+            },
+          ),
         )
+      }
+      if (callback.kind === 'UnexpectedStatus') {
+        return yield* Effect.fail(unexpectedAnswerError(login.location, callback, id))
       }
 
       yield* this.progress('auth:succeeded')
     })
 
+  fetchFriendCodeEffect = () => this.fetchFriendCodeAtEffect(URLS.INTL.FRIEND_CODE_PAGE)
+
+  fetchPlayerProfileEffect = () => this.fetchPlayerProfileAtEffect('intl', URLS.INTL.HOMEPAGE)
+
+  fetchRecentPlaysEffect = () => this.fetchRecentPlaysAtEffect(URLS.INTL.RECORD_RECENT_PAGE)
+
   fetchRecentRecordsEffect = () =>
-    Effect.gen({ self: this }, function* () {
-      yield* this.progress('fetch:recent:in-progress')
+    this.fetchRecentPlaysEffect().pipe(Effect.map((plays) => plays.map((play) => play.record)))
 
-      const recentRecordsPage = yield* this.fetchRecordPageEffect(URLS.INTL.RECORD_RECENT_PAGE)
-      if (!recentRecordsPage) {
-        return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse record page'))
-      }
-      const records = yield* parseNetResponse(() =>
-        Array.from(recentRecordsPage.querySelectorAll('.wrapper > div.p_10')).flatMap(parseRecentRecordNode),
-      )
-
-      yield* this.progress('fetch:recent:completed')
-      return records
-    })
+  fetchPlaylogDetailEffect = (idx: string) => this.fetchPlaylogDetailAtEffect(URLS.INTL.RECORD_PLAYLOG_DETAIL_PAGE, idx)
 
   fetchMusicRecordsEffect = () =>
     Effect.gen({ self: this }, function* () {
@@ -621,9 +761,7 @@ export class MaimaiNETIntlClient extends Client {
         if (!musicRecordsPage) {
           return yield* Effect.fail(new NetImportError('INTERNAL_ERROR', 'failed to parse music records page'))
         }
-        const records = yield* parseNetResponse(() =>
-          Array.from(musicRecordsPage.querySelectorAll('.w_450.m_15.p_r.f_0')).flatMap(parseMusicRecordNode),
-        )
+        const records = yield* parseNetResponse(() => readNetPage('record-music', musicRecordsPage))
         musicRecords.push(...records)
         yield* this.progress(fetchState)
       }
@@ -636,10 +774,13 @@ export const withMaimaiNETClient = <A, E, R>(
   region: 'jp' | 'intl',
   use: (client: MaimaiNETJpClient | MaimaiNETIntlClient) => Effect.Effect<A, E, R>,
   onProgress?: StateUpdateCallback,
+  options?: ClientOptions,
 ) =>
   Effect.scoped(
     Effect.acquireRelease(
-      Effect.sync(() => (region === 'jp' ? new MaimaiNETJpClient(onProgress) : new MaimaiNETIntlClient(onProgress))),
+      Effect.sync(() =>
+        region === 'jp' ? new MaimaiNETJpClient(onProgress, options) : new MaimaiNETIntlClient(onProgress, options),
+      ),
       (client) => client.disposeEffect().pipe(Effect.orDie),
     ).pipe(Effect.flatMap(use)),
   )
@@ -662,3 +803,10 @@ export const gatewayStatusEffect = (client: MaimaiNETJpClient | MaimaiNETIntlCli
 
 export const netGatewayStatusEffect = (region: 'jp' | 'intl') =>
   withMaimaiNETClient(region, (client) => gatewayStatusEffect(client, region))
+
+/**
+ * Fetches a public maimai NET asset (icon or nameplate) unauthenticated through the NET client's TLS configuration
+ * (including SEGA's intermediate certificates) and byte-size cap.
+ */
+export const fetchPublicNetAssetEffect = (region: 'jp' | 'intl', asset: NetAssetReference) =>
+  withMaimaiNETClient(region, (client) => client.fetchImageEffect(asset))

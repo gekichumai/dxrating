@@ -1,46 +1,40 @@
 import { ListItemIcon, ListItemText, MenuItem } from '@mui/material'
 import type { FC } from 'react'
-import toast from 'react-hot-toast'
-import { useTranslation } from 'react-i18next'
 import IconMdiFile from '~icons/mdi/file'
+import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { type RatingCalculatorEntry, useRatingEntries } from '../../useRatingEntries'
 import { useScoreEntries } from '@/models/scores/useScoreRepository'
+import { m } from '@/paraglide/messages'
+import { saveExportFile } from './exportFile'
 
-const saveAsJsonFile = (data: string, t: (key: string, opts?: Record<string, string>) => string) => {
-  const blob = new Blob([data], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const name = `dxrating.export-${new Date().toISOString()}.json`
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-
-  toast.success(t('rating-calculator:io.export.toast-success', { name }))
-}
-
-export const ExportToJSONMenuItem: FC = () => {
+export const ExportToJSONMenuItem: FC<{ onClose?: () => void }> = ({ onClose }) => {
   const entries = useScoreEntries()
   const { isLoading, b15Entries, b35Entries } = useRatingEntries()
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
 
   return (
     <>
       <MenuItem
         onClick={() => {
-          saveAsJsonFile(JSON.stringify(entries), t)
+          saveExportFile({
+            data: JSON.stringify(entries),
+            filename: `dxrating.export-${new Date().toISOString()}.json`,
+            mimeType: 'application/json',
+            locale,
+          })
           captureAnalyticsEvent('rating_exported', {
             format: 'json',
             scope: 'all',
             entry_count: entries.length,
           })
+          onClose?.()
         }}
       >
         <ListItemIcon>
           <IconMdiFile />
         </ListItemIcon>
-        <ListItemText>{t('rating-calculator:io.export.to-json.all-records')}</ListItemText>
+        <ListItemText>{m.ratingCalculator_io_export_toJson_allRecords({}, { locale })}</ListItemText>
       </MenuItem>
 
       <MenuItem
@@ -52,18 +46,24 @@ export const ExportToJSONMenuItem: FC = () => {
           })
 
           const data = JSON.stringify([...b35Entries.map(preprocess), ...b15Entries.map(preprocess)])
-          saveAsJsonFile(data, t)
+          saveExportFile({
+            data,
+            filename: `dxrating.export-${new Date().toISOString()}.json`,
+            mimeType: 'application/json',
+            locale,
+          })
           captureAnalyticsEvent('rating_exported', {
             format: 'json',
             scope: 'best_50',
             entry_count: b35Entries.length + b15Entries.length,
           })
+          onClose?.()
         }}
       >
         <ListItemIcon>
           <IconMdiFile />
         </ListItemIcon>
-        <ListItemText>{t('rating-calculator:io.export.to-json.b50-records')}</ListItemText>
+        <ListItemText>{m.ratingCalculator_io_export_toJson_b50Records({}, { locale })}</ListItemText>
       </MenuItem>
     </>
   )

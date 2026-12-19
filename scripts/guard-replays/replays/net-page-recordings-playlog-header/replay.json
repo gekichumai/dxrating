@@ -1,0 +1,10 @@
+{
+  "mistake": "A maimai NET page parser is written and tested against invented markup: the playlog detail parser takes the judgement table's header row by its text, but on real pages that row is five image cells, so every real page reads as no table.",
+  "history": [
+    "#705 4a06b624 (the parser read synthetic pages; every real 日本 detail page returned null and FAST/LATE were always null)",
+    "#707 5564cf6d (rewritten against real pages, gekichumai/dxrating-ios#245)"
+  ],
+  "guard": "net-pages.test.ts reads every recorded real page of each kind in NET_PAGES (src/lib/functions/net-pages.ts) with its registered parser",
+  "check": "pnpm --filter @gekichumai/backend exec vitest run src/lib/functions/net-pages.test.ts",
+  "expect": "the playlog-detail parser read nothing on the recorded playlog-detail-jp-dx.html"
+}

@@ -1,0 +1,30 @@
+diff --git a/apps/backend/src/lib/functions/net-pages.ts b/apps/backend/src/lib/functions/net-pages.ts
+index fed4d91da148cf932b3acf02b133c1085f480b6c..7b346a042b415ff017844f919101f7184e38d35b 100644
+--- a/apps/backend/src/lib/functions/net-pages.ts
++++ b/apps/backend/src/lib/functions/net-pages.ts
+@@ -13,7 +13,13 @@ import type { RecentPlay } from './record'
+ 
+ export type NetRegion = 'jp' | 'intl'
+ 
+-export type NetPageKind = 'playlog-detail' | 'player-block' | 'friend-code' | 'record-recent' | 'record-music'
++export type NetPageKind =
++  | 'playlog-detail'
++  | 'player-block'
++  | 'friend-code'
++  | 'record-recent'
++  | 'record-music'
++  | 'nameplate'
+ 
+ /** A recorded real page of a kind: `__fixtures__/pages/<kind>-<variant>.html`, its source named in its header comment */
+ export type NetPageRecording<K extends string = NetPageKind> = `${K}-${string}.html`
+@@ -59,6 +65,10 @@ export const NET_PAGES = {
+     read: (page: Document) => Array.from(page.querySelectorAll('.w_450.m_15.p_r.f_0')).flatMap(parseMusicRecordNode),
+     recordings: ['record-music-intl.html'],
+   },
++  nameplate: {
++    read: (page: Document) => page.querySelector('.p_r.f_0 > img.w_396')?.getAttribute('src') ?? null,
++    recordings: ['player-block-intl.html'],
++  },
+ } as const satisfies { readonly [K in NetPageKind]: NetPage<K, unknown> }
+ 
+ type ReaderOf<K extends NetPageKind> = (typeof NET_PAGES)[K]['read']

@@ -1,18 +1,21 @@
+import { coverUrl } from '@gekichumai/dxdata'
 import {
   calculateBest50,
-  recommendRatingRaises,
   type RatingEntry,
   type RatingRecommendation,
-  type RecommendRecord,
   type SongCatalog,
 } from '@gekichumai/maimai-domain'
 import type { DifficultyEnum, VersionEnum } from '@gekichumai/dxdata'
 import { CircularProgress } from '@mui/material'
 import { Link } from '@tanstack/react-router'
 import { type FC, useEffect, useMemo, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
+import { SharedPracticePreview } from '@/components/practice/SharePractice'
+import { PracticeAction } from '@/components/practice/PracticeButton'
+import { PracticePlan } from '@/components/practice/PracticePlan'
+import { reachableRecommendations } from '@/components/practice/model'
+import { usePractice } from '@/components/practice/usePractice'
 import {
   DemoScoresNotice,
   ImportScoresLink,
@@ -28,15 +31,12 @@ import { useAppContext, useAppContextDXDataVersion } from '@/models/context/useA
 import { DIFFICULTIES } from '@/models/difficulties'
 import type { Region } from '@/models/context/AppContext'
 import { type UserRecords, useUserRecords } from '@/models/useUserRecords'
-import { DEFAULT_LOCALE, toSupportedLocale } from '@/setup/locale'
 import { difficultyInkClassName } from '@/utils/difficultyInk'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
 
 const PER_BUCKET = 20
 
-/**
- * B50 from every stored entry (rating-aware deduplication and import bucket hints are left to the domain, as in
- * the calculator); per-chart records only drive the recommendation lookup.
- */
 export function computeRecommendations({
   catalog,
   ratingEntries,
@@ -50,20 +50,13 @@ export function computeRecommendations({
   version: VersionEnum
   region: Region
 }) {
-  const recordMap = new Map<string, RecommendRecord>(
-    records.map(({ entry, source }) => [
-      entry.sheetId,
-      { achievementRate: entry.achievementRate, comboFlag: entry.comboFlag, source },
-    ]),
-  )
   const best50 = calculateBest50({ catalog, version, region, entries: ratingEntries })
-  const suggestions = recommendRatingRaises({
+  const suggestions = reachableRecommendations({
     sheets: catalog.sheets,
     best50,
-    records: recordMap,
+    records: new Map(records.map(({ sheetId, best }) => [sheetId, best])),
     version,
     region,
-    limit: Number.POSITIVE_INFINITY,
   })
   // Same rule as recommendRatingRaises: a bucket that is not full yet has a floor of 0
   const floorOf = (list: typeof best50.b15, size: number) =>
@@ -79,7 +72,7 @@ export function computeRecommendations({
 }
 
 export const RecommendPage: FC = () => {
-  const { t } = useTranslation(['recommend'])
+  const locale = useLocale()
   const { region } = useAppContext()
   const version = useAppContextDXDataVersion()
   const catalog = useCompleteSongCatalog()
@@ -102,19 +95,21 @@ export const RecommendPage: FC = () => {
 
   return (
     <ScorePageFrame width="me">
-      <ScorePageHeader title={t('recommend:title')} description={t('recommend:description')}>
-        {isDemo && <DemoScoresNotice className="mt-3">{t('recommend:demo')}</DemoScoresNotice>}
+      <ScorePageHeader title={m.recommend_title({}, { locale })} description={m.practice_suggestions({}, { locale })}>
+        {isDemo && <DemoScoresNotice className="mt-3">{m.recommend_demo({}, { locale })}</DemoScoresNotice>}
       </ScorePageHeader>
+      <SharedPracticePreview />
+      <PracticePlan />
 
       {!result ? (
         <div className="flex justify-center py-12" aria-busy="true">
-          <CircularProgress size="2rem" aria-label={t('recommend:loading')} />
+          <CircularProgress size="2rem" aria-label={m.recommend_loading({}, { locale })} />
         </div>
       ) : !result.hasRecords ? (
         <NoScoresState
-          title={t('recommend:empty-title')}
-          description={t('recommend:empty')}
-          action={<ImportScoresLink>{t('recommend:go-to-rating')}</ImportScoresLink>}
+          title={m.recommend_emptyTitle({}, { locale })}
+          description={m.recommend_empty({}, { locale })}
+          action={<ImportScoresLink>{m.recommend_goToRating({}, { locale })}</ImportScoresLink>}
         />
       ) : (
         <>
@@ -122,14 +117,14 @@ export const RecommendPage: FC = () => {
             as="dl"
             className="m-0 grid grid-cols-3 items-end gap-2 p-4 text-center lg:items-baseline lg:gap-4 lg:p-3 lg:text-start"
           >
-            <Stat label={t('recommend:stats.total')} value={result.total} />
-            <Stat label={t('recommend:stats.b15-floor')} value={result.b15Floor} />
-            <Stat label={t('recommend:stats.b35-floor')} value={result.b35Floor} />
+            <Stat label={m.recommend_stats_total({}, { locale })} value={result.total} />
+            <Stat label={m.recommend_stats_b15Floor({}, { locale })} value={result.b15Floor} />
+            <Stat label={m.recommend_stats_b35Floor({}, { locale })} value={result.b35Floor} />
           </MaterialSurface>
           {/* B15 and B35 side by side on desktop, so both lists start above the fold */}
-          <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
-            <RecommendSection title={t('recommend:new')} items={result.b15} />
-            <RecommendSection title={t('recommend:old')} items={result.b35} />
+          <div className="flex flex-col gap-[var(--rhythm-3)] lg:grid lg:grid-cols-2 lg:gap-x-[var(--rhythm-1)] lg:items-start">
+            <RecommendSection title={m.recommend_new({}, { locale })} items={result.b15} />
+            <RecommendSection title={m.recommend_old({}, { locale })} items={result.b35} />
           </div>
         </>
       )}
@@ -150,26 +145,26 @@ const RecommendSection: FC<{
   title: string
   items: RatingRecommendation[]
 }> = ({ title, items }) => {
-  const { t, i18n } = useTranslation(['recommend'])
-  const locale = toSupportedLocale(i18n.resolvedLanguage ?? i18n.language) ?? DEFAULT_LOCALE
+  const locale = useLocale()
+  const practice = usePractice()
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="section-title m-0 text-lg">{title}</h2>
+    <section className="section-stack">
+      <h2 className="section-title m-0">{title}</h2>
       <MaterialSurface>
         {items.length === 0 ? (
-          <p className="m-0 p-4 text-sm text-fg-2">{t('recommend:none')}</p>
+          <p className="m-0 p-4 text-sm text-fg-2">{m.recommend_none({}, { locale })}</p>
         ) : (
           <ol className="m-0 list-none p-1 flex flex-col">
             {items.map((item) => {
               const difficulty = DIFFICULTIES[item.sheet.difficulty as DifficultyEnum]
               return (
-                <li key={item.sheet.id}>
+                <li key={item.sheet.id} className="flex items-center">
                   <Link
                     to={buildSheetPath(item.sheet)}
-                    className="flex items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4"
                   >
                     <img
-                      src={`https://shama.dxrating.net/images/cover/v2/${item.sheet.imageName}.jpg`}
+                      src={coverUrl(item.sheet.songId)}
                       alt=""
                       loading="lazy"
                       width={44}
@@ -195,17 +190,18 @@ const RecommendSection: FC<{
                       <span className="flex flex-row flex-wrap items-baseline gap-x-2 text-sm num sm:flex-col sm:items-end">
                         <span className="whitespace-nowrap">
                           {item.currentAchievement === null
-                            ? t('recommend:unplayed')
+                            ? m.recommend_unplayed({}, { locale })
                             : `${item.currentAchievement.toFixed(4)}%`}
                           {' → '}
                           <strong className="font-semibold">{item.targetAchievement}%</strong>
                         </span>
                         <span className="whitespace-nowrap text-xs font-semibold text-status-positive">
-                          {t('recommend:gain', { gain: item.gain })}
+                          {m.recommend_gain({ gain: item.gain }, { locale })}
                         </span>
                       </span>
                     </span>
                   </Link>
+                  <PracticeAction compact practice={practice} sheet={item.sheet} target={item.targetAchievement} />
                 </li>
               )
             })}

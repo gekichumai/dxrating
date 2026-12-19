@@ -1,4 +1,5 @@
-import { VERSION_ID_MAP } from '@gekichumai/dxdata'
+import { VERSION_ID_MAP, type VersionEnum } from '@gekichumai/dxdata'
+import { LATEST_REGION_VERSIONS, sheetLevelOn, sheetVersionOn, type Region } from '@gekichumai/maimai-domain'
 import { resolveSongReference, searchKey, type CatalogSong, type McpCatalog, type PublishedSheet } from './catalog'
 
 // Finding the charts a tool is asked about, and what a chart is on a server: what get_sheet and the rating tools share.
@@ -74,7 +75,7 @@ export function resolveSheets(catalog: McpCatalog, query: SheetQuery): ResolvedS
         error:
           `Unknown difficulty ${JSON.stringify(query.difficulty)}: basic, advanced, expert, master or remaster` +
           (song.sheets.some((sheet) => !(sheet.difficulty in DIFFICULTY_NAMES))
-            ? ', or the label of an utage chart.'
+            ? ', or the label of an UTAGE chart.'
             : '.'),
       }
     }
@@ -95,14 +96,14 @@ export function resolveSheets(catalog: McpCatalog, query: SheetQuery): ResolvedS
   return { ok: true, entry, sheets, server: server.server }
 }
 
-/** What a chart is on a server: its level, internal level and version there, which overrides may change. */
-export function sheetOnServer(sheet: PublishedSheet, server: string | undefined) {
-  const override = server === undefined ? undefined : sheet.serverOverrides?.[server]
-  return {
-    level: override?.level ?? sheet.level,
-    internalLevel: override?.levelValue ?? sheet.internalLevelValue,
-    version: override?.version ?? sheet.version,
-  }
+/** What a chart is on a server in a version, by default the server's current one: its level, internal level and version */
+export function sheetOnServer(sheet: PublishedSheet, server: string | undefined, version?: string) {
+  const region = server === undefined ? undefined : serverRegion(server)
+  const { level, internalLevelValue } = sheetLevelOn(sheet, {
+    version: (version ?? LATEST_REGION_VERSIONS[region ?? 'jp']) as VersionEnum,
+    region,
+  })
+  return { level, internalLevel: internalLevelValue, version: region ? sheetVersionOn(sheet, region) : sheet.version }
 }
 
 /** Whether a chart counts in ratings: utage (宴) charts do not */
@@ -111,8 +112,19 @@ export const isRatingEligible = (sheet: PublishedSheet) => sheet.type !== 'utage
 /** The order of a game version, or undefined for one the code does not know yet */
 export const versionOrder = (version: string): number | undefined => VERSION_ID_MAP.get(version)
 
-/** The newest game version a server has a chart of: the version its players play, as the catalog knows it */
+/** The rating region of a server: usa plays the international version */
+export function serverRegion(server: string): Exclude<Region, '_generic'> | undefined {
+  if (server === 'usa') return 'intl'
+  return server === 'jp' || server === 'intl' || server === 'cn' ? server : undefined
+}
+
+/**
+ * The version a server's players play: the shared per-region table, so CN is PRiSM PLUS even though CN also has a few
+ * charts whose Japanese version is newer. Other servers fall back to the newest version the catalog has a chart of.
+ */
 export function currentVersion(catalog: McpCatalog, server: string): string | undefined {
+  const region = serverRegion(server)
+  if (region) return LATEST_REGION_VERSIONS[region]
   let newest: { version: string; order: number } | undefined
   for (const { song } of catalog.songs) {
     for (const sheet of song.sheets) {

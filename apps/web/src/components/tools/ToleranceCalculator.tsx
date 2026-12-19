@@ -6,6 +6,7 @@ import {
   type BudgetRow,
   type RegularJudgement,
   type NotePenalty,
+  type PenaltyJudgement,
   type ToleranceNoteType,
   calculateToleranceBudget,
   evaluateBudget,
@@ -16,13 +17,15 @@ import { Chip, FormHelperText, InputAdornment, TextField } from '@mui/material'
 import { Link } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { type FC, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import MdiCheckCircle from '~icons/mdi/check-circle'
 import MdiCloseCircle from '~icons/mdi/close-circle'
 import MdiMinus from '~icons/mdi/minus'
 import MdiPlus from '~icons/mdi/plus'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
+import { useLocale } from '@/i18n/LocaleProvider'
+import type { PlainMessage } from '@/i18n/message'
 import { captureAnalyticsEvent } from '@/lib/analytics'
+import { m } from '@/paraglide/messages'
 import { MAX_ACHIEVEMENT, TOLERANCE_TARGET_PRESETS, parseNumberInput } from './ratingTools'
 
 export type ToleranceSheet = {
@@ -33,6 +36,29 @@ export type ToleranceSheet = {
 }
 
 type Judgement = RegularJudgement | BreakBudgetJudgement
+
+const NOTE_TYPE_LABELS = {
+  tap: m.tools_tolerance_type_tap,
+  hold: m.tools_tolerance_type_hold,
+  slide: m.tools_tolerance_type_slide,
+  touch: m.tools_tolerance_type_touch,
+  break: m.tools_tolerance_type_break,
+} satisfies Record<ToleranceNoteType, PlainMessage>
+
+const JUDGEMENT_LABELS = {
+  perfect50: m.tools_tolerance_judgement_perfect50,
+  perfect100: m.tools_tolerance_judgement_perfect100,
+  great: m.tools_tolerance_judgement_great,
+  good: m.tools_tolerance_judgement_good,
+  miss: m.tools_tolerance_judgement_miss,
+} satisfies Record<Judgement, PlainMessage>
+
+/** BREAK GREAT's two lower grades are named by their base score, and read as GREAT without one */
+const PENALTY_LABELS = {
+  ...JUDGEMENT_LABELS,
+  great2: m.tools_tolerance_judgement_great,
+  great3: m.tools_tolerance_judgement_great,
+} satisfies Record<PenaltyJudgement, PlainMessage>
 
 /** Grid columns from wide containers up: BREAK-only judgements first, so GREAT / GOOD / MISS line up for every row */
 const COLUMNS: readonly Judgement[] = ['perfect50', 'perfect100', 'great', 'good', 'miss']
@@ -53,8 +79,7 @@ export const ToleranceCalculator: FC<{
   /** Heading level: a section on the chart page, the main content on the tool page */
   headingAs?: 'h2' | 'h3'
 }> = ({ sheet, source, headingAs: Heading = 'h2' }) => {
-  const { t, i18n } = useTranslation(['tools'])
-  const locale = i18n.resolvedLanguage ?? i18n.language
+  const locale = useLocale()
   const [input, setInput] = useState('100.5')
   const [picks, setPicks] = useState<BudgetPicks>({})
   const counts = useMemo(() => toToleranceNoteCounts(sheet.noteCounts), [sheet.noteCounts])
@@ -105,11 +130,11 @@ export const ToleranceCalculator: FC<{
   const rate = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 2 })
 
   return (
-    <MaterialSurface as="section" className="@container flex flex-col gap-3 p-4" aria-labelledby="tolerance-heading">
+    <MaterialSurface as="section" className="@container section-stack p-4" aria-labelledby="tolerance-heading">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <Heading id="tolerance-heading" className="m-0 text-lg font-bold">
-            {t('tools:tolerance.section-title')}
+          <Heading id="tolerance-heading" className="section-title m-0">
+            {m.tools_tolerance_sectionTitle({}, { locale })}
           </Heading>
           {source === 'chart_page' && (
             <Link
@@ -117,22 +142,22 @@ export const ToleranceCalculator: FC<{
               params={{ songId: sheet.songId, type: sheet.type, difficulty: sheet.difficulty }}
               className="link text-sm"
             >
-              {t('tools:tolerance.open-page')} →
+              {m.tools_tolerance_openPage({}, { locale })} →
             </Link>
           )}
         </div>
-        <p className="m-0 text-xs text-secondary text-pretty">{t('tools:tolerance.section-intro')}</p>
+        <p className="m-0 text-xs text-secondary text-pretty">{m.tools_tolerance_sectionIntro({}, { locale })}</p>
       </div>
 
       {!counts ? (
-        <p className="m-0 text-sm text-secondary">{t('tools:tolerance.no-note-counts')}</p>
+        <p className="m-0 text-sm text-secondary">{m.tools_tolerance_noNoteCounts({}, { locale })}</p>
       ) : (
         <>
           {/* Field and presets share a row at sm+; the error text sits under the row so the chips never shift */}
           <div className="flex flex-col gap-1">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
               <TextField
-                label={t('tools:tolerance.target')}
+                label={m.tools_tolerance_target({}, { locale })}
                 value={input}
                 onChange={(event) => update(event.target.value)}
                 size="small"
@@ -145,7 +170,7 @@ export const ToleranceCalculator: FC<{
                 className="max-w-48 sm:shrink-0"
               />
               <fieldset className="m-0 p-0 border-0 flex flex-wrap gap-1.5">
-                <legend className="sr-only">{t('tools:tolerance.presets')}</legend>
+                <legend className="sr-only">{m.tools_tolerance_presets({}, { locale })}</legend>
                 {TOLERANCE_TARGET_PRESETS.map((preset) => (
                   <Chip
                     key={preset}
@@ -161,7 +186,7 @@ export const ToleranceCalculator: FC<{
             </div>
             {!valid && (
               <FormHelperText id="tolerance-target-error" error className="m-0 mx-3.5">
-                {t('tools:tolerance.target-invalid')}
+                {m.tools_tolerance_targetInvalid({}, { locale })}
               </FormHelperText>
             )}
           </div>
@@ -190,8 +215,10 @@ export const ToleranceCalculator: FC<{
 
               <div className="flex flex-col gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <h3 className="m-0 text-sm font-semibold">{t('tools:tolerance.grid.title')}</h3>
-                  <p className="m-0 text-xs text-secondary text-pretty">{t('tools:tolerance.grid.legend')}</p>
+                  <h3 className="m-0 text-sm font-semibold">{m.tools_tolerance_grid_title({}, { locale })}</h3>
+                  <p className="m-0 text-xs text-secondary text-pretty">
+                    {m.tools_tolerance_grid_legend({}, { locale })}
+                  </p>
                 </div>
                 <div
                   className={clsx(
@@ -201,13 +228,15 @@ export const ToleranceCalculator: FC<{
                 >
                   {/* Column header, wide only; narrow cells carry their own judgement label */}
                   <div aria-hidden className={`hidden @[36.5rem]:contents`}>
-                    <span className="self-end pb-0.5 text-xs text-secondary">{t('tools:tolerance.note-type')}</span>
+                    <span className="self-end pb-0.5 text-xs text-secondary">
+                      {m.tools_tolerance_noteType({}, { locale })}
+                    </span>
                     {COLUMNS.map((judgement) => (
                       <span
                         key={judgement}
                         className="self-end pb-0.5 text-center text-xs font-semibold text-secondary"
                       >
-                        {t(`tools:tolerance.judgement.${judgement}`)}
+                        {JUDGEMENT_LABELS[judgement]({}, { locale })}
                       </span>
                     ))}
                   </div>
@@ -219,7 +248,7 @@ export const ToleranceCalculator: FC<{
                         <div
                           className={`flex items-baseline gap-1.5 @[36.5rem]:self-center @[36.5rem]:flex-col @[36.5rem]:gap-0`}
                         >
-                          <span className="text-sm font-semibold">{t(`tools:tolerance.type.${row.type}`)}</span>
+                          <span className="text-sm font-semibold">{NOTE_TYPE_LABELS[row.type]({}, { locale })}</span>
                           <span className="text-xs text-secondary num">×{row.count.toLocaleString(locale)}</span>
                         </div>
                         <div className={`grid grid-cols-3 gap-1.5 @[36.5rem]:contents`}>
@@ -230,8 +259,8 @@ export const ToleranceCalculator: FC<{
                             return (
                               <JudgementCell
                                 key={judgement}
-                                typeLabel={t(`tools:tolerance.type.${row.type}`)}
-                                judgementLabel={t(`tools:tolerance.judgement.${judgement}`)}
+                                typeLabel={NOTE_TYPE_LABELS[row.type]({}, { locale })}
+                                judgementLabel={JUDGEMENT_LABELS[judgement]({}, { locale })}
                                 cell={cell}
                                 count={row.count}
                                 value={value}
@@ -247,7 +276,7 @@ export const ToleranceCalculator: FC<{
                   })}
                 </div>
               </div>
-              <p className="m-0 text-xs text-secondary text-pretty">{t('tools:tolerance.footnote')}</p>
+              <p className="m-0 text-xs text-secondary text-pretty">{m.tools_tolerance_footnote({}, { locale })}</p>
             </>
           )}
         </>
@@ -281,14 +310,14 @@ const BudgetPanel: FC<{
   hasPicks,
   onReset,
 }) => {
-  const { t } = useTranslation(['tools'])
+  const locale = useLocale()
   const ResultIcon = pass ? MdiCheckCircle : MdiCloseCircle
   return (
     <MaterialSurface variant="thin" className="flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <span className="text-xs font-semibold text-secondary">{t('tools:tolerance.budget.label')}</span>
+        <span className="text-xs font-semibold text-secondary">{m.tools_tolerance_budget_label({}, { locale })}</span>
         <span className="text-2xl font-bold display-num leading-tight">{allowed}%</span>
-        <span className="text-sm num">{t('tools:tolerance.budget.in-greats', { value: allowedInGreats })}</span>
+        <span className="text-sm num">{m.tools_tolerance_budget_inGreats({ value: allowedInGreats }, { locale })}</span>
       </div>
       <div
         aria-hidden
@@ -306,10 +335,10 @@ const BudgetPanel: FC<{
         {/* Announced as the grid changes */}
         <output className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm num">
           <span className={clsx(over && 'font-semibold text-[var(--danger)]')}>
-            {t(over ? 'tools:tolerance.budget.over' : 'tools:tolerance.budget.remaining', {
-              value: remaining,
-              greats: remainingInGreats,
-            })}
+            {(over ? m.tools_tolerance_budget_over : m.tools_tolerance_budget_remaining)(
+              { value: remaining, greats: remainingInGreats },
+              { locale },
+            )}
           </span>
           <span
             className={clsx(
@@ -320,7 +349,7 @@ const BudgetPanel: FC<{
             )}
           >
             <ResultIcon aria-hidden className="size-3.5 shrink-0" />
-            {t(pass ? 'tools:tolerance.budget.pass' : 'tools:tolerance.budget.fail', { achievement })}
+            {(pass ? m.tools_tolerance_budget_pass : m.tools_tolerance_budget_fail)({ achievement }, { locale })}
           </span>
         </output>
         {hasPicks ? (
@@ -329,10 +358,10 @@ const BudgetPanel: FC<{
             onClick={onReset}
             className="link cursor-pointer border-0 bg-transparent p-0 text-sm font-inherit"
           >
-            {t('tools:tolerance.budget.reset')}
+            {m.tools_tolerance_budget_reset({}, { locale })}
           </button>
         ) : (
-          <span className="text-xs text-secondary">{t('tools:tolerance.budget.hint')}</span>
+          <span className="text-xs text-secondary">{m.tools_tolerance_budget_hint({}, { locale })}</span>
         )}
       </div>
     </MaterialSurface>
@@ -352,7 +381,7 @@ const JudgementCell: FC<{
   rate: string
   onChange: (value: number) => void
 }> = ({ typeLabel, judgementLabel, cell, count, value, canAdd, rate, onChange }) => {
-  const { t } = useTranslation(['tools'])
+  const locale = useLocale()
   const name = `${typeLabel} ${judgementLabel}`
   const soloClassName = cell.soloAll
     ? 'text-[var(--status-positive)]'
@@ -373,7 +402,7 @@ const JudgementCell: FC<{
         <button
           type="button"
           className={stepButton}
-          aria-label={t('tools:tolerance.grid.decrease', { name })}
+          aria-label={m.tools_tolerance_grid_decrease({ name }, { locale })}
           disabled={value <= 0}
           onClick={() => onChange(value - 1)}
         >
@@ -382,7 +411,7 @@ const JudgementCell: FC<{
         <input
           type="text"
           inputMode="numeric"
-          aria-label={t('tools:tolerance.grid.count', { name })}
+          aria-label={m.tools_tolerance_grid_count({ name }, { locale })}
           value={value === 0 ? '' : String(value)}
           placeholder="0"
           onChange={(event) => {
@@ -395,7 +424,7 @@ const JudgementCell: FC<{
         <button
           type="button"
           className={stepButton}
-          aria-label={t('tools:tolerance.grid.increase', { name })}
+          aria-label={m.tools_tolerance_grid_increase({ name }, { locale })}
           disabled={!canAdd}
           onClick={() => onChange(value + 1)}
         >
@@ -404,14 +433,14 @@ const JudgementCell: FC<{
       </div>
       <span
         className="px-1 text-[0.6875rem] leading-tight text-secondary num"
-        title={t('tools:tolerance.grid.rate-title', { value: rate })}
+        title={m.tools_tolerance_grid_rateTitle({ value: rate }, { locale })}
       >
-        {t('tools:tolerance.grid.rate', { value: rate })}
+        {m.tools_tolerance_grid_rate({ value: rate }, { locale })}
       </span>
       <span className={clsx('px-1 text-[0.6875rem] leading-tight num', soloClassName)}>
         {cell.soloAll
-          ? t('tools:tolerance.grid.solo-all', { count })
-          : t('tools:tolerance.grid.solo', { count: cell.soloMax })}
+          ? m.tools_tolerance_grid_soloAll({ count }, { locale })
+          : m.tools_tolerance_grid_solo({ count: cell.soloMax }, { locale })}
       </span>
     </div>
   )
@@ -425,7 +454,7 @@ const NotePenalties: FC<{
   percent: (value: number) => string
   rate: (value: number) => string
 }> = ({ penalties, percent, rate }) => {
-  const { t } = useTranslation(['tools'])
+  const locale = useLocale()
   if (penalties.length === 0) return null
   const types = [...new Set(penalties.map((p) => p.type))]
   const regular = types.filter((type) => type !== 'break')
@@ -433,16 +462,16 @@ const NotePenalties: FC<{
   const cost = (value: number) => (value > 0 ? `−${percent(value)}%` : `${percent(0)}%`)
   const label = (p: NotePenalty) =>
     p.breakBase !== undefined
-      ? t('tools:tolerance.penalty.great-grade', { score: p.breakBase })
-      : t(`tools:tolerance.judgement.${p.judgement}`)
+      ? m.tools_tolerance_penalty_greatGrade({ score: p.breakBase }, { locale })
+      : PENALTY_LABELS[p.judgement]({}, { locale })
   // Narrow cards use the grid's short "×n" (one costs n TAP GREATs); wide ones spell it out
   const inGreats = (p: NotePenalty) => (
     <>
       <span className="whitespace-nowrap @[30rem]:hidden">
-        {t('tools:tolerance.grid.rate', { value: rate(p.inTapGreats) })}
+        {m.tools_tolerance_grid_rate({ value: rate(p.inTapGreats) }, { locale })}
       </span>
       <span className="hidden @[30rem]:inline">
-        {t('tools:tolerance.penalty.in-greats', { value: rate(p.inTapGreats) })}
+        {m.tools_tolerance_penalty_inGreats({ value: rate(p.inTapGreats) }, { locale })}
       </span>
     </>
   )
@@ -450,15 +479,15 @@ const NotePenalties: FC<{
     <section aria-labelledby="tolerance-penalty-heading" className="flex flex-col gap-2">
       <div className="flex flex-col gap-0.5">
         <h3 id="tolerance-penalty-heading" className="m-0 text-sm font-semibold">
-          {t('tools:tolerance.penalty.title')}
+          {m.tools_tolerance_penalty_title({}, { locale })}
         </h3>
-        <p className="m-0 text-xs text-secondary text-pretty">{t('tools:tolerance.penalty.intro')}</p>
+        <p className="m-0 text-xs text-secondary text-pretty">{m.tools_tolerance_penalty_intro({}, { locale })}</p>
       </div>
       <div className="grid gap-2 @[30rem]:grid-cols-2">
         {regular.map((type) => (
           <table key={type} className="glass-inset w-full border-collapse text-sm num">
             <caption className="px-2.5 pt-1.5 text-left text-xs font-semibold">
-              {t(`tools:tolerance.type.${type}`)}
+              {NOTE_TYPE_LABELS[type]({}, { locale })}
             </caption>
             <tbody>
               {penalties
@@ -478,24 +507,26 @@ const NotePenalties: FC<{
       </div>
       {breaks.length > 0 && (
         <table className="glass-inset w-full border-collapse text-sm num">
-          <caption className="px-2.5 pt-1.5 text-left text-xs font-semibold">{t('tools:tolerance.type.break')}</caption>
+          <caption className="px-2.5 pt-1.5 text-left text-xs font-semibold">
+            {m.tools_tolerance_type_break({}, { locale })}
+          </caption>
           <thead>
             <tr className="text-xs text-secondary">
               <th scope="col" className="px-2.5 py-0.5 text-left font-medium">
-                {t('tools:tolerance.penalty.judgement')}
+                {m.tools_tolerance_penalty_judgement({}, { locale })}
               </th>
               <th scope="col" className="hidden px-1 py-0.5 text-right font-medium @[30rem]:table-cell">
-                {t('tools:tolerance.penalty.base')}
+                {m.tools_tolerance_penalty_base({}, { locale })}
               </th>
               <th scope="col" className="hidden px-1 py-0.5 text-right font-medium @[30rem]:table-cell">
-                {t('tools:tolerance.penalty.bonus')}
+                {m.tools_tolerance_penalty_bonus({}, { locale })}
               </th>
               <th scope="col" className="px-1 py-0.5 text-right font-medium">
-                {t('tools:tolerance.penalty.total')}
+                {m.tools_tolerance_penalty_total({}, { locale })}
               </th>
               <th scope="col" className="px-2.5 py-0.5 text-right font-medium">
                 <span className="whitespace-nowrap @[30rem]:hidden">TAP GREAT</span>
-                <span className="hidden @[30rem]:inline">{t('tools:tolerance.penalty.in-greats-col')}</span>
+                <span className="hidden @[30rem]:inline">{m.tools_tolerance_penalty_inGreatsCol({}, { locale })}</span>
               </th>
             </tr>
           </thead>
@@ -514,14 +545,14 @@ const NotePenalties: FC<{
                     {p.base > 0 ? (
                       <>
                         <span className="block">
-                          {t('tools:tolerance.penalty.base-part', { value: percent(p.base) })}
+                          {m.tools_tolerance_penalty_basePart({ value: percent(p.base) }, { locale })}
                         </span>
                         <span className="block">
-                          {t('tools:tolerance.penalty.bonus-part', { value: percent(p.bonus) })}
+                          {m.tools_tolerance_penalty_bonusPart({ value: percent(p.bonus) }, { locale })}
                         </span>
                       </>
                     ) : (
-                      t('tools:tolerance.penalty.bonus-only')
+                      m.tools_tolerance_penalty_bonusOnly({}, { locale })
                     )}
                   </span>
                 </td>

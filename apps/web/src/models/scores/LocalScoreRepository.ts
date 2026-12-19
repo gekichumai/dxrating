@@ -1,4 +1,4 @@
-import { toAchievementInt, type ManualEntryMethod, type SheetIdentity } from '@gekichumai/maimai-domain'
+import { best50HintOf, toAchievementInt, type ManualEntryMethod, type SheetIdentity } from '@gekichumai/maimai-domain'
 import { RATING_ENTRIES_STORAGE_KEY } from '../../catalog/savedDataMigration'
 import type { PlayEntry } from '../../components/rating/RatingCalculatorAddEntryForm'
 import {
@@ -8,6 +8,7 @@ import {
   type ManualEntry,
   type ScoreRecord,
   type ScoreRepositoryStatus,
+  type ServerImportArgs,
   type ServerImportKind,
   UnsupportedScoreOperationError,
   type WebScoreRepository,
@@ -26,18 +27,29 @@ const LOCAL_STATUS: ScoreRepositoryStatus = Object.freeze({
 
 const EMPTY_ENTRIES: readonly PlayEntry[] = Object.freeze([])
 
+/** An empty key is a valid empty save. An unreadable key cannot be compared before a quick edit. */
+function readSnapshot(storage: Storage | null): string | null | undefined {
+  try {
+    return storage?.getItem(RATING_ENTRIES_STORAGE_KEY)
+  } catch {
+    return undefined
+  }
+}
+
+function decodeSnapshot(stored: string | null | undefined): readonly PlayEntry[] | null {
+  if (stored === undefined) return null
+  if (stored === null) return EMPTY_ENTRIES
+  try {
+    const parsed: unknown = JSON.parse(stored)
+    return Array.isArray(parsed) ? (parsed as PlayEntry[]) : null
+  } catch {
+    return null
+  }
+}
+
 /** Reads the saved entries; a missing, unreadable or malformed value reads as no entries */
 export function readStoredEntries(storage: Storage | null): readonly PlayEntry[] {
-  if (!storage) return EMPTY_ENTRIES
-  try {
-    const stored = storage.getItem(RATING_ENTRIES_STORAGE_KEY)
-    if (stored === null) return EMPTY_ENTRIES
-    const parsed: unknown = JSON.parse(stored)
-    return Array.isArray(parsed) ? (parsed as PlayEntry[]) : EMPTY_ENTRIES
-  } catch {
-    // Storage restrictions (private mode) and invalid JSON
-    return EMPTY_ENTRIES
-  }
+  return decodeSnapshot(readSnapshot(storage)) ?? EMPTY_ENTRIES
 }
 
 /** The record of a saved entry, or `null` when it has no known identity or no valid achievement */
@@ -59,11 +71,7 @@ export function playEntryToScoreRecord(
     comboFlag: entry.comboFlag ?? null,
     syncFlag: entry.syncFlag ?? null,
     dxScore: typeof entry.dxScore === 'number' ? entry.dxScore : null,
-    // Only Diving-Fish reports the best 50 bucket, and `calculateBest50` honours no other provider's hint
-    best50Bucket:
-      entry.providerConfig?.divingFish?.ratingEligibility ??
-      (entry.source?.provider === 'diving-fish' ? entry.source.best50Bucket : undefined) ??
-      null,
+    best50Bucket: best50HintOf(entry),
     provenance: null,
   }
 }
@@ -115,6 +123,8 @@ export class LocalScoreRepository implements WebScoreRepository {
   readonly ready = true
 
   private currentEntries: readonly PlayEntry[]
+  private storedSnapshot: string | null | undefined
+  private unsaved = false
   private records: readonly ScoreRecord[] | null = null
   private recordsBySheetId: Map<string, ScoreRecord> | null = null
   private resolveIdentity: SheetIdentityResolver | null = null
@@ -122,7 +132,10 @@ export class LocalScoreRepository implements WebScoreRepository {
   private readonly listeners = new Set<() => void>()
 
   constructor(private readonly storage: Storage | null) {
-    this.currentEntries = readStoredEntries(storage)
+    const snapshot = readSnapshot(storage)
+    const entries = decodeSnapshot(snapshot)
+    this.storedSnapshot = entries ? snapshot : undefined
+    this.currentEntries = entries ?? EMPTY_ENTRIES
   }
 
   /** A save that lives in memory only, starting with `entries` (fixtures for dev and preview demos, tests) */
@@ -134,6 +147,28 @@ export class LocalScoreRepository implements WebScoreRepository {
 
   entries(): readonly PlayEntry[] {
     return this.currentEntries
+  }
+
+  /** Only quick edits opt in. A stale edit or undo must not replace a newer whole save from another tab. */
+  checkQuickEdit(): boolean {
+    if (!this.storage) return true
+    const snapshot = readSnapshot(this.storage)
+    if (snapshot === undefined) return false
+    if (snapshot === this.storedSnapshot) return true
+    // Never discard changes that have only made it to memory.
+    if (this.unsaved) return false
+    const entries = decodeSnapshot(snapshot)
+    if (entries) {
+      this.storedSnapshot = snapshot
+      this.currentEntries = entries
+      this.invalidateRecords()
+      this.notify()
+    }
+    return false
+  }
+
+  get isTemporary(): boolean {
+    return !this.storage || this.unsaved
   }
 
   /** One record per chart: duplicate entries of a chart are collapsed field by field (`collapseScoreRecords`) */
@@ -208,7 +243,7 @@ export class LocalScoreRepository implements WebScoreRepository {
     return { count: entries.length }
   }
 
-  runServerImport(kind: ServerImportKind, _args: Record<string, unknown>): AsyncIterable<ImportProgress> {
+  runServerImport<K extends ServerImportKind>(kind: K, _args: ServerImportArgs[K]): AsyncIterable<ImportProgress> {
     throw new UnsupportedScoreOperationError(`Server import (${kind})`, this.kind)
   }
 
@@ -233,7 +268,7 @@ export class LocalScoreRepository implements WebScoreRepository {
   restoreImportSnapshot(entries: readonly PlayEntry[]): boolean {
     if (this.storage) {
       try {
-        this.storage.setItem(RATING_ENTRIES_STORAGE_KEY, JSON.stringify(entries))
+        this.persist(entries)
       } catch {
         return false
       }
@@ -254,12 +289,20 @@ export class LocalScoreRepository implements WebScoreRepository {
     this.invalidateRecords()
     if (this.storage) {
       try {
-        this.storage.setItem(RATING_ENTRIES_STORAGE_KEY, JSON.stringify(entries))
+        this.persist(entries)
       } catch {
         // A full or restricted storage keeps the change in memory for this visit, as before
+        this.unsaved = true
       }
     }
     this.notify()
+  }
+
+  private persist(entries: readonly PlayEntry[]) {
+    const snapshot = JSON.stringify(entries)
+    this.storage!.setItem(RATING_ENTRIES_STORAGE_KEY, snapshot)
+    this.storedSnapshot = snapshot
+    this.unsaved = false
   }
 
   private invalidateRecords() {

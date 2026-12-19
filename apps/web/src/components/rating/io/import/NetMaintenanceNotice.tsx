@@ -1,41 +1,52 @@
 import { Alert, AlertTitle } from '@mui/material'
 import { type FC, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import { formatLocalTime } from '@/utils/dateFormatting'
+import { persisted } from '@/utils/persisted'
+import { z } from 'zod'
 
-const dismissedKey = (region: 'intl' | 'jp') => `net-maintenance-notice-dismissed:${region}`
+const noticeDismissed = (region: 'intl' | 'jp') =>
+  persisted(`net-maintenance-notice-dismissed:${region}`, z.literal('1'), null, { area: 'session', format: 'text' })
 
-const readDismissed = (region: 'intl' | 'jp') => {
-  try {
-    return sessionStorage.getItem(dismissedKey(region)) === '1'
-  } catch {
-    return false
-  }
-}
-
-/** Shown before anyone types credentials while SEGA has the region in maintenance; dismissed for the browser session */
-export const NetMaintenanceNotice: FC<{ region: 'intl' | 'jp'; maintenance: boolean }> = ({ region, maintenance }) => {
-  const { t } = useTranslation(['rating-calculator'])
+/**
+ * Shown before anyone types credentials while the region is in maintenance; dismissed for the browser session. Inside
+ * the server's daily window it says when importing works again, in the viewer's own time.
+ */
+export const NetMaintenanceNotice: FC<{ region: 'intl' | 'jp'; maintenance: boolean; until: number | null }> = ({
+  region,
+  maintenance,
+  until,
+}) => {
+  const locale = useLocale()
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({})
-  if (!maintenance || dismissed[region] || readDismissed(region)) return null
+  if (!maintenance || dismissed[region] || noticeDismissed(region).get() === '1') return null
 
   return (
     <Alert
       severity="warning"
       onClose={() => {
-        try {
-          sessionStorage.setItem(dismissedKey(region), '1')
-        } catch {
-          // storage unavailable: dismissed until the dialog closes
-        }
+        noticeDismissed(region).set('1')
         setDismissed((current) => ({ ...current, [region]: true }))
       }}
     >
       <AlertTitle>
-        {t('rating-calculator:io.import.net-records.maintenance-notice.title', {
-          region: t(`rating-calculator:io.import.net-records.dialog.region.${region}.name`),
-        })}
+        {m.ratingCalculator_io_import_netRecords_maintenanceNotice_title(
+          {
+            region:
+              region === 'intl'
+                ? m.ratingCalculator_io_import_netRecords_dialog_region_intl_name({}, { locale })
+                : m.ratingCalculator_io_import_netRecords_dialog_region_jp_name({}, { locale }),
+          },
+          { locale },
+        )}
       </AlertTitle>
-      {t('rating-calculator:io.import.net-records.maintenance-notice.description')}
+      {until !== null
+        ? m.ratingCalculator_io_import_netRecords_maintenanceNotice_descriptionUntil(
+            { time: formatLocalTime(until, locale) },
+            { locale },
+          )
+        : m.ratingCalculator_io_import_netRecords_maintenanceNotice_description({}, { locale })}
     </Alert>
   )
 }

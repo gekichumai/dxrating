@@ -1,14 +1,6 @@
-import useSWR from 'swr'
-import { apiClient as client } from '../lib/orpc'
+import { useCommunityLists, type CommunityLists } from '../catalog/communityOverlay'
 
-export const useServerAliases = () => {
-  return useSWR(
-    'aliases.list',
-    async () => {
-      return await client.aliases.list({ idScheme: 'public' })
-    },
-    {
-      focusThrottleInterval: 1000 * 60 * 60,
-    },
-  )
-}
+const aliasesOf = (lists: CommunityLists) => lists.aliases
+
+/** The aliases of every song, by public song ID, from the v2 community overlay */
+export const useServerAliases = () => useCommunityLists(aliasesOf)

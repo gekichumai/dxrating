@@ -1,6 +1,5 @@
 import { useSongCatalogLoader } from '@/catalog/CatalogContext'
 import { ImportRegionSupportTag } from '@/components/rating/io/import/ImportRegionSupportTag'
-import { normalizeLxnsScores, type SongCatalog } from '@gekichumai/maimai-domain'
 import {
   Button,
   CircularProgress,
@@ -14,17 +13,25 @@ import {
 } from '@mui/material'
 import { type FC, useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useTranslation } from 'react-i18next'
 import CarbonCloud from '~icons/carbon/cloud'
-import * as Sentry from '@sentry/tanstackstart-react'
 import { formatErrorMessage } from '../../../../utils/formatErrorMessage'
 import { useAuth } from '../../../../hooks/useAuth'
 import { apiClient } from '../../../../lib/orpc'
 import { WebHaptics } from 'web-haptics'
 import { useScoreRepository } from '@/models/scores/useScoreRepository'
-import { reviewAndApplyImport } from '@/models/scores/importReview'
-import { importResultToPlayEntries } from './importResultToPlayEntries'
-import { createRatingImportTracker } from '@/lib/analytics'
+import {
+  impossibleScoreCount,
+  impossibleScoresNotice,
+  jobImpossibleScoreCount,
+  summarizeImportJob,
+} from './cloudImport'
+import { importFailureMessage } from '@/components/cloud-save/importFailureMessage'
+import { ServerImportFailedError } from '@/models/scores/cloudImports'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import { asyncHandler, reportRejection } from '@/lib/rejections'
+import { importFromLxns } from './lxnsImport'
+import { forgetProberSource, isLxnsReconnectError } from './proberAutoRefresh'
 
 const haptics = new WebHaptics()
 
@@ -32,8 +39,10 @@ type ConnectionState = 'loading' | 'not-connected' | 'connected' | 'connecting' 
 
 const LxnsImportDialogContent: FC<{
   onClose: () => void
-}> = ({ onClose }) => {
-  const { t } = useTranslation(['rating-calculator'])
+  /** The signed-in user, whose LXNS connection the server holds */
+  userId: string | null
+}> = ({ onClose, userId }) => {
+  const locale = useLocale()
   const repository = useScoreRepository()
   const loadCatalog = useSongCatalogLoader()
   const [state, setState] = useState<ConnectionState>('loading')
@@ -49,7 +58,7 @@ const LxnsImportDialogContent: FC<{
   }, [])
 
   useEffect(() => {
-    checkStatus()
+    checkStatus().catch(reportRejection)
   }, [checkStatus])
 
   const handleConnect = async () => {
@@ -58,72 +67,72 @@ const LxnsImportDialogContent: FC<{
       const result = await apiClient.lxns.authorize()
       window.location.href = result.url
     } catch (error) {
-      toast.error(t('rating-calculator:io.import.lxns.error', { error: formatErrorMessage(error) }))
+      toast.error(m.ratingCalculator_io_import_lxns_error({ error: formatErrorMessage(error) }, { locale }))
       setState('not-connected')
     }
   }
 
   const handleImport = async () => {
     setState('importing')
-    const importStart = performance.now()
-    const analytics = createRatingImportTracker('lxns')
     try {
-      const result = await apiClient.lxns.start()
-
-      const importResult = normalizeLxnsScores(await loadCatalog(), result.scores)
-      const entries = importResultToPlayEntries(importResult)
-      for (const warning of importResult.warnings) {
-        console.warn('[ImportFromLxnsButtonListItem]', warning.message, warning.row)
+      const outcome = await importFromLxns(loadCatalog, repository, { trigger: 'manual', userId })
+      if (outcome.path === 'server') {
+        haptics.trigger('success')
+        toast.success(
+          m.ratingCalculator_cloudSave_import_success(
+            { source: 'LXNS', summary: summarizeImportJob(outcome.job, locale) },
+            { locale },
+          ),
+        )
+        // Impossible scores the server rejected (meta#82)
+        const rejected = impossibleScoresNotice(jobImpossibleScoreCount(outcome.job), locale)
+        if (rejected) toast(rejected)
+        onClose()
+        return
       }
-
-      const { applied } = await reviewAndApplyImport(
-        repository,
-        entries,
-        { source: 'lxns', mode: 'replace' },
-        { trigger: 'manual' },
-      )
-      if (!applied) {
-        analytics.failed('cancelled_by_user')
+      if (!outcome.applied) {
         setState('connected')
         return
       }
-      analytics.succeeded(entries.length, importResult.warnings.length)
       haptics.trigger('success')
-      toast.success(t('rating-calculator:io.import.lxns.success', { count: entries.length }))
-
-      Sentry.metrics.distribution('lxns_import.duration', performance.now() - importStart, {
-        unit: 'millisecond',
-      })
-      Sentry.metrics.distribution('lxns_import.entries', entries.length, { unit: 'none' })
+      toast.success(m.ratingCalculator_io_import_lxns_success({ count: outcome.count }, { locale }))
+      // Impossible scores (meta#82) never reach the save: said apart
+      const impossible = impossibleScoresNotice(impossibleScoreCount(outcome.warnings), locale)
+      if (impossible) toast(impossible)
       onClose()
     } catch (error) {
-      Sentry.metrics.count('lxns_import.failure', 1)
-      const msg = String(formatErrorMessage(error))
-      if (msg.includes('expired') || msg.includes('reconnect') || msg.includes('authorize')) {
-        analytics.failed('reconnect_required')
-        toast.error(t('rating-calculator:io.import.lxns.reconnect-required'))
+      if (isLxnsReconnectError(error)) {
+        // The server dropped the connection (its token could not be refreshed) or has none: connect again
+        toast.error(m.ratingCalculator_io_import_lxns_reconnectRequired({}, { locale }))
         setState('not-connected')
-      } else {
-        analytics.failed('provider_error')
-        toast.error(t('rating-calculator:io.import.lxns.error', { error: msg }))
-        setState('connected')
+        return
       }
+      if (error instanceof ServerImportFailedError) {
+        // A cloud save's server import that failed: what happened in words, not its code
+        toast.error(importFailureMessage(error.code, locale))
+        setState('connected')
+        return
+      }
+      toast.error(m.ratingCalculator_io_import_lxns_error({ error: String(formatErrorMessage(error)) }, { locale }))
+      setState('connected')
     }
   }
 
   const handleDisconnect = async () => {
     try {
       await apiClient.lxns.disconnect()
-      toast.success(t('rating-calculator:io.import.lxns.disconnected'))
+      // Disconnecting ends the refresh on open too, until the next import
+      forgetProberSource('lxns')
+      toast.success(m.ratingCalculator_io_import_lxns_disconnected({}, { locale }))
       setState('not-connected')
     } catch (error) {
-      toast.error(t('rating-calculator:io.import.lxns.error', { error: formatErrorMessage(error) }))
+      toast.error(m.ratingCalculator_io_import_lxns_error({ error: formatErrorMessage(error) }, { locale }))
     }
   }
 
   return (
     <>
-      <DialogTitle>{t('rating-calculator:io.import.lxns.title')}</DialogTitle>
+      <DialogTitle>{m.ratingCalculator_io_import_lxns_title({}, { locale })}</DialogTitle>
       <DialogContent className="flex flex-col items-start gap-3">
         {state === 'loading' && (
           <div className="w-full flex justify-center py-4">
@@ -133,49 +142,53 @@ const LxnsImportDialogContent: FC<{
 
         {state === 'not-connected' && (
           <>
-            <p className="text-sm text-secondary">{t('rating-calculator:io.import.lxns.description')}</p>
+            <p className="text-sm text-secondary">{m.ratingCalculator_io_import_lxns_description({}, { locale })}</p>
           </>
         )}
 
         {state === 'connected' && (
-          <p className="text-sm text-green-700">{t('rating-calculator:io.import.lxns.connected')}</p>
+          <p className="text-sm text-green-700">{m.ratingCalculator_io_import_lxns_connected({}, { locale })}</p>
         )}
 
         {state === 'connecting' && (
           <div className="w-full flex justify-center items-center gap-2 py-4">
             <CircularProgress size="1rem" />
-            <span className="text-sm text-secondary">{t('rating-calculator:io.import.lxns.connecting')}</span>
+            <span className="text-sm text-secondary">
+              {m.ratingCalculator_io_import_lxns_connecting({}, { locale })}
+            </span>
           </div>
         )}
 
         {state === 'importing' && (
           <div className="w-full flex justify-center items-center gap-2 py-4">
             <CircularProgress size="1rem" />
-            <span className="text-sm text-secondary">{t('rating-calculator:io.import.lxns.importing')}</span>
+            <span className="text-sm text-secondary">
+              {m.ratingCalculator_io_import_lxns_importing({}, { locale })}
+            </span>
           </div>
         )}
       </DialogContent>
 
       <DialogActions>
         {state === 'connected' && (
-          <Button onClick={handleDisconnect} color="inherit" size="small">
-            {t('rating-calculator:io.import.lxns.disconnect')}
+          <Button onClick={asyncHandler(handleDisconnect)} color="inherit" size="small">
+            {m.ratingCalculator_io_import_lxns_disconnect({}, { locale })}
           </Button>
         )}
 
         <div className="flex-1" />
 
-        <Button onClick={onClose}>{t('rating-calculator:io.import.lxns.close')}</Button>
+        <Button onClick={onClose}>{m.ratingCalculator_io_import_lxns_close({}, { locale })}</Button>
 
         {state === 'not-connected' && (
-          <Button onClick={handleConnect} variant="contained">
-            {t('rating-calculator:io.import.lxns.connect')}
+          <Button onClick={asyncHandler(handleConnect)} variant="contained">
+            {m.ratingCalculator_io_import_lxns_connect({}, { locale })}
           </Button>
         )}
 
         {state === 'connected' && (
-          <Button onClick={handleImport} variant="contained">
-            {t('rating-calculator:io.import.lxns.import')}
+          <Button onClick={asyncHandler(handleImport)} variant="contained">
+            {m.ratingCalculator_io_import_lxns_import({}, { locale })}
           </Button>
         )}
       </DialogActions>
@@ -186,8 +199,8 @@ const LxnsImportDialogContent: FC<{
 export const ImportFromLxnsButtonListItem: FC<{
   onClose: () => void
 }> = ({ onClose }) => {
-  const { t } = useTranslation(['rating-calculator'])
-  const { isAuthenticated } = useAuth()
+  const locale = useLocale()
+  const { isAuthenticated, user, openLoginDialog, loginDialog } = useAuth()
   const [open, setOpen] = useState(false)
 
   const handleClose = () => {
@@ -197,32 +210,41 @@ export const ImportFromLxnsButtonListItem: FC<{
 
   return (
     <>
+      {/* Signed out, the item opens sign-in instead of being a dead end; the menu stays open, so the item is ready
+          to use once signed in */}
       <MenuItem
-        disabled={!isAuthenticated}
         onClick={() => {
-          setOpen(true)
+          if (isAuthenticated) setOpen(true)
+          else openLoginDialog()
         }}
       >
         <ListItemIcon>
           <CarbonCloud />
         </ListItemIcon>
         <ListItemText
-          primary={t('rating-calculator:io.import.lxns.title')}
+          primary={m.ratingCalculator_io_import_lxns_title({}, { locale })}
           secondary={
             isAuthenticated ? (
               <span className="flex gap-1">
                 <ImportRegionSupportTag region="cn" />
               </span>
             ) : (
-              t('rating-calculator:io.import.lxns.login-required')
+              m.ratingCalculator_io_import_lxns_loginRequired({}, { locale })
             )
           }
         />
       </MenuItem>
 
+      {/* The dialog is portalled, but its React events still bubble to the open import Menu, which closes on Tab
+          and would unmount the form mid-sign-in */}
+      {!isAuthenticated && (
+        <span className="contents" onKeyDown={(event) => event.stopPropagation()}>
+          {loginDialog}
+        </span>
+      )}
       {open && (
         <Dialog open={open} onClose={handleClose}>
-          <LxnsImportDialogContent onClose={handleClose} />
+          <LxnsImportDialogContent onClose={handleClose} userId={user?.id ?? null} />
         </Dialog>
       )}
     </>

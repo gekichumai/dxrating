@@ -15,7 +15,7 @@ import { type UserRecords, useUserRecords } from '@/models/useUserRecords'
 
 export interface HomeQuickStats {
   rating: number
-  /** Lowest rating in the B35 (current-version entries are in B15); null while the bucket is empty */
+  /** Lowest rating in the B35 (plays on new charts are in the B15); null while the bucket is empty */
   b35Floor: number | null
   b15Floor: number | null
   nearestPlate: {
@@ -68,7 +68,7 @@ export function computeHomeQuickStats({
   const finite = (value: number) => (Number.isFinite(value) && value > 0 ? value : null)
 
   const plateRegion: PlateRegion = region === 'cn' || region === 'intl' ? region : 'jp'
-  const plateRecords = new Map(records.map(({ entry, best }) => [entry.sheetId, best]))
+  const plateRecords = new Map(records.map(({ sheetId, best }) => [sheetId, best]))
   let nearestPlate: HomeQuickStats['nearestPlate'] = null
   let bestRatio = -1
   for (const plate of listPlates(plateRegion)) {

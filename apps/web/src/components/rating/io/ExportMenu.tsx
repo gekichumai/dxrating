@@ -1,12 +1,15 @@
-import { Button, Menu } from '@mui/material'
+import { Button, Divider, Menu } from '@mui/material'
 import { type FC, useId, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { ExportToCSVMenuItem } from './export/ExportToCSVMenuItem'
 import { ExportToJSONMenuItem } from './export/ExportToJSONMenuItem'
+import { ExportToKamaitachiMenuItem } from './export/ExportToKamaitachiMenuItem'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
 
 export const ExportMenu: FC = () => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
   const open = Boolean(anchorEl)
-  const { t } = useTranslation(['rating-calculator'])
+  const locale = useLocale()
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     setAnchorEl(event.currentTarget)
   }
@@ -26,7 +29,7 @@ export const ExportMenu: FC = () => {
         onClick={handleClick}
         variant="outlined"
       >
-        {t('rating-calculator:io.export.button')}
+        {m.ratingCalculator_io_export_button({}, { locale })}
       </Button>
 
       <Menu
@@ -36,10 +39,14 @@ export const ExportMenu: FC = () => {
         onClose={handleClose}
         MenuListProps={{
           'aria-labelledby': `button-${id}`,
+          disabledItemsFocusable: true,
         }}
         variant="menu"
       >
-        <ExportToJSONMenuItem />
+        <ExportToJSONMenuItem onClose={handleClose} />
+        <Divider />
+        <ExportToCSVMenuItem onClose={handleClose} />
+        <ExportToKamaitachiMenuItem onClose={handleClose} />
       </Menu>
     </>
   )

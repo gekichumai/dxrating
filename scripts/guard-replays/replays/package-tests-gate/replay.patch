@@ -1,0 +1,14 @@
+diff --git a/packages/maimai-domain/src/import-normalizers.ts b/packages/maimai-domain/src/import-normalizers.ts
+index 69dd59d1d54da0553cfeb305d97e9192de78636e..5a021ed07702bf32399cadbbab511bb9a2dcb5e2 100644
+--- a/packages/maimai-domain/src/import-normalizers.ts
++++ b/packages/maimai-domain/src/import-normalizers.ts
+@@ -76,8 +76,7 @@ type ImportRowResult = { entry: RatingEntryFields } | { warning: ImportWarning }
+  * rating-eligible difficulty. See gekichumai/meta#55.
+  */
+ const LEVEL_INDEX_TO_DIFFICULTY: Partial<Record<number, DifficultyEnum>> = {
+-  0: DifficultyEnum.Basic,
+-  1: DifficultyEnum.Advanced,
++  1: DifficultyEnum.Basic,
+   2: DifficultyEnum.Expert,
+   3: DifficultyEnum.Master,
+   4: DifficultyEnum.ReMaster,

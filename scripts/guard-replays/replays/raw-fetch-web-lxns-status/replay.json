@@ -1,0 +1,9 @@
+{
+  "mistake": "A web component calls the backend with a raw fetch instead of the oRPC client, so the request skips the contract, the credentials policy and the derived query key.",
+  "history": [
+    "a2fa531b (removed ImportFromLxnsButtonListItem, whose raw fetch calls to /api/functions/fetch-lxns-data bypassed the contract)"
+  ],
+  "guard": "the fetch entries of the apps/web/src no-restricted-globals and no-restricted-properties rules in .oxlintrc.json",
+  "check": "pnpm exec oxlint apps/web/src/components/rating/io/import/ImportFromLxnsButtonListItem.tsx",
+  "expect": "Call the API through @/lib/orpc"
+}

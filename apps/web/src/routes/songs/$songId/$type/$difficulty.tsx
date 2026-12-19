@@ -3,12 +3,11 @@ import { getCatalogDocument } from '@/catalog/catalogSource'
 import { resolveSongRouteParam } from '@/catalog/songLookup'
 import { SongPage } from '@/pages/SongPage'
 import { buildSongSheetSeo, buildSongSheetStructuredData, formatSeoTitle, resolveSeoLocale } from '@/utils/seo'
-import { createServerI18n } from '@/setup/init-i18n'
-import { keepLocaleSearch } from '@/setup/locale'
+import { m } from '@/paraglide/messages'
 
 export const Route = createFileRoute('/songs/$songId/$type/$difficulty')({
   ssr: true,
-  loader: async ({ params, location }) => {
+  loader: async ({ params }) => {
     const resolution = await resolveSongRouteParam(await getCatalogDocument(), params.songId)
     if (!resolution) {
       throw notFound()
@@ -18,7 +17,6 @@ export const Route = createFileRoute('/songs/$songId/$type/$difficulty')({
       throw redirect({
         to: '/songs/$songId/$type/$difficulty',
         params: { songId: resolution.redirectSongId, type: params.type, difficulty: params.difficulty },
-        ...keepLocaleSearch(location.search),
         statusCode: 308,
         replace: true,
       })
@@ -39,7 +37,7 @@ export const Route = createFileRoute('/songs/$songId/$type/$difficulty')({
     const sheet = loaderData?.sheet
     if (!song || !sheet) {
       return {
-        meta: [{ title: formatSeoTitle(createServerI18n(locale).t('song:not-found.title')) }],
+        meta: [{ title: formatSeoTitle(m.song_notFound_title({}, { locale })) }],
       }
     }
 
