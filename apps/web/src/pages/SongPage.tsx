@@ -107,10 +107,23 @@ export const SongPage: FC = () => {
           <SongSheetSummary key={sheet.id} sheet={sheet} />
         ))}
 
-        <Link to="/songs/$songId" params={{ songId: song.id }} className="link self-start text-sm">
-          {m.song_hub_allChartsLink({}, { locale })}
-          <span aria-hidden> →</span>
-        </Link>
+        {/* The chart's own tools sit beside the hub link, so the tolerance page is one tap from the chart header */}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <Link to="/songs/$songId" params={{ songId: song.id }} className="link">
+            {m.song_hub_allChartsLink({}, { locale })}
+            <span aria-hidden> →</span>
+          </Link>
+          {activeSheet && (
+            <Link
+              to="/songs/$songId/$type/$difficulty/tolerance"
+              params={{ songId: activeSheet.songId, type: activeSheet.type, difficulty: activeSheet.difficulty }}
+              className="link"
+            >
+              {m.tools_tolerance_chartLink({}, { locale })}
+              <span aria-hidden> →</span>
+            </Link>
+          )}
+        </div>
       </MaterialSurface>
 
       {visibleSheets.map((sheet) => (
