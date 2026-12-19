@@ -1,4 +1,10 @@
-import type { ImportCountsDTO, ImportJobDTO, ImportRejectionDTO } from '@gekichumai/api-contract'
+import {
+  knownServerValue,
+  type ImportCountsDTO,
+  type ImportJobDTO,
+  type ImportRejectionDTO,
+  type KnownServerValue,
+} from '@/lib/serverTypes'
 import type { SongCatalogDocument } from '@gekichumai/dxdata'
 import { CircularProgress } from '@mui/material'
 import { type FC, useEffect, useMemo, useState } from 'react'
@@ -15,7 +21,7 @@ import {
   jobImpossibleScoreCount,
 } from '@/components/rating/io/import/cloudImport'
 import { useCatalogDocument } from '@/catalog/CatalogContext'
-import { DIFFICULTIES } from '@/models/difficulties'
+import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
 import type { Locale } from '@/paraglide/runtime'
 
 /** The counts shown for a job, in this order; zeros are left out */
@@ -31,11 +37,11 @@ const COUNT_KEYS = [
   'rejected',
 ] as const satisfies (keyof ImportCountsDTO)[]
 
-const TRIGGER_MESSAGES = {
+const TRIGGER_MESSAGES: Record<KnownServerValue<ImportJobDTO['trigger']>, PlainMessage> = {
   user: m.ratingCalculator_cloudSave_history_trigger_user,
   auto: m.ratingCalculator_cloudSave_history_trigger_auto,
   migration: m.ratingCalculator_cloudSave_history_trigger_migration,
-} satisfies Record<ImportJobDTO['trigger'], PlainMessage>
+}
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; jobs: readonly ImportJobDTO[] }
 
@@ -114,7 +120,8 @@ export const ImportHistoryList: FC = () => {
                   : sourceName(job.source)}
               </span>
               <span className="text-xs text-fg-2">
-                {TRIGGER_MESSAGES[job.trigger]({}, { locale })}
+                {/* A trigger a newer backend added shows as itself */}
+                {knownServerValue(TRIGGER_MESSAGES, job.trigger)?.({}, { locale }) ?? String(job.trigger)}
                 {Number.isNaN(startedAt) ? '' : ` · ${format.format(new Date(startedAt))}`}
               </span>
             </div>
@@ -131,20 +138,24 @@ export const ImportHistoryList: FC = () => {
   )
 }
 
-const chartNamesCache = new WeakMap<SongCatalogDocument, Map<string, string>>()
+const chartNamesCache = new WeakMap<SongCatalogDocument, Map<Locale, Map<string, string>>>()
 
-/** "Title · DX MASTER" by public sheet ID, built once per catalog document */
-function chartNamesOf(document: SongCatalogDocument): Map<string, string> {
-  let names = chartNamesCache.get(document)
+/** "Title · Standard MASTER" (the type by its name in the locale) by public sheet ID, built once per document and locale */
+function chartNamesOf(document: SongCatalogDocument, locale: Locale): Map<string, string> {
+  let byLocale = chartNamesCache.get(document)
+  if (!byLocale) {
+    byLocale = new Map()
+    chartNamesCache.set(document, byLocale)
+  }
+  let names = byLocale.get(locale)
   if (!names) {
     names = new Map()
     for (const song of document.songs) {
       for (const sheet of song.sheets) {
-        const difficulty = DIFFICULTIES[sheet.difficulty]?.title ?? sheet.difficulty
-        names.set(sheet.id, `${song.title} · ${sheet.type.toUpperCase()} ${difficulty}`)
+        names.set(sheet.id, `${song.title} · ${getSheetTitleLabel(sheet, locale)}`)
       }
     }
-    chartNamesCache.set(document, names)
+    byLocale.set(locale, names)
   }
   return names
 }
@@ -160,7 +171,7 @@ const JobRejections: FC<{ rejections: readonly ImportRejectionDTO[]; total: numb
   locale,
 }) => {
   const document = useCatalogDocument()
-  const names = useMemo(() => chartNamesOf(document), [document])
+  const names = useMemo(() => chartNamesOf(document, locale), [document, locale])
   return (
     <details className="text-xs text-fg-2">
       <summary className="cursor-pointer">

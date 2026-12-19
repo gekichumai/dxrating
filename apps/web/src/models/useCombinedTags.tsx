@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import type { TagsListResponseSchema } from '../lib/contract'
+import type { TagsListResponseSchema } from '@gekichumai/api-contract'
 import { useCommunityLists, type CommunityLists } from '../catalog/communityOverlay'
 
 export type CombinedTags = z.infer<typeof TagsListResponseSchema>

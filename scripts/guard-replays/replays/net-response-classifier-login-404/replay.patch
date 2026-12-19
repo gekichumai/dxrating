@@ -1,8 +1,8 @@
 diff --git a/apps/backend/src/lib/functions/client.ts b/apps/backend/src/lib/functions/client.ts
-index 86768737..62aad8a9 100644
+index 4c0b5abbf1160641c8c00978a09f5849f86de8e9..96d96dad7c0c0ac87be447dd5fe7eaf6afae1257 100644
 --- a/apps/backend/src/lib/functions/client.ts
 +++ b/apps/backend/src/lib/functions/client.ts
-@@ -626,23 +626,25 @@ export class MaimaiNETIntlClient extends Client {
+@@ -722,23 +722,25 @@ export class MaimaiNETIntlClient extends Client {
  
        yield* this.stepEffect(URLS.INTL.LOGIN_PAGE)
  
@@ -43,7 +43,7 @@ index 86768737..62aad8a9 100644
          const page = callback.kind === 'Redirect' ? '' : callback.html
          const textDom = yield* parseNetResponse(() =>
            new DOMParser({ errorHandler: () => {} }).parseFromString(page, 'text/html'),
-@@ -656,7 +658,7 @@ export class MaimaiNETIntlClient extends Client {
+@@ -752,7 +754,7 @@ export class MaimaiNETIntlClient extends Client {
          )
        }
        if (callback.kind === 'UnexpectedStatus') {

@@ -15,6 +15,12 @@ const {
   listSessions,
   sendVerificationEmail,
   setInitialPassword,
+  listTokens,
+  createToken,
+  revokeToken,
+  listGrants,
+  revokeGrant,
+  listSaves,
 } = vi.hoisted(() => ({
   sendVerificationEmail: vi.fn(),
   addPasskey: vi.fn(),
@@ -23,6 +29,31 @@ const {
   listUserPasskeys: vi.fn(),
   listSessions: vi.fn(),
   setInitialPassword: vi.fn(),
+  listTokens: vi.fn(),
+  createToken: vi.fn(),
+  revokeToken: vi.fn(),
+  listGrants: vi.fn(),
+  revokeGrant: vi.fn(),
+  listSaves: vi.fn(),
+}))
+
+vi.mock('@/lib/privateApi', () => ({
+  privateApiClientFor: () => ({
+    tokens: {
+      list: listTokens,
+      create: createToken,
+      revoke: revokeToken,
+    },
+    oauth: {
+      listGrants,
+      revokeGrant,
+    },
+    cloudSave: {
+      saves: {
+        list: listSaves,
+      },
+    },
+  }),
 }))
 
 vi.mock('@/lib/auth-client', () => ({
@@ -63,6 +94,9 @@ describe('SecuritySection', () => {
     setInitialPassword.mockResolvedValue({ data: { status: true }, error: null })
     listUserPasskeys.mockResolvedValue({ data: [] })
     listSessions.mockResolvedValue({ data: [] })
+    listTokens.mockResolvedValue({ tokens: [] })
+    listGrants.mockResolvedValue({ grants: [] })
+    listSaves.mockResolvedValue({ saves: [] })
   })
 
   it('shows whether the address is verified, and resends the link for one that is not', async () => {
@@ -245,5 +279,224 @@ describe('SecuritySection', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(m.auth_userProfile_passkeys_added({}, { locale: 'ja' })),
     )
+  })
+
+  it('lists personal access tokens, enforces safe default scopes on create, shows plaintext once, and revokes', async () => {
+    listTokens.mockResolvedValue({
+      tokens: [
+        {
+          id: 'dpat_active1',
+          name: 'Claude Desktop',
+          tokenPrefix: 'dxr_pat_AbCdEfGh',
+          scopes: ['scores:read', 'imports:trigger'],
+          pinnedSaveId: null,
+          pinnedSaveName: null,
+          expiresAt: null,
+          lastUsedAt: null,
+          revokedAt: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+        {
+          id: 'dpat_revoked1',
+          name: 'Old Script',
+          tokenPrefix: 'dxr_pat_ZyXwVuTs',
+          scopes: ['scores:read'],
+          pinnedSaveId: 'dsav_jp',
+          pinnedSaveName: 'JP Save',
+          expiresAt: null,
+          lastUsedAt: null,
+          revokedAt: '2026-12-02T00:00:00.000Z',
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    })
+    listSaves.mockResolvedValue({
+      saves: [
+        {
+          id: 'dsav_jp',
+          name: 'JP Save',
+          region: 'jp',
+          gameVersion: null,
+          clientProfileKey: null,
+          revision: 1,
+          recordCount: 10,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+          latestSnapshot: null,
+        },
+      ],
+    })
+    const plaintext = 'dxr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789_'
+    createToken.mockResolvedValue({
+      token: {
+        id: 'dpat_new1',
+        name: 'Cursor Agent',
+        tokenPrefix: plaintext.slice(0, 16),
+        scopes: ['scores:read', 'imports:trigger'],
+        pinnedSaveId: null,
+        pinnedSaveName: null,
+        expiresAt: '2027-03-01T00:00:00.000Z',
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: '2026-12-07T00:00:00.000Z',
+      },
+      plaintextToken: plaintext,
+    })
+    revokeToken.mockResolvedValue({ revoked: true })
+
+    render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    const region = screen.getByRole('region', { name: 'Personal access tokens' })
+    await waitFor(() => expect(region.textContent).toContain('Claude Desktop'))
+    expect(region.textContent).toContain('dxr_pat_AbCdEfGh…')
+    expect(region.textContent).toContain('Old Script')
+    expect(region.textContent).toContain('Revoked')
+    expect(region.textContent).toContain('Save: JP Save')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }))
+
+    const readCheckbox = await screen.findByRole('checkbox', { name: /scores:read/ })
+    const importCheckbox = screen.getByRole('checkbox', { name: /imports:trigger/ })
+    const writeCheckbox = screen.getByRole('checkbox', { name: /scores:write/ })
+    expect((readCheckbox as HTMLInputElement).checked).toBe(true)
+    expect((importCheckbox as HTMLInputElement).checked).toBe(true)
+    expect((writeCheckbox as HTMLInputElement).checked).toBe(false)
+    expect(screen.getByText(/can never delete scores, delete saves, or replace whole saves/i)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Token name'), { target: { value: 'Cursor Agent' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate token' }))
+
+    await waitFor(() =>
+      expect(createToken).toHaveBeenCalledWith({
+        name: 'Cursor Agent',
+        scopes: ['scores:read', 'imports:trigger'],
+        pinnedSaveId: null,
+        expiresInDays: 90,
+      }),
+    )
+    expect(await screen.findByText(plaintext)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke token' }))
+    await waitFor(() => expect(revokeToken).toHaveBeenCalledWith({ id: 'dpat_active1' }))
+  })
+
+  it('clears the one-time token reveal on account switch and ignores stale submissions', async () => {
+    let resolvePending: ((value: unknown) => void) | undefined
+    createToken.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePending = resolve
+        }),
+    )
+    const { rerender } = render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Create token' }))
+    fireEvent.change(await screen.findByLabelText('Token name'), { target: { value: 'Account 1 Key' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate token' }))
+
+    // Switch account while creation is still in flight; dialog closes and resets.
+    rerender(<SecuritySection userId="u2" />)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // Resolving the stale request for u1 must never reveal u1's token inside u2's UI.
+    const leaked = 'dxr_pat_LeakedFromAccountOne0123456789012345678901'
+    resolvePending?.({
+      token: {
+        id: 'dpat_u1',
+        name: 'Account 1 Key',
+        tokenPrefix: leaked.slice(0, 16),
+        scopes: ['scores:read'],
+        pinnedSaveId: null,
+        pinnedSaveName: null,
+        expiresAt: null,
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: '2026-12-07T00:00:00.000Z',
+      },
+      plaintextToken: leaked,
+    })
+    await Promise.resolve()
+    expect(screen.queryByText(leaked)).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('lists and revokes connected OAuth 2.1 apps', async () => {
+    listGrants.mockResolvedValue({
+      grants: [
+        {
+          id: 'dgrt_active1',
+          clientId: 'dxr_cli_1',
+          clientName: 'Claude Desktop',
+          clientUri: 'https://claude.ai',
+          registrationType: 'dcr',
+          scopes: ['scores:read', 'imports:trigger'],
+          pinnedSaveId: 'dsav_1',
+          pinnedSaveName: 'Main JP',
+          createdAt: '2026-12-08T00:00:00.000Z',
+          lastUsedAt: '2026-12-09T00:00:00.000Z',
+          revokedAt: null,
+        },
+        {
+          id: 'dgrt_old1',
+          clientId: 'dxr_cli_2',
+          clientName: 'Verified Tourney Bot',
+          clientUri: 'https://bot.example.com',
+          registrationType: 'allowlisted',
+          scopes: ['scores:read'],
+          pinnedSaveId: null,
+          pinnedSaveName: null,
+          createdAt: '2026-12-01T00:00:00.000Z',
+          lastUsedAt: null,
+          revokedAt: '2026-12-05T00:00:00.000Z',
+        },
+      ],
+    })
+    revokeGrant.mockResolvedValue({ revoked: true })
+
+    render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    const region = screen.getByRole('region', { name: 'Connected apps (OAuth 2.1)' })
+    await waitFor(() => expect(listGrants).toHaveBeenCalled())
+    await waitFor(() => expect(region.textContent).toContain('Claude Desktop'))
+    expect(region.textContent).toContain('Local / Dynamic Client (DCR)')
+    expect(region.textContent).toContain('Save: Main JP')
+    expect(region.textContent).toContain('Verified Tourney Bot')
+    expect(region.textContent).toContain('Verified App')
+    expect(region.textContent).toContain('Revoked')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke access' }))
+    await waitFor(() => expect(revokeGrant).toHaveBeenCalledWith({ id: 'dgrt_active1' }))
+  })
+
+  it('shows an error alert with retry when connected OAuth apps fail to load', async () => {
+    listGrants.mockRejectedValueOnce(new Error('Backend unreachable')).mockResolvedValueOnce({
+      grants: [
+        {
+          id: 'dgrt_retry1',
+          clientId: 'dxr_cli_3',
+          clientName: 'Retry Client',
+          clientUri: null,
+          registrationType: 'dcr',
+          scopes: ['scores:read'],
+          pinnedSaveId: null,
+          pinnedSaveName: null,
+          createdAt: '2026-12-08T00:00:00.000Z',
+          lastUsedAt: null,
+          revokedAt: null,
+        },
+      ],
+    })
+
+    render(<SecuritySection userId="u1" />, { wrapper: TestProviders })
+
+    const region = screen.getByRole('region', { name: 'Connected apps (OAuth 2.1)' })
+    await waitFor(() => expect(region.textContent).toContain('Could not load connected apps'))
+    expect(region.textContent).not.toContain('No OAuth apps connected yet.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(region.textContent).toContain('Retry Client'))
   })
 })

@@ -9,17 +9,18 @@ import {
 import {
   ambiguousInternalIds,
   catalogNoteCountsApply,
-  forProvider,
   scoreValidationChartOf,
+  UNKNOWN_SCORE_VALIDATION_CHART,
   validateScore,
   type ScoreValidationChart,
 } from '../score-validation'
 import { buildSongCatalog, type SongCatalogSource } from '../song-catalog'
 
 /** A chart of 500 notes: maximum DX score 1500, a PERFECT on every note gives 1000 */
-const CHART: ScoreValidationChart = { isUtage: false, maxDxScore: 1500 }
-const UNKNOWN_NOTES: ScoreValidationChart = { isUtage: false, maxDxScore: null }
-const UTAGE: ScoreValidationChart = { isUtage: true, maxDxScore: null }
+const CHART: ScoreValidationChart = { isUtage: false, dxRules: { kind: 'run', maxDxScore: 1500 } }
+const UNKNOWN_NOTES: ScoreValidationChart = { isUtage: false, dxRules: { kind: 'skipped', reason: 'no-total' } }
+const UTAGE: ScoreValidationChart = { isUtage: true, dxRules: { kind: 'skipped', reason: 'utage' } }
+const withMax = (maxDxScore: number): ScoreValidationChart => ({ isUtage: false, dxRules: { kind: 'run', maxDxScore } })
 
 describe('validateScore', () => {
   it('accepts possible records', () => {
@@ -84,12 +85,8 @@ describe('validateScore', () => {
     expect(validateScore({ achievement: 1010000, comboFlag: 'app', dxScore: 999 }, CHART)).toEqual(['R7'])
     expect(validateScore({ achievement: 1007000, comboFlag: 'ap', dxScore: 1000 }, CHART)).toEqual([])
     // 2N with N not a whole third of the source's maximum: 3 × 1333 < 2 × 2000, 3 × 1334 ≥ 2 × 2000
-    expect(
-      validateScore({ achievement: 1007000, comboFlag: 'ap', dxScore: 1333 }, { ...CHART, maxDxScore: 2000 }),
-    ).toEqual(['R7'])
-    expect(
-      validateScore({ achievement: 1007000, comboFlag: 'ap', dxScore: 1334 }, { ...CHART, maxDxScore: 2000 }),
-    ).toEqual([])
+    expect(validateScore({ achievement: 1007000, comboFlag: 'ap', dxScore: 1333 }, withMax(2000))).toEqual(['R7'])
+    expect(validateScore({ achievement: 1007000, comboFlag: 'ap', dxScore: 1334 }, withMax(2000))).toEqual([])
   })
 
   it('R8: a score with a play count of 0', () => {
@@ -185,26 +182,45 @@ const catalog = buildSongCatalog(data, VersionEnum.CiRCLEPLUS)
 const sheetOf = (id: string) => catalog.getById(id)!
 
 describe('scoreValidationChartOf', () => {
+  // maimai NET gets the DX rules, so only the check a test names can skip them
+  const net = { provider: 'maimai-net' }
+
   it('uses 3 × the dxdata note total', () => {
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_A_DX_MASTER))).toEqual({ isUtage: false, maxDxScore: 1500 })
+    expect(scoreValidationChartOf(catalog, sheetOf(SONG_A_DX_MASTER), net)).toEqual(CHART)
   })
 
   it('skips the DX rules on an ambiguous internal ID (dxdata 360)', () => {
     expect([...ambiguousInternalIds(catalog)]).toEqual([360])
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_B_DX_MASTER)).maxDxScore).toBeNull()
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_B_STD_MASTER)).maxDxScore).toBeNull()
+    const ambiguous = { kind: 'skipped', reason: 'ambiguous-id' }
+    expect(scoreValidationChartOf(catalog, sheetOf(SONG_B_DX_MASTER), net).dxRules).toEqual(ambiguous)
+    expect(scoreValidationChartOf(catalog, sheetOf(SONG_B_STD_MASTER), net).dxRules).toEqual(ambiguous)
   })
 
   it("prefers the source's own maximum (the player's region's chart)", () => {
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_A_DX_MASTER), 1650).maxDxScore).toBe(1650)
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_B_DX_MASTER), 2367).maxDxScore).toBe(2367)
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_A_DX_MASTER), 0).maxDxScore).toBe(1500)
+    const withSourceMax = (id: string, sourceMaxDxScore: number) =>
+      scoreValidationChartOf(catalog, sheetOf(id), { ...net, sourceMaxDxScore }).dxRules
+    expect(withSourceMax(SONG_A_DX_MASTER, 1650)).toEqual({ kind: 'run', maxDxScore: 1650 })
+    expect(withSourceMax(SONG_B_DX_MASTER, 2367)).toEqual({ kind: 'run', maxDxScore: 2367 })
+    expect(withSourceMax(SONG_A_DX_MASTER, 0)).toEqual({ kind: 'run', maxDxScore: 1500 })
   })
 
   it('skips the DX rules without a note total, and on UTAGE', () => {
     const noTotal = { ...sheetOf(SONG_A_DX_MASTER), noteCounts: {} }
-    expect(scoreValidationChartOf(catalog, noTotal).maxDxScore).toBeNull()
-    expect(scoreValidationChartOf(catalog, sheetOf(SONG_C_UTAGE))).toEqual({ isUtage: true, maxDxScore: null })
+    expect(scoreValidationChartOf(catalog, noTotal, net)).toEqual(UNKNOWN_NOTES)
+    expect(scoreValidationChartOf(catalog, sheetOf(SONG_C_UTAGE), net)).toEqual(UTAGE)
+  })
+
+  it('names the first check that skips the DX rules', () => {
+    // a CN provider on the ambiguous ID: the provider decides before the chart is looked at
+    expect(scoreValidationChartOf(catalog, sheetOf(SONG_B_DX_MASTER), { provider: 'diving-fish' }).dxRules).toEqual({
+      kind: 'skipped',
+      reason: 'provider',
+    })
+    expect(scoreValidationChartOf(catalog, sheetOf(SONG_C_UTAGE), { provider: 'lxns' }).dxRules).toEqual({
+      kind: 'skipped',
+      reason: 'utage',
+    })
+    expect(UNKNOWN_SCORE_VALIDATION_CHART.dxRules).toEqual({ kind: 'skipped', reason: 'no-chart' })
   })
 })
 
@@ -300,6 +316,10 @@ describe('import normalizers reject impossible rows', () => {
     const ambiguous = normalizeMaimaiNetRecords(catalog, [noMaximum('Song B')])
     expect(ambiguous.warnings).toEqual([])
     expect(ambiguous.entries).toHaveLength(1)
+    // the ambiguity decided it, not the provider: a CN row would skip the DX rules anyway (#691's test sent one)
+    expect(ambiguous.checks).toEqual([
+      { sheetId: SONG_B_DX_MASTER, dxRules: { kind: 'skipped', reason: 'ambiguous-id' } },
+    ])
   })
 })
 
@@ -321,10 +341,13 @@ describe("the DX rules run only for providers whose charts are dxdata's (owner, 
     ]) {
       expect(catalogNoteCountsApply(provider)).toBe(false)
     }
-    expect(forProvider(CHART, 'lxns')).toEqual(UNKNOWN_NOTES)
-    expect(forProvider(CHART, null)).toEqual(UNKNOWN_NOTES)
-    expect(forProvider(CHART, 'aqua-dx')).toEqual(CHART)
-    expect(forProvider(CHART, 'maimai-net-jp')).toEqual(CHART)
+    const chartFor = (provider: string | null) =>
+      scoreValidationChartOf(catalog, sheetOf(SONG_A_DX_MASTER), { provider })
+    const byProvider = { isUtage: false, dxRules: { kind: 'skipped', reason: 'provider' } }
+    expect(chartFor('lxns')).toEqual(byProvider)
+    expect(chartFor(null)).toEqual(byProvider)
+    expect(chartFor('aqua-dx')).toEqual(CHART)
+    expect(chartFor('maimai-net-jp')).toEqual(CHART)
   })
 
   it('keeps R1, R2, R5 and R6 for a record of unknown origin, and drops only R3, R4 and R7', () => {
@@ -336,9 +359,11 @@ describe("the DX rules run only for providers whose charts are dxdata's (owner, 
       { input: { achievement: 1000000, syncFlag: 'fdx' }, known: ['R2'], unknown: ['R2'] },
     ]
     for (const { input, known, unknown } of cases) {
-      expect(validateScore(input, forProvider(CHART, 'aqua-sqlite'))).toEqual(known)
-      expect(validateScore(input, forProvider(CHART, null))).toEqual(unknown)
-      expect(validateScore(input, forProvider(CHART, 'diving-fish'))).toEqual(unknown)
+      const chartFor = (provider: string | null) =>
+        scoreValidationChartOf(catalog, sheetOf(SONG_A_DX_MASTER), { provider })
+      expect(validateScore(input, chartFor('aqua-sqlite'))).toEqual(known)
+      expect(validateScore(input, chartFor(null))).toEqual(unknown)
+      expect(validateScore(input, chartFor('diving-fish'))).toEqual(unknown)
     }
   })
 

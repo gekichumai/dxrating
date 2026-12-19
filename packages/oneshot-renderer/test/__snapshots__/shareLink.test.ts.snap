@@ -1,0 +1,86 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`B50 header with the share link > places the printed URL and the QR tile at the end of the header 1`] = `
+{
+  "children": [
+    {
+      "children": [
+        {
+          "alt": "",
+          "children": null,
+          "src": "<image>",
+          "tw": "h-[70px] w-[70px] rounded-md bg-gray-500 mr-3",
+          "type": "img",
+        },
+        {
+          "children": "DEMO",
+          "style": {
+            "boxShadow": "0 0 4px 0 rgba(255,255,255,.5)",
+          },
+          "tw": "font-seurat text-black bg-white rounded-md p-2 px-3 text-4xl flex items-center justify-center mr-6 border-2 border-solid border-white h-[58px]",
+          "type": "div",
+        },
+      ],
+      "tw": "flex items-center justify-start p-3 rounded-lg w-[589px] bg-black/80 text-white h-full mr-[8px]",
+      "type": "div",
+    },
+    {
+      "children": [
+        {
+          "children": null,
+          "label": "Total",
+          "size": "lg",
+          "tw": "mr-6",
+          "type": "component",
+          "value": "0",
+        },
+        {
+          "children": null,
+          "label": "B15",
+          "tw": "mr-4",
+          "type": "component",
+          "value": "0",
+        },
+        {
+          "children": null,
+          "label": "B35",
+          "type": "component",
+          "value": "0",
+        },
+        {
+          "children": [
+            {
+              "children": "dxrating.net/rating",
+              "tw": "leading-none font-bold text-[22px] mb-[6px]",
+              "type": "div",
+            },
+            {
+              "children": "Scan to make your own B50",
+              "tw": "leading-none text-sm opacity-70",
+              "type": "div",
+            },
+          ],
+          "tw": "flex flex-col items-end justify-center ml-auto",
+          "type": "div",
+        },
+      ],
+      "tw": "flex items-center justify-start py-4 px-6 rounded-lg bg-black/80 text-white h-full grow",
+      "type": "div",
+    },
+    {
+      "children": {
+        "alt": "",
+        "children": null,
+        "height": 90,
+        "src": "<image>",
+        "type": "img",
+        "width": 90,
+      },
+      "tw": "flex items-center justify-center rounded-lg bg-white h-full w-[94px] ml-[8px]",
+      "type": "div",
+    },
+  ],
+  "tw": "h-[100px] w-full flex pt-[2px] pb-1 px-[4px]",
+  "type": "div",
+}
+`;

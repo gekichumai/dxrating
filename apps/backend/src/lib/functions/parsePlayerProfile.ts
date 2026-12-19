@@ -1,16 +1,14 @@
 /**
- * The player's profile as maimai NET shows it (meta#88): the name, title and icon from the home page, and the
- * nameplate from the nameplate collection page.
+ * The player's profile as maimai NET shows it (meta#88): the name, title and icon from the home page.
  *
  * maimai NET serves icons and nameplates under hashed file names (`/maimai-mobile/img/Icon/<name>.png`), and those
  * names are the only key we keep: they are never turned into the game's internal ids here. The image URL is rebuilt
  * from the region's own origin and the file name, never copied from the page, so a page can only ever make the server
  * fetch an image on maimai NET.
  *
- * The home page markup follows real pages (`__fixtures__/pages/player-block-*.html`: International, and 中国, whose
- * markup 日本 shares); the nameplate page is synthetic and must be confirmed on a real account, so the import does not
- * read it yet (a wrong plate would be worse than none). Every field is optional:
- * a page that does not match yields less, never an error.
+ * The home page markup follows real pages (`player-block` in `net-pages.ts`: International, and 中国, whose markup
+ * 日本 shares). No nameplate page is recorded, so the import does not read one (a wrong plate would be worse than
+ * none). Every field is optional: a page that does not match yields less, never an error.
  */
 
 export type NetAssetKind = 'icon' | 'plate'
@@ -100,30 +98,4 @@ export function parseHomePlayerProfile(page: Document | undefined, region: 'jp' 
     ...(titleText ? { title: { text: titleText, ...(rarity ? { rarity } : {}) } } : {}),
     ...(icon ? { icon } : {}),
   }
-}
-
-/**
- * The nameplate the player has set, from the nameplate collection page: the first nameplate shown outside any form.
- * The plates the player owns each come with a form that sets them, so an image inside a form is never taken.
- */
-export function parseCurrentNameplate(
-  page: Document | undefined,
-  region: 'jp' | 'intl',
-): NetAssetReference | undefined {
-  if (!page) return undefined
-  for (const image of Array.from(page.querySelectorAll('img'))) {
-    const asset = netAssetFromSource(image.getAttribute('src'), 'plate', region)
-    if (!asset) continue
-    let parent = image.parentNode
-    let insideForm = false
-    while (parent) {
-      if ((parent as Element).tagName?.toLowerCase() === 'form') {
-        insideForm = true
-        break
-      }
-      parent = parent.parentNode
-    }
-    if (!insideForm) return asset
-  }
-  return undefined
 }

@@ -1,4 +1,4 @@
-import type { ImportJobDTO, SaveDTO, UserFeatures } from '@gekichumai/api-contract'
+import type { SaveDTO, UserFeatures } from '@/lib/serverTypes'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { captureAnalyticsEvent } from '../../lib/analytics'
@@ -102,8 +102,6 @@ const isNotFound = (error: unknown) =>
   error !== null &&
   (('status' in error && error.status === 404) || ('code' in error && error.code === 'NOT_FOUND'))
 
-const loadPrivateApi = () => import('../../lib/privateApi').then((module) => module.privateApiClient)
-
 /** Rejects unless the browser's session (asked of the server) is still `userId` */
 async function ensureSessionUser(userId: string) {
   const { data } = await authClient.getSession({ query: { disableCookieCache: true } })
@@ -117,13 +115,13 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
     return isPending ? undefined : null
   },
   async fetchFeatures(userId) {
-    const client = await loadPrivateApi()
-    // Asked of the server (not a cached session), right before and after the request: another tab may have signed
-    // another account in while the client loaded, and that account's features must never be cached as this one's
+    const { privateApiClientFor } = await import('../../lib/privateApi')
+    // The request names userId, so the server answers 409 instead of another account's features (gekichumai/meta#103).
+    // The session checks around it cover a backend that predates that check
     await ensureSessionUser(userId)
     let features: UserFeatures | null
     try {
-      features = (await client.features.get()) as UserFeatures
+      features = await privateApiClientFor(userId).features.get()
     } catch (error) {
       if (!isNotFound(error)) throw error
       features = null
@@ -133,7 +131,7 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
   },
   async listSaves(userId) {
     const { privateApiClientFor } = await import('../../lib/privateApi')
-    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves as SaveDTO[]
+    return (await privateApiClientFor(userId).cloudSave.saves.list()).saves
   },
   async openCloudRepository(options) {
     const [{ CloudScoreRepository }, { streamNetImport }, { privateApiClientFor }, Sentry] = await Promise.all([
@@ -155,8 +153,10 @@ export const defaultActiveSaveDependencies: ActiveSaveDependencies = {
         client: (input) => imports.client(input as Parameters<typeof imports.client>[0]),
         lxns: (input) => imports.lxns(input),
         divingFish: (input) => imports.divingFish(input as Parameters<typeof imports.divingFish>[0]),
-        get: (input) => imports.get(input) as Promise<ImportJobDTO>,
-        list: (input) => imports.list(input) as Promise<ImportJobDTO[]>,
+        maishift: (input) => imports.maishift(input as Parameters<typeof imports.maishift>[0]),
+        kamaitachi: (input) => imports.kamaitachi(input as Parameters<typeof imports.kamaitachi>[0]),
+        get: (input) => imports.get(input),
+        list: (input) => imports.list(input),
       },
       netImport: streamNetImport,
       // The source and who fetched it, nothing else (§12.3)

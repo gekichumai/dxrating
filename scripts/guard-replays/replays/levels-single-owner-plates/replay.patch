@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/plates/plateData.ts b/apps/web/src/components/plates/plateData.ts
-index 745ac5d8..33065e46 100644
+index 745ac5d8fb1b5c405ca6ebd88590b1a47fc7584e..33065e464bb0df1ce6a5f6acb5a4132b9ad0f047 100644
 --- a/apps/web/src/components/plates/plateData.ts
 +++ b/apps/web/src/components/plates/plateData.ts
 @@ -1,4 +1,10 @@

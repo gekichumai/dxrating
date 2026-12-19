@@ -33,6 +33,9 @@ import { AchievementRatingTable } from '../sheet/AchievementRatingTable'
 import { SheetTags } from '../sheet/tags/SheetTags'
 import { SheetDifficulty } from '../sheet/SheetListItem'
 import { SHEET_TYPE_IMAGES, getSheetTypeAltText } from '../sheet/sheetTypeAssets'
+import { ConstantLink, GenreLink, NameSearchLink, VersionLink } from './SongFactLink'
+import { linkableDesigner } from './songFactPaths'
+import { QuickScoreEntry } from './QuickScoreEntry'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
@@ -330,9 +333,15 @@ export const SongSheetSummary: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
         ) : (
           <>
             <SheetDifficulty difficulty={sheet.difficulty} serverIds={sheet.serverIds} isLocked={sheet.isLocked} />
-            <span className="text-2xl font-semibold leading-tight display-num text-fg-1">
+            {/* The internal level leads to its table (13+, 14 …), where the chart sits among its neighbours */}
+            <ConstantLink
+              songId={sheet.songId}
+              surface="chart_page"
+              level={sheet.level}
+              className="text-2xl font-semibold leading-tight display-num"
+            >
               {sheet.internalLevelValue.toFixed(1)}
-            </span>
+            </ConstantLink>
           </>
         )}
       </div>
@@ -416,10 +425,12 @@ const RegionalAvailability: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
 export const SongSheetContent: FC<{ sheet: FlattenedSheet; isActive?: boolean }> = memo(
   ({ sheet, isActive = true }) => {
     const locale = useLocale()
-    const designer = sheet.noteDesigner && sheet.noteDesigner !== '-' ? sheet.noteDesigner : '—'
+    const designer = linkableDesigner(sheet.noteDesigner)
 
     return (
       <>
+        <QuickScoreEntry sheet={sheet} />
+
         {!sheet.isTypeUtage && (
           <Section title={m.sheet_internalLevelHistory_title({}, { locale })}>
             <InternalLevelHistory sheet={sheet} />
@@ -430,22 +441,46 @@ export const SongSheetContent: FC<{ sheet: FlattenedSheet; isActive?: boolean }>
           <Table size="small" sx={tableSx} className="num">
             <TableBody>
               <DetailRow label={m.sheet_details_category({}, { locale })}>
-                <span lang="ja">{sheet.category}</span>
+                <GenreLink songId={sheet.songId} surface="chart_page" genre={sheet.category}>
+                  <span lang="ja">{sheet.category}</span>
+                </GenreLink>
               </DetailRow>
               <DetailRow label={m.sheet_details_songArtist({}, { locale })}>
-                <span lang="ja" translate="no" className="break-words">
-                  {sheet.artist}
-                </span>
+                <NameSearchLink
+                  songId={sheet.songId}
+                  surface="chart_page"
+                  fact="artist"
+                  name={sheet.artist}
+                  className="break-words"
+                >
+                  <span lang="ja" translate="no">
+                    {sheet.artist}
+                  </span>
+                </NameSearchLink>
               </DetailRow>
-              {sheet.version && <DetailRow label={m.song_hub_version({}, { locale })}>{sheet.version}</DetailRow>}
+              {sheet.version && (
+                <DetailRow label={m.song_hub_version({}, { locale })}>
+                  <VersionLink songId={sheet.songId} surface="chart_page" version={sheet.version} />
+                </DetailRow>
+              )}
 
               {!sheet.isTypeUtage && (
                 <>
                   <DetailRow label={m.sheet_details_bpm({}, { locale })}>{sheet.bpm}</DetailRow>
                   <DetailRow label={m.sheet_details_chartDesigner({}, { locale })}>
-                    <span translate="no" className="break-words">
-                      {designer}
-                    </span>
+                    {designer ? (
+                      <NameSearchLink
+                        songId={sheet.songId}
+                        surface="chart_page"
+                        fact="designer"
+                        name={designer}
+                        className="break-words"
+                      >
+                        <span translate="no">{designer}</span>
+                      </NameSearchLink>
+                    ) : (
+                      '—'
+                    )}
                   </DetailRow>
 
                   {(sheet.noteCounts.tap ?? 0) > 0 && (

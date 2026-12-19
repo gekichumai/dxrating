@@ -31,7 +31,26 @@ export const auditLine = (principal: Principal, entry: AuditEntry, at: Date) => 
   outcome: entry.outcome,
 })
 
-export const audit = (principal: Principal, entry: AuditEntry) =>
+const audit = (principal: Principal, entry: AuditEntry) =>
   Effect.flatMap(Clock.currentTimeMillis, (ms) =>
     Effect.sync(() => console.log(JSON.stringify(auditLine(principal, entry, new Date(ms))))),
+  )
+
+/**
+ * Runs an admin write and logs its audit line as one uninterruptible step, the only way to write a line: a request
+ * cancelled while the write commits still leaves the line of what it committed. `entryOf` reads the line from the
+ * write's result, or answers undefined when the write changed nothing worth a line (a conflict). Work after the
+ * write, such as the edge purge, stays outside and cancellable.
+ */
+export const audited = <A, E, R>(
+  principal: Principal,
+  write: Effect.Effect<A, E, R>,
+  entryOf: (result: A) => AuditEntry | undefined,
+) =>
+  write.pipe(
+    Effect.tap((result) => {
+      const entry = entryOf(result)
+      return entry ? audit(principal, entry) : Effect.void
+    }),
+    Effect.uninterruptible,
   )

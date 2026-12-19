@@ -2,6 +2,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/
 import clsx from 'clsx'
 import { type FC, useId, useSyncExternalStore } from 'react'
 import { DIFFICULTIES } from '@/models/difficulties'
+import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import type { ChartScore, ImportChange, ImportChangeKind, ImportPlan } from '@/models/scores/importPlan'
 import { planChangesSave } from '@/models/scores/importPlan'
 import { importReviewController, type ImportReviewController, type ImportTrigger } from '@/models/scores/importReview'
@@ -53,7 +54,7 @@ const RiskyChangeRow: FC<{ change: ImportChange; sheet: VersionedSheet | null | 
         </div>
         {sheet && (
           <div className="text-xs text-secondary">
-            {sheet.type.toUpperCase()}
+            {getSheetTypeDisplayName(sheet.type, locale)}
             {difficulty && (
               <>
                 {' · '}

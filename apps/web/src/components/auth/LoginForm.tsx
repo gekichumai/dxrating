@@ -1,13 +1,11 @@
 import { CAPTCHA_RESPONSE_HEADER } from '@gekichumai/api-contract'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
-import { WebAuthnAbortService } from '@simplewebauthn/browser'
 import { useResolvedTheme } from '@/utils/useResolvedTheme'
 import { Alert, Button, Chip, CircularProgress, Divider, TextField, useMediaQuery } from '@mui/material'
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
-import { useEffectOnce as useMountEffect } from 'react-use'
 import { useWebHaptics } from 'web-haptics/react'
 import IconLogosGithub from '~icons/logos/github-icon'
 import IconLogosGoogle from '~icons/logos/google-icon'
@@ -15,10 +13,12 @@ import IconPasskey from '~icons/material-symbols/passkey'
 import IconArrowLeft from '~icons/mdi/arrow-left'
 import { EMAIL_VERIFICATION_NONCE_FIELD, EMAIL_VERIFICATION_TOKEN_FIELD } from '@gekichumai/api-contract'
 import { authClient } from '../../lib/auth-client'
+import { useConditionalPasskey } from '../../hooks/useConditionalPasskey'
 import { formatErrorMessage } from '../../utils/formatErrorMessage'
 import { hasErrorCode } from './authLinks'
 import { isAuthMailEnabled } from '../../setup/auth-mail'
 import { PasswordVisibilityAdornment } from './PasswordVisibilityAdornment'
+import { InternalLink } from '@/components/global/InternalLink'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { m } from '@/paraglide/messages'
@@ -696,9 +696,9 @@ export const LoginForm = ({
             options={{ locale }}
             markup={{
               terms: ({ children }) => (
-                <a href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="link">
+                <InternalLink href="/terms-of-service" target="_blank" rel="noopener noreferrer" className="link">
                   {children}
-                </a>
+                </InternalLink>
               ),
             }}
           />
@@ -709,37 +709,11 @@ export const LoginForm = ({
 }
 function ConditionalPasskey({ onSuccess }: { onSuccess?: () => void }) {
   const haptic = useWebHaptics()
-  useMountEffect(() => {
-    let active = true
-
-    const signInWithConditionalPasskey = async () => {
-      if (
-        typeof PublicKeyCredential === 'undefined' ||
-        typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function'
-      ) {
-        return
-      }
-
-      const available = await PublicKeyCredential.isConditionalMediationAvailable()
-      if (!active || !available) return
-
-      const { error } = await authClient.signIn.passkey({ autoFill: true })
-      if (!active || error) return
-
-      haptic.trigger('success')?.catch(reportRejection)
-      toast.success(m.auth_login_toastSuccess({}))
-      onSuccess?.()
-    }
-
-    signInWithConditionalPasskey().catch(() => {})
-    return () => {
-      active = false
-      // Ignoring the result isn't enough: the request itself stays pending in the browser. Switching to sign-up left it
-      // there, and on the next form submission Chrome (or a password manager) raised it as the full "Use a saved
-      // passkey" dialog, on top of the sign-up's own result. Every ceremony goes through simplewebauthn, so this
-      // cancels the autofill request, or nothing when none is pending.
-      WebAuthnAbortService.cancelCeremony()
-    }
+  const locale = useLocale()
+  useConditionalPasskey(() => {
+    haptic.trigger('success')?.catch(reportRejection)
+    toast.success(m.auth_login_toastSuccess({}, { locale }))
+    onSuccess?.()
   })
 
   return null

@@ -1,5 +1,5 @@
 diff --git a/apps/backend/Dockerfile b/apps/backend/Dockerfile
-index ba3960d5..d9027cf4 100644
+index ba3960d509657bb0a04d8fb223d31259f63bee01..d9027cf4b775bcbae95629fa8f0e9fe1ee30ff63 100644
 --- a/apps/backend/Dockerfile
 +++ b/apps/backend/Dockerfile
 @@ -30,7 +30,6 @@ COPY patches ./patches

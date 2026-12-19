@@ -3,15 +3,10 @@ import type { PlateKind, PlateRegion } from '@gekichumai/maimai-domain'
 import { useRouter } from '@tanstack/react-router'
 import { type FC, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useCompleteCatalogDocument } from '@/catalog/CatalogContext'
-import {
-  Breadcrumb,
-  difficultyTextClassName,
-  difficultyTextStyle,
-  FilterChip,
-  SegmentedNav,
-} from '@/components/completion/TableChrome'
+import { Breadcrumb, FilterChip, SegmentedNav } from '@/components/completion/TableChrome'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { ShareImageButton } from '@/components/global/ShareImageButton'
+import { PLATE_CONDITION_SHORT } from '@/components/plates/plateConditionShort'
 import {
   buildPlatePageData,
   evaluatePlatePage,
@@ -26,6 +21,8 @@ import {
   progressPercent,
 } from '@/components/plates/plateData'
 import { buildPlateShareImage, plateShareLink } from '@/components/plates/plateShareImage'
+import { PlateDifficulties } from '@/components/plates/PlateDifficulties'
+import { usePractice } from '@/components/practice/usePractice'
 import { buildSheetPath } from '@/components/sheet/sheetLinks'
 import { getSheetTypeDisplayName } from '@/components/song/sheetDisplay'
 import { captureAnalyticsEvent } from '@/lib/analytics'
@@ -69,8 +66,9 @@ export const useFollowSiteRegion = ({
 
     const target = plateRegionToFollow({ siteRegion, current: region, onLoad: !switched, explicit, available })
     if (!target) return
-    // Keeps the URL's other parameters, such as ?locale=. Always a replace: following the header is not a step of
-    // its own, so Back leaves Plates instead of landing on a URL that shows another region than the header
+    // Keeps the URL's other parameters and its language prefix (the router's rewrite reads /ja/ off the href). Always
+    // a replace: following the header is not a step of its own, so Back leaves Plates instead of landing on a URL that
+    // shows another region than the header
     const url = new URL(window.location.href)
     url.searchParams.set('region', target)
     router.navigate({ href: `${url.pathname}${url.search}${url.hash}`, replace: true })
@@ -89,14 +87,6 @@ const PLATE_CONDITIONS = {
   shin: m.plates_condition_shin,
   maimai: m.plates_condition_maimai,
   hasha: m.plates_condition_hasha,
-} satisfies Record<PlateKind, PlainMessage>
-
-const PLATE_CONDITION_SHORT = {
-  kiwami: m.plates_conditionShort_kiwami,
-  sho: m.plates_conditionShort_sho,
-  shin: m.plates_conditionShort_shin,
-  maimai: m.plates_conditionShort_maimai,
-  hasha: m.plates_conditionShort_hasha,
 } satisfies Record<PlateKind, PlainMessage>
 
 /** Empty until mounted, so the first client render matches the user-agnostic server (and edge-cached) HTML */
@@ -285,6 +275,7 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
   const { records, ready, hasRecords, isDemo } = usePlateRecords()
   const formatPercent = usePercentFormat()
   const progress = useMemo(() => evaluatePlatePage(data, records), [data, records])
+  const practice = usePractice()
 
   const [remainingOnly, setRemainingOnly] = useState(false)
   const [difficulty, setDifficulty] = useState<DifficultyEnum | null>(null)
@@ -508,7 +499,7 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
                   return (
                     <li
                       key={`${chart.songId}-${chart.type}`}
-                      className="flex flex-wrap xs:flex-nowrap items-center gap-x-3 gap-y-1.5 px-4 py-2 lg:border-b lg:border-solid lg:border-black/5 lg:odd:border-e"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 lg:border-b lg:border-solid lg:border-black/5 lg:odd:border-e"
                     >
                       <img
                         src={coverUrl(chart.songId)}
@@ -538,31 +529,12 @@ export const PlatePage: FC<{ data: PlatePageData; explicitRegion?: boolean }> = 
                           {chart.remasterDiffersByServer && <RemasterVariantLabel />}
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-1 shrink-0 basis-full xs:basis-auto ps-[52px] xs:ps-0">
-                        {sheets.map((sheet) => {
-                          const met = status.met.get(sheet.id)
-                          const style = DIFFICULTIES[sheet.difficulty]
-                          const title = style?.title ?? sheet.difficulty
-                          return (
-                            <span
-                              key={sheet.id}
-                              title={`${title} ${sheet.level}${met ? ` · ${m.plates_done({}, { locale })}` : ''}`}
-                              className={`min-w-8 px-1 h-6 rounded-[var(--radius-sm)] text-xs font-semibold num inline-flex items-center justify-center border ${
-                                sheet.difficulty === DifficultyEnum.ReMaster ? 'border-dashed' : 'border-solid'
-                              } ${met ? '' : difficultyTextClassName}`}
-                              style={
-                                met
-                                  ? { backgroundColor: style?.solid, borderColor: style?.solid, color: '#fff' }
-                                  : { ...difficultyTextStyle(sheet.difficulty), borderColor: style?.color }
-                              }
-                            >
-                              <span className="sr-only">{title} </span>
-                              {sheet.level}
-                              {met && <span className="sr-only"> {m.plates_done({}, { locale })}</span>}
-                            </span>
-                          )
-                        })}
-                      </div>
+                      <PlateDifficulties
+                        kind={data.kind}
+                        sheets={sheets}
+                        met={status.met}
+                        practice={data.region === practice.region && practice.ready ? practice : null}
+                      />
                     </li>
                   )
                 })}

@@ -171,6 +171,76 @@ export const lxnsOauthTokens = pgTable('lxns_oauth_tokens', {
   updated_at: timestamp('updated_at').defaultNow().notNull(),
 })
 
+// --- maishift OAuth Tables ---
+
+export const maishiftOauthStates = pgTable('maishift_oauth_states', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  state: text('state').notNull().unique(),
+  user_id: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  code_verifier: text('code_verifier').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const maishiftOauthTokens = pgTable('maishift_oauth_tokens', {
+  user_id: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  access_token: text('access_token').notNull(),
+  refresh_token: text('refresh_token').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  scope: text('scope').notNull(),
+  handle: text('handle'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// --- Diving-Fish OAuth Tables ---
+
+export const divingFishOauthStates = pgTable('diving_fish_oauth_states', {
+  state: text('state').primaryKey(),
+  user_id: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  code_verifier: text('code_verifier').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const divingFishOauthTokens = pgTable('diving_fish_oauth_tokens', {
+  user_id: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  access_token: text('access_token').notNull(),
+  refresh_token: text('refresh_token').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  scope: text('scope').notNull(),
+  df_username: text('df_username'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// --- Kamaitachi OAuth Tables ---
+
+export const kamaitachiOauthStates = pgTable('kamaitachi_oauth_states', {
+  state: text('state').primaryKey(),
+  user_id: text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const kamaitachiOauthTokens = pgTable('kamaitachi_oauth_tokens', {
+  user_id: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  access_token: text('access_token').notNull(),
+  tachi_user_id: text('tachi_user_id').notNull(),
+  tachi_username: text('tachi_username'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 // --- Feature Flags ---
 
 // Per-user overrides of the cloud save rollout. `CLOUD_SAVE_MODE=off` still
@@ -218,6 +288,7 @@ export const scoreSaves = pgTable(
     game_version: text('game_version'), // NULL follows the client
     client_profile_key: text('client_profile_key'), // iOS profileID or 'web-local'
     revision: bigint('revision', { mode: 'number' }).notNull().default(0),
+    playlog_revision: bigint('playlog_revision', { mode: 'number' }).notNull().default(0),
     tombstone_horizon: bigint('tombstone_horizon', { mode: 'number' }).notNull().default(0),
     record_count: integer('record_count').notNull().default(0),
     created_at: timestamptz('created_at').defaultNow().notNull(),
@@ -264,12 +335,12 @@ export const scoreImportJobs = pgTable(
   (table) => [
     check(
       'score_import_jobs_source_check',
-      sql`${table.source} IN ('maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local')`,
+      sql`${table.source} IN ('maimai-net-jp', 'maimai-net-intl', 'lxns', 'diving-fish', 'maishift-jp', 'maishift-intl', 'kamaitachi', 'aqua-dx', 'mu-net', 'aqua-sqlite', 'dxrating-json', 'legacy-local')`,
     ),
     check('score_import_jobs_fetched_by_check', sql`${table.fetched_by} IN ('server', 'client')`),
     check(
       'score_import_jobs_source_account_kind_check',
-      sql`${table.source_account_kind} IN ('friend_code', 'lxns_friend_code', 'df_username', 'df_qq', 'segaid_hash', 'claimed')`,
+      sql`${table.source_account_kind} IN ('friend_code', 'lxns_friend_code', 'df_username', 'df_qq', 'df_oauth', 'segaid_hash', 'claimed', 'maishift_handle', 'kamaitachi_user_id')`,
     ),
     check('score_import_jobs_trigger_check', sql`${table.trigger} IN ('user', 'auto', 'migration')`),
     check('score_import_jobs_status_check', sql`${table.status} IN ('running', 'succeeded', 'failed')`),
@@ -435,6 +506,232 @@ export const scoreSaveSnapshots = pgTable(
     created_at: timestamptz('created_at').defaultNow().notNull(),
   },
   (table) => [index('score_save_snapshots_save_idx').on(table.save_id, table.created_at.desc().nullsFirst())],
+)
+
+export const scorePlaylogs = pgTable(
+  'score_playlogs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    save_id: text('save_id')
+      .notNull()
+      .references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    sheet_id: text('sheet_id').notNull(),
+    played_at: timestamptz('played_at').notNull(),
+    track: smallint('track'),
+    place_name: text('place_name'),
+    region: text('region'),
+    achievement: integer('achievement').notNull(),
+    dx_score: integer('dx_score'),
+    combo_flag: text('combo_flag'),
+    sync_flag: text('sync_flag'),
+    fast_count: integer('fast_count'),
+    late_count: integer('late_count'),
+    provider_record_id: text('provider_record_id'),
+    playlog_detail: jsonb('playlog_detail'),
+    source: text('source').notNull(),
+    claimed_source: text('claimed_source'),
+    fetched_by: text('fetched_by').notNull(),
+    verification: text('verification').notNull(),
+    entry_method: text('entry_method').notNull(),
+    source_account_id: text('source_account_id'),
+    import_job_id: text('import_job_id'),
+    raw_payload_sha256: text('raw_payload_sha256'),
+    fetched_at: timestamptz('fetched_at'),
+    revision: bigint('revision', { mode: 'number' }).notNull(),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check('score_playlogs_sheet_id_check', sql`${table.sheet_id} ~ '^dsht_[23456789abcdefghjkmnpqrstvwxyz]{10}$'`),
+    check('score_playlogs_track_check', sql`${table.track} IS NULL OR ${table.track} BETWEEN 1 AND 10`),
+    check(
+      'score_playlogs_region_check',
+      sql`${table.region} IS NULL OR ${table.region} IN ('jp', 'intl', 'cn', '_generic')`,
+    ),
+    check('score_playlogs_achievement_check', sql`${table.achievement} BETWEEN 0 AND 1010000`),
+    check('score_playlogs_dx_score_check', sql`${table.dx_score} IS NULL OR ${table.dx_score} >= 0`),
+    check('score_playlogs_combo_flag_check', sql`${table.combo_flag} IN ('fc', 'fcp', 'ap', 'app')`),
+    check('score_playlogs_sync_flag_check', sql`${table.sync_flag} IN ('fs', 'fsp', 'fsd', 'fsdp', 'sync')`),
+    check('score_playlogs_fast_count_check', sql`${table.fast_count} IS NULL OR ${table.fast_count} >= 0`),
+    check('score_playlogs_late_count_check', sql`${table.late_count} IS NULL OR ${table.late_count} >= 0`),
+    check('score_playlogs_source_check', sql`${table.source} <> 'demo'`),
+    check(
+      'score_playlogs_claimed_source_check',
+      sql`${table.claimed_source} IS NULL OR lower(${table.claimed_source}) <> 'demo'`,
+    ),
+    check('score_playlogs_fetched_by_check', sql`${table.fetched_by} IN ('server', 'client')`),
+    check(
+      'score_playlogs_verification_check',
+      sql`${table.verification} IN ('verified', 'client_reported', 'user_edited')`,
+    ),
+    check(
+      'score_playlogs_entry_method_check',
+      sql`${table.entry_method} IN ('import', 'typed', 'keypad', 'photo', 'file', 'migration')`,
+    ),
+    check(
+      'score_playlogs_verified_check',
+      sql`${table.verification} <> 'verified' OR (${table.fetched_by} = 'server' AND ${table.import_job_id} IS NOT NULL AND ${table.raw_payload_sha256} IS NOT NULL AND ${table.fetched_at} IS NOT NULL)`,
+    ),
+    unique('score_playlogs_dedup_key')
+      .on(table.save_id, table.sheet_id, table.played_at, table.track, table.achievement)
+      .nullsNotDistinct(),
+    index('score_playlogs_cursor_idx').on(table.save_id, table.revision),
+    index('score_playlogs_recent_idx').on(table.save_id, table.played_at.desc(), table.id.desc()),
+    index('score_playlogs_user_idx').on(table.user_id),
+  ],
+)
+
+// --- Personal Access Tokens (Agent PATs, gekichumai/meta#125) ---
+
+export const personalAccessTokens = pgTable(
+  'personal_access_tokens',
+  {
+    id: text('id').primaryKey(), // 'dpat_' + nanoid
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    token_prefix: text('token_prefix').notNull(),
+    token_hash: text('token_hash').notNull().unique(),
+    scopes: text('scopes').array().notNull(),
+    // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens a single-save token into an all-saves token.
+    pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    expires_at: timestamptz('expires_at'),
+    last_used_at: timestamptz('last_used_at'),
+    revoked_at: timestamptz('revoked_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('personal_access_tokens_user_idx').on(table.user_id),
+    check('personal_access_tokens_name_check', sql`char_length(${table.name}) BETWEEN 1 AND 64`),
+    check('personal_access_tokens_scopes_nonempty_check', sql`cardinality(${table.scopes}) > 0`),
+    check(
+      'personal_access_tokens_scopes_valid_check',
+      sql`${table.scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+  ],
+)
+
+// --- OAuth 2.1 Authorization Server (gekichumai/meta#126) ---
+
+export const oauthClients = pgTable(
+  'oauth_clients',
+  {
+    client_id: text('client_id').primaryKey(), // 'dxr_cli_' + nanoid
+    client_name: text('client_name').notNull(),
+    client_uri: text('client_uri'),
+    redirect_uris: text('redirect_uris').array().notNull(),
+    registration_type: text('registration_type').notNull(), // 'dcr' | 'allowlisted'
+    token_endpoint_auth_method: text('token_endpoint_auth_method').notNull(), // 'none' | 'client_secret_post'
+    client_secret_hash: text('client_secret_hash'),
+    allowed_scopes: text('allowed_scopes').array().notNull(),
+    registered_by_ip_hash: text('registered_by_ip_hash'),
+    revoked_at: timestamptz('revoked_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check('oauth_clients_name_check', sql`char_length(${table.client_name}) BETWEEN 1 AND 128`),
+    check('oauth_clients_registration_type_check', sql`${table.registration_type} IN ('dcr', 'allowlisted')`),
+    check(
+      'oauth_clients_auth_method_check',
+      sql`${table.token_endpoint_auth_method} IN ('none', 'client_secret_post')`,
+    ),
+    check('oauth_clients_redirect_uris_nonempty_check', sql`cardinality(${table.redirect_uris}) > 0`),
+    check('oauth_clients_allowed_scopes_nonempty_check', sql`cardinality(${table.allowed_scopes}) > 0`),
+    check(
+      'oauth_clients_allowed_scopes_valid_check',
+      sql`${table.allowed_scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+    check(
+      'oauth_clients_secret_consistency_check',
+      sql`(${table.token_endpoint_auth_method} = 'none' AND ${table.client_secret_hash} IS NULL) OR (${table.token_endpoint_auth_method} = 'client_secret_post' AND ${table.client_secret_hash} IS NOT NULL)`,
+    ),
+  ],
+)
+
+export const oauthAuthorizationCodes = pgTable(
+  'oauth_authorization_codes',
+  {
+    code_hash: text('code_hash').primaryKey(),
+    client_id: text('client_id')
+      .notNull()
+      .references(() => oauthClients.client_id, { onDelete: 'cascade' }),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    redirect_uri: text('redirect_uri').notNull(),
+    scopes: text('scopes').array().notNull(),
+    // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens an authorization code into all-saves access.
+    pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    code_challenge: text('code_challenge').notNull(),
+    code_challenge_method: text('code_challenge_method').default('S256').notNull(),
+    resource: text('resource'),
+    expires_at: timestamptz('expires_at').notNull(),
+    consumed_at: timestamptz('consumed_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('oauth_authorization_codes_user_idx').on(table.user_id),
+    index('oauth_authorization_codes_expires_idx').on(table.expires_at),
+    check('oauth_authorization_codes_method_check', sql`${table.code_challenge_method} = 'S256'`),
+    check('oauth_authorization_codes_scopes_nonempty_check', sql`cardinality(${table.scopes}) > 0`),
+    check(
+      'oauth_authorization_codes_scopes_valid_check',
+      sql`${table.scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+  ],
+)
+
+export const oauthGrants = pgTable(
+  'oauth_grants',
+  {
+    id: text('id').primaryKey(), // 'dgrt_' + nanoid
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    client_id: text('client_id')
+      .notNull()
+      .references(() => oauthClients.client_id, { onDelete: 'cascade' }),
+    scopes: text('scopes').array().notNull(),
+    // CRITICAL: ON DELETE CASCADE so deleting a pinned save never widens a single-save grant into an all-saves grant.
+    pinned_save_id: text('pinned_save_id').references(() => scoreSaves.id, { onDelete: 'cascade' }),
+    resource: text('resource'),
+    revoked_at: timestamptz('revoked_at'),
+    last_used_at: timestamptz('last_used_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('oauth_grants_user_idx').on(table.user_id),
+    index('oauth_grants_client_idx').on(table.client_id),
+    check('oauth_grants_scopes_nonempty_check', sql`cardinality(${table.scopes}) > 0`),
+    check(
+      'oauth_grants_scopes_valid_check',
+      sql`${table.scopes} <@ ARRAY['scores:read', 'imports:trigger', 'scores:write']::text[]`,
+    ),
+  ],
+)
+
+export const oauthTokens = pgTable(
+  'oauth_tokens',
+  {
+    id: text('id').primaryKey(), // 'dtok_' + nanoid
+    grant_id: text('grant_id')
+      .notNull()
+      .references(() => oauthGrants.id, { onDelete: 'cascade' }),
+    user_id: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    access_token_hash: text('access_token_hash').notNull().unique(),
+    refresh_token_hash: text('refresh_token_hash').notNull().unique(),
+    access_expires_at: timestamptz('access_expires_at').notNull(),
+    refresh_expires_at: timestamptz('refresh_expires_at').notNull(),
+    rotated_at: timestamptz('rotated_at'),
+    revoked_at: timestamptz('revoked_at'),
+    created_at: timestamptz('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('oauth_tokens_grant_idx').on(table.grant_id), index('oauth_tokens_user_idx').on(table.user_id)],
 )
 
 // --- Arcade Location Tables ---

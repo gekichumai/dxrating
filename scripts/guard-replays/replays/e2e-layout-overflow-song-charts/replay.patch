@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/song/hub/SongChartsTable.tsx b/apps/web/src/components/song/hub/SongChartsTable.tsx
-index 7782c6a7..64b4a33d 100644
+index 6ec350d192f3366f34c2b8ce8c0cd0b91f26dfac..6970665c8c6b4e0d1a0e996d4129b487f79b05aa 100644
 --- a/apps/web/src/components/song/hub/SongChartsTable.tsx
 +++ b/apps/web/src/components/song/hub/SongChartsTable.tsx
 @@ -139,7 +139,7 @@ export const SongChartsTable: FC<{

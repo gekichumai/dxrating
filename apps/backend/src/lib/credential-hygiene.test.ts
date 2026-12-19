@@ -186,6 +186,15 @@ describe('credential hygiene', () => {
     expect(scrubUrl('/api/auth/reset-password')).toBe('/api/auth/reset-password')
   })
 
+  it('drops the parameters of a failed drizzle query, which Better Auth errors carry whole', () => {
+    const error = new Error('Failed query: select "id" from "user" where "email" = $1\nparams: leak@example.com,x')
+    error.stack = `Error: ${error.message}\n    at query (/app/node_modules/drizzle-orm/pg-core/session.js:1:1)`
+    const scrubbed = scrubValue(error)
+    expect(scrubbed.message).toBe(`Failed query: select "id" from "user" where "email" = $1\nparams: ${FILTERED}`)
+    expect(scrubbed.stack).not.toContain('leak@example.com')
+    expect(scrubbed.stack).toContain('at query (')
+  })
+
   it('scrubs credential query parameters in span data, trace data and breadcrumb queries', () => {
     const callback = '/api/v1/io/import/lxns/oauth_callback?code=OAUTHCODE&state=STATEVAL'
     const event = scrubSentryEvent({
@@ -224,5 +233,61 @@ describe('credential hygiene', () => {
     expect(crumb.data).toEqual({ url: 'https://maimaidx-eng.com/maimai-mobile/', 'http.query': `?ssid=${FILTERED}` })
     // a parameter merely ending in a credential name stays
     expect(scrubUrl('/x?zipcode=1&ssid=a')).toBe(`/x?zipcode=1&ssid=${FILTERED}`)
+  })
+
+  it('scrubs maishift PKCE codeVerifier, x-api-key header, and maishift credential routes', () => {
+    const scrubbed = scrubValue({
+      codeVerifier: 'SECRET-PKCE-VERIFIER',
+      'x-api-key': 'SECRET-MAISHIFT-API-KEY',
+      query: '?code_verifier=VERIFIER123&handle=alice',
+    })
+    expect(scrubbed).toEqual({
+      codeVerifier: FILTERED,
+      'x-api-key': FILTERED,
+      query: `?code_verifier=${FILTERED}&handle=alice`,
+    })
+
+    const event = scrubSentryEvent({
+      transaction: 'POST /api/v1/io/import/maishift/complete',
+      request: {
+        url: 'https://miruku.dxrating.net/api/v1/io/import/maishift/complete?code=C1&state=S1&code_verifier=V1',
+        headers: { 'x-api-key': 'SECRET-API-KEY' },
+        data: { code: 'C1', state: 'S1', codeVerifier: 'V1' },
+      },
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain('SECRET-API-KEY')
+    expect(serialized).not.toContain('V1')
+    expect(serialized).not.toContain('C1')
+  })
+
+  it('scrubs Diving-Fish and Kamaitachi OAuth callback paths and credentials', () => {
+    for (const path of [
+      '/api/v1/io/import/diving-fish/complete',
+      '/api/v1/io/import/diving-fish/oauth_callback',
+      '/api/v1/io/import/diving-fish/start',
+      '/api/v1/saves/dsav_x/imports/diving-fish',
+      '/api/v1/io/import/kamaitachi/complete',
+      '/api/v1/io/import/kamaitachi/oauth_callback',
+      '/api/v1/io/import/kamaitachi/start',
+      '/api/v1/saves/dsav_x/imports/kamaitachi',
+    ]) {
+      expect(isCredentialPath(path), path).toBe(true)
+    }
+
+    const cbUrl = scrubUrl('/api/v1/io/import/kamaitachi/oauth_callback?code=TACHICODE&context=CTXVAL')
+    expect(cbUrl).not.toContain('TACHICODE')
+
+    const event = scrubSentryEvent({
+      transaction: 'POST /api/v1/io/import/diving-fish/complete',
+      request: {
+        url: 'https://miruku.dxrating.net/api/v1/io/import/diving-fish/complete?code=DFCODE&state=DFSTATE',
+        data: { code: 'DFCODE', state: 'DFSTATE', access_token: 'DFAT' },
+      },
+    })
+    const serialized = JSON.stringify(event)
+    expect(serialized).not.toContain('DFCODE')
+    expect(serialized).not.toContain('DFSTATE')
+    expect(serialized).not.toContain('DFAT')
   })
 })

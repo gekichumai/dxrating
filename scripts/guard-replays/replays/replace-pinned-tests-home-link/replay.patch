@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/layout/navigationOrigins.ts b/apps/web/src/components/layout/navigationOrigins.ts
-index 9b2edb50..7c664378 100644
+index 9b2edb50dad55a4f7091594a394e05a3fe4cc422..7c6643782fdf7e9dfebeb279d4759dff1fc63c78 100644
 --- a/apps/web/src/components/layout/navigationOrigins.ts
 +++ b/apps/web/src/components/layout/navigationOrigins.ts
 @@ -35,7 +35,7 @@ export const recordNavigationOrigin = (from: LocationLike | undefined, to: Locat

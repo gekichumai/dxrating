@@ -10,6 +10,7 @@ import { fingerprint } from '../services/net-assets/fingerprint'
 import { NetRequestError, type NetPlayerProfile } from '../lib/functions/client'
 import { resolveNetAsset, resolveNetAssetOutcome, type NetAssetResolver } from '../services/net-assets/vocabulary'
 import { playerProfileWithReportEffect, type PlayerProfileSource } from '../services/net-assets/player-profile'
+import { interruptAfterEachStep } from './interrupt-each-step'
 import { asServedByNet, syntheticIcon } from './net-profile-fixtures'
 import { setupTestServer, teardownTestServer } from './setup'
 
@@ -202,6 +203,24 @@ describe('NET asset vocabulary resolution', () => {
       'https://shama.dxrating.net/assetbundle/icon/ui_icon_000777.png',
     )
     expect(calls.net).toBe(1)
+  })
+
+  it('hands the attempt back when the import is interrupted after any step', async () => {
+    const { value } = await resolver()
+    const steps = await interruptAfterEachStep({
+      program: () => resolveNetAssetOutcome(icon, value),
+      reset: async () => {
+        await pool.query('DELETE FROM net_asset_vocabulary')
+      },
+      released: async (step) => {
+        const { rowCount } = await pool.query(
+          `SELECT 1 FROM net_asset_vocabulary WHERE cdn_path IS NULL AND match_attempted_at IS NOT NULL`,
+        )
+        expect(rowCount, `claim still held after interruption at step ${step}`).toBe(0)
+      },
+    })
+    // the sighting, the claim, the match
+    expect(steps).toBe(3)
   })
 
   it('keeps a resolution the operator recorded while an import was matching', async () => {

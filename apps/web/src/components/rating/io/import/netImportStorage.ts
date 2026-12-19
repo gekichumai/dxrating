@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { persisted } from '@/utils/persisted'
+import { netSyncStateSchema } from './netAutoImportPolicy'
 
 /** The SEGA ID the visitor chose to remember for maimai NET imports */
 export const netCredentials = persisted(
@@ -17,3 +18,6 @@ export const netAutoImport = persisted(
 
 /** When the last maimai NET import succeeded, in epoch milliseconds */
 export const netImportLastSuccess = persisted('net-import-last-success', z.number(), null)
+
+/** The automatic import's failures since the last success, which pace or pause it (`netAutoImportPolicy`) */
+export const netAutoImportFailures = persisted('net-auto-import-failures', netSyncStateSchema, null)

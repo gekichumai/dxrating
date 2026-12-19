@@ -2,11 +2,10 @@ import {
   canonicalJson,
   CLOUD_SAVE_MAX_IMPORT_CHUNKS,
   CLOUD_SAVE_MAX_IMPORT_RECORDS,
-  type ImportCountsDTO,
-  type ImportJobDTO,
   type ImportRecord,
   ImportRecordSchema,
 } from '@gekichumai/api-contract'
+import type { ImportCountsDTO, ImportJobDTO } from '@/lib/serverTypes'
 import {
   type ClientImportSource,
   best50HintOf,
@@ -27,7 +26,13 @@ import type { InternalLevelResolver } from './collapseScoreRecords'
  */
 
 /** Sources whose records the server fetches itself (§6.2); their records are never uploaded while it can */
-export const SERVER_FETCHED_SOURCES = ['maimai-net', 'lxns', 'diving-fish'] as const satisfies ImportEntrySource[]
+export const SERVER_FETCHED_SOURCES = [
+  'maimai-net',
+  'lxns',
+  'diving-fish',
+  'maishift',
+  'kamaitachi',
+] as const satisfies ImportEntrySource[]
 export type ServerFetchedSource = (typeof SERVER_FETCHED_SOURCES)[number]
 
 export function isServerFetchedSource(source: ImportEntrySource): source is ServerFetchedSource {

@@ -1,4 +1,4 @@
-import type { ImportJobDTO } from '@gekichumai/api-contract'
+import { knownServerValue, type ImportJobDTO, type UnknownServerValue } from '@/lib/serverTypes'
 import type { ImportWarning, ScoreValidationRule } from '@gekichumai/maimai-domain'
 import type { PlayEntry } from '../../RatingCalculatorAddEntryForm'
 import { migrateLegacyImportEntries } from '@/catalog/savedDataMigration'
@@ -171,9 +171,9 @@ export const IMPOSSIBLE_RULE_MESSAGES = {
  * A rule's description, or its ID when this build doesn't know it (a newer backend added a rule): an unknown rule
  * must not take the whole import history down
  */
-export function impossibleRuleLabel(rule: string, locale: Locale): string {
-  const message: PlainMessage | undefined = (IMPOSSIBLE_RULE_MESSAGES as Partial<Record<string, PlainMessage>>)[rule]
-  return message ? message({}, { locale }) : rule
+export function impossibleRuleLabel(rule: ScoreValidationRule | UnknownServerValue, locale: Locale): string {
+  const message = knownServerValue(IMPOSSIBLE_RULE_MESSAGES, rule)
+  return message ? message({}, { locale }) : String(rule)
 }
 
 /**

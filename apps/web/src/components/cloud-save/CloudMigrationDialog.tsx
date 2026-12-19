@@ -1,4 +1,4 @@
-import type { SaveDTO } from '@gekichumai/api-contract'
+import { knownServerValue, type KnownServerValue, type SaveDTO } from '@/lib/serverTypes'
 import {
   Alert,
   Button,
@@ -64,10 +64,10 @@ export interface CloudMigrationDialogProps {
   /** Makes the save active (`ActiveSave.setActiveSaveId`) */
   onActivate(saveId: string): void
   /**
-   * The signed-in account that opens the dialog: the migration only writes while the session is still this account,
-   * and stops when the dialog closes
+   * The signed-in account that opens the dialog: every request names it, the migration only writes while the session
+   * is still this account, and stops when the dialog closes
    */
-  userId?: string
+  userId: string
 }
 
 type ExistingChoice = 'merge' | 'cloud-only'
@@ -89,7 +89,7 @@ type Step =
       retryable: boolean
     }
 
-const REGION_LABELS: Record<SaveDTO['region'], string> = {
+const REGION_LABELS: Record<KnownServerValue<SaveDTO['region']>, string> = {
   jp: 'JP',
   intl: 'Intl',
   cn: 'CN',
@@ -141,7 +141,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
     async (changed = false) => {
       setStep({ kind: 'loading' })
       try {
-        const saves = await api.listSaves()
+        const saves = await api.listSaves(userId)
         if (!mounted.current) return
         const target = findMigrationTarget(saves, region)
         setStep(target ? { kind: 'existing', target, changed } : { kind: 'fresh' })
@@ -149,7 +149,7 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
         if (mounted.current) setStep({ kind: 'load-error' })
       }
     },
-    [api, region],
+    [api, region, userId],
   )
 
   useEffect(() => {
@@ -321,7 +321,8 @@ export const CloudMigrationDialog: FC<CloudMigrationDialogProps> = ({
       break
     case 'existing': {
       const { target } = step
-      const region = REGION_LABELS[target.region]
+      // A region a newer backend added shows as itself
+      const region = knownServerValue(REGION_LABELS, target.region) ?? String(target.region)
       body = (
         <>
           {title(m.ratingCalculator_cloudSave_migration_existingTitle({}, { locale }))}

@@ -52,18 +52,14 @@ export const ResponsiveDialog: FC<{
   }, [internalOpen])
   const drawerOpen = _drawerOpen && open
 
+  // Mount on the next tick after opening; unmount a second after closing, once the exit transition is over. A closed
+  // dialog that isn't mounted schedules nothing: lists render one closed dialog per row (1,800 rows on /me/records),
+  // and each used to keep a one-second timer that set the state it already had
   useEffect(() => {
-    if (open) {
-      setTimeout(() => {
-        setInternalOpen(true)
-      }, 0)
-    } else {
-      const timeout = setTimeout(() => {
-        setInternalOpen(false)
-      }, 1000) // Adjust the delay time as needed
-      return () => clearTimeout(timeout)
-    }
-  }, [open])
+    if (open === internalOpen) return
+    const timeout = setTimeout(() => setInternalOpen(open), open ? 0 : 1000)
+    return () => clearTimeout(timeout)
+  }, [open, internalOpen])
 
   const closeButton = (
     <IconButton

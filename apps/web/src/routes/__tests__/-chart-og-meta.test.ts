@@ -4,6 +4,7 @@ import { SUPPORTED_LOCALES } from '@/setup/locale'
 import {
   buildChartOgImageAlt,
   buildChartOgImageUrl,
+  buildSongOgImageAlt,
   buildSongOgImageUrl,
   OG_IMAGE_LOCALES,
   toOgImageLocale,
@@ -42,14 +43,16 @@ describe('chart OG metadata helpers', () => {
     expect(toOgImageLocale('th')).toBe('en')
   })
 
-  it('describes the chart image for social previews', () => {
-    expect(
-      buildChartOgImageAlt({
-        title: 'Song Title',
-        artist: 'Composer',
-        type: TypeEnum.STD,
-        difficulty: DifficultyEnum.Expert,
-      }),
-    ).toBe('Song Title by Composer - Standard EXPERT chart on DXRating')
+  it('describes the chart image for social previews, in the page language', () => {
+    const chart = { title: 'Song Title', artist: 'Composer', type: TypeEnum.STD, difficulty: DifficultyEnum.Expert }
+    expect(buildChartOgImageAlt(chart, 'en')).toBe('Song Title by Composer - Standard EXPERT chart on DXRating')
+    expect(buildChartOgImageAlt(chart, 'ja')).toBe('Song Title / Composer - スタンダード EXPERT 譜面 - DXRating')
+    expect(buildChartOgImageAlt(chart, 'zh-Hans')).toBe('Song Title / Composer - 标准 EXPERT 谱面 - DXRating')
+    expect(buildSongOgImageAlt({ title: 'Song Title', artist: 'Composer' }, 'en')).toBe(
+      "Song Title by Composer - every chart's level on DXRating",
+    )
+    expect(buildSongOgImageAlt({ title: 'Song Title', artist: 'Composer' }, 'zh-Hant')).toBe(
+      'Song Title / Composer - 全部譜面的等級 - DXRating',
+    )
   })
 })

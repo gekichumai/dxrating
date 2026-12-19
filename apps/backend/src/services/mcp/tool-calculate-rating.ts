@@ -111,7 +111,7 @@ export function runCalculateRating(
       return toolError(
         sheets.length > 1
           ? `${resolved.entry.song.title} has several charts: ${charts}. Give type and difficulty, or a sheet ID.`
-          : `${resolved.entry.song.title} has no chart that counts in ratings (utage charts do not): ${charts}.`,
+          : `${resolved.entry.song.title} has no chart that counts in ratings (UTAGE charts do not): ${charts}.`,
       )
     }
     const [sheet] = sheets

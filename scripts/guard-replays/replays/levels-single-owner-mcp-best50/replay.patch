@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/services/mcp/tool-calculate-best50.ts b/apps/backend/src/services/mcp/tool-calculate-best50.ts
-index a64aac03..06169e18 100644
+index a64aac0335d8e2899aa18740ae5149189c839ee5..06169e18c885a9a92ec6ef1c59274a7cb03cbe5b 100644
 --- a/apps/backend/src/services/mcp/tool-calculate-best50.ts
 +++ b/apps/backend/src/services/mcp/tool-calculate-best50.ts
 @@ -147,7 +147,12 @@ export function runCalculateBest50(

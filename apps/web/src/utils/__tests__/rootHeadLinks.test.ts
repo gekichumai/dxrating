@@ -22,6 +22,16 @@ describe('buildRootHeadLinks', () => {
     ])
   })
 
+  it('links the same-origin web app manifest on every page, in every language', () => {
+    for (const locale of ['en', 'ja'] as const) {
+      const links = buildRootHeadLinks({ pathname: '/songs/x', locale })
+
+      expect(links.filter((link) => link.rel === 'manifest')).toEqual([
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+      ])
+    }
+  })
+
   it('publishes API and agent discovery relations in the final document head', () => {
     const links = buildRootHeadLinks({ pathname: '/search', locale: 'en' })
 

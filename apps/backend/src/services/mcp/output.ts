@@ -41,8 +41,10 @@ export const sheetTypeSchema = z.enum(['dx', 'std', 'utage', 'utage2p'])
 
 export const sheetSummarySchema = z.object({
   sheetId: z.string(),
-  type: z.string().describe('dx (DX chart), std (standard chart), utage or utage2p (宴, joke charts)'),
-  difficulty: z.string().describe('basic, advanced, expert, master, remaster, or the label of an utage chart: 【習】'),
+  type: z
+    .string()
+    .describe('dx (DX chart), std (Standard chart), utage (UTAGE chart, 宴) or utage2p (Buddy chart, UTAGE for two)'),
+  difficulty: z.string().describe('basic, advanced, expert, master, remaster, or the label of an UTAGE chart: 【習】'),
   level: z.string().describe('Level shown in the game: 13+'),
   internalLevel: z.number().describe('Internal level (譜面定数) of the current version, which ratings are made of'),
 })

@@ -1,7 +1,6 @@
 import { ORPCError } from '@orpc/server'
 import { Cause } from 'effect'
 import { describe, expect, it } from 'vitest'
-import { DatabaseError } from '../../db/errors'
 import { ClientClosedRequestError, RequestRunnerClosedError } from '../../request-runner'
 import { NetImportError } from './client'
 import { classifyFailure } from './sentry'
@@ -39,7 +38,7 @@ describe('Sentry error filtering', () => {
     ['maimai NET maintenance', new NetImportError('NET_MAINTENANCE')],
   ])('does not capture a failure caused by %s, however it is wrapped', (_cause, expected) => {
     const wrapped = new ORPCError('INTERNAL_SERVER_ERROR', {
-      cause: new DatabaseError({ operation: 'Read', cause: Cause.fail(expected) }),
+      cause: new Error('Read failed', { cause: Cause.fail(expected) }),
     })
     expect(classifyFailure(wrapped).report).toBe(false)
   })

@@ -264,6 +264,7 @@ const migrate = (overrides: Partial<Parameters<typeof runCloudMigration>[0]> = {
     name: 'My scores',
     deviceId: 'device-1234',
     storage,
+    userId: 'user-1',
     now: () => NOW,
     retryDelayMs: 0,
     pollIntervalMs: 0,
@@ -336,7 +337,7 @@ describe('runCloudMigration: no cloud save yet', () => {
     // Every attempt of the first run's upload fails without an answer, after the save was made
     const first = server.api.clientImport
     let failing = 3
-    server.api.clientImport = async (input) => {
+    server.api.clientImport = async (input, guard) => {
       if (failing-- > 0) {
         server.calls.push({
           route: 'clientImport',
@@ -344,7 +345,7 @@ describe('runCloudMigration: no cloud save yet', () => {
         })
         throw new TypeError('offline')
       }
-      return first(input)
+      return first(input, guard)
     }
 
     await expect(migrate()).rejects.toBeInstanceOf(TypeError)
@@ -368,9 +369,9 @@ describe('runCloudMigration: no cloud save yet', () => {
       achievementRate: 97,
     }))
     const original = server.api.clientImport
-    server.api.clientImport = async (input) => {
+    server.api.clientImport = async (input, guard) => {
       if (input.chunkIndex === 1) throw { status: 400, code: 'BAD_REQUEST' }
-      return original(input)
+      return original(input, guard)
     }
     await expect(migrate({ entries })).rejects.toBeTruthy()
     server.api.clientImport = original
@@ -388,9 +389,9 @@ describe('runCloudMigration: no cloud save yet', () => {
       achievementRate: 97,
     }))
     const original = server.api.clientImport
-    server.api.clientImport = async (input) => {
+    server.api.clientImport = async (input, guard) => {
       if (input.chunkIndex === 1) throw { status: 400, code: 'BAD_REQUEST' }
-      return original(input)
+      return original(input, guard)
     }
     await expect(migrate({ entries })).rejects.toBeTruthy()
     server.api.clientImport = original
@@ -469,9 +470,9 @@ describe('runCloudMigration: no cloud save yet', () => {
       achievementRate: 97,
     }))
     const original = server.api.clientImport
-    server.api.clientImport = async (input) => {
+    server.api.clientImport = async (input, guard) => {
       if (input.chunkIndex === 1) throw { status: 400, code: 'BAD_REQUEST' }
-      return original(input)
+      return original(input, guard)
     }
     await expect(migrate({ entries })).rejects.toBeTruthy()
     server.api.clientImport = original
@@ -494,24 +495,27 @@ describe('runCloudMigration: no cloud save yet', () => {
     const first = await migrate({ mode: 'merge', target: save, entries: contentA })
     await migrate({ mode: 'merge', target: save, entries: contentB })
     // Another device replaces the save, lowering the chart's score
-    await server.api.replace({
-      id: save.id,
-      ifRevision: server.saves[0]!.revision,
-      idempotencyKey: 'other-device-replace',
-      source: 'legacy-local',
-      records: [
-        {
-          sheetId: SHEET_A,
-          achievement: 990000,
-          comboFlag: null,
-          syncFlag: null,
-          dxScore: null,
-          best50Bucket: null,
-          providerRecordId: null,
-          claimedSource: null,
-        },
-      ],
-    })
+    await server.api.replace(
+      {
+        id: save.id,
+        ifRevision: server.saves[0]!.revision,
+        idempotencyKey: 'other-device-replace',
+        source: 'legacy-local',
+        records: [
+          {
+            sheetId: SHEET_A,
+            achievement: 990000,
+            comboFlag: null,
+            syncFlag: null,
+            dxScore: null,
+            best50Bucket: null,
+            providerRecordId: null,
+            claimedSource: null,
+          },
+        ],
+      },
+      { expectedUserId: 'user-2', beforeSend: async () => {} },
+    )
 
     const third = await migrate({ mode: 'merge', target: save, entries: contentA })
 
@@ -637,7 +641,7 @@ describe('runCloudMigration: no cloud save yet', () => {
     server.runningPolls = 1
     const original = server.api.clientImport
     let conflicted = false
-    server.api.clientImport = async (input) => {
+    server.api.clientImport = async (input, guard) => {
       if (!conflicted) {
         conflicted = true
         throw {
@@ -646,7 +650,7 @@ describe('runCloudMigration: no cloud save yet', () => {
           data: { reason: 'IMPORT_IN_PROGRESS', jobId: running.id },
         }
       }
-      return original(input)
+      return original(input, guard)
     }
 
     const outcome = await migrate()
@@ -816,8 +820,8 @@ describe('runCloudMigration: review fixes', () => {
       { sheetId: SHEET_C, achievementRate: 98 },
     ]
     const clientImport = server.api.clientImport
-    server.api.clientImport = async (input) => {
-      const result = await clientImport(input)
+    server.api.clientImport = async (input, guard) => {
+      const result = await clientImport(input, guard)
       // The cloud save had C deleted: the merge skips it
       return { ...result, job: { ...result.job, counts: { ...counts(2), inserted: 1, skippedDeleted: 1 } } }
     }
@@ -847,8 +851,8 @@ describe('runCloudMigration: review fixes', () => {
     const api: CloudMigrationApi = {
       ...server.api,
       currentUserId: async () => account,
-      createSave: async (input) => {
-        const save = await createSave(input)
+      createSave: async (input, guard) => {
+        const save = await createSave(input, guard)
         // Another account signs in while the save is created; this tab closes the dialog
         account = 'user-b'
         controller.abort()

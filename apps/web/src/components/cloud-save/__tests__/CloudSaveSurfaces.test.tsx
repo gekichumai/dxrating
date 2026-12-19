@@ -15,6 +15,7 @@ import { SyncIssuesList } from '../SyncIssuesList'
 import { SyncStatusIndicator } from '../SyncStatusIndicator'
 import { CloudImportConfirmDialog } from '../CloudImportConfirmDialog'
 import { m } from '@/paraglide/messages'
+import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
 
 const catalog = getSongCatalog(catalogSnapshot, VersionEnum.PRiSMPLUS)
 
@@ -116,7 +117,9 @@ describe('SyncIssuesList', () => {
     const chart = title.nextElementSibling!
     expect(chart.className).toContain('shrink-0')
     expect(chart.className).not.toContain('truncate')
-    expect(chart.textContent).toBe(`· ${sheet.type.toUpperCase()} ${sheet.difficulty.toUpperCase()}`)
+    // The type by its full name and the difficulty as the game spells it, never raw ids
+    expect(chart.textContent).toBe(`· ${getSheetTitleLabel(sheet, 'en')}`)
+    expect(chart.textContent).not.toMatch(/\b(STD|std|REMASTER)\b/)
   })
 
   it('applies an intent again or dismisses it', () => {
@@ -310,7 +313,7 @@ describe('ImportHistoryList', () => {
     expect(net.textContent).toContain('2 rejected')
     expect(within(net).getByText('2 impossible scores left out')).toBeTruthy()
     expect(net.textContent).toContain('AP+ below 101%')
-    expect(net.textContent).toContain("DX score above the chart's maximum")
+    expect(net.textContent).toContain("DX Score above the chart's maximum")
     // The whole list is there: no "first N" line
     expect(net.textContent).not.toContain('Only the first')
     // Jobs without rejections show no list
@@ -352,6 +355,18 @@ describe('ImportHistoryList', () => {
     render(<ImportHistoryList />, { wrapper: withCloud(ui) })
     const [item] = await screen.findAllByRole('listitem')
     expect(item!.textContent).toContain('R9, AP+ below 101%')
+  })
+
+  it('shows a trigger and a source this build does not know as their IDs (a newer backend)', async () => {
+    const { repository, ui } = demo()
+    const [first] = await repository.listImportJobs()
+    vi.spyOn(repository, 'listImportJobs').mockResolvedValue([
+      { ...first!, source: 'new-provider' as never, trigger: 'scheduled' as never },
+    ])
+    render(<ImportHistoryList />, { wrapper: withCloud(ui) })
+    const [item] = await screen.findAllByRole('listitem')
+    expect(item!.textContent).toContain('new-provider')
+    expect(item!.textContent).toContain('scheduled')
   })
 
   it('names uploads of this browser as such, and counts one chart in the singular', async () => {

@@ -33,7 +33,9 @@ export const ApplicationLive = Layer.mergeAll(
   HttpClientLive,
   MailerLayer,
   AuthenticationLive.pipe(
-    Layer.provide(Layer.mergeAll(AppConfigLive, DatabaseLive, MailerLayer, EmailVerificationProtocolLive)),
+    Layer.provide(
+      Layer.mergeAll(AppConfigLive, DatabaseLive, MailerLayer, EmailVerificationProtocolLive, HttpClientLive),
+    ),
   ),
   CatalogIdentitiesLive.pipe(Layer.provide(DatabaseLive)),
   McpCatalogSourceLive.pipe(Layer.provide(DatabaseLive)),

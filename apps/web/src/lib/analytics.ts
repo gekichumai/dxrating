@@ -1,5 +1,8 @@
 import type { BeforeSendFn, PostHog, Properties } from 'posthog-js'
+import type { DailyGuessErrorKind, DailyPuzzleEntry } from '@/components/daily/dailyPuzzleEntry'
 import type { DXVersion, Region } from '@/models/context/AppContext'
+import { reportRejection } from '@/lib/rejections'
+import { type PersistentStorageTrigger, requestPersistentStorage } from '@/utils/persistentStorage'
 
 /**
  * The app's handle on PostHog. Nothing here imports the SDK at runtime: it loads after hydration
@@ -48,9 +51,19 @@ export const resetAnalyticsForTests = () => {
   client = undefined
   queue = []
   deviceContext = undefined
+  engagementWatched = false
 }
 
-export type RatingImportSource = 'maimai_net' | 'diving_fish' | 'lxns' | 'json' | 'aqua_dx' | 'mu_net' | 'aqua_sqlite'
+export type RatingImportSource =
+  | 'maimai_net'
+  | 'diving_fish'
+  | 'lxns'
+  | 'maishift'
+  | 'kamaitachi'
+  | 'json'
+  | 'aqua_dx'
+  | 'mu_net'
+  | 'aqua_sqlite'
 
 export type SheetViewSource =
   | 'search_results'
@@ -65,6 +78,13 @@ export type SheetViewSource =
   | 'home'
   | 'song_hub'
   | 'unknown'
+
+/**
+ * The first input of a page load that only a person (or a scripted browser acting as one) produces. Scrolling counts
+ * through `wheel`, `touchstart` and `keydown`, not through `scroll`: the router's scroll restoration and anchor jumps
+ * fire `scroll` on load with nobody there.
+ */
+export type EngagementTrigger = 'pointerdown' | 'keydown' | 'wheel' | 'touchstart'
 
 /** Where a share image was exported to */
 export type ShareImageOutcome = 'viewed' | 'shared' | 'downloaded' | 'copied' | 'cancelled' | 'failed'
@@ -113,7 +133,16 @@ type CloudSaveEventProperties = {
   sync_conflict_shown: { kind: 'superseded' | 'rejected' }
 }
 
-type AnalyticsEventProperties = CloudSaveEventProperties & {
+export type AnalyticsEventProperties = CloudSaveEventProperties & {
+  /**
+   * Once per page load, on the first real input; never on load alone. Human DAU counts it (docs/analytics/human-dau.md):
+   * it marks a one-page reader as a person, which a single `$pageview` cannot.
+   */
+  engaged: {
+    trigger: EngagementTrigger
+    /** Milliseconds from navigation start to that input */
+    ms_since_load: number
+  }
   about_dialog_opened: Record<string, never>
   add_sheet_alt_name_button_clicked: SheetProperties
   locale_selector_item_clicked: {
@@ -145,9 +174,14 @@ type AnalyticsEventProperties = CloudSaveEventProperties & {
   }
   rating_calculator_entry_saved: SheetProperties & {
     action: 'added' | 'updated'
+    source?: 'calculator' | 'chart'
     achievement_rate_band: string
     entry_count: number
   }
+  chart_score_undone: { action: 'added' | 'updated' }
+  chart_entry_exposed: { variant: 'control' | 'entry' }
+  practice_goal_changed: { action: 'add' | 'remove'; goal_count: number }
+  practice_share: { action: 'copied' | 'opened' | 'accepted'; goal_count: number }
   rating_calculator_remove_entry_button_clicked: {
     entry_count_before: number
     sheet_id: string
@@ -160,7 +194,7 @@ type AnalyticsEventProperties = CloudSaveEventProperties & {
     enabled: boolean
   }
   rating_exported: {
-    format: 'json'
+    format: 'json' | 'csv' | 'kamaitachi_batch_manual'
     scope: 'all' | 'best_50'
     entry_count: number
   }
@@ -170,11 +204,53 @@ type AnalyticsEventProperties = CloudSaveEventProperties & {
     error_code: string
     mode: 'merge' | 'replace'
     trigger: 'automatic' | 'manual'
+    /** The region the records come from (maimai NET's), when the import has one */
+    region?: AnalyticsRegion
+    /**
+     * For a maimai NET import whose `error_code` is `unknown`: the error's class (`TypeError`, `AbortError`,
+     * `ORPCError`…, or `non_error`), never its message. See `importErrorKindOf`.
+     */
+    error_kind?: string
+    /** With `error_kind`: the HTTP status of an `ORPCError` or a `CloudImportHttpError` */
+    error_status?: number
   }
   rating_import_started: {
     source: RatingImportSource
     mode: 'merge' | 'replace'
     trigger: 'automatic' | 'manual'
+    /** The region the records come from (maimai NET's), when the import has one */
+    region?: AnalyticsRegion
+  }
+  /** The automatic import did not start this visit, and why; no SEGA login happened */
+  auto_import_skipped: {
+    source: RatingImportSource
+    reason: 'cooldown' | 'paused' | 'backoff' | 'maintenance'
+    region?: AnalyticsRegion
+    /** `paused`: what SEGA said; `backoff`: the last failure */
+    last_failure?: string
+    consecutive_failures?: number
+  }
+  /** The recap after an import was shown (meta#99): once per import, when it first appears */
+  session_recap_viewed: {
+    source: RatingImportSource
+    trigger: 'automatic' | 'manual'
+    /**
+     * `import`: the import opened its panel on the recap (every manual import; an automatic one with a new best or a
+     * higher rating). `visitor`: the visitor opened the panel themselves
+     */
+    opened_by: 'import' | 'visitor'
+    rating_after: number
+    /** The B50 total's change; absent on the first import into an empty save */
+    rating_delta?: number
+    /** Charts the import added or raised */
+    new_best_count: number
+    /** Plays in the latest session at the arcade; absent without maimai NET's recent plays */
+    session_play_count?: number
+    has_next_target: boolean
+  }
+  /** A link in the import recap: its next target chart, or the daily song puzzle (with its flag on) */
+  session_recap_link_clicked: {
+    target: 'next_target' | 'daily_puzzle'
   }
   rating_import_succeeded: {
     source: RatingImportSource
@@ -279,6 +355,53 @@ type AnalyticsEventProperties = CloudSaveEventProperties & {
     song_id: string
     has_records: boolean
   }
+  /** A link below a song hub's charts: the rating calculator, a hub page, or a neighbouring song */
+  song_hub_link_clicked: {
+    song_id: string
+    target: 'rating' | 'constants' | 'version' | 'plate' | 'neighbour'
+  }
+  /** A linked fact of a song or chart (components/song/SongFactLink.tsx): its artist, designer, genre, version or level */
+  song_fact_link_clicked: {
+    song_id: string
+    fact: 'artist' | 'designer' | 'genre' | 'version' | 'constant'
+    surface: 'song_hub' | 'chart_page' | 'sheet_dialog'
+  }
+  /** The browser's answer when the app asked it to keep the site's storage (utils/persistentStorage.ts) */
+  storage_persist_requested: {
+    granted: boolean
+    trigger: PersistentStorageTrigger
+  }
+  /**
+   * The daily song puzzle (gekichumai/meta#99): opened, with where this device stands on today's puzzle and the link it
+   * came through (components/daily/dailyPuzzleEntry.ts)
+   */
+  daily_puzzle_viewed: {
+    puzzle_number: number
+    status: 'new' | 'playing' | 'solved' | 'failed'
+    entry: DailyPuzzleEntry
+  }
+  daily_puzzle_guessed: { puzzle_number: number; attempt: number; solved: boolean }
+  /** A guess that got no clues back; the player sees the error line and can try again */
+  daily_puzzle_guess_failed: { puzzle_number: number; attempt: number; error_kind: DailyGuessErrorKind }
+  daily_puzzle_finished: { puzzle_number: number; solved: boolean; guess_count: number; streak: number }
+  /**
+   * A result shared. `target`: the share sheet (`native`), the clipboard (`copy`) or X's post composer (`x`, whose
+   * outcome is `opened`: the post itself happens on X)
+   */
+  daily_puzzle_shared: {
+    puzzle_number: number
+    outcome: 'shared' | 'copied' | 'failed' | 'opened'
+    target: 'native' | 'copy' | 'x'
+  }
+  daily_puzzle_answer_opened: { puzzle_number: number }
+  /** The hint panel (what the player's guesses imply, with links to look the song up) opened, by hand or by itself */
+  daily_puzzle_hint_shown: { puzzle_number: number; guess_count: number; trigger: 'toggle' | 'auto' }
+  /** A link in the hint panel opened: a filtered chart search, a version page, an internal level table */
+  daily_puzzle_hint_link_opened: {
+    puzzle_number: number
+    guess_count: number
+    target: 'genre' | 'version' | 'versions' | 'constants' | 'artist' | 'search'
+  }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties
@@ -288,6 +411,27 @@ export const captureAnalyticsEvent = <Event extends AnalyticsEventName>(
   properties: AnalyticsEventProperties[Event],
 ) => {
   run((posthog) => posthog.capture(event, properties as Properties))
+}
+
+/**
+ * Asks the browser to keep the site's storage when it is due (utils/persistentStorage.ts) and reports the answer as
+ * `storage_persist_requested`. The app calls it with `launch` when it starts.
+ */
+export const requestPersistentStorageAndReport = (trigger: PersistentStorageTrigger) => {
+  requestPersistentStorage(trigger)
+    .then((granted) => {
+      if (granted !== null) captureAnalyticsEvent('storage_persist_requested', { granted, trigger })
+    })
+    .catch(reportRejection)
+}
+
+/**
+ * `rating_import_succeeded`. Every successful import reports through here, so it can also ask the browser to keep the
+ * site's storage, which holds the scores it imported.
+ */
+export const captureRatingImportSucceeded = (properties: AnalyticsEventProperties['rating_import_succeeded']) => {
+  captureAnalyticsEvent('rating_import_succeeded', properties)
+  requestPersistentStorageAndReport('import')
 }
 
 export const createRatingImportTracker = (
@@ -303,7 +447,7 @@ export const createRatingImportTracker = (
     succeeded: (entryCount: number, warningCount = 0, region?: AnalyticsRegion) => {
       if (finished) return
       finished = true
-      captureAnalyticsEvent('rating_import_succeeded', {
+      captureRatingImportSucceeded({
         source,
         duration_ms: performance.now() - startedAt,
         entry_count: entryCount,
@@ -325,6 +469,30 @@ export const createRatingImportTracker = (
       })
     },
   }
+}
+
+const ENGAGEMENT_TRIGGERS: readonly EngagementTrigger[] = ['pointerdown', 'keydown', 'wheel', 'touchstart']
+
+let engagementWatched = false
+
+/**
+ * Captures `engaged` on the first pointer press, key, wheel or touch of this page load, then stops listening. Client
+ * navigations don't reset it: it is one event per document. An input made before PostHog loads is queued like any other
+ * call; one made before hydration (before this runs) is missed, and the next one counts.
+ */
+export const watchFirstEngagement = (target: EventTarget) => {
+  if (engagementWatched) return
+  engagementWatched = true
+
+  const options = { capture: true, passive: true } as const
+  const onFirstInput = (event: Event) => {
+    for (const type of ENGAGEMENT_TRIGGERS) target.removeEventListener(type, onFirstInput, options)
+    captureAnalyticsEvent('engaged', {
+      trigger: event.type as EngagementTrigger,
+      ms_since_load: Math.round(performance.now()),
+    })
+  }
+  for (const type of ENGAGEMENT_TRIGGERS) target.addEventListener(type, onFirstInput, options)
 }
 
 const NATIVE_SHELL_PROTOCOLS = new Set(['capacitor:', 'ionic:'])

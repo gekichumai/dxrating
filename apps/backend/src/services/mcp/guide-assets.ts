@@ -91,6 +91,16 @@ h1 .h1-b{color:var(--acc-ink)}
 
 /* setup: the URL, the apps as a segmented control, then the steps of one */
 .setup{padding:20px}
+.mode-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin:0 0 8px}
+.mode-head h2,.mode-head h3{margin:0;font-size:16px;font-weight:600;color:var(--ink)}
+.mode-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--acc-soft);color:var(--acc-ink);font-size:12px;font-weight:600}
+.mode-sub{margin:0 0 12px;font-size:14px;line-height:1.55;color:var(--ink2)}
+.personal-panel{margin-top:16px;padding:20px}
+.personal-ways{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.personal-ways li{padding:12px 14px;border-radius:12px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);font-size:13.5px;line-height:1.6;color:var(--ink2)}
+.personal-ways strong{display:block;margin-bottom:2px;color:var(--ink)}
+.scope{display:inline-block;padding:1px 6px;border-radius:6px;background:var(--acc-soft);color:var(--acc-ink);font:600 11.5px/1.4 var(--mono);margin-right:6px}
+.tools-sub{margin:20px 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
 /* a pill around the pill of its button: 19 + 5 + 1 is half its height */
 .field{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 19px;border:1px solid transparent;border-radius:999px;background:var(--solid) padding-box;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--acc) 55%,transparent)}
 .field code{flex:1;padding:0;background:none;min-width:0;font-size:15px;line-height:1.5;white-space:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-user-select:all;user-select:all}

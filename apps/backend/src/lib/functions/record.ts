@@ -38,6 +38,12 @@ export type RecentRecord = AchievementRecord & {
   playlogDetail?: PlaylogDetail
 }
 
+/** A record of the recent page with the `idx` its detail button submits (undefined when it has none) */
+export interface RecentPlay {
+  readonly record: RecentRecord
+  readonly playlogIdx?: string
+}
+
 /** One row of a playlog judgement table: how many notes of a type got each judgement */
 export interface JudgementRow {
   criticalPerfect: number

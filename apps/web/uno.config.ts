@@ -140,6 +140,10 @@ export default defineConfig({
     'material-surface-thin': 'rounded-[var(--radius-lg)]',
     // An inline link that reads as a link: accent text that passes 4.5:1 on glass, underlined
     link: 'text-accent-strong underline decoration-1 underline-offset-2 hover:decoration-2',
+    // A fact that leads somewhere (a song's artist, genre or version): it keeps the fact's own ink, with a faint
+    // underline that turns accent on hover, so a table of facts still reads as a table and not as a list of links
+    'fact-link':
+      'text-inherit underline decoration-1 underline-offset-3 decoration-[color-mix(in_oklab,currentColor_35%,transparent)] transition-[color,text-decoration-color] duration-150 hover:text-accent-strong hover:decoration-current',
     // Secondary text: never zinc-400/500 or opacity, which fail contrast on glass
     'text-secondary': 'text-fg-2',
     // Page frame: one gutter (with the safe-area insets) and one header treatment for every content page

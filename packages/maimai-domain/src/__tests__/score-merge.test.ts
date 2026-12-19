@@ -69,7 +69,8 @@ describe('decideImportMerge', () => {
       vector.job as ScoreImportJob,
     )
     expect(decision).toEqual(vector.expected)
-    if (decision.next) expect(provenanceViolations(decision.next.provenance)).toEqual([])
+    // A decision that writes a record writes a valid provenance; one that writes nothing has none to check
+    expect(decision.next ? provenanceViolations(decision.next.provenance) : []).toEqual([])
   })
 
   const job: ScoreImportJob = {
@@ -126,6 +127,7 @@ describe('decideManualMutation', () => {
       vector.mutation as unknown as ManualMutation,
     )
     expect(decision).toEqual(vector.expected)
-    if (decision.next) expect(provenanceViolations(decision.next.provenance)).toEqual([])
+    // A decision that writes a record writes a valid provenance; one that writes nothing has none to check
+    expect(decision.next ? provenanceViolations(decision.next.provenance) : []).toEqual([])
   })
 })

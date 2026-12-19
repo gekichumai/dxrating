@@ -38,6 +38,9 @@ import { SheetDialogContentHeader } from './SheetDialogContentHeader'
 import { SheetTitle } from './SheetListItem'
 import { buildSheetPath, songHubPath } from './sheetLinks'
 import { InternalLink } from '@/components/global/InternalLink'
+import { GenreLink, NameSearchLink } from '@/components/song/SongFactLink'
+import { linkableDesigner } from '@/components/song/songFactPaths'
+import { QuickScoreEntry } from '@/components/song/QuickScoreEntry'
 import { SheetTags } from './tags/SheetTags'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
@@ -227,6 +230,7 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
           sheet={sheet}
           enableAltNames
           enableClickToCopy
+          linkVersion
           headingComponent={SheetDialogTitleHeading}
           className="text-lg font-semibold"
         />
@@ -254,6 +258,8 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
 
         {/* Opened from a saved score of a cloud save: where that score came from */}
         {currentAchievementRate !== undefined && <RecordProvenanceBadge sheetId={sheet.id} className="self-start" />}
+
+        <QuickScoreEntry sheet={sheet} />
 
         <div className="flex flex-wrap items-center gap-2">
           <IconMdiSearchWeb aria-hidden="true" className="text-fg-2" />
@@ -327,13 +333,29 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
                     <TableCell component="th" scope="row">
                       {m.sheet_details_category({}, { locale })}
                     </TableCell>
-                    <TableCell>{sheet.category}</TableCell>
+                    <TableCell>
+                      <GenreLink songId={sheet.songId} surface="sheet_dialog" genre={sheet.category}>
+                        <span lang="ja">{sheet.category}</span>
+                      </GenreLink>
+                    </TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell component="th" scope="row">
                       {m.sheet_details_songArtist({}, { locale })}
                     </TableCell>
-                    <TableCell>{sheet.artist}</TableCell>
+                    <TableCell>
+                      <NameSearchLink
+                        songId={sheet.songId}
+                        surface="sheet_dialog"
+                        fact="artist"
+                        name={sheet.artist}
+                        className="break-words"
+                      >
+                        <span lang="ja" translate="no">
+                          {sheet.artist}
+                        </span>
+                      </NameSearchLink>
+                    </TableCell>
                   </TableRow>
 
                   {!sheet.isTypeUtage && (
@@ -349,7 +371,21 @@ export const SheetDialogContent: FC<SheetDialogContentProps> = memo(({ sheet, cu
                         <TableCell component="th" scope="row">
                           {m.sheet_details_chartDesigner({}, { locale })}
                         </TableCell>
-                        <TableCell>{sheet.noteDesigner}</TableCell>
+                        <TableCell>
+                          {linkableDesigner(sheet.noteDesigner) ? (
+                            <NameSearchLink
+                              songId={sheet.songId}
+                              surface="sheet_dialog"
+                              fact="designer"
+                              name={linkableDesigner(sheet.noteDesigner)!}
+                              className="break-words"
+                            >
+                              <span translate="no">{sheet.noteDesigner}</span>
+                            </NameSearchLink>
+                          ) : (
+                            sheet.noteDesigner
+                          )}
+                        </TableCell>
                       </TableRow>
 
                       {(sheet.noteCounts.tap ?? 0) > 0 && (

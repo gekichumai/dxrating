@@ -204,7 +204,7 @@ export const ToplistsPage: FC = () => {
                   title: tabLabel,
                   subtitle: [level, SORT_LABELS[sort]({}, { locale })].filter(Boolean).join(' · '),
                   // The page shows the scanner's own records, in the same list
-                  link: shareLink('/me/records', { tab: search.tab, sort: search.sort, level }),
+                  link: shareLink('toplist', '/me/records', { tab: search.tab, sort: search.sort, level }),
                   footerCaption: m.share_image_footerCaption({}, { locale }),
                 })
               }

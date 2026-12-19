@@ -77,6 +77,7 @@ export interface Song {
   imageName: string
   /** The version the song first appeared in */
   version: VersionEnum
+  /** Whether SEGA's official JP song list marks the song NEW right now: a few just-added songs, not the current version */
   isNew: boolean
   isLocked: boolean
   sheets: Sheet[]

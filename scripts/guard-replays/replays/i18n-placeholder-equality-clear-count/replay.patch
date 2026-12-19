@@ -1,8 +1,8 @@
 diff --git a/apps/web/messages/ja.json b/apps/web/messages/ja.json
-index a27e76ea..b600df3d 100644
+index 2260aac88fea826a239048f86d4b8b6ef038cefc..ee2486a865b19a8e84e5b5ee28741e54b0fa5c3c 100644
 --- a/apps/web/messages/ja.json
 +++ b/apps/web/messages/ja.json
-@@ -939,7 +939,7 @@
+@@ -983,7 +983,7 @@
        "selectors": ["countPlural"],
        "match": {
          "countPlural=one": "このブラウザから全ての記録（{count} 件）が完全に削除されます。バックアップが必要な場合は、先にエクスポートしてください。",

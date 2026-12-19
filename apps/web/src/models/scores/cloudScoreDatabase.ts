@@ -1,5 +1,6 @@
 import type { ManualEntryMethod } from '@gekichumai/maimai-domain'
-import type { RecordDTO, SetValue } from '@gekichumai/api-contract'
+import type { SetValue } from '@gekichumai/api-contract'
+import type { RecordDTO } from '@/lib/serverTypes'
 import type { SyncIssue } from './ScoreRepository'
 
 /**

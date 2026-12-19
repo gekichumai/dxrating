@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/services/functions/fetch-net-records/index.ts b/apps/backend/src/services/functions/fetch-net-records/index.ts
-index a7a0cc47..8045e5e2 100644
+index a128d094dec66da2bb5fbc2e9b6c1061e198712f..b8f14b40bf914a91160cf0cdac92c8513eb9c721 100644
 --- a/apps/backend/src/services/functions/fetch-net-records/index.ts
 +++ b/apps/backend/src/services/functions/fetch-net-records/index.ts
 @@ -166,7 +166,9 @@ export const v1Handler = (c: Context) => {

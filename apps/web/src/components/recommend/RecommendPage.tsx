@@ -1,7 +1,6 @@
 import { coverUrl } from '@gekichumai/dxdata'
 import {
   calculateBest50,
-  recommendRatingRaises,
   type RatingEntry,
   type RatingRecommendation,
   type SongCatalog,
@@ -12,6 +11,11 @@ import { Link } from '@tanstack/react-router'
 import { type FC, useEffect, useMemo, useRef } from 'react'
 import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
+import { SharedPracticePreview } from '@/components/practice/SharePractice'
+import { PracticeAction } from '@/components/practice/PracticeButton'
+import { PracticePlan } from '@/components/practice/PracticePlan'
+import { reachableRecommendations } from '@/components/practice/model'
+import { usePractice } from '@/components/practice/usePractice'
 import {
   DemoScoresNotice,
   ImportScoresLink,
@@ -47,13 +51,12 @@ export function computeRecommendations({
   region: Region
 }) {
   const best50 = calculateBest50({ catalog, version, region, entries: ratingEntries })
-  const suggestions = recommendRatingRaises({
+  const suggestions = reachableRecommendations({
     sheets: catalog.sheets,
     best50,
     records: new Map(records.map(({ sheetId, best }) => [sheetId, best])),
     version,
     region,
-    limit: Number.POSITIVE_INFINITY,
   })
   // Same rule as recommendRatingRaises: a bucket that is not full yet has a floor of 0
   const floorOf = (list: typeof best50.b15, size: number) =>
@@ -92,9 +95,11 @@ export const RecommendPage: FC = () => {
 
   return (
     <ScorePageFrame width="me">
-      <ScorePageHeader title={m.recommend_title({}, { locale })} description={m.recommend_description({}, { locale })}>
+      <ScorePageHeader title={m.recommend_title({}, { locale })} description={m.practice_suggestions({}, { locale })}>
         {isDemo && <DemoScoresNotice className="mt-3">{m.recommend_demo({}, { locale })}</DemoScoresNotice>}
       </ScorePageHeader>
+      <SharedPracticePreview />
+      <PracticePlan />
 
       {!result ? (
         <div className="flex justify-center py-12" aria-busy="true">
@@ -141,6 +146,7 @@ const RecommendSection: FC<{
   items: RatingRecommendation[]
 }> = ({ title, items }) => {
   const locale = useLocale()
+  const practice = usePractice()
   return (
     <section className="section-stack">
       <h2 className="section-title m-0">{title}</h2>
@@ -152,10 +158,10 @@ const RecommendSection: FC<{
             {items.map((item) => {
               const difficulty = DIFFICULTIES[item.sheet.difficulty as DifficultyEnum]
               return (
-                <li key={item.sheet.id}>
+                <li key={item.sheet.id} className="flex items-center">
                   <Link
                     to={buildSheetPath(item.sheet)}
-                    className="flex items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-md)] px-2 py-2 text-fg-1 no-underline outline-offset-[-2px] transition-colors duration-[var(--duration-fast)] hover:bg-black/4"
                   >
                     <img
                       src={coverUrl(item.sheet.songId)}
@@ -195,6 +201,7 @@ const RecommendSection: FC<{
                       </span>
                     </span>
                   </Link>
+                  <PracticeAction compact practice={practice} sheet={item.sheet} target={item.targetAchievement} />
                 </li>
               )
             })}

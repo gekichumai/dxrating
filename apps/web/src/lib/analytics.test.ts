@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   achievementRateBand,
   attachAnalyticsClient,
@@ -14,7 +14,19 @@ import {
   resetAnalyticsUser,
   sanitizeAnalyticsEvent,
   sanitizeAnalyticsUrl,
+  watchFirstEngagement,
 } from './analytics'
+import { resetPersistentStorageRequestForTests } from '@/utils/persistentStorage'
+
+/** The browser's StorageManager, with `persist()` answering `granted` */
+const stubStorageManager = (granted: boolean | undefined) => {
+  const persist = vi.fn(async () => granted ?? false)
+  vi.stubGlobal('navigator', {
+    ...globalThis.navigator,
+    storage: granted === undefined ? undefined : { persist, persisted: async () => false },
+  })
+  return persist
+}
 
 const fakePostHog = () => ({
   capture: vi.fn(),
@@ -148,6 +160,45 @@ describe('analytics', () => {
     expect(posthog.capture).toHaveBeenCalledTimes(2)
   })
 
+  describe('keeping the storage', () => {
+    beforeEach(() => {
+      window.localStorage.clear()
+      resetPersistentStorageRequestForTests()
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('asks after the first successful import, once per page, and reports the answer', async () => {
+      const persist = stubStorageManager(true)
+
+      createRatingImportTracker('json').failed('bad_file')
+      expect(persist).not.toHaveBeenCalled()
+
+      createRatingImportTracker('json').succeeded(3)
+      await vi.waitFor(() =>
+        expect(posthog.capture).toHaveBeenCalledWith(
+          'storage_persist_requested',
+          expect.objectContaining({ granted: true, trigger: 'import' }),
+        ),
+      )
+
+      createRatingImportTracker('json').succeeded(4)
+      await vi.waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(7))
+      expect(persist).toHaveBeenCalledOnce()
+    })
+
+    it('reports nothing more where the browser has no storage manager', async () => {
+      stubStorageManager(undefined)
+
+      createRatingImportTracker('json').succeeded(3)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(posthog.capture).not.toHaveBeenCalledWith('storage_persist_requested', expect.anything())
+    })
+  })
+
   it('restores platform and deployment after an identity reset', () => {
     registerBaseAnalyticsContext(posthog, {
       platform: 'web',
@@ -231,5 +282,75 @@ describe('analytics before PostHog loads', () => {
     attachAnalyticsClient(client)
 
     expect(client.capture).not.toHaveBeenCalled()
+  })
+})
+describe('engaged', () => {
+  const engagedCalls = (client: ReturnType<typeof fakePostHog>) =>
+    client.capture.mock.calls.filter(([event]) => event === 'engaged')
+
+  beforeEach(() => {
+    resetAnalyticsForTests()
+  })
+
+  it('fires once per page load, on the first real input', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('pointerdown'))
+    page.dispatchEvent(new Event('keydown'))
+    page.dispatchEvent(new Event('wheel'))
+    page.dispatchEvent(new Event('touchstart'))
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger: 'pointerdown', ms_since_load: expect.any(Number) }]])
+  })
+
+  it.each(['keydown', 'wheel', 'touchstart'] as const)('counts %s as the first input', (trigger) => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event(trigger))
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger, ms_since_load: expect.any(Number) }]])
+  })
+
+  it('never fires on load alone, nor on a scroll the page made itself', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    watchFirstEngagement(page)
+
+    // Scroll restoration and anchor jumps fire `scroll` with nobody there
+    page.dispatchEvent(new Event('scroll'))
+    page.dispatchEvent(new Event('load'))
+    attachAnalyticsClient(client)
+    client.capture('$pageview')
+
+    expect(engagedCalls(client)).toEqual([])
+  })
+
+  it('listens once even when it is asked to watch again', () => {
+    const page = new EventTarget()
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+    watchFirstEngagement(page)
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('keydown'))
+
+    expect(engagedCalls(client)).toHaveLength(1)
+  })
+
+  it('keeps an input made before PostHog loads and sends it once it does', () => {
+    const page = new EventTarget()
+    watchFirstEngagement(page)
+
+    page.dispatchEvent(new Event('touchstart'))
+    const client = fakePostHog()
+    attachAnalyticsClient(client)
+
+    expect(engagedCalls(client)).toEqual([['engaged', { trigger: 'touchstart', ms_since_load: expect.any(Number) }]])
   })
 })

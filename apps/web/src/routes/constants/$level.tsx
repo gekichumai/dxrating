@@ -33,6 +33,8 @@ export const Route = createFileRoute('/constants/$level')({
       level: table.level,
       path: constantTablePath(table.level),
       count: table.chartCount,
+      version: table.version,
+      updatedAt: table.updatedAt,
       ...constantTableRange(table),
     })
 

@@ -1,6 +1,8 @@
-import { Button, Menu } from '@mui/material'
+import { Button, Divider, Menu } from '@mui/material'
 import { type FC, useId, useState } from 'react'
+import { ExportToCSVMenuItem } from './export/ExportToCSVMenuItem'
 import { ExportToJSONMenuItem } from './export/ExportToJSONMenuItem'
+import { ExportToKamaitachiMenuItem } from './export/ExportToKamaitachiMenuItem'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 
@@ -37,10 +39,14 @@ export const ExportMenu: FC = () => {
         onClose={handleClose}
         MenuListProps={{
           'aria-labelledby': `button-${id}`,
+          disabledItemsFocusable: true,
         }}
         variant="menu"
       >
-        <ExportToJSONMenuItem />
+        <ExportToJSONMenuItem onClose={handleClose} />
+        <Divider />
+        <ExportToCSVMenuItem onClose={handleClose} />
+        <ExportToKamaitachiMenuItem onClose={handleClose} />
       </Menu>
     </>
   )

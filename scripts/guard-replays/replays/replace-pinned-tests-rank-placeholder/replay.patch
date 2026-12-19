@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/global/DXRank.tsx b/apps/web/src/components/global/DXRank.tsx
-index a2a27af5..86b3dc49 100644
+index a2a27af5f58436b8079bcaf6c386678459eeeaf9..86b3dc4908e64ce06050635e7e4f97838b7f8900 100644
 --- a/apps/web/src/components/global/DXRank.tsx
 +++ b/apps/web/src/components/global/DXRank.tsx
 @@ -8,10 +8,6 @@ export const DXRank: FC<{ rank?: string | null; className?: string }> = ({ rank,

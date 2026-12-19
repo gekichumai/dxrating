@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/node'
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
 import { Cause } from 'effect'
-import { isSqlError } from 'effect/sql/SqlError'
+import { config, currentEnvironment } from '../../config'
 import { DatabaseError } from '../../db/errors'
 import { isExpectedRequestEnd } from '../../request-runner'
 import { NetImportError, type NetImportErrorCode } from './client'
@@ -17,6 +17,7 @@ export type FailureClass = { readonly report: false } | { readonly report: true;
 
 const EXPECTED_NET_CODES: ReadonlySet<NetImportErrorCode> = new Set<NetImportErrorCode>([
   'INVALID_CREDENTIALS',
+  'LOGIN_RESTRICTED',
   'NET_MAINTENANCE',
   'AIME_CARD_UNAVAILABLE',
 ])
@@ -51,8 +52,8 @@ const isExpectedLink = (link: unknown) =>
  * Decides whether a failure reaches Sentry. The outermost error is what the client was answered, so an `ORPCError`
  * with a 4xx status is not reported. Neither is a failure with an expected one anywhere in its cause chain: the client
  * left, the server is shutting down, a maimai NET account state, invalid input. A reported failure is tagged with the
- * database operation and SQL error reason and with the maimai NET code, step and error code found down its chain. No
- * tag holds query text, parameters, URLs or credentials.
+ * database operation and failure reason (a `DatabaseError` holds nothing else) and with the maimai NET code, step and
+ * error code found down its chain. No tag holds query text, parameters, URLs or credentials.
  */
 export function classifyFailure(error: unknown): FailureClass {
   if (error instanceof ORPCError) {
@@ -63,13 +64,12 @@ export function classifyFailure(error: unknown): FailureClass {
   if (chain.some(isExpectedLink)) return { report: false }
 
   const database = chain.find((link) => link instanceof DatabaseError)
-  const sql = chain.find(isSqlError)
   const net = chain.find((link) => link instanceof NetImportError)
   return {
     report: true,
     tags: {
       ...(database ? { 'db.operation': database.operation } : {}),
-      ...(database && sql ? { 'db.error': sql.reason['_tag'] } : {}),
+      ...(database ? { 'db.error': database.reason } : {}),
       ...(net ? { 'net.code': net.code } : {}),
       ...(net?.step ? { 'net.step': net.step } : {}),
       ...(net?.netErrorCode ? { 'net.error_code': net.netErrorCode } : {}),
@@ -102,6 +102,8 @@ type ReportContext = {
   readonly contexts?: Record<string, Record<string, unknown>>
   readonly extra?: Record<string, unknown>
   readonly level?: Sentry.SeverityLevel
+  /** Groups the events into one issue whatever their message, e.g. a recurring alarm whose message carries a number */
+  readonly fingerprint?: string[]
   /** The request's signal, so a failure caused by the client leaving is not reported. */
   readonly signal?: AbortSignal | undefined
 }
@@ -115,6 +117,23 @@ export function reportFailure(error: unknown, { signal, ...context }: ReportCont
   if (!classifyFailure(error).report) return false
   Sentry.captureException(error, context)
   return true
+}
+
+/**
+ * `reportFailure` for work that belongs to no request, such as a background loop. Effect resumes a fiber from whatever
+ * callback woke its scheduler, often a request's, so the current Sentry scopes and active span there are a stranger's:
+ * the first catalog freshness event carried a crawler's IP, URL and transaction (DXRATING-BACKEND-31). This reports from
+ * empty scopes, with no active span, on the same client.
+ */
+export function reportBackgroundFailure(error: unknown, context: Omit<ReportContext, 'signal'> = {}): boolean {
+  const client = Sentry.getClient()
+  const isolationScope = new Sentry.Scope()
+  const scope = new Sentry.Scope()
+  isolationScope.setClient(client)
+  scope.setClient(client)
+  return Sentry.withActiveSpan(null, () =>
+    Sentry.withIsolationScope(isolationScope, () => Sentry.withScope(scope, () => reportFailure(error, context))),
+  )
 }
 
 const isCredentialRoute = (value: string | undefined) => isCredentialPath(pathOf(value))
@@ -224,21 +243,20 @@ export function buildSentryOptions(
 
 // Initialize Sentry configuration
 export function initSentry() {
-  const environment = process.env.NODE_ENV || 'development'
+  const environment = config.nodeEnv
 
   if (environment !== 'production') {
     console.log(`Sentry disabled in ${environment} environment`)
     return
   }
 
+  const settings = currentEnvironment()
   const dsn =
-    process.env.SENTRY_DSN ||
+    settings.SENTRY_DSN ||
     'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
   const release =
-    process.env.SENTRY_RELEASE ||
-    (process.env.GIT_COMMIT && process.env.GIT_COMMIT !== 'unknown'
-      ? `dxrating-backend@${process.env.GIT_COMMIT}`
-      : undefined)
+    settings.SENTRY_RELEASE ||
+    (settings.GIT_COMMIT && settings.GIT_COMMIT !== 'unknown' ? `dxrating-backend@${settings.GIT_COMMIT}` : undefined)
 
   Sentry.init(buildSentryOptions(environment, { dsn, release }))
 

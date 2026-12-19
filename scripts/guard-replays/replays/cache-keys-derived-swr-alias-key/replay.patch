@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/models/useServerAliases.ts b/apps/web/src/models/useServerAliases.ts
-index 03c9d59a..2fb23608 100644
+index 03c9d59af81edd7798a2d69ff85b2eed3cb3d6fa..2fb23608442fb31a0bcfe048cfe0c3b8e4719938 100644
 --- a/apps/web/src/models/useServerAliases.ts
 +++ b/apps/web/src/models/useServerAliases.ts
 @@ -1,6 +1,8 @@

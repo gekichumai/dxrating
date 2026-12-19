@@ -1,16 +1,13 @@
-import { Cause, Clock, Effect, Data, Exit } from 'effect'
+import { Cause, Effect, Data, Exit } from 'effect'
 import type { Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
-import {
-  withMaimaiNETClient,
-  NetImportError,
-  type AuthParams,
-  type StateUpdateCallback,
-} from '../../../lib/functions/client'
+import type { AuthParams, StateUpdateCallback } from '../../../lib/functions/client'
 import { reportFailure, Sentry } from '../../../lib/functions/sentry'
 import { holdCredentials, scrubString } from '../../../lib/credential-hygiene'
+import { detectRequestLocale } from '../../../lib/auth-locale'
 import { runApp } from '../../../runtime'
-import { recordNetFailure, recordNetSuccess } from './telemetry'
+import { NetImportFailure } from './answer'
+import { runNetImport } from './run'
 
 export class NetStreamError extends Data.TaggedError('NetStreamError')<{
   readonly operation: string
@@ -22,8 +19,10 @@ export class NetStreamError extends Data.TaggedError('NetStreamError')<{
 }
 
 const reportError = (error: unknown, region: string, streaming: boolean) => {
-  if (!(error instanceof Error)) return
-  reportFailure(error, {
+  // the NET failure itself, so Sentry's classification sees its code and step
+  const reported = error instanceof NetImportFailure ? error.cause : error
+  if (!(reported instanceof Error)) return
+  reportFailure(reported, {
     contexts: {
       function: { name: streaming ? 'fetchNetRecords_v1' : 'fetchNetRecords_v0' },
       parameters: { region },
@@ -33,65 +32,40 @@ const reportError = (error: unknown, region: string, streaming: boolean) => {
   })
 }
 
-export const fetchNetRecordsEffect = (
-  region: 'jp' | 'intl',
-  authParams: AuthParams,
-  onProgress?: StateUpdateCallback,
-) =>
-  withMaimaiNETClient(
-    region,
-    (client) =>
-      Effect.gen(function* () {
-        yield* Effect.sync(() =>
-          Sentry.addBreadcrumb({
-            message: 'Attempting login to MaimaiNET',
-            category: 'auth',
-            data: { region },
-            level: 'info',
-          }),
-        )
-        yield* client.loginEffect(authParams)
-        yield* Effect.sync(() =>
-          Sentry.addBreadcrumb({ message: 'Fetching recent records', category: 'fetch', level: 'info' }),
-        )
-        const recent = yield* client.fetchRecentRecordsEffect()
-        yield* Effect.sync(() =>
-          Sentry.addBreadcrumb({ message: 'Fetching music records', category: 'fetch', level: 'info' }),
-        )
-        const music = yield* client.fetchMusicRecordsEffect()
-        yield* Effect.sync(() =>
-          Sentry.addBreadcrumb({
-            message: 'Successfully fetched all records',
-            category: 'success',
-            data: { recentCount: recent.length, musicCount: music.length },
-            level: 'info',
-          }),
-        )
-        return { recent, music }
-      }),
-    onProgress,
-  )
+/**
+ * The SSE `error` event: the answer of a maimai NET failure (answer.ts), else `UNKNOWN_ERROR`. maimai NET not
+ * answering at all is `UNKNOWN_ERROR` here too, the code the web's import knows it by.
+ */
+const sseErrorOf = (error: unknown) =>
+  error instanceof NetImportFailure
+    ? {
+        ...error.answer.data,
+        code: error.answer.data.code === 'NET_UNREACHABLE' ? 'UNKNOWN_ERROR' : error.answer.data.code,
+        error: error.answer.message,
+      }
+    : { code: 'UNKNOWN_ERROR', error: error instanceof Error ? scrubString(error.message) : 'internal server error' }
 
 export const v0Handler = (c: Context) => {
   const region = c.get('region') as 'jp' | 'intl'
-  const program = Effect.gen(function* () {
-    const startedAt = yield* Clock.currentTimeMillis
-    const { recent, music } = yield* fetchNetRecordsEffect(region, c.get('authParams'))
-    const finishedAt = yield* Clock.currentTimeMillis
-    yield* Effect.sync(() =>
-      recordNetSuccess(region, 'json', {
-        durationMs: finishedAt - startedAt,
-        recent: recent.length,
-        music: music.length,
-      }),
-    )
-    return c.json({ recentRecords: recent, musicRecords: music })
-  }).pipe(
-    Effect.tapError((error) =>
-      Effect.sync(() => {
-        recordNetFailure(region, 'json', error)
-        reportError(error, region, false)
-      }),
+  const program = runNetImport(
+    region,
+    c.get('authParams'),
+    { kind: 'records', route: 'json' },
+    { locale: detectRequestLocale(c.req.raw.headers) },
+  ).pipe(
+    Effect.map(({ recentRecords, musicRecords, playerProfile }) =>
+      c.json({ recentRecords, musicRecords, ...(playerProfile ? { playerProfile } : {}) }),
+    ),
+    Effect.tapError((error) => Effect.sync(() => reportError(error, region, false))),
+    // maimai NET's failure is an answer with its own status (answer.ts), not a 500
+    Effect.catchTag('NetImportFailure', ({ answer }) =>
+      Effect.sync(() =>
+        c.json(
+          { error: answer.message, ...answer.data },
+          answer.status,
+          answer.data.retryAfterSeconds === undefined ? {} : { 'Retry-After': String(answer.data.retryAfterSeconds) },
+        ),
+      ),
     ),
   )
   return Sentry.startSpan({ name: 'fetchNetRecords_v0', op: 'function' }, () =>
@@ -119,40 +93,34 @@ export const v1Handler = (c: Context) => {
     }
     let interrupted = false
     const program = Effect.gen(function* () {
-      const startedAt = yield* Clock.currentTimeMillis
-      const { recent, music } = yield* fetchNetRecordsEffect(region, c.get('authParams'), onProgress)
-      const finishedAt = yield* Clock.currentTimeMillis
-      yield* Effect.sync(() =>
-        recordNetSuccess(region, 'sse', {
-          durationMs: finishedAt - startedAt,
-          recent: recent.length,
-          music: music.length,
-        }),
+      const { recentRecords, musicRecords, playerProfile } = yield* runNetImport(
+        region,
+        authParams,
+        { kind: 'records', route: 'sse' },
+        { locale: detectRequestLocale(c.req.raw.headers), onProgress },
       )
       yield* Effect.tryPromise({
         try: () => stream.writeSSE({ event: 'progress', data: JSON.stringify({ state: 'concluded' }) }),
         catch: (cause) => new NetStreamError({ operation: 'write NET import completion', cause }),
       })
       yield* Effect.tryPromise({
-        try: () => stream.writeSSE({ event: 'data', data: JSON.stringify({ recent, music }) }),
+        try: () =>
+          stream.writeSSE({
+            event: 'data',
+            data: JSON.stringify({
+              recent: recentRecords,
+              music: musicRecords,
+              ...(playerProfile ? { playerProfile } : {}),
+            }),
+          }),
         catch: (cause) => new NetStreamError({ operation: 'write NET import records', cause }),
       })
     }).pipe(
       Effect.catch((error) =>
         Effect.gen(function* () {
-          yield* Effect.sync(() => {
-            recordNetFailure(region, 'sse', error)
-            reportError(error, region, true)
-          })
+          yield* Effect.sync(() => reportError(error, region, true))
           yield* Effect.tryPromise({
-            try: () =>
-              stream.writeSSE({
-                event: 'error',
-                data: JSON.stringify({
-                  code: error instanceof NetImportError ? error.code : 'UNKNOWN_ERROR',
-                  error: error instanceof Error ? scrubString(error.message) : 'internal server error',
-                }),
-              }),
+            try: () => stream.writeSSE({ event: 'error', data: JSON.stringify(sseErrorOf(error)) }),
             catch: (cause) => new NetStreamError({ operation: 'write NET import error', cause }),
           })
         }),

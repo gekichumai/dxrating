@@ -17,7 +17,7 @@ description: Model-check the cloud save sync between browser tabs and the server
 
 ## Does my change touch it?
 
-Coverage, confirmed against the code at commit `ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf` (sync commit). Each action in the spec names its function.
+Coverage, confirmed against the code at commit `0e9bbecd10104870e7d57245447b7d645f024d50` (sync commit). Each action in the spec names its function.
 
 - `apps/web/src/models/scores/CloudScoreRepository.ts`: `enqueue` (with `setManual`, `delete`), `runCycle`, `reload`, `persistUnsaved`, `push`, `pull`, `pullIncremental`, `pullFull`, `compareChecksum`, `rebuildView`, `dismissIssue`/`forgetIssue`, `upsertNewer`, `handleFailure` (as "the cycle fails").
 - `apps/web/src/models/scores/cloudScoreDatabase.ts`: `CloudScoreDatabase.write` (`putRecords` guard, `replaceRecords`, `acknowledgeIssues`, `deleteOutbox`, `addOutbox`, `deleteIssues`, `meta`), `read`.
@@ -25,12 +25,12 @@ Coverage, confirmed against the code at commit `ea52db703f8be2e06d2c759dc7c37f6b
 - `apps/backend/src/services/cloud-save/mutations.ts` and `packages/maimai-domain/src/score-merge.ts`: `decideManualMutation`, idempotent mutation IDs.
 - `apps/backend/src/services/cloud-save/cleanup.ts`: tombstone purge and `tombstone_horizon`.
 
-Run `git log --oneline ea52db703f8be2e06d2c759dc7c37f6b7ca9fbbf..HEAD -- <the files above>`. The first commit listed is the one that added this model (it routed `pullChanges` through `cloud-save-changes.ts` without changing behaviour). Any later commit there means the model needs another look.
+Run `git log --oneline 0e9bbecd10104870e7d57245447b7d645f024d50..HEAD -- <the files above>`. Any commit listed means the model needs another look. Also look for code moved out of those files and for new code that writes the same state (records, changes rows, the outbox, issues, the cursor, `tombstone_horizon`).
 
 ## Run it
 
 ```sh
-formal/tlc.sh formal/cloud-sync/CloudSync.tla   # this model, about 15 s, Java 11+
+formal/tlc.sh formal/cloud-sync/CloudSync.tla   # this model, about 25 s, Java 11+
 formal/check-all.sh                             # every model; the Formal models workflow runs it
 pnpm guard:replays --needs tlc                  # each past bug must still fail its invariant
 ```

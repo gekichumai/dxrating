@@ -1,13 +1,13 @@
 diff --git a/apps/web/src/lib/sentryScrub.ts b/apps/web/src/lib/sentryScrub.ts
-index 7595fe90..d494e7d4 100644
+index 90a71f485ae4d27ec9ee5d51908b771e86d4f0a6..31383878e6c45de15b9877878a0b64acd73503dc 100644
 --- a/apps/web/src/lib/sentryScrub.ts
 +++ b/apps/web/src/lib/sentryScrub.ts
-@@ -4,7 +4,7 @@
-  * used). The pages remove them from the address bar after mounting, but Sentry captures the request (worker) and the
-  * page URL (browser) before that, so every event, transaction and breadcrumb drops these parameters' values first.
+@@ -13,7 +13,7 @@ import {
+  * and the secret path segments of the backend's links (`SECRET_URL_PATHS`) too. The lists are api-contract's, which
+  * the backend's scrubber and request log read as well.
   */
--const SECRET_QUERY_PARAMS = ['code', 'state', 'token'] as const
-+const SECRET_QUERY_PARAMS = ['code', 'state'] as const
- const REDACTED = '[Filtered]'
+-const SECRET_QUERY_PARAMS: readonly string[] = SECRET_QUERY_KEYS
++const SECRET_QUERY_PARAMS: readonly string[] = ['code', 'state']
  
- export function scrubUrl(url: string): string {
+ export function scrubUrl(input: string): string {
+   const url = scrubPatTokens(scrubSecretPathSegments(input))

@@ -1,3 +1,4 @@
+import type { UnknownServerValue } from '@/lib/serverTypes'
 import type { Provenance } from '@gekichumai/maimai-domain'
 import { m } from '@/paraglide/messages'
 import type { Locale } from '@/paraglide/runtime'
@@ -22,14 +23,19 @@ const SOURCE_NAMES: Record<string, string> = {
   'maimai-net-intl': 'maimai NET (Intl)',
   lxns: 'LXNS',
   'diving-fish': 'Diving-Fish',
+  maishift: 'maishift',
+  'maishift-jp': 'maishift (JP)',
+  'maishift-intl': 'maishift (Intl)',
+  kamaitachi: 'Kamaitachi',
   'aqua-dx': 'AquaDX',
   'mu-net': 'mu-net',
   'aqua-sqlite': 'Aqua SQLite',
   'dxrating-json': 'DXRating JSON',
 }
 
-export function sourceName(source: string): string {
-  return SOURCE_NAMES[source] ?? source
+/** A source this build does not name (a newer backend added it) shows as its ID */
+export function sourceName(source: string | UnknownServerValue): string {
+  return SOURCE_NAMES[String(source)] ?? String(source)
 }
 
 const ACCOUNT_PREFIX_LENGTH = 4
@@ -67,7 +73,9 @@ export function describeProvenance(provenance: Provenance, locale: Locale): Prov
     const account = shortAccountId(provenance.sourceAccountId)
     if (account) {
       parts.push(
-        provenance.source === 'diving-fish'
+        provenance.source === 'diving-fish' ||
+          provenance.source.startsWith('maishift') ||
+          provenance.source === 'kamaitachi'
           ? m.ratingCalculator_cloudSave_provenance_account({ id: account }, { locale })
           : m.ratingCalculator_cloudSave_provenance_friendCode({ id: account }, { locale }),
       )

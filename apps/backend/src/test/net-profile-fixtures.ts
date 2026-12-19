@@ -1,7 +1,7 @@
 /**
- * Synthetic maimai NET player profile pages and images (meta#88). Nothing here comes from a real account: the home
- * page follows the structure of a real player block with a made-up player, and the nameplate page is a guess that
- * must be confirmed on a real account. The pictures are generated, never game art.
+ * A synthetic maimai NET home page and images for the route tests (meta#88). Nothing here comes from a real account:
+ * the home page follows the structure of a real player block with a made-up player. The parser itself is held to the
+ * recorded pages in `net-pages.ts`. The pictures are generated, never game art.
  */
 import sharp from 'sharp'
 
@@ -25,20 +25,6 @@ export const syntheticHomePage = (origin = 'https://maimaidx-eng.com', iconName 
   </div>
   <img loading="lazy" src="${origin}/maimai-mobile/img/Chara/fedcba9876543210.png" class="w_120 m_t_10 f_r"/>
 </div>
-</body></html>`
-
-/** The nameplate collection page: the set plate first, then the owned plates, each in the form that sets it */
-export const syntheticNameplatePage = (
-  origin = 'https://maimaidx-eng.com',
-  current = 'aaaaaaaaaaaaaaaa',
-) => `<html><body>
-<div class="see_through_block m_15 p_10 t_c">
-  <img src="${origin}/maimai-mobile/img/NamePlate/${current}.png" class="w_396"/>
-</div>
-<form action="${origin}/maimai-mobile/collection/nameplate/set/" method="post">
-  <input type="hidden" name="idx" value="1"/>
-  <img src="${origin}/maimai-mobile/img/NamePlate/bbbbbbbbbbbbbbbb.png" class="w_396"/>
-</form>
 </body></html>`
 
 const svg = (width: number, height: number, body: string) =>

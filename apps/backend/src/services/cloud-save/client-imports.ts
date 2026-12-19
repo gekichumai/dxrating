@@ -15,10 +15,9 @@ import {
   IMPORT_JOB_COLUMNS,
   startImportJob,
   toImportJobDTO,
-  toMergeJob,
   type ImportJobRow,
 } from './jobs'
-import { applyImportRecords, hasDeletionSince, shouldShortCircuit, type MergeRecord } from './merge'
+import { hasDeletionSince, mergeOrShortCircuit, type MergeRecord } from './merge'
 import { lockSave, saveTransaction } from './saves'
 import { rejectionFields, uploadRejection, validateUploadedRecord } from './validation'
 
@@ -43,7 +42,7 @@ interface ChunkState {
   received: Record<string, string>
   /**
    * A chunk kept a deletion only because it is newer than the job (§5.3 rule 2): the finished job then records no
-   * save revision, so a later identical import runs the merge (see shouldShortCircuit)
+   * save revision, so a later identical import runs the merge (see mergeOrShortCircuit)
    */
   timeBound?: boolean
 }
@@ -74,7 +73,8 @@ export interface ClientImportChunkResult {
  * - `raw_payload_sha256` is computed by the server: each record carries the hash of the canonical JSON of the chunk's
  *   accepted (validated) records; the job's is that hash for a single chunk, or the hash of the chunk hashes in
  *   order. The client's `rawPayloadSha256` is only compared with the chunk hash.
- * - The content short-circuit (§5.5) applies to single-chunk automatic and migration uploads.
+ * - The content short-circuit (§5.5, {@link mergeOrShortCircuit}) applies to single-chunk automatic and migration
+ *   uploads, keyed on the chunk's accepted records.
  * - Records failing {@link ImportRecordSchema} (a bad sheet ID, an out-of-range value, a `demo` claim) count as
  *   `rejected`; the claimed provider of each record is stored as `claimed_source`.
  * - Records that break a hard score rule (meta#82, checked against `catalog`'s chart for the sheet ID) are rejected
@@ -146,26 +146,27 @@ export const applyClientImportChunk = (
       }
       if (chunks.received[String(input.chunkIndex)] !== undefined) return replay()
 
-      let counts: ImportCountsDTO
       let timeBound = chunks.timeBound === true
-      if (input.chunkCount === 1 && (yield* shouldShortCircuit(database, job, save.revision))) {
-        counts = countsOf({ fetched: input.records.length, unchanged: records.length, rejected })
-      } else {
-        const merged = yield* applyImportRecords(
+      // Each record's provenance names its chunk's hash
+      const merged = yield* mergeOrShortCircuit(
+        database,
+        save,
+        { ...job, raw_payload_sha256: chunkSha },
+        records,
+        input.chunkCount === 1 ? 'job' : 'chunk',
+      )
+      const counts: ImportCountsDTO = {
+        ...merged.counts,
+        fetched: input.records.length,
+        rejected: merged.counts.rejected + rejected,
+      }
+      if (merged.counts.skippedDeleted > 0 && !timeBound) {
+        timeBound = yield* hasDeletionSince(
           database,
-          save,
-          { ...toMergeJob(job), rawPayloadSha256: chunkSha },
-          records,
+          save.id,
+          job.started_at,
+          records.map((record) => record.sheetId),
         )
-        counts = { ...merged.counts, fetched: input.records.length, rejected: merged.counts.rejected + rejected }
-        if (merged.counts.skippedDeleted > 0 && !timeBound) {
-          timeBound = yield* hasDeletionSince(
-            database,
-            save.id,
-            job.started_at,
-            records.map((record) => record.sheetId),
-          )
-        }
       }
       const previous = countsOf(job.counts)
       for (const key of Object.keys(counts) as (keyof ImportCountsDTO)[]) counts[key] += previous[key]
@@ -191,6 +192,8 @@ export const applyClientImportChunk = (
             ...counts,
             chunks: { count: chunks.count, received, ...(timeBound ? { timeBound } : {}) },
             ...(complete && !timeBound ? { saveRevision: save.revision } : {}),
+            // A single chunk is the whole upload: the next one compares its records with these
+            ...(chunks.count === 1 ? { recordsSha256: merged.recordsSha256 } : {}),
             ...rejectionFields(job.counts, rejections),
           }),
           complete,

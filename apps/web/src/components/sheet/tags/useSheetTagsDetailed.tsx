@@ -1,14 +1,11 @@
+import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import type { z } from 'zod'
 import { authClient } from '../../../lib/auth-client'
-import { TAG_SONG_HIDDEN_SCORE_THRESHOLD, type SheetTagSongSchema } from '../../../lib/contract'
 import { orpc } from '../../../lib/orpc'
 import { rememberSheetTagSongs } from '../../../catalog/communityOverlay'
 import { useCombinedTags } from '../../../models/useCombinedTags'
 import type { FlattenedSheet } from '../../../songs'
-
-export type SheetTagSong = z.infer<typeof SheetTagSongSchema>
 
 /**
  * Per-sheet tag associations with their full vote breakdown, including the ones

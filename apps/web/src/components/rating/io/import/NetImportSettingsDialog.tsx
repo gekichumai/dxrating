@@ -120,7 +120,11 @@ const NetImportSettingsContent: FC<{ onClose: () => void }> = ({ onClose }) => {
       </DialogTitle>
       <DialogContent>
         <DialogContentText component="div" className="flex flex-col items-stretch gap-4 py-2">
-          <NetMaintenanceNotice region={region} maintenance={maintenance[region]} />
+          <NetMaintenanceNotice
+            region={region}
+            maintenance={maintenance[region].maintenance}
+            until={maintenance[region].until}
+          />
           <FormControl>
             <TextField
               label={m.ratingCalculator_io_import_netRecords_dialog_region_label({}, { locale })}

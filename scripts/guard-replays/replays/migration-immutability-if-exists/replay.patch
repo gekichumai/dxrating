@@ -1,5 +1,5 @@
 diff --git a/apps/backend/drizzle/20260801184911_enforce_arcade_public_identities/migration.sql b/apps/backend/drizzle/20260801184911_enforce_arcade_public_identities/migration.sql
-index 6954eceb..996cd1b7 100644
+index 6954ecebbf86b9b587cdac5b55afc02a9d985c93..996cd1b7134af9c10e22ca84bc59fab2fafd21b7 100644
 --- a/apps/backend/drizzle/20260801184911_enforce_arcade_public_identities/migration.sql
 +++ b/apps/backend/drizzle/20260801184911_enforce_arcade_public_identities/migration.sql
 @@ -1,4 +1,4 @@

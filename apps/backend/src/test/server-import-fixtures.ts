@@ -1,9 +1,8 @@
 /**
  * Synthetic upstreams of the server import tests: a fake maimai NET (JP and intl) behind the undici `fetch` of the NET
  * client, and request routers for LXNS and Diving-Fish behind the global `fetch` of the Effect HTTP client. Nothing
- * here is recorded from a real account; the HTML follows the selectors of the parsers (`parseMusicRecordNode`,
- * `parseFriendCode`). The friend code page in particular is synthetic and must be checked against real JP and intl
- * accounts by the owner (design §16.4).
+ * here is recorded from a real account; the HTML follows the selectors of the parsers, which are held to recorded
+ * real pages in `src/lib/functions/net-pages.ts`. These pages test the routes, never a parser.
  */
 import { URLS } from '../lib/functions/URLS'
 import { authenticatedFetch, getBaseUrl } from './setup'
@@ -128,11 +127,13 @@ const formOf = (init: RequestInit | undefined) => new URLSearchParams(String(ini
 
 /**
  * A fake maimai NET for both regions. Wrong credentials: JP redirects the login to its error page; intl redirects
- * to the Aime login page, which shows an error that echoes the SEGA ID and password (adversarial: nothing may
- * repeat it).
+ * to the Aime login page, which shows an error that echoes the SEGA ID and password it was sent (adversarial:
+ * nothing may repeat it).
  */
 export function createFakeNet(options: FakeNetOptions) {
   const calls: string[] = []
+  /** What the last intl login sent, as the Aime login page echoes it */
+  let rejected = { id: '', password: '' }
   const records = options.records ?? []
   const page = (url: URL) => {
     const diff = Number(url.searchParams.get('diff'))
@@ -166,13 +167,15 @@ export function createFakeNet(options: FakeNetOptions) {
     if (href === URLS.INTL.LOGIN_PAGE) return html('')
     if (href === URLS.INTL.LOGIN_ENDPOINT) {
       const form = formOf(init)
-      return form.get('sid') === options.id && form.get('password') === options.password
-        ? redirect('https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic')
-        : redirect('https://lng-tgk-aime-gw.am-all.net/common_auth/login?site_id=maimaidxex&error=1')
+      if (form.get('sid') === options.id && form.get('password') === options.password) {
+        return redirect('https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic')
+      }
+      rejected = { id: form.get('sid') ?? '', password: form.get('password') ?? '' }
+      return redirect('https://lng-tgk-aime-gw.am-all.net/common_auth/login?site_id=maimaidxex&error=1')
     }
     if (href.startsWith('https://lng-tgk-aime-gw.am-all.net/common_auth/login')) {
       return html(
-        `<div id="error">The SEGA ID ${escapeHtml(options.id)} or the password ${escapeHtml(options.password)} is incorrect.</div>`,
+        `<div id="error">The SEGA ID ${escapeHtml(rejected.id)} or the password ${escapeHtml(rejected.password)} is incorrect.</div>`,
       )
     }
     if (href === 'https://maimaidx-eng.com/maimai-mobile/?ssid=synthetic') return html('<div>home</div>')

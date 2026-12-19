@@ -32,6 +32,7 @@ import { getSheetTypeAltText, SHEET_TYPE_IMAGES, SHEET_TYPE_UTAGE_2P_END_ADORNME
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { isPlainNavigationClick, LinkBehavior } from '@/components/global/InternalLink'
+import { VersionLink } from '@/components/song/SongFactLink'
 import { reportRejection } from '@/lib/rejections'
 
 export interface SheetListItemAnalyticsProps {
@@ -563,6 +564,8 @@ export interface SheetTitleProps {
   enableAltNames?: boolean
   enableClickToCopy?: boolean
   enableVersion?: boolean
+  /** Links the version to its page of new songs (the dialog; a list row is one button, so it stays text there) */
+  linkVersion?: boolean
   /** The heading element: `h3` in lists; the sheet dialog passes its labelled dialog title */
   headingComponent?: ElementType
 
@@ -574,6 +577,7 @@ export const SheetTitle: FC<SheetTitleProps> = ({
   enableAltNames,
   enableClickToCopy,
   enableVersion = true,
+  linkVersion = false,
   headingComponent: Heading = 'h3',
   className,
 }) => {
@@ -621,7 +625,15 @@ export const SheetTitle: FC<SheetTitleProps> = ({
 
       {enableVersion && (
         <div className="text-sm">
-          <span className="text-fg-2">ver. {version}</span>
+          <span className="text-fg-2">
+            {linkVersion ? (
+              <VersionLink songId={sheet.songId} surface="sheet_dialog" version={version}>
+                ver. {version}
+              </VersionLink>
+            ) : (
+              `ver. ${version}`
+            )}
+          </span>
         </div>
       )}
     </div>

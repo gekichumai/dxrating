@@ -9,6 +9,7 @@ import { account, passkey, session, user as userTable } from '../db/auth-schema'
 import type { Mailer } from '../services/mailer'
 import { detectAuthLocale } from './auth-locale'
 import { renderAuthMail, type AuthMailKind } from './auth-mail-templates'
+import { scrubValue } from './credential-hygiene'
 
 /**
  * The account emails Better Auth sends (gekichumai/meta#80): a verification link after sign-up or on request, and
@@ -120,6 +121,17 @@ export const requireSessionForEmailLink = async (ctx: GenericEndpointContext, fr
     throw ctx.redirect(page.toString())
   }
   throw APIError.from('UNAUTHORIZED', { code: SESSION_REQUIRED_ERROR, message: 'Sign in to verify this email address' })
+}
+
+/**
+ * `hooks.before` on `/send-verification-email`: a link is mailed only to the signed-in visitor's own address. Without
+ * a session Better Auth would mail any unverified account a visitor names, with no bot check in the way
+ * (auth-endpoint-policy.ts lists the route as `session`).
+ */
+export const requireSessionToSendVerification = async (ctx: GenericEndpointContext) => {
+  if (ctx.path !== '/send-verification-email') return
+  if (await getSessionFromCtx(ctx)) return
+  throw APIError.from('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized' })
 }
 
 const safeParseUrl = (value: string) => {
@@ -266,8 +278,8 @@ export const createAuthMail = ({
         }
       : {},
     /**
-     * Better Auth hooks: the ownership check on `/verify-email` before it runs, and the sign-up verification mail after
-     * a sign-up succeeds
+     * Better Auth hooks: the session checks on `/verify-email` and `/send-verification-email` before they run, and the
+     * sign-up verification mail after a sign-up succeeds
      */
     plugin: {
       id: 'dxrating-auth-mail',
@@ -277,6 +289,10 @@ export const createAuthMail = ({
             matcher: (ctx) => ctx.path === '/verify-email',
             handler: createAuthMiddleware((ctx) => requireSessionForEmailLink(ctx, frontendUrl)),
           },
+          {
+            matcher: (ctx) => ctx.path === '/send-verification-email',
+            handler: createAuthMiddleware(requireSessionToSendVerification),
+          },
         ],
         after: [
           {
@@ -285,9 +301,12 @@ export const createAuthMail = ({
               try {
                 await sendSignUpVerification(ctx)
               } catch (error) {
-                // The account exists either way; the visitor can ask for another link from their account page
+                // The account exists either way; the visitor can ask for another link from their account page. Scrubbed:
+                // a Better Auth query error's message lists its parameters, the address among them
                 // oxlint-disable-next-line no-restricted-properties -- Better Auth awaits this inside Authentication.handle, which runApp joins uninterruptibly
-                await Effect.runPromise(Effect.logWarning('Could not send the sign-up verification email', error))
+                await Effect.runPromise(
+                  Effect.logWarning('Could not send the sign-up verification email', scrubValue(error)),
+                )
               }
             }),
           },

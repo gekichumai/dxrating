@@ -16,6 +16,7 @@ afterEach(() => {
 describe('maimai NET import telemetry', () => {
   it('names each error code with a word the Sentry scrubber leaves alone', () => {
     expect(netOutcome(new NetImportError('INVALID_CREDENTIALS'))).toBe('login_rejected')
+    expect(netOutcome(new NetImportError('LOGIN_RESTRICTED'))).toBe('login_restricted')
     expect(netOutcome(new NetImportError('NET_MAINTENANCE'))).toBe('maintenance')
     expect(netOutcome(new NetImportError('TOKEN_ERROR'))).toBe('login_page_changed')
     expect(netOutcome(new Error('boom'))).toBe('unexpected')

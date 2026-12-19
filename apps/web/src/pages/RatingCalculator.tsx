@@ -60,17 +60,19 @@ import { ImportMenu } from '../components/rating/io/ImportMenu'
 import { ImportUndoBanner } from '../components/rating/io/import/ImportUndoBanner'
 import { RenderToOneShotImageButton } from '../components/rating/io/export/RenderToOneShotImageButton'
 import { useRatingEntries, useRatingView } from '../components/rating/useRatingEntries'
+import { saveTypedScore } from '../components/rating/saveTypedScore'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { DxScoreProgressText } from '../components/scores/DxScoreProgressText'
 import { SheetListItem, SheetListItemContent } from '../components/sheet/SheetListItem'
 import { useScoreEntries, useScoreRepository } from '../models/scores/useScoreRepository'
 import { type ActiveSave, hasActiveSaveSelection, useActiveSave } from '../models/scores/ActiveSaveContext'
-import { achievementRateBand, captureAnalyticsEvent } from '../lib/analytics'
+import { captureAnalyticsEvent } from '../lib/analytics'
 import { type FlattenedSheet, useSheets } from '../songs'
 import type { Rating } from '../utils/rating'
 import type { NextRatingTarget } from '@gekichumai/maimai-domain'
 import { COMPLETION_TARGET_LABELS } from '@/components/completion/completion'
 import { switchFocusRing } from '../components/rating/focusRing'
+import { DailyPuzzleRatingEntry } from '@/components/daily/DailyPuzzleRatingEntry'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import type { LocalizedString } from '@/paraglide/runtime'
@@ -188,23 +190,10 @@ export const RatingCalculator = () => {
 
   const onSubmit = useCallback(
     (entry: PlayEntry) => {
-      // The saved entries, not the resolved ones: those are empty while the catalog loads
-      const existingEntry = entries.find((existingEntry) => existingEntry.sheetId === entry.sheetId)
-      repository.setManual(entry, 'typed')
-
       const sheet = sheets?.find((sheet) => sheet.id === entry.sheetId)
-      if (sheet) {
-        captureAnalyticsEvent('rating_calculator_entry_saved', {
-          action: existingEntry ? 'updated' : 'added',
-          achievement_rate_band: achievementRateBand(entry.achievementRate),
-          entry_count: existingEntry ? entries.length : entries.length + 1,
-          song_id: sheet.songId,
-          sheet_type: sheet.type,
-          sheet_difficulty: sheet.difficulty,
-        })
-      }
+      saveTypedScore(repository, sheet, entry, 'calculator')
     },
-    [entries, repository, sheets],
+    [repository, sheets],
   )
 
   const isEmpty = entries.length === 0 && allEntries.length === 0
@@ -263,6 +252,7 @@ export const RatingCalculator = () => {
             <CloudMigrationPrompt />
           </section>
           <ImportUndoBanner />
+          <DailyPuzzleRatingEntry />
         </div>
       </div>
 
@@ -307,6 +297,9 @@ export const RatingCalculator = () => {
 
           <Button component={Link} to="/me/records" size="small" variant="text">
             {m.toplists_entryLink({}, { locale })}
+          </Button>
+          <Button component={Link} to="/me/history" size="small" variant="text">
+            {m.history_title({}, { locale })}
           </Button>
         </div>
         {ratingView === 'ap50' && (

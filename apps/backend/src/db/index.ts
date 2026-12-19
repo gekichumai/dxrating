@@ -52,7 +52,7 @@ export const makeDatabase = (connection: Pool) =>
     const sql = yield* PgClient.PgClient
     const query: typeof Database.Service.query = (operation, evaluate) =>
       Effect.suspend(() => evaluate(db)).pipe(
-        Effect.mapError((cause) => new DatabaseError({ operation, cause })),
+        Effect.mapError((cause) => DatabaseError.fromFailure(operation, cause)),
         Effect.withSpan(operation),
       )
 
@@ -65,7 +65,7 @@ export const makeDatabase = (connection: Pool) =>
       raw: <A extends object>(operation: string, text: string, values: readonly unknown[] = []) =>
         sql.unsafe<A>(text, values).pipe(
           Effect.map((rows) => ({ rows: Array.from(rows) })),
-          Effect.mapError((cause) => new DatabaseError({ operation, cause })),
+          Effect.mapError((cause) => DatabaseError.fromFailure(operation, cause)),
           Effect.withSpan(operation),
         ),
       transaction: (evaluate) =>
@@ -79,7 +79,7 @@ export const makeDatabase = (connection: Pool) =>
           return result
         }).pipe(
           Effect.mapError((cause) =>
-            isSqlError(cause) ? new DatabaseError({ operation: 'Database transaction', cause }) : cause,
+            isSqlError(cause) ? DatabaseError.fromFailure('Database transaction', cause) : cause,
           ),
         ),
       wroteOutside: (tables) => Effect.sync(() => queryCache.invalidate(tables.map(getTableName))),

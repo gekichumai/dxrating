@@ -15,7 +15,8 @@ EXTENDS Integers, Sequences
 
 CONSTANTS
   MaxClock,
-  \* merge.ts shouldShortCircuit before 1884c52: trusted the last payload hash without the save revision.
+  \* merge.ts shouldShortCircuit (now mergeOrShortCircuit) before 1884c52: trusted the last hash without the save
+  \* revision.
   Bug_3d6f21a3,
   \* saves.ts lockSave before 0d12d685: writes were dated now(), the transaction start, not the lock time.
   Bug_0d12d685_LockTime,
@@ -26,7 +27,11 @@ CONSTANTS
   \* cleanup.ts purgeTombstones before d95f7c29: the purge left counts.saveRevision on the save's jobs.
   Bug_d95f7c29,
   \* replace.ts replaceRecords before 0d12d685: the replace recorded saveRevision like a merge.
-  Bug_0d12d685_Replace
+  Bug_0d12d685_Replace,
+  \* merge.ts shouldShortCircuit from 5dd72a5f until meta#102: a server job matched the last one on its raw payload
+  \* hash (and skippedUnknownSheet), not on the records the catalog let through. mergeOrShortCircuit keys on the
+  \* records alone.
+  Bug_5dd72a5f
 
 None == -1
 NoJob == "none"
@@ -59,9 +64,10 @@ VARIABLES
   manualDone,
   delLockedAt, \* ghost: when the delete held the lock, whatever deleted_at says
   lastShortCircuit, \* ghost: the record the last short-circuit kept, and what the full merge would have left
-  lastRevival  \* ghost: the last tombstone an automatic job revived
+  lastRevival, \* ghost: the last tombstone an automatic job revived
+  catalogOk    \* whether dxdata's note count of the chart is right (FALSE: the real server score looks impossible)
 
-vars == <<clock, rec, saveRev, jobs, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+vars == <<clock, rec, saveRev, jobs, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
 SourceOf(j) == IF jobs[j].kind = "server" THEN "lxns" ELSE "dxrating-json"
 VerificationOf(j) == IF jobs[j].kind = "server" THEN "verified" ELSE "client_reported"
@@ -72,9 +78,16 @@ PayloadOf(j) ==
   IF jobs[j].kind = "server" THEN << [ach |-> 3, dx |-> FALSE] >>
   ELSE << [ach |-> 3, dx |-> FALSE], [ach |-> 3, dx |-> TRUE] >>
 
+(* server-imports.ts toMergeRecords: the records a payload gives under a catalog. With the note count wrong, the     *)
+(* server job's entry is rejected as impossible-score (validation.ts, meta#82) and never merged. A client upload     *)
+(* without claimedSource skips the note-count rules (scoreValidationChartOf, reason provider), so the catalog        *)
+(* leaves it alone.                                                                                                  *)
+Resolve(j, ok) == IF jobs[j].kind = "server" /\ ~ok THEN << >> ELSE PayloadOf(j)
+Incoming(j) == Resolve(j, catalogOk)
+
 Times == (0..MaxClock) \cup {None}
 JobRows == [kind: {"none", "server", "client", "replace"}, phase: {"idle", "begun", "running", "succeeded", "failed"},
-            beganAt: Times, startedAt: Times, finishedAt: Times, saveRevision: Nat \cup {None}]
+            beganAt: Times, startedAt: Times, finishedAt: Times, saveRevision: Nat \cup {None}, catalogOk: BOOLEAN]
 
 TypeOK ==
   /\ clock \in 0..MaxClock
@@ -82,19 +95,21 @@ TypeOK ==
   /\ saveRev \in Nat
   /\ jobs \in [Jobs -> JobRows]
   /\ manualDone \in BOOLEAN
+  /\ catalogOk \in BOOLEAN
 
 Init ==
   /\ clock = 0
   /\ rec \in InitRecords
   /\ saveRev = 0
   /\ jobs = [j \in Jobs |-> [kind |-> IF j = "R" THEN "replace" ELSE "none", phase |-> "idle", beganAt |-> None,
-                             startedAt |-> None, finishedAt |-> None, saveRevision |-> None]]
+                             startedAt |-> None, finishedAt |-> None, saveRevision |-> None, catalogOk |-> TRUE]]
   /\ del = [phase |-> "idle", beganAt |-> None]
   /\ replace = [phase |-> "idle", ifRevision |-> None]
   /\ manualDone = FALSE
   /\ delLockedAt = None
   /\ lastShortCircuit = {}
   /\ lastRevival = {}
+  /\ catalogOk = FALSE
 
 Live(r) == r.present /\ r.deletedAt = None
 Tombstone(r) == r.present /\ r.deletedAt # None
@@ -139,18 +154,20 @@ MergeSeq(r, payload, j) ==
 RECURSIVE CountBumps(_)
 CountBumps(ds) == IF ds = << >> THEN 0 ELSE (IF Head(ds).bump THEN 1 ELSE 0) + CountBumps(Tail(ds))
 
-Merged(r, j) == LET ds == MergeSeq(r, PayloadOf(j), j) IN ds[Len(ds)].rec
-MergeBumps(r, j) == CountBumps(MergeSeq(r, PayloadOf(j), j))
-MergeSkippedDeleted(r, j) == \E i \in 1..Len(PayloadOf(j)) : MergeSeq(r, PayloadOf(j), j)[i].outcome = "skippedDeleted"
-MergeRevived(r, j) == \E i \in 1..Len(PayloadOf(j)) : MergeSeq(r, PayloadOf(j), j)[i].outcome = "revived"
+Merged(r, j) == LET ds == MergeSeq(r, Incoming(j), j) IN IF ds = << >> THEN r ELSE ds[Len(ds)].rec
+MergeBumps(r, j) == CountBumps(MergeSeq(r, Incoming(j), j))
+MergeSkippedDeleted(r, j) == \E i \in 1..Len(Incoming(j)) : MergeSeq(r, Incoming(j), j)[i].outcome = "skippedDeleted"
+MergeRevived(r, j) == \E i \in 1..Len(Incoming(j)) : MergeSeq(r, Incoming(j), j)[i].outcome = "revived"
 
 (* merge.ts hasDeletionSince, read after the merge wrote its rows *)
 HasDeletionSince(r, since) == Tombstone(r) /\ r.deletedAt >= since
 
 (***************************************************************************)
-(* merge.ts shouldShortCircuit: the latest succeeded job of the same       *)
+(* merge.ts mergeOrShortCircuit: the latest succeeded job of the same      *)
 (* source (ORDER BY finished_at DESC, started_at DESC; a tie is any of     *)
-(* them) has the same payload hash and recorded the current save revision. *)
+(* them) stored the hash of the same records (counts.recordsSha256), the   *)
+(* ones the catalog let through, and recorded the current save revision.   *)
+(* The upload's payload hash is no part of the key.                        *)
 (***************************************************************************)
 Prior(j) == {k \in Jobs \ {j} : jobs[k].phase = "succeeded" /\ SourceOf(k) = SourceOf(j)}
 Newer(a, b) ==
@@ -161,7 +178,9 @@ PreviousChoices(j) == IF Latest(j) = {} THEN {NoJob} ELSE Latest(j)
 
 ShortCircuits(j, previous) ==
   /\ previous # NoJob
-  /\ PayloadOf(previous) = PayloadOf(j)
+  /\ IF Bug_5dd72a5f
+     THEN PayloadOf(previous) = PayloadOf(j)
+     ELSE Resolve(previous, jobs[previous].catalogOk) = Incoming(j)
   /\ \/ Bug_3d6f21a3
      \/ jobs[previous].saveRevision # None /\ jobs[previous].saveRevision = saveRev
 
@@ -196,17 +215,19 @@ StartServerJob(j) ==
   /\ RunningOf("lxns") = {}
   /\ Stamp
   /\ jobs' = [jobs EXCEPT ![j].kind = "server", ![j].phase = "running", ![j].startedAt = clock']
-  /\ UNCHANGED <<rec, saveRev, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<rec, saveRev, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
-(* merge.ts completeImportJob, under the lock; finishImportJob sets finished_at *)
+(* merge.ts completeImportJob, under the lock; finishImportJob sets finished_at. The records are resolved here with  *)
+(* the catalog of this moment: the code reads it before the lock, which only moves a FixCatalog earlier or later.   *)
 CompleteServerJob(j) ==
   /\ jobs[j].phase = "running"
   /\ Stamp
   /\ \E previous \in PreviousChoices(j) :
        /\ RunMerge(j, previous)
        /\ jobs' = [jobs EXCEPT ![j].phase = "succeeded", ![j].finishedAt = clock',
-                    ![j].saveRevision = IF Reusable(j, previous, Bug_20fd1229) THEN saveRev' ELSE None]
-  /\ UNCHANGED <<del, replace, manualDone, delLockedAt>>
+                    ![j].saveRevision = IF Reusable(j, previous, Bug_20fd1229) THEN saveRev' ELSE None,
+                    ![j].catalogOk = catalogOk]
+  /\ UNCHANGED <<del, replace, manualDone, delLockedAt, catalogOk>>
 
 (* client-imports.ts applyClientImportChunk, one chunk: its transaction begins; now() is the job's started_at *)
 BeginClientChunk(j) ==
@@ -214,7 +235,7 @@ BeginClientChunk(j) ==
   /\ j = "J2" => jobs["J1"].phase # "idle"
   /\ Stamp
   /\ jobs' = [jobs EXCEPT ![j].kind = "client", ![j].phase = "begun", ![j].beganAt = clock', ![j].startedAt = clock']
-  /\ UNCHANGED <<rec, saveRev, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<rec, saveRev, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
 (* applyClientImportChunk under the lock: startImportJob, the short-circuit or merge, and chunks.timeBound *)
 ApplyClientChunk(j) ==
@@ -224,14 +245,14 @@ ApplyClientChunk(j) ==
        /\ RunMerge(j, previous)
        /\ jobs' = [jobs EXCEPT ![j].phase = "succeeded", ![j].finishedAt = jobs[j].beganAt,
                     ![j].saveRevision = IF Reusable(j, previous, Bug_b4850bef) THEN saveRev' ELSE None]
-  /\ UNCHANGED <<clock, del, replace, manualDone, delLockedAt>>
+  /\ UNCHANGED <<clock, del, replace, manualDone, delLockedAt, catalogOk>>
 
 (* mutations.ts applyMutations: the transaction of a delete begins *)
 BeginDelete ==
   /\ del.phase = "idle"
   /\ Stamp
   /\ del' = [phase |-> "begun", beganAt |-> clock']
-  /\ UNCHANGED <<rec, saveRev, jobs, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<rec, saveRev, jobs, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
 (* applyMutations under the lock: decideManualMutation 'delete'; RecordWriter dates it save.now (saves.ts lockSave) *)
 LockedDelete ==
@@ -243,7 +264,7 @@ LockedDelete ==
           /\ saveRev' = saveRev + 1
           /\ delLockedAt' = clock'
      ELSE UNCHANGED <<rec, saveRev, delLockedAt>>
-  /\ UNCHANGED <<jobs, replace, manualDone, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<jobs, replace, manualDone, lastShortCircuit, lastRevival, catalogOk>>
 
 (* applyMutations under the lock: decideManualMutation 'set' with manualVerification; a manual set clears dxScore *)
 ManualSet ==
@@ -256,7 +277,7 @@ ManualSet ==
                                       THEN "user_edited" ELSE "client_reported",
                      source |-> "manual", deletedAt |-> None]
           /\ saveRev' = saveRev + 1
-  /\ UNCHANGED <<clock, jobs, del, replace, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<clock, jobs, del, replace, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
 (***************************************************************************)
 (* cleanup.ts runCloudSaveCleanup step 1 (purgeTombstones): deletes a      *)
@@ -272,7 +293,7 @@ PurgeTombstone ==
   /\ rec' = Absent
   /\ jobs' = IF Bug_d95f7c29 THEN jobs
              ELSE [j \in Jobs |-> IF jobs[j].phase = "succeeded" THEN [jobs[j] EXCEPT !.saveRevision = None] ELSE jobs[j]]
-  /\ UNCHANGED <<clock, saveRev, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<clock, saveRev, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
 (* replace.ts replaceRecords: the user sends ifRevision (the revision they saw) and the transaction begins *)
 BeginReplace ==
@@ -280,7 +301,7 @@ BeginReplace ==
   /\ Stamp
   /\ replace' = [phase |-> "begun", ifRevision |-> saveRev]
   /\ jobs' = [jobs EXCEPT !["R"].phase = "begun", !["R"].beganAt = clock', !["R"].startedAt = clock']
-  /\ UNCHANGED <<rec, saveRev, del, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<rec, saveRev, del, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
 
 (* replaceRecords under the lock: the best entry per chart becomes the row (client_reported), unless it is the same upload *)
 LockedReplace ==
@@ -297,7 +318,13 @@ LockedReplace ==
              /\ saveRev' = IF same THEN saveRev ELSE saveRev + 1
              /\ jobs' = [jobs EXCEPT !["R"].phase = "succeeded", !["R"].finishedAt = jobs["R"].beganAt,
                           !["R"].saveRevision = IF Bug_0d12d685_Replace THEN saveRev' ELSE None]
-  /\ UNCHANGED <<clock, del, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
+  /\ UNCHANGED <<clock, del, manualDone, delLockedAt, lastShortCircuit, lastRevival, catalogOk>>
+
+(* A dxdata release fixes the chart's note count; import-catalog.ts serves the new catalog from then on *)
+FixCatalog ==
+  /\ ~catalogOk
+  /\ catalogOk' = TRUE
+  /\ UNCHANGED <<clock, rec, saveRev, jobs, del, replace, manualDone, delLockedAt, lastShortCircuit, lastRevival>>
 
 Next ==
   \/ \E j \in AutoJobs : StartServerJob(j) \/ CompleteServerJob(j) \/ BeginClientChunk(j) \/ ApplyClientChunk(j)
@@ -305,6 +332,7 @@ Next ==
   \/ ManualSet
   \/ PurgeTombstone
   \/ BeginReplace \/ LockedReplace
+  \/ FixCatalog
 
 Spec == Init /\ [][Next]_vars
 

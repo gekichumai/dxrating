@@ -38,6 +38,14 @@ export function viewerFromSession(user: SessionUser): SessionViewer {
 }
 
 /**
+ * services/agent-io/auth.ts only (oxlint `no-restricted-imports`): wraps the user resolved from a verified agent
+ * token (PAT or OAuth 2.1).
+ */
+export function viewerFromAgent(userId: string): SessionViewer {
+  return new SessionViewer(userId)
+}
+
+/**
  * The `Named` values `withViewer` handed out. `Named` is structural, so `{ ...viewer, value: input.userId }` keeps the
  * proof-compatible type; `viewerId` rejects such a copy at runtime (TypeScript cannot, see gdp-ts limits).
  */

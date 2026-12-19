@@ -1,0 +1,9 @@
+{
+  "mistake": "A skill names a file by a path that resolves from neither the skill's directory nor the repo root, so an agent following it cannot open the file.",
+  "history": [
+    "595a6f26 (#720 added the verify skill naming `e2e/layout-overflow.spec.ts` and `src/migrate.ts`; the docs test never read .claude/skills or .agents/playbooks)"
+  ],
+  "guard": "pnpm test:docs runs the repo path check on .agents/playbooks/*.md and .claude/skills/**/*.md too",
+  "check": "pnpm test:docs",
+  "expect": "names `e2e/layout-overflow.spec.ts`, which is not in the repo"
+}

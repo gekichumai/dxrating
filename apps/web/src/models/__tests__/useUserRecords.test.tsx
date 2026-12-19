@@ -141,8 +141,34 @@ describe('grouped bucket hints agree with calculateBest50', () => {
         region: 'cn',
         entries: [...ratingEntries, { ...ratingEntries.at(-1)!, achievementRate: rate, source: undefined }],
       }).statistics.b50Sum - best50.statistics.b50Sum
-    if (rec) expect(rec.gain).toBe(recalculated(rec.targetAchievement))
-    else expect(recalculated(100.5)).toBe(0)
+    // The hinted B15 entry already outranks what a raise could reach, so none is recommended, and calculateBest50
+    // agrees that even 100.5% would not raise the sum
+    expect(rec).toBeUndefined()
+    expect(recalculated(100.5)).toBe(0)
+  })
+
+  it('recommends the raise that calculateBest50 counts when the hinted chart can enter B15', () => {
+    // The fillers sit low enough that the hinted chart reaches B15 with a raise, but not with its current score
+    const entries: PlayEntry[] = [
+      ...fillers.map((s) => ({ sheetId: s.id, achievementRate: 97, providerConfig: hint })),
+      { sheetId: target.id, achievementRate: 90, providerConfig: hint },
+    ]
+    const ratingEntries = toRatingEntries(entries, cnCatalog)
+    const best50 = calculateBest50({ catalog: cnCatalog, version, region: 'cn', entries: ratingEntries })
+    expect(best50.b15.map((e) => e.entry.sheetId)).not.toContain(target.id)
+    const grouped = groupUserRecords(entries, (id) => cnCatalog.getById(id))
+    expect(grouped.get(target.id)!.best.best50Bucket).toBe('b15')
+    const records = new Map([...grouped].map(([id, r]) => [id, r.best]))
+    const [rec] = recommendRatingRaises({ sheets: [target], best50, records, version, region: 'cn' })
+    expect(rec).toMatchObject({ bucket: 'b15', currentAchievement: 90 })
+    const raised = calculateBest50({
+      catalog: cnCatalog,
+      version,
+      region: 'cn',
+      entries: [...ratingEntries, { ...ratingEntries.at(-1)!, achievementRate: rec!.targetAchievement }],
+    })
+    expect(rec!.gain).toBeGreaterThan(0)
+    expect(rec!.gain).toBe(raised.statistics.b50Sum - best50.statistics.b50Sum)
   })
 })
 describe('conflicting bucket hints across duplicates', () => {

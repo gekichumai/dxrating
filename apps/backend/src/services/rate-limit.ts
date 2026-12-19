@@ -123,3 +123,28 @@ export type CloudSaveRateLimitName = keyof typeof CLOUD_SAVE_RATE_LIMITS
 export const cloudSaveRateLimits: Record<CloudSaveRateLimitName, KeyedRateLimit> = Object.fromEntries(
   Object.entries(CLOUD_SAVE_RATE_LIMITS).map(([name, windows]) => [name, createKeyedRateLimit(windows)]),
 ) as Record<CloudSaveRateLimitName, KeyedRateLimit>
+
+/** Per-key in-flight concurrency limiter */
+export function createConcurrencyLimiter(limit: number) {
+  const inFlight = new Map<string, number>()
+  return {
+    tryAcquire(key: string): (() => void) | null {
+      const running = inFlight.get(key) ?? 0
+      if (running >= limit) return null
+      inFlight.set(key, running + 1)
+      let released = false
+      return () => {
+        if (released) return
+        released = true
+        const left = (inFlight.get(key) ?? 1) - 1
+        if (left > 0) inFlight.set(key, left)
+        else inFlight.delete(key)
+      }
+    },
+  }
+}
+
+export type ConcurrencyLimiter = ReturnType<typeof createConcurrencyLimiter>
+
+/** Server imports one user may run at a time (shared between session routes and agent-io) */
+export const serverImportConcurrency = createConcurrencyLimiter(1)

@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
-index bb9e30ab..dac80e58 100644
+index 84e94e1348d9d57e92b0f8b6b3f93c3f07ac72b7..f47aafa00c7a034d491613d0fe2648014dde4bd7 100644
 --- a/.github/workflows/release.yml
 +++ b/.github/workflows/release.yml
 @@ -2,38 +2,18 @@ name: Release

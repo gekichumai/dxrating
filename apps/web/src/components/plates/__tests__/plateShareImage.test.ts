@@ -74,11 +74,14 @@ describe('describeSheetState', () => {
 
 describe('plateShareLink', () => {
   it('names the exported region in the QR URL, Japan included, and prints the bare path', () => {
+    const tags = 'utm_source=plate&utm_medium=share_image'
     expect(plateShareLink('kuma-sho', 'jp')).toEqual({
-      url: 'https://dxrating.net/plates/kuma-sho?region=jp',
+      url: `https://dxrating.net/plates/kuma-sho?region=jp&${tags}`,
       display: 'dxrating.net/plates/kuma-sho',
     })
-    expect(plateShareLink('kagami-shin', 'intl').url).toBe('https://dxrating.net/plates/kagami-shin?region=intl')
-    expect(plateShareLink('kagami-shin', 'cn').url).toBe('https://dxrating.net/plates/kagami-shin?region=cn')
+    expect(plateShareLink('kagami-shin', 'intl').url).toBe(
+      `https://dxrating.net/plates/kagami-shin?region=intl&${tags}`,
+    )
+    expect(plateShareLink('kagami-shin', 'cn').url).toBe(`https://dxrating.net/plates/kagami-shin?region=cn&${tags}`)
   })
 })

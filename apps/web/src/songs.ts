@@ -4,6 +4,8 @@ import * as Sentry from '@/lib/telemetry'
 import uniq from 'lodash-es/uniq'
 import { useEffect, useMemo } from 'react'
 import { useCompleteCatalogDocument, useCompleteSongCatalog } from './catalog/CatalogContext'
+import { getSheetTitleLabel } from './components/song/sheetDisplay'
+import type { SupportedLocale } from './setup/locale'
 import { useCombinedTags, type CombinedTags } from './models/useCombinedTags'
 import { useServerAliases } from './models/useServerAliases'
 import { buildSheetsSearchIndex, searchSheetsIndex, type SheetsSearchIndex } from './search/sheetSearchIndex'
@@ -233,7 +235,6 @@ export const useFilteredSheets = (searchTerm: string) => {
   }, [search, searchTerm, defaultResults])
 }
 
-export const formatSheetToString = (sheet: FlattenedSheet) => {
-  const { title, type, difficulty, internalLevelValue } = sheet
-  return `${title} [${type} ${difficulty} ${internalLevelValue.toFixed(1)}]`
-}
+/** A chart as one line of text, its type and difficulty by name: "Title [Standard MASTER 13.7]" */
+export const formatSheetToString = (sheet: FlattenedSheet, locale: SupportedLocale) =>
+  `${sheet.title} [${getSheetTitleLabel(sheet, locale)} ${sheet.internalLevelValue.toFixed(1)}]`

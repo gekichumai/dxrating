@@ -52,6 +52,7 @@
         ],
         "dxrating/no-nested-component": "error",
         "dxrating/no-void": "error",
+        "dxrating/webauthn-request-owner": "error",
         "typescript/no-floating-promises": [
           "error",
           {
@@ -83,8 +84,34 @@
       }
     },
     {
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "dxrating/internal-href": "error"
+      }
+    },
+    {
+      "files": ["apps/web/src/setup/**", "apps/web/src/routes/-chart-og-meta.ts"],
+      "rules": {
+        "dxrating/internal-href": "off"
+      }
+    },
+    {
+      "files": ["apps/backend/src/**/*.ts", "apps/admin-api/src/**/*.ts"],
+      "rules": {
+        "dxrating/cleanup-in-finalizer": "error"
+      }
+    },
+    {
+      "files": ["apps/web/src/hooks/useConditionalPasskey.ts"],
+      "rules": {
+        "dxrating/webauthn-request-owner": "off"
+      }
+    },
+    {
       "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
+        "dxrating/internal-href": "off",
+        "dxrating/cleanup-in-finalizer": "off",
         "dxrating/no-void": "off",
         "typescript/no-floating-promises": "off",
         "typescript/no-misused-promises": "off"
@@ -192,6 +219,10 @@
           {
             "name": "sessionStorage",
             "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
+          },
+          {
+            "name": "fetch",
+            "message": "Call the API through @/lib/orpc (orpc.<route>.queryOptions() with TanStack Query, apiClient.<route>() otherwise): it sets credentials and the derived query key."
           }
         ],
         "no-restricted-properties": [
@@ -215,6 +246,16 @@
             "object": "globalThis",
             "property": "sessionStorage",
             "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
+          },
+          {
+            "object": "window",
+            "property": "fetch",
+            "message": "Call the API through @/lib/orpc (orpc.<route>.queryOptions() with TanStack Query, apiClient.<route>() otherwise): it sets credentials and the derived query key."
+          },
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "Call the API through @/lib/orpc (orpc.<route>.queryOptions() with TanStack Query, apiClient.<route>() otherwise): it sets credentials and the derived query key."
           },
           {
             "property": "ratingEligibility",
@@ -247,8 +288,69 @@
               {
                 "regex": "^swr(/|$)",
                 "message": "Use useQuery(orpc.<route>.queryOptions({ input })) or requestQuery from @/lib/query: the key is derived from the request."
+              },
+              {
+                "regex": "^@gekichumai/api-contract$",
+                "importNamePattern": "DTO$|^(UserFeatures|PublicAnnouncement|AnnouncementsListResponse|MaimaiNetStatus|AppUpdatePolicy|DeviceSession|NetImportPlayerProfile|NetImportDoneEvent)$",
+                "message": "Read API responses with the types of @/lib/serverTypes (apps/web/src/lib/serverTypes.ts), where every enum is open (OpenServerValue): the backend deploys and rolls back separately, so a response may hold a value this build does not know. Look one up with knownServerValue or isKnownServerValue; add the alias there if it is missing."
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/lib/serverTypes.ts",
+        "apps/web/src/**/__tests__/**",
+        "apps/web/src/**/*.test.ts",
+        "apps/web/src/**/*.test.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-use",
+                "importNames": ["useLocalStorage", "useSessionStorage"],
+                "message": "Use usePersisted(persisted(key, schema, fallback)) from @/utils/persisted: react-use casts the stored JSON without checking it."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/.*\\.js$",
+                "message": "Use extensionless relative imports in TypeScript source."
+              },
+              {
+                "regex": "^swr(/|$)",
+                "message": "Use useQuery(orpc.<route>.queryOptions({ input })) or requestQuery from @/lib/query: the key is derived from the request."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/lib/orpc.ts",
+        "apps/web/src/lib/privateApi.ts",
+        "apps/web/src/lib/dailyPuzzleApi.ts",
+        "apps/web/src/catalog/clientCatalog.ts",
+        "apps/web/src/catalog/communityOverlay.ts",
+        "apps/web/src/components/rating/io/export/RenderToOneShotImageButton.tsx",
+        "apps/web/src/components/rating/io/import/divingFishImport.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "localStorage",
+            "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
+          },
+          {
+            "name": "sessionStorage",
+            "message": "Use persisted(key, schema, fallback) from @/utils/persisted; a module that keeps its own stored format takes browserStorage(area) from there."
           }
         ]
       }
@@ -374,9 +476,106 @@
                 "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
               },
               {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
+              },
+              {
+                "regex": "^effect/Effect$",
+                "importNames": [
+                  "runPromise",
+                  "runPromiseExit",
+                  "runPromiseWith",
+                  "runPromiseExitWith",
+                  "runFork",
+                  "runForkWith",
+                  "runCallback",
+                  "runCallbackWith",
+                  "runSync",
+                  "runSyncExit",
+                  "runSyncWith",
+                  "runSyncExitWith"
+                ],
+                "message": "Run Effects through runApp (src/runtime.ts): the request runner joins its work on shutdown."
+              },
+              {
+                "regex": "^hono/cors$",
+                "message": "CORS comes from the HTTP surface: give a path its policy in CORS_GROUP_PATHS, or a policy its headers and methods in CORS_POLICIES (packages/api-contract/src/http-surface.ts), and apply it with the cors middleware of apps/backend/src/cors.ts."
+              },
+              {
+                "regex": "(^|/)lib/functions/client(\\.ts)?$",
+                "importNames": ["withMaimaiNETClient"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              },
+              {
+                "regex": "(^|/)net-assets/player-profile(\\.ts)?$",
+                "importNames": ["playerProfileWithReportEffect", "playerProfileEffect"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              },
+              {
+                "regex": "(^|/)telemetry(\\.ts)?$",
+                "importNames": ["recordNetSuccess", "recordNetFailure", "recordPlayerProfile", "recordPlaylogDetails"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              },
+              {
+                "regex": "(^|/)playlog-details(\\.ts)?$",
+                "importNames": ["attachPlaylogDetailsEffect"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/backend/src/services/functions/fetch-net-records/run.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sentry/node",
+                "message": "Import Sentry from lib/functions/sentry and report failures with reportFailure(error): it alone decides which failures reach Sentry."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/.*\\.js$",
+                "message": "Use extensionless relative imports in TypeScript source."
+              },
+              {
+                "regex": "(^|/)lxns(/index)?(\\.ts)?$",
+                "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -484,9 +683,21 @@
                 "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
               },
               {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -524,7 +735,12 @@
       }
     },
     {
-      "files": ["apps/backend/src/services/lxns/**"],
+      "files": [
+        "apps/backend/src/services/lxns/**",
+        "apps/backend/src/services/maishift/**",
+        "apps/backend/src/services/diving-fish/**",
+        "apps/backend/src/services/kamaitachi/**"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -542,8 +758,8 @@
               },
               {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -592,6 +808,108 @@
               {
                 "regex": "(^|/)lxns(/index)?(\\.ts)?$",
                 "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
+                "importNames": ["viewerFromAgent"],
+                "message": "Only services/agent-io/auth.ts turns a verified agent token into a SessionViewer (gdp-ts)."
+              },
+              {
+                "regex": "^effect/Effect$",
+                "importNames": [
+                  "runPromise",
+                  "runPromiseExit",
+                  "runPromiseWith",
+                  "runPromiseExitWith",
+                  "runFork",
+                  "runForkWith",
+                  "runCallback",
+                  "runCallbackWith",
+                  "runSync",
+                  "runSyncExit",
+                  "runSyncWith",
+                  "runSyncExitWith"
+                ],
+                "message": "Run Effects through runApp (src/runtime.ts): the request runner joins its work on shutdown."
+              },
+              {
+                "regex": "^hono/cors$",
+                "message": "CORS comes from the HTTP surface: give a path its policy in CORS_GROUP_PATHS, or a policy its headers and methods in CORS_POLICIES (packages/api-contract/src/http-surface.ts), and apply it with the cors middleware of apps/backend/src/cors.ts."
+              },
+              {
+                "regex": "(^|/)lib/functions/client(\\.ts)?$",
+                "importNames": ["withMaimaiNETClient"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              },
+              {
+                "regex": "(^|/)net-assets/player-profile(\\.ts)?$",
+                "importNames": ["playerProfileWithReportEffect", "playerProfileEffect"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              },
+              {
+                "regex": "(^|/)telemetry(\\.ts)?$",
+                "importNames": ["recordNetSuccess", "recordNetFailure", "recordPlayerProfile", "recordPlaylogDetails"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              },
+              {
+                "regex": "(^|/)playlog-details(\\.ts)?$",
+                "importNames": ["attachPlaylogDetailsEffect"],
+                "message": "Run a maimai NET import with runNetImport (services/functions/fetch-net-records/run.ts): it alone logs in, reads the pages and the player profile, records the telemetry and words maimai NET's failures (answer.ts), the same for every NET import route."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/backend/src/services/agent-io/auth.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@sentry/node",
+                "message": "Import Sentry from lib/functions/sentry and report failures with reportFailure(error): it alone decides which failures reach Sentry."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.{1,2}/.*\\.js$",
+                "message": "Use extensionless relative imports in TypeScript source."
+              },
+              {
+                "regex": "(^|/)lxns(/index)?(\\.ts)?$",
+                "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
+                "importNames": ["viewerFromSession"],
+                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -662,9 +980,21 @@
                 "message": "Use services/lxns/viewer: its functions demand a ViewerIs proof (gdp-ts)."
               },
               {
+                "regex": "(^|/)maishift(/index)?(\\.ts)?$",
+                "message": "Use services/maishift/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)diving-fish(/index)?(\\.ts)?$",
+                "message": "Use services/diving-fish/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
+                "regex": "(^|/)kamaitachi(/index)?(\\.ts)?$",
+                "message": "Use services/kamaitachi/viewer: its user-scoped functions demand a ViewerIs proof (gdp-ts)."
+              },
+              {
                 "regex": "(^|/)proofs/viewer-is(\\.ts)?$",
-                "importNames": ["viewerFromSession"],
-                "message": "Only app.ts turns the request's session into a SessionViewer (gdp-ts)."
+                "importNames": ["viewerFromSession", "viewerFromAgent"],
+                "message": "Only app.ts turns the request's session into a SessionViewer, and only services/agent-io/auth.ts wraps a verified agent token (gdp-ts)."
               },
               {
                 "regex": "^effect/Effect$",
@@ -869,6 +1199,30 @@
       }
     },
     {
+      "files": ["apps/backend/**/*.ts", "apps/backend/**/*.tsx", "apps/backend/**/*.mjs"],
+      "rules": {
+        "dxrating/single-env-loader": "error"
+      }
+    },
+    {
+      "files": ["apps/backend/src/**/*.ts", "apps/backend/src/**/*.tsx"],
+      "rules": {
+        "dxrating/settings-from-config": "error"
+      }
+    },
+    {
+      "files": ["apps/backend/src/config.ts", "apps/backend/src/test/env.ts"],
+      "rules": {
+        "dxrating/single-env-loader": "off"
+      }
+    },
+    {
+      "files": ["apps/backend/src/config.ts", "apps/backend/src/test/**", "apps/backend/src/**/*.test.ts"],
+      "rules": {
+        "dxrating/settings-from-config": "off"
+      }
+    },
+    {
       "files": [
         "**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}",
         "**/__tests__/**",
@@ -876,7 +1230,10 @@
         "apps/web/src/test-utils/**"
       ],
       "rules": {
-        "test-boundaries/no-own-module-mock": "error"
+        "test-boundaries/no-own-module-mock": "error",
+        "test-boundaries/shared-test-double": "error",
+        "test-boundaries/no-conditional-expect": "error",
+        "test-boundaries/scratch-database": "error"
       }
     },
     {

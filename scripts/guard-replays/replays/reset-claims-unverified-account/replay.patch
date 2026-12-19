@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/lib/auth-mail.ts b/apps/backend/src/lib/auth-mail.ts
-index 115a7c2e..013b9ae2 100644
+index 977067ee06f4836cc0f87d507dfd0a0bdf6519ce..0291491701429013ce85d571339022846e57d9f3 100644
 --- a/apps/backend/src/lib/auth-mail.ts
 +++ b/apps/backend/src/lib/auth-mail.ts
 @@ -141,7 +141,7 @@ export const claimUnverifiedAccount = Effect.fn('claimUnverifiedAccount')(functi

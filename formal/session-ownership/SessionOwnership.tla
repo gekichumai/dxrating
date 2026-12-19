@@ -10,10 +10,7 @@
  they leave. Each action below names the code it stands for.
 
  Each Bug_ constant switches one action back to its behaviour before that fix;
- SessionOwnership.cfg sets them all FALSE. Finding_FeaturesSwitchBack set TRUE
- lets the session change twice while one features request is in flight, where
- TLC finds a violation that is still open
- (.claude/skills/verify-session-ownership/SKILL.md); the .cfg sets it FALSE.
+ SessionOwnership.cfg sets them all FALSE.
 *)
 EXTENDS Naturals
 
@@ -23,11 +20,11 @@ CONSTANTS
   MaxDeletes,     \* saves deleted from another device
   Bug_0d2a2e32,   \* an account switch keeps the previous account's repository until the next one opens
   Bug_945ce071,   \* render exposes cloudRepository without comparing its owner with the session
-  Bug_61f5edfe,   \* fetchFeatures sends features.get with no session check around it
+  Bug_61f5edfe,   \* fetchFeatures sends features.get, unbound, with no session check around it
   Bug_cc07485f,   \* a late not-found clears the stored selection whatever save it names
   Bug_ListSavesUnbound,        \* listSaves uses the unbound privateApiClient
   Bug_ListClearsAnySave,       \* a save missing from the list clears the stored selection whatever save it names
-  Finding_FeaturesSwitchBack   \* the session may change twice while one fetchFeatures is in flight
+  Bug_FeaturesUnbound          \* features.get uses the unbound privateApiClient
 
 Users == {"a", "b"}
 Saves == {"a1", "a2", "b1"}
@@ -35,7 +32,7 @@ SaveOwner == [s \in Saves |-> IF s = "b1" THEN "b" ELSE "a"]
 None == "none"
 NoRepo == [owner |-> None, save |-> None]
 NoDecision == [user |-> None, step |-> "idle", save |-> None]
-NoRequest == [phase |-> "idle", ans |-> None, sw |-> 0]
+NoRequest == [phase |-> "idle", ans |-> None]
 Repos == [owner : Users, save : Saves]
 
 VARIABLES
@@ -155,9 +152,10 @@ FeatCheck1(u) ==
        ELSE FeatFail(u)
   /\ UNCHANGED <<cookie, seen, sel, exists, eff, ver, switches, selections, deletes, wrongClear>>
 
+\* privateApiClientFor(userId).features.get(): the server answers 409 when the session is another account
 FeatGet(u) ==
   /\ req[u].phase = "get"
-  /\ IF cookie # None
+  /\ IF cookie # None /\ (Bug_FeaturesUnbound \/ Bug_61f5edfe \/ cookie = u)
        THEN req' = [req EXCEPT ![u].phase = "check2", ![u].ans = cookie] /\ UNCHANGED <<repo, flushing, dec, featCache>>
        ELSE FeatFail(u)
   /\ UNCHANGED <<cookie, seen, sel, exists, eff, ver, switches, selections, deletes, wrongClear>>
@@ -224,11 +222,9 @@ FlushEnds(r) ==
 SwitchSession(u) ==
   /\ switches < MaxSwitches
   /\ u # cookie
-  /\ Finding_FeaturesSwitchBack \/ \A v \in Users : req[v].sw = 0
   /\ cookie' = u
   /\ switches' = switches + 1
-  /\ req' = [v \in Users |-> IF req[v].phase = "idle" THEN req[v] ELSE [req[v] EXCEPT !.sw = @ + 1]]
-  /\ UNCHANGED <<seen, sel, exists, repo, flushing, eff, ver, dec, featCache, selections, deletes, wrongClear>>
+  /\ UNCHANGED <<seen, sel, exists, repo, flushing, eff, ver, dec, featCache, req, selections, deletes, wrongClear>>
 
 \* authClient.useSession() refetches and this tab renders with the new user
 SessionRefresh ==

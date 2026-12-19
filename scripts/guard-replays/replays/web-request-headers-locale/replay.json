@@ -1,0 +1,10 @@
+{
+  "mistake": "One change allows a custom X-DXRating-Locale header in the backend's CORS and makes the web's auth client send it, so a web deploy ahead of the backend, or a backend rollback, fails every auth request.",
+  "history": [
+    "#683 e7bb1daf (one commit added X-DXRating-Locale to the API's CORS allowHeaders and sent it from the auth client)",
+    "#683 2289c960 (switched to the CORS-safelisted Accept-Language before merge)"
+  ],
+  "guard": "apps/web/src/lib/__tests__/request-headers.test.ts sends what each of the web's clients sends and checks every header against the CORS_POLICIES of the merge base with main, which stands for the backend that is live when the change deploys",
+  "check": "pnpm --filter @gekichumai/dxrating-web exec vitest run src/lib/__tests__/request-headers.test.ts",
+  "expect": "which is not allowed by the backend at the merge base with"
+}

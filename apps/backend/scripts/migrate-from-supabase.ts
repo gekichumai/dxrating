@@ -6,17 +6,17 @@
  *
  * Required env vars:
  *   SUPABASE_DATABASE_URL - Supabase direct connection (port 5432, not pooler)
- *   DATABASE_URL           - Target Better Auth database (auto-loaded from .env / .env.local)
+ *   DATABASE_URL           - Target Better Auth database (read through src/config.ts: the command line beats
+ *                            .env.local, which beats .env)
  *
  * Usage:
  *   SUPABASE_DATABASE_URL=postgres://... pnpm exec tsx scripts/migrate-from-supabase.ts
  */
 
-import * as path from 'node:path'
-import * as dotenv from 'dotenv'
 import { Pool, type PoolClient, type QueryResultRow } from 'pg'
-import { Config, Console, Data, Effect, Exit } from 'effect'
+import { Console, Data, Effect, Exit } from 'effect'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
+import { config, currentEnvironment } from '../src/config'
 
 class MigrationQueryError extends Data.TaggedError('MigrationQueryError')<{
   readonly operation: string
@@ -355,22 +355,11 @@ const resetSequences = Effect.fn('migration.sequences')(function* (target: Pool)
 
 const main = Effect.scoped(
   Effect.gen(function* () {
-    yield* Effect.sync(() => {
-      dotenv.config()
-      dotenv.config({ path: path.resolve(process.cwd(), '.env.local'), override: true })
-    })
-    const sourceUrl = yield* Config.String('SUPABASE_DATABASE_URL').pipe(
-      Effect.filterOrFail(
-        (value) => value.length > 0,
-        () => new MigrationConfigurationError({ message: 'Missing SUPABASE_DATABASE_URL env var' }),
-      ),
-    )
-    const targetUrl = yield* Config.String('DATABASE_URL').pipe(
-      Effect.filterOrFail(
-        (value) => value.length > 0,
-        () => new MigrationConfigurationError({ message: 'Missing DATABASE_URL env var' }),
-      ),
-    )
+    const sourceUrl = currentEnvironment().SUPABASE_DATABASE_URL
+    if (!sourceUrl) {
+      return yield* new MigrationConfigurationError({ message: 'Missing SUPABASE_DATABASE_URL env var' })
+    }
+    const targetUrl = config.databaseUrl
     const source = yield* scopedPool(sourceUrl)
     const target = yield* scopedPool(targetUrl)
 

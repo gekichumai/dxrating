@@ -1,0 +1,25 @@
+diff --git a/apps/web/src/lib/auth-client.ts b/apps/web/src/lib/auth-client.ts
+index 16180f035b7b0171173a40100d72b9e031985c71..f6a98451692eaa54a04e79b940726ce31186672b 100644
+--- a/apps/web/src/lib/auth-client.ts
++++ b/apps/web/src/lib/auth-client.ts
+@@ -59,7 +59,7 @@ export const authClient = createAuthClient({
+   fetchOptions: {
+     onRequest: (context) => {
+       const locale = authRequestLocale()
+-      if (locale) context.headers.set('Accept-Language', locale)
++      if (locale) context.headers.set('X-DXRating-Locale', locale)
+     },
+   },
+   plugins: [
+diff --git a/packages/api-contract/src/http-surface.ts b/packages/api-contract/src/http-surface.ts
+index 3d4a9c12a2d0d68976fd773a623e3a57d6a125fb..3f518970cdbe3ae94f8be251bbb6a691c7b24068 100644
+--- a/packages/api-contract/src/http-surface.ts
++++ b/packages/api-contract/src/http-surface.ts
+@@ -55,6 +55,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
+       CAPTCHA_RESPONSE_HEADER,
+       API_CLIENT_HEADER,
+       CLOUD_SAVE_EXPECTED_USER_HEADER,
++      'X-DXRating-Locale',
+     ],
+     allowMethods: [...API_METHODS, 'OPTIONS'],
+     exposeHeaders: ['Content-Length', 'X-DXRating-Request-ID'],

@@ -2,6 +2,7 @@ import { fromAchievementInt } from '@gekichumai/maimai-domain'
 import { Data, Effect } from 'effect'
 import type { Database } from '../../db/index'
 import { IMPORT_JOB_COLUMNS, toImportJobDTO, type ImportJobRow } from './jobs'
+import { PLAYLOG_COLUMNS, toPlaylogDTO, type PlaylogRow } from './playlogs'
 import {
   parseRecordRow,
   RECORD_COLUMNS,
@@ -267,8 +268,27 @@ export function exportChunks(
           afterEvent = BigInt(rows[rows.length - 1]!.id)
         }
         yield* emit(
-          `],"snapshots":[${snapshots.map((snapshot) => JSON.stringify(toSnapshotDTO(snapshot))).join(',')}]}`,
+          `],"snapshots":[${snapshots.map((snapshot) => JSON.stringify(toSnapshotDTO(snapshot))).join(',')}],"playlogs":[`,
         )
+
+        first = true
+        let afterPlaylog = 0n
+        for (;;) {
+          const { rows } = yield* database.raw<PlaylogRow>(
+            'CloudSave.exportPlaylogs',
+            `SELECT ${PLAYLOG_COLUMNS} FROM score_playlogs
+               WHERE save_id = $1 AND user_id = $2 AND id > $3 ORDER BY id LIMIT ${PAGE_SIZE}`,
+            [save.id, userId, afterPlaylog.toString()],
+          )
+          if (rows.length > 0) {
+            const parts = rows.map((row) => JSON.stringify(toPlaylogDTO(row)))
+            yield* emit(`${first ? '' : ','}${parts.join(',')}`)
+            first = false
+          }
+          if (rows.length < PAGE_SIZE) break
+          afterPlaylog = BigInt(rows[rows.length - 1]!.id)
+        }
+        yield* emit(']}')
       }
       yield* emit(']}\n')
     }),

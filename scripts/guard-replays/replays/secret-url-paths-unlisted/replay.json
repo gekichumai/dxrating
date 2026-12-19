@@ -1,0 +1,11 @@
+{
+  "mistake": "A route whose path parameter is a secret (Better Auth's /api/auth/reset-password/:token) ships without being registered with the telemetry scrubbers, so its token reaches Sentry and the logs.",
+  "history": [
+    "https://github.com/gekichumai/dxrating/pull/685 3ea55454 (the reset link route shipped without its token segment in the backend scrubber)",
+    "https://github.com/gekichumai/dxrating/pull/685 3475d9f9 (the web's Sentry scrubber had no token key)"
+  ],
+  "guard": "src/test/credential-routes.test.ts walks Better Auth's endpoints and the Hono routes and fails on a secret-named path parameter that SECRET_URL_PATHS (packages/api-contract/src/credentials.ts) does not list",
+  "check": "pnpm --filter @gekichumai/oneshot-renderer build >/dev/null && pnpm --filter @gekichumai/backend exec vitest run src/test/credential-routes.test.ts",
+  "expect": "Add each path to SECRET_URL_PATHS",
+  "needs": ["postgres"]
+}

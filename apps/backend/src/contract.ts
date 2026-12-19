@@ -53,7 +53,7 @@ const PlaylogDetailSchema = z
       tap: JudgementRowSchema,
       hold: JudgementRowSchema,
       slide: JudgementRowSchema,
-      touch: JudgementRowSchema.nullable().describe('null on STD charts, which have no TOUCH notes'),
+      touch: JudgementRowSchema.nullable().describe('null on Standard charts, which have no TOUCH notes'),
       break: JudgementRowSchema,
     }),
     fast: z.number().int().nullable(),
@@ -163,8 +163,8 @@ export const MaimaiFetchRecordsErrors = {
     }),
   },
   BAD_REQUEST: {
-    message: 'maimai NET did not accept the SEGA ID or password',
-    data: netFailureData(['INVALID_CREDENTIALS']),
+    message: 'maimai NET did not accept the SEGA ID or password, or SEGA has locked the SEGA ID for a while',
+    data: netFailureData(['INVALID_CREDENTIALS', 'LOGIN_RESTRICTED']),
   },
   UNPROCESSABLE_CONTENT: {
     message: 'maimai NET offered no usable Aime card',

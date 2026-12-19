@@ -19,7 +19,8 @@ const sheet = (searchAcronyms: string[]) =>
     searchAcronyms,
   }) as unknown as FlattenedSheet
 
-const slot = () => screen.getByText('Artist').parentElement!.querySelector('.h-5')
+// The artist line (a search link) sits in the metadata column with the aliases line
+const slot = () => screen.getByText('Artist').closest('.flex-col')!.querySelector('.h-5')
 
 describe('SongHeader aliases', () => {
   afterEach(cleanup)

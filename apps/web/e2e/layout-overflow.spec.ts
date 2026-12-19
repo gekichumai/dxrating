@@ -137,7 +137,8 @@ for (const locale of LOCALES) {
       await page.goto(url)
       await page.waitForLoadState('networkidle')
       await page.evaluate(() => document.fonts.ready)
-      if (route === SONG) await expect(page.getByText('100.5432%').first()).toBeVisible()
+      // The song page measures with the local save's score in place
+      if (route === SONG) await page.getByText('100.5432%').first().waitFor()
 
       const problems: string[] = []
       for (const width of WIDTHS) {

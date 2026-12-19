@@ -8,10 +8,11 @@ import { SheetImage } from '@/components/sheet/SheetListItem'
 import { Breadcrumb } from '@/components/completion/TableChrome'
 import { buildSheetPath, songHubPath } from '@/components/sheet/sheetLinks'
 import { ToleranceCalculator } from '@/components/tools/ToleranceCalculator'
-import { DIFFICULTIES } from '@/models/difficulties'
+import { getSheetTitleLabel } from '@/components/song/sheetDisplay'
 import { useFilteredSheets } from '@/songs'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import type { SupportedLocale } from '@/setup/locale'
 import { InternalLink } from '@/components/global/InternalLink'
 
 export type ToleranceSelectedSheet = {
@@ -51,8 +52,11 @@ export function groupResultsBySong<T extends { songId: string }>(
   return [...groups].map(([songId, sheets]) => ({ songId, sheets }))
 }
 
-const sheetLabel = (sheet: { type: string; difficulty: string; internalLevelValue: number }) =>
-  `${sheet.type.toUpperCase()} ${DIFFICULTIES[sheet.difficulty as keyof typeof DIFFICULTIES]?.title ?? sheet.difficulty} ${sheet.internalLevelValue.toFixed(1)}`
+/** The chart's type and difficulty by name, and its internal level: "Standard MASTER 13.7" */
+const sheetLabel = (
+  sheet: { type: TypeEnum; difficulty: string; internalLevelValue: number },
+  locale: SupportedLocale,
+) => `${getSheetTitleLabel(sheet, locale)} ${sheet.internalLevelValue.toFixed(1)}`
 
 /**
  * The tolerance calculator. Without a chart it is the picker at `/tools/tolerance`; with one it is that chart's page at
@@ -113,7 +117,7 @@ export const TolerancePage: FC<{ sheet: ToleranceSelectedSheet | null }> = ({ sh
                   <span lang="ja" translate="no" className="truncate text-sm font-medium">
                     {result.title}
                   </span>
-                  <span className="text-xs text-secondary num">{sheetLabel(result)}</span>
+                  <span className="text-xs text-secondary num">{sheetLabel(result, locale)}</span>
                 </span>
               </Link>
             </li>
@@ -140,7 +144,7 @@ export const TolerancePage: FC<{ sheet: ToleranceSelectedSheet | null }> = ({ sh
                       aria-current={sheet?.id === result.id ? 'page' : undefined}
                       className={`inline-flex items-center rounded-[var(--radius-md)] border border-solid border-[var(--glass-border)] px-2 py-0.5 text-xs leading-5 num no-underline text-inherit hover:bg-black/5 ${sheet?.id === result.id ? 'font-bold' : ''}`}
                     >
-                      {sheetLabel(result)}
+                      {sheetLabel(result, locale)}
                     </Link>
                   </li>
                 ))}
@@ -177,7 +181,7 @@ export const TolerancePage: FC<{ sheet: ToleranceSelectedSheet | null }> = ({ sh
         <Breadcrumb
           items={[
             { href: songHubPath(sheet.songId), label: <span lang="ja">{sheet.title}</span> },
-            { href: sheetPath, label: sheetLabel(sheet) },
+            { href: sheetPath, label: sheetLabel(sheet, locale) },
             { label: m.tools_tolerance_title({}, { locale }) },
           ]}
         />
@@ -192,7 +196,7 @@ export const TolerancePage: FC<{ sheet: ToleranceSelectedSheet | null }> = ({ sh
             <InternalLink href={sheetPath} lang="ja" translate="no" className="link font-bold [overflow-wrap:anywhere]">
               {sheet.title}
             </InternalLink>
-            <span className="text-xs text-secondary num">{sheetLabel(sheet)}</span>
+            <span className="text-xs text-secondary num">{sheetLabel(sheet, locale)}</span>
           </div>
         </MaterialSurface>
         <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">

@@ -66,4 +66,11 @@ describe('usePoliteAnnouncement', () => {
     act(() => vi.advanceTimersByTime(200))
     expect(result.current).toBe('Warning: Maintenance. Imports pause for an hour.')
   })
+
+  it('reads a severity this build does not know as a notice (a newer backend)', () => {
+    // What a backend with a severity added after this build sends; the client does not validate responses
+    const { result } = render([announcement({ severity: 'maintenance' as never })])
+    act(() => vi.advanceTimersByTime(200))
+    expect(result.current).toBe('Notice: Maintenance. Imports pause for an hour.')
+  })
 })

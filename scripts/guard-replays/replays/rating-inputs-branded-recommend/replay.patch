@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/recommend/RecommendPage.tsx b/apps/web/src/components/recommend/RecommendPage.tsx
-index 5ec8b9f6..b0659ebc 100644
+index 78c26403585a7ed7ffa9ff19e40bd77df7751e9a..0c40b708a1c91e967e3a77da927dfa80dc5436fd 100644
 --- a/apps/web/src/components/recommend/RecommendPage.tsx
 +++ b/apps/web/src/components/recommend/RecommendPage.tsx
-@@ -46,7 +46,18 @@ export function computeRecommendations({
+@@ -50,7 +50,18 @@ export function computeRecommendations({
    version: VersionEnum
    region: Region
  }) {
@@ -19,6 +19,6 @@ index 5ec8b9f6..b0659ebc 100644
 +    })
 +  }
 +  const best50 = calculateBest50({ catalog, version, region, entries })
-   const suggestions = recommendRatingRaises({
+   const suggestions = reachableRecommendations({
      sheets: catalog.sheets,
      best50,

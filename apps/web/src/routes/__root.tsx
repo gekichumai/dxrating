@@ -21,7 +21,6 @@ import { NavigationOriginTracker } from '@/components/layout/navigationOrigins'
 import { ScrollRestorationKeeper } from '@/components/layout/ScrollRestorationKeeper'
 import { TopBar } from '@/components/layout/TopBar'
 import { VersionCustomizedThemeProvider } from '@/components/layout/VersionCustomizedThemeProvider'
-import { RegionVersionUpdatePrompt } from '@/components/global/preferences/RegionVersionUpdatePrompt'
 import { AnnouncementBanners } from '@/components/global/announcements/AnnouncementBanner'
 import { NoticeStack } from '@/components/global/NoticeStack'
 import { AppContextProvider } from '@/models/context/AppContext'
@@ -52,7 +51,7 @@ import '@/pages/rating-table.css'
 import '@/pages/legal.css'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
-import { IOS_APP_STORE_ID } from '@/utils/iosApp'
+import { buildAppleItunesAppMeta } from '@/utils/iosApp'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: import.meta.env.SSR ? 0 : undefined } } })
 
@@ -79,6 +78,10 @@ export const Route = createRootRoute({
   head: ({ match, matches }) => {
     const locale = resolveSeoLocale([match, ...matches])
     const { isNotFound, includeRootTitle } = resolveRootHeadState(match, matches)
+    const page = {
+      pathname: matches[matches.length - 1]?.pathname ?? '/',
+      search: matches[matches.length - 1]?.search,
+    }
 
     return {
       meta: [
@@ -90,19 +93,16 @@ export const Route = createRootRoute({
         ...buildRootSeoMeta(locale, { includeTitle: includeRootTitle }),
         ...(isNotFound ? buildNotFoundSeoMeta(locale) : []),
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
-        // Safari's Smart App Banner for the iOS app; Safari hides it inside the app's own web views
-        { name: 'apple-itunes-app', content: `app-id=${IOS_APP_STORE_ID}` },
+        // Safari's Smart App Banner for the iOS app; Safari hides it inside the app's own web views. Its "Open" hands
+        // the app this page when the app has a screen for it (never a page that doesn't exist)
+        { name: 'apple-itunes-app', content: buildAppleItunesAppMeta(isNotFound ? undefined : page) },
         ...originTrialMeta(),
         {
           name: 'msapplication-config',
           content: 'https://shama.dxrating.net/favicon/pack/v1/browserconfig.xml',
         },
       ],
-      links: buildRootHeadLinks({
-        pathname: matches[matches.length - 1]?.pathname ?? '/',
-        search: matches[matches.length - 1]?.search,
-        locale,
-      }),
+      links: buildRootHeadLinks({ ...page, locale }),
       // The theme script first: it sets <html data-theme> before the body paints (setup/theme-script.ts)
       scripts: [{ children: THEME_INLINE_SCRIPT }, { children: ZOD_JITLESS_INLINE_SCRIPT }],
     }
@@ -247,7 +247,6 @@ function RootComponent() {
                       <OAuthErrorHandler />
                       <NoticeStack>
                         <AnnouncementBanners />
-                        <RegionVersionUpdatePrompt />
                       </NoticeStack>
                       <AppLayout />
                     </NetImportSettingsProvider>

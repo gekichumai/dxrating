@@ -1,33 +1,72 @@
-import { getRouteApi } from '@tanstack/react-router'
-import type { FC } from 'react'
+import { getRouteApi, useLocation } from '@tanstack/react-router'
+import type { FC, ReactNode } from 'react'
 import { NotFoundContent } from '@/components/global/NotFoundContent'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { SheetImage } from '@/components/sheet/SheetListItem'
+import { songHubChartAnchor } from '@/components/sheet/sheetLinks'
 import { SongBackLink } from '@/components/song/SongBackLink'
 import { SongChartsTable } from '@/components/song/hub/SongChartsTable'
+import { SongHubRelated } from '@/components/song/hub/SongHubRelated'
+import { GenreLink, NameSearchLink, VersionLink } from '@/components/song/SongFactLink'
 import { useSongSheets } from './useSongSheets'
-import { LinkBehavior } from '@/components/global/InternalLink'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 
 const routeApi = getRouteApi('/songs_/$songId')
 
-/** `/songs/<id>`: the song's facts (artist, BPM, version, aliases) and every chart of it in one table */
+/**
+ * `/songs/<id>`: the song's facts (artist, genre, BPM, version, aliases), every chart of it in one table, and links into the
+ * rest of the site (the rating calculator, internal level tables, version pages, plates, neighbouring songs)
+ */
 export const SongHubPage: FC = () => {
   const { songId } = routeApi.useParams()
+  const { links } = routeApi.useLoaderData()
   const locale = useLocale()
   const { song, searchAcronyms, flattenedSheets } = useSongSheets(songId)
+  // A link to one chart (`#chart-dx-master`, from the constant tables or the recent charts) highlights its row
+  const hash = useLocation({ select: (location) => location.hash })
+  const activeSheetId = hash ? flattenedSheets.find((sheet) => songHubChartAnchor(sheet) === hash)?.id : undefined
 
   if (!song) {
     return <NotFoundContent />
   }
 
   const aliases = [...new Set(searchAcronyms)].filter((alias) => alias && alias !== song.title)
-  const facts: { key: string; label: string; value: string }[] = [
-    { key: 'artist', label: m.sheet_details_songArtist({}, { locale }), value: song.artist },
+  // The artist, genre and version lead to the songs that share them: a search, a filtered list, a version page
+  const facts: { key: string; label: string; value: ReactNode }[] = [
+    {
+      key: 'artist',
+      label: m.sheet_details_songArtist({}, { locale }),
+      value: (
+        <NameSearchLink songId={song.id} surface="song_hub" fact="artist" name={song.artist}>
+          <span lang="ja" translate="no">
+            {song.artist}
+          </span>
+        </NameSearchLink>
+      ),
+    },
+    ...(song.category
+      ? [
+          {
+            key: 'genre',
+            label: m.sheet_details_category({}, { locale }),
+            value: (
+              <GenreLink songId={song.id} surface="song_hub" genre={song.category}>
+                <span lang="ja">{song.category}</span>
+              </GenreLink>
+            ),
+          },
+        ]
+      : []),
     ...(song.bpm ? [{ key: 'bpm', label: m.sheet_details_bpm({}, { locale }), value: String(song.bpm) }] : []),
     ...(song.version
-      ? [{ key: 'version', label: m.song_hub_version({}, { locale }), value: String(song.version) }]
+      ? [
+          {
+            key: 'version',
+            label: m.song_hub_version({}, { locale }),
+            value: <VersionLink songId={song.id} surface="song_hub" version={song.version} />,
+          },
+        ]
       : []),
   ]
 
@@ -68,7 +107,11 @@ export const SongHubPage: FC = () => {
         </div>
       </MaterialSurface>
 
-      <SongChartsTable songId={song.id} sheets={flattenedSheets} />
+      {/* One column of its own on desktop, so the song facts stay sticky beside all of it */}
+      <div className="min-w-0 flex flex-col gap-4">
+        <SongChartsTable songId={song.id} sheets={flattenedSheets} activeSheetId={activeSheetId} />
+        <SongHubRelated songId={song.id} links={links} />
+      </div>
     </div>
   )
 }

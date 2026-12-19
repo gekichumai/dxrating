@@ -1,4 +1,4 @@
-import type { SaveDTO } from '@gekichumai/api-contract'
+import type { SaveDTO } from '@/lib/serverTypes'
 import {
   Button,
   CircularProgress,

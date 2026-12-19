@@ -121,6 +121,109 @@ const achievementRecord = {
 const lxnsAuthorizationUrl =
   'https://maimai.lxns.net/oauth/authorize?response_type=code&client_id=dxrating&scope=read_user_profile%20read_player&state=550e8400-e29b-41d4-a716-446655440000'
 
+const maishiftAuthorizationUrl =
+  'https://maimai.shiftpsh.com/oauth/authorize?response_type=code&client_id=dxrating&scope=records%20offline.access&state=550e8400-e29b-41d4-a716-446655440000&code_challenge=example-pkce-challenge&code_challenge_method=S256'
+
+const divingFishAuthorizationUrl =
+  'https://auth.diving-fish.com/oauth/authorize?response_type=code&client_id=dxrating&scope=openid%20profile%20prober.records.read&state=550e8400-e29b-41d4-a716-446655440000&code_challenge=example-pkce-challenge&code_challenge_method=S256'
+
+const divingFishRecordExample = {
+  achievements: 100.5,
+  fc: 'ap',
+  fs: 'fsdp',
+  level_index: 3,
+  title: 'ウミユリ海底譚',
+  type: 'SD',
+  song_id: 417,
+  dxScore: 2277,
+}
+
+const divingFishScoresResponse = {
+  username: 'example_df_user',
+  nickname: 'Example Player',
+  rating: 15000,
+  additional_rating: 10,
+  plate: null,
+  records: [divingFishRecordExample],
+  charts: {
+    dx: [],
+    sd: [divingFishRecordExample],
+  },
+}
+
+const kamaitachiAuthorizationUrl =
+  'https://kamai.tachi.ac/oauth/request-auth?clientID=dxrating&context=550e8400-e29b-41d4-a716-446655440000'
+
+const kamaitachiScoresResponse = {
+  userId: '42',
+  username: 'example_tachi_user',
+  pbs: [
+    {
+      chartID: 'tachi_chart_417_master',
+      songID: 417,
+      scoreData: {
+        percent: 100.5,
+        lamp: 'ALL PERFECT',
+        optional: { dxScore: 2277 },
+      },
+      isPrimary: true,
+    },
+  ],
+  charts: [
+    {
+      chartID: 'tachi_chart_417_master',
+      songID: 417,
+      difficulty: 'Master',
+      level: '13',
+      levelNum: 13.4,
+      isPrimary: true,
+      data: { inGameID: 417 },
+    },
+  ],
+  songs: [
+    {
+      id: 417,
+      title: 'ウミユリ海底譚',
+      artist: 'n-buna',
+      altTitles: [],
+    },
+  ],
+}
+
+const maishiftScoresResponse = {
+  handle: 'example_player',
+  region: 'jp',
+  syncedAt: '2026-12-01T12:00:00.000Z',
+  records: [
+    {
+      chartId: 4173,
+      title: 'ウミユリ海底譚',
+      type: 'STANDARD',
+      difficulty: 'MASTER',
+      level: '13',
+      internalLevel: 13.4,
+      achievement: 1005000,
+      combo: 'AP',
+      sync: 'FDX_PLUS',
+      dxScore: 2277,
+      dxScoreMax: 2277,
+    },
+  ],
+  best: {
+    new: [],
+    old: [4173],
+  },
+  songs: [
+    {
+      id: 417,
+      title: 'ウミユリ海底譚',
+      artist: 'n-buna',
+      type: 'STANDARD',
+      charts: [{ id: 4173 }],
+    },
+  ],
+}
+
 export const publicApiOperationExamples = {
   'tags.list': {
     parameters: { idScheme: 'public' },
@@ -288,6 +391,10 @@ export const publicApiOperationExamples = {
       jp: { status: 'ok', checkedAt: '2026-11-06T01:30:00.000Z' },
     },
   },
+  'maimaiNet.resolveIcon': {
+    request: { region: 'jp', iconKey: '0123456789abcdef0123456789abcdef' },
+    response: { iconUrl: 'https://shama.dxrating.net/assetbundle/net-icon/dpa_exampleicon00001.png' },
+  },
   'lxns.authorize': {
     response: { url: lxnsAuthorizationUrl },
   },
@@ -319,6 +426,77 @@ export const publicApiOperationExamples = {
   'lxns.disconnectConnection': {
     request: { connectionId },
     response: { success: true },
+  },
+  'maishift.authorize': {
+    response: { url: maishiftAuthorizationUrl },
+  },
+  'maishift.complete': {
+    request: { code: 'example-authorization-code', state: '550e8400-e29b-41d4-a716-446655440000' },
+    response: { success: true },
+  },
+  'maishift.status': {
+    response: {
+      connected: true,
+      handle: 'example_player',
+      configured: true,
+      oauthConfigured: true,
+    },
+  },
+  'maishift.start': {
+    request: { region: 'jp' },
+    response: maishiftScoresResponse,
+  },
+  'maishift.disconnect': {
+    response: { success: true },
+  },
+  'maishift.publicRecords': {
+    parameters: { handle: 'example_player', region: 'jp' },
+    response: maishiftScoresResponse,
+  },
+  'divingFish.authorize': {
+    response: { url: divingFishAuthorizationUrl },
+  },
+  'divingFish.complete': {
+    request: { code: 'example-authorization-code', state: '550e8400-e29b-41d4-a716-446655440000' },
+    response: { success: true },
+  },
+  'divingFish.status': {
+    response: {
+      connected: true,
+      username: 'example_df_user',
+      oauthConfigured: true,
+    },
+  },
+  'divingFish.start': {
+    response: divingFishScoresResponse,
+  },
+  'divingFish.disconnect': {
+    response: { success: true },
+  },
+  'kamaitachi.authorize': {
+    response: { url: kamaitachiAuthorizationUrl },
+  },
+  'kamaitachi.complete': {
+    request: { code: 'example-authorization-code', state: '550e8400-e29b-41d4-a716-446655440000' },
+    response: { success: true },
+  },
+  'kamaitachi.status': {
+    response: {
+      connected: true,
+      userId: '42',
+      username: 'example_tachi_user',
+      oauthConfigured: true,
+    },
+  },
+  'kamaitachi.start': {
+    response: kamaitachiScoresResponse,
+  },
+  'kamaitachi.disconnect': {
+    response: { success: true },
+  },
+  'kamaitachi.publicRecords': {
+    parameters: { user: 'example_tachi_user' },
+    response: kamaitachiScoresResponse,
   },
   'maimai.fetchRecords': {
     request: { id: 'example_sega_id', password: 'not-a-real-password', region: 'jp' },
@@ -361,6 +539,158 @@ export const publicApiOperationExamples = {
         status: 503,
         message: 'maimai NET is under maintenance until 7:00 (Japan time). Try again after that.',
         data: { code: 'NET_MAINTENANCE', retryAfter: '2026-11-29T22:00:00.000Z', retryAfterSeconds: 5640 },
+      },
+    },
+  },
+  'me.saves': {
+    response: {
+      saves: [
+        {
+          id: 'dsav_01JExampleSave',
+          name: 'Main JP',
+          region: 'jp',
+          gameVersion: 'circle-plus',
+          clientProfileKey: null,
+          revision: 42,
+          recordCount: 312,
+          createdAt: '2026-11-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T08:00:00.000Z',
+          latestSnapshot: null,
+        },
+      ],
+    },
+  },
+  'me.best50': {
+    parameters: { saveId: 'dsav_01JExampleSave', region: 'jp' },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      region: 'jp',
+      version: 'CiRCLE PLUS',
+      rating: 15981,
+      b15Sum: 4820,
+      b35Sum: 11161,
+      b50Sum: 15981,
+      b15Floor: 318,
+      b35Floor: 317,
+      b15Count: 15,
+      b35Count: 35,
+      b15: [],
+      b35: [],
+    },
+  },
+  'me.records': {
+    parameters: {
+      saveId: 'dsav_01JExampleSave',
+      region: 'jp',
+      query: 'Umiyuri',
+      songId,
+      sheetId,
+      difficulty: 'master',
+      type: 'std',
+      minInternalLevel: 13.0,
+      maxInternalLevel: 14.5,
+      version: 'CiRCLE PLUS',
+      plate: 'kagami-shin',
+      verification: 'verified',
+      source: 'lxns',
+      limit: 50,
+      offset: 0,
+    },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      region: 'jp',
+      total: 1,
+      limit: 50,
+      offset: 0,
+      hasMore: false,
+      records: [],
+    },
+  },
+  'me.plates': {
+    parameters: { saveId: 'dsav_01JExampleSave', region: 'jp', plate: 'kagami-shin' },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      region: 'jp',
+      plates: [],
+      detail: null,
+    },
+  },
+  'me.recommendations': {
+    parameters: { saveId: 'dsav_01JExampleSave', region: 'jp', targetRating: 16000, limit: 20 },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      region: 'jp',
+      version: 'CiRCLE PLUS',
+      currentRating: 15981,
+      targetRating: 16000,
+      ratingGap: 19,
+      b15Floor: 318,
+      b35Floor: 317,
+      recommendations: [],
+    },
+  },
+  'me.snapshots': {
+    parameters: { saveId: 'dsav_01JExampleSave', region: 'jp', limit: 20 },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      snapshots: [],
+    },
+  },
+  'me.playlogs': {
+    parameters: { saveId: 'dsav_01JExampleSave', region: 'jp', sheetId, limit: 20 },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      playlogs: [],
+    },
+  },
+  'me.triggerImport': {
+    request: { saveId: 'dsav_01JExampleSave', provider: 'lxns' },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      revision: 43,
+      job: {
+        id: 'dimp_01JExampleJob',
+        source: 'lxns',
+        status: 'succeeded',
+        errorCode: null,
+        counts: { upserted: 5 },
+        startedAt: '2026-12-01T08:00:00.000Z',
+        finishedAt: '2026-12-01T08:00:02.000Z',
+      },
+    },
+  },
+  'me.recordScore': {
+    request: {
+      saveId: 'dsav_01JExampleSave',
+      sheetId,
+      achievement: 1007543,
+      comboFlag: 'fc',
+      entryMethod: 'typed',
+    },
+    response: {
+      saveId: 'dsav_01JExampleSave',
+      revision: 44,
+      status: 'applied',
+      record: {
+        sheetId,
+        songId,
+        title: 'Example Song',
+        type: 'std',
+        difficulty: 'master',
+        level: '13',
+        internalLevel: 13.4,
+        version: 'CiRCLE',
+        achievement: 1007543,
+        achievementRate: 100.7543,
+        comboFlag: 'fc',
+        syncFlag: null,
+        dxScore: null,
+        best50Bucket: null,
+        verification: 'client_reported',
+        source: 'manual',
+        entryMethod: 'typed',
+        revision: 44,
+        valueChangedAt: '2026-12-01T08:05:00.000Z',
       },
     },
   },

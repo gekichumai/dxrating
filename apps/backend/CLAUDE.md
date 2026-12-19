@@ -37,6 +37,13 @@ on either side exercise the same contract. The private producer calls this
 public workflow with its repository-scoped `GITHUB_TOKEN`; the workflow needs
 no cross-repository credential in DXRating.
 
+The producer publishes every hour, and each successful run moves `dxdata.catalog_publications.published_at` even when
+nothing changed. `src/services/catalog-freshness.ts` checks that pointer hourly (started by `src/index.ts`) and sends a
+`CatalogStaleError` to Sentry (one issue, fingerprint `catalog-stale`, tag `component:catalog-freshness`) at every
+check while the `production-v1` publication is older than 26 hours. When it fires, look at the producer's Coolify
+scheduled task "Hourly dxdata pipeline": Coolify disables a task after enough failed runs in a row, and its last
+executions hold the error.
+
 ## API Routes
 
 The oRPC contracts are in `packages/api-contract/src/` and `src/contract.ts`. They are served under `/api/v1` and
@@ -55,24 +62,40 @@ read (one unreadable page only leaves its play without a table). A play without 
 is there, every row blank) reads as `no-notes`: no table, and it never counts toward that stop
 (`src/services/functions/fetch-net-records/playlog-details.ts`, parser `src/lib/functions/parsePlaylogDetail.ts`).
 Each such record gets an optional `playlogDetail` (judgement table, FAST/LATE, MAX COMBO, MAX SYNC); nothing is stored.
-Without the field the route behaves as before. The parsers are tested on pages with the real markup
-(`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's header row is five image cells,
-the rows are labelled by images, FAST and LATE are images followed by numbers); each page's header comment names the
-open-source project it comes from and what was changed. Recorded error pages stay directly in
-`src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
+Without the field the route behaves as before. Every NET page parser is registered in `src/lib/functions/net-pages.ts`
+with the real pages it must read (`src/lib/functions/__fixtures__/pages/`, gekichumai/dxrating-ios#245: the table's
+header row is five image cells, the rows are labelled by images, FAST and LATE are images followed by numbers); each
+page's header comment names the open-source project it comes from and what was changed. Recorded error pages stay
+directly in `src/lib/functions/__fixtures__/`. Each import adds a breadcrumb and the `net_fetch.playlog_details` /
 `net_fetch.playlog_detail_pages` metrics (pages attached, unreadable, no notes, not attached; why the fetching
 stopped). A rise in `unreadable` means the parser no longer reads NET's page.
 
-The route's maimai NET failures are typed (#706, gekichumai/dxrating-ios#242,
-`src/services/functions/fetch-net-records/orpc-errors.ts`, declared with `.errors` on the contract): maintenance is 503
-`data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the Japanese server's
-daily 4:00–7:00 JST window), a refused login 400 `INVALID_CREDENTIALS`, no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
+Every maimai NET import route (this one, the SSE and JSON functions under `/functions/fetch-net-records/`, and the
+cloud save job) runs `runNetImport` (`src/services/functions/fetch-net-records/run.ts`): it logs in, reads the pages and
+the player profile, records the telemetry and words maimai NET's failures (`answer.ts`), and the routes only render
+what it returns (#706 and #709 were one route doing what the others did not). Lint stops the NET client, profile and
+telemetry pieces from being imported anywhere else; `src/test/net-import-entry-points.test.ts` checks every route.
+The failures are typed (#706, gekichumai/dxrating-ios#242, declared with `.errors` on the contract): maintenance is 503
+`data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the server's daily
+window: Japan 4:00–7:00 JST, International 1:00–2:00 JST, one table for the backend and the web, `NET_DAILY_MAINTENANCE`
+in `@gekichumai/maimai-domain`; inside it, a request maimai NET did not answer at all is that maintenance too,
+`maintenanceOfUnreachable`, and `GET /io/import/maimai-net/status` reports the region as `maintenance` whatever its
+probe of the SEGA ID gateway saw), a refused login 400 `INVALID_CREDENTIALS` (or `LOGIN_RESTRICTED` when the international SEGA ID login says the ID is "subject to login restrictions"), no usable Aime 422 `AIME_CARD_UNAVAILABLE`,
 anything else from maimai NET 502 (`TOKEN_ERROR`, `UNKNOWN_ERROR` with `netErrorCode`, `INTERNAL_ERROR`,
 `NET_UNREACHABLE`). `message` is a fixed sentence in the
 request's Accept-Language (`detectRequestLocale`), because iOS 0.4.0 and 0.5.0 show it as it is; it never holds
-upstream text. Other failures stay a plain 500.
+upstream text. Other failures stay a plain 500. The JSON function answers the same status and body fields, the SSE
+function the same `code` and sentence in its `error` event (`NET_UNREACHABLE` as `UNKNOWN_ERROR`, the code the web
+knows), and a cloud save job the job code of the same row.
 
 ## Environment Variables
+
+`src/config.ts` is the only loader, and it never writes to `process.env`. Precedence, lowest first: `.env`,
+`.env.local`, the process environment, the `VAULT_SECRET_PATH` file. A variable set on the command line beats
+`.env.local` under any `NODE_ENV`. Read a setting in the schema from `config`, and any other variable (`ASSETS_*`,
+`MCP_*`, `SENTRY_*`, build metadata) from `currentEnvironment()`, which applies the same precedence; a variable that
+lives only in a file is not in `process.env`, and oxlint `dxrating/settings-from-config` rejects `process.env` in
+`src/` outside `config.ts` and tests.
 
 Required:
 
@@ -90,7 +113,7 @@ Optional:
 - `SENTRY_DSN`, `SENTRY_RELEASE` — Sentry config
 - `ASSETS_LOCAL_CACHE_DIR` — Local disk cache directory for oneshot renderer assets
 - `ASSETS_REMOTE_URL` — Remote asset server URL (default: `https://shama.dxrating.net`)
-- `VAULT_SECRET_PATH` — Optional vault secrets file
+- `VAULT_SECRET_PATH` — Optional secrets file; the one file that beats the process environment
 - `MCP_ANALYTICS_SECRET` — HMAC secret of the daily-rotating MCP analytics distinct_id (random per process if unset)
 - `MCP_POSTHOG_KEY`, `MCP_POSTHOG_HOST`, `MCP_ANALYTICS_SAMPLE_RATE`, `MCP_ANALYTICS_DAILY_CAP` — MCP PostHog events (see `src/services/mcp/analytics.ts`)
 - `CLOUD_SAVE_MODE` — `off` (default) | `allowlist` | `optin` | `on`; see "Feature flags" below
@@ -172,9 +195,11 @@ before the method was recorded (see below).
 - Account binding (§10): every write (saves, mutations, replace, client and server imports, the NET import, the beta
   opt-in) must name its account in `X-DXRating-Expected-User` (`CLOUD_SAVE_EXPECTED_USER_HEADER`), or it is answered
   400; a session that is another account is answered 409 `{ reason: 'ACCOUNT_MISMATCH' }` before anything is written.
-  Reads check the header when sent. `requireExpectedUser` in `src/orpc-middleware.ts` runs after the feature guard, so
-  a disabled feature stays a 404; the opt-in checks it after the opt-in phase. The web sends it through
-  `privateApiClientFor(userId)`.
+  Reads check the header when sent (older iOS builds and cached web bundles read without it). `sessions.revoke` may
+  skip it too. `requireExpectedUser` in `src/orpc-middleware.ts` runs after the feature guard, so a disabled feature
+  stays a 404; the opt-in checks it after the opt-in phase. `src/test/private-route-binding.test.ts` sends a mismatched
+  header to every private route. The web's only private client is `privateApiClientFor(userId)`, which sends it on
+  every request.
 - Credential hygiene (`src/lib/credential-hygiene.ts`, §7.2): SEGA IDs and passwords are never stored or logged. The
   credential routes (`CREDENTIAL_ROUTES`: every contract procedure that takes a credential field or is marked
   `credentials(...)`, plus the direct routes listed there) get a scrubbing evlog logger; Sentry never attaches their
@@ -252,7 +277,8 @@ enabled (otherwise Better Auth behaves as before mail existed):
   `sendOnSignUp`. It reads the account after the whole request ran and mails
   only an address that is still unverified, so a sign-up that proved its
   address another way (the Email Verification Protocol) gets no mail. A
-  signed-in, unverified account asks for another with `/send-verification-email`.
+  signed-in, unverified account asks for another with `/send-verification-email`,
+  which refuses a request without a session (`requireSessionToSendVerification`).
   `/verify-email` sets `email_verified`; the `update.after` hook above records
   `email_link` (an older link used later changes nothing). A link works only in
   a browser signed in to the account it was made for (`hooks.before`,
@@ -275,9 +301,10 @@ enabled (otherwise Better Auth behaves as before mail existed):
   `/account/reset-password?token=` in the visitor's language
   (`detectAuthLocale`, with the URL prefix). Any `callbackURL`/`redirectTo` a
   client sends is replaced. `FRONTEND_URL`'s origin is a trusted origin for this.
-  A reset token works until it is used, so it never reaches telemetry: the
-  backend scrubs the `/reset-password/<token>` path segment
-  (`credential-hygiene.ts`) and the web scrubs `?token=` (`sentryScrub.ts`).
+  A reset token works until it is used, so it never reaches telemetry: its
+  path and query key are in `SECRET_URL_PATHS` and `SECRET_QUERY_KEYS`
+  (`packages/api-contract/src/credentials.ts`), which the backend scrubber,
+  the request log and the web's Sentry scrubber all read.
 - Templates (`src/lib/auth-mail-templates.ts`): plain text and simple HTML in
   every supported language, no remote images.
 - Limits: Better Auth's defaults hold `/send-verification-email` and
@@ -310,9 +337,7 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
   are HTTPS on the default port to public addresses only, never redirected, 5 s
   and 64 KB at most; metadata and keys are cached 10 minutes (an unknown `kid`
   refetches them, at most once a minute). It fails only with a typed
-  `EvpRejected` reason, logged without the token or the address (a database
-  failure is logged by `databaseErrorTags` only, never with the query error,
-  whose message carries the parameters).
+  `EvpRejected` reason, logged without the token or the address.
 - The checks before the network only turn away replayed, stale, misdirected
   and broken tokens. They don't stop a forgery: `cnf.jwk` comes from the
   unverified EVT, so anyone can mint a token that passes them, naming a domain
@@ -345,14 +370,13 @@ where it follows what Gmail ships instead: `EdDSA`, JWKS keys without `kid`).
 
 ## NET player profile and asset vocabulary (gekichumai/meta#88)
 
-The legacy NET import (`POST /api/v1/io/import/maimai-net`, `maimai.fetchRecords`) also answers an optional
+Every NET import (`runNetImport`) also answers an optional
 `playerProfile` (name, title and its rarity, `iconUrl`, `nameplateUrl`) for JP and intl. It is read after the records
 from the home page (`fetchPlayerProfileEffect` in `src/lib/functions/client.ts`, parsers in
 `src/lib/functions/parsePlayerProfile.ts`); a JP login already ends on the home page, so JP reuses it. It is bounded
 and best effort (`src/services/net-assets/player-profile.ts`: 5 s for the page, then 5 s for the pictures, so a slow
 match drops only the pictures): a failure leaves fields out and never fails the import. The nameplate collection page
-is not read yet: its parser (`parseCurrentNameplate`) was written against a synthetic page and must be confirmed on a
-real account first, so `nameplateUrl` is never sent today.
+is not read: no real one is recorded, so it has no parser and `nameplateUrl` is never sent today.
 
 - maimai NET serves icons and nameplates under hashed file names (`/maimai-mobile/img/Icon/<name>.png`). Those names
   are the only key: `net_asset_vocabulary` gives each one our own id (`dpa_…`) and the object it shows in the
@@ -368,7 +392,7 @@ real account first, so `nameplateUrl` is never sent today.
   `pnpm net-assets:index --export <dir> --source "SDEZ x.yy.zz"` after uploading a new export.
 - The backend holds no bucket credentials. An operator resolves the rest locally with rclone:
   `DATABASE_URL=… pnpm net-assets:backfill [--dry-run] [--no-upload] [--export <dir>]`
-  (`scripts/net-assets/backfill.ts`). It matches each unresolved name again and publishes the matched asset (else the
+  (`scripts/net-assets/backfill.ts`). It prints the host and database it reads first. It matches each unresolved name again and publishes the matched asset (else the
   NET image) as `assetbundle/net-<kind>/<id>.png`, then promotes rows an import resolved to a game asset the same way,
   so answered URLs end up under our own id with no game number. Uploads use `rclone copyto --ignore-existing` to
   `<remote>:dxrating-assets` only, and a row moves only once the CDN serves the same bytes. `--no-upload` writes
@@ -389,8 +413,8 @@ real account first, so `nameplateUrl` is never sent today.
   `src/services/functions/fetch-net-records/telemetry.ts`). A database error while resolving is reported to Sentry at
   warning level and the import goes on. None of it carries a name, a title or a NET file name.
 - The server-side NET import job (`POST /api/v1/saves/{id}/imports/maimai-net`, `fetchNetImport` in
-  `src/services/cloud-save/upstream-imports.ts`) reads the profile the same way after the records (same bounds, never
-  failing the job) and answers it as `playerProfile` in its SSE `done` event (`NetImportDoneEventSchema`). It is not
+  `src/services/cloud-save/upstream-imports.ts`) answers it as `playerProfile` in its SSE `done` event
+  (`NetImportDoneEventSchema`), the SSE function in its `data` event. It is not
   stored: a replayed idempotency key and `GET /imports/{id}` answer the job without it, and it is not part of the
   payload hash.
 
@@ -481,7 +505,10 @@ Provide test services at the test entry point. Model recoverable failures with
 specific tagged errors; retain the foreign failure in `cause`. Adapt individual
 foreign operations with `Effect.tryPromise` or `Effect.try`, without generic
 Promise wrappers, `unknown` error channels, or converting defects into expected
-failures. Use `Effect.acquireRelease` and scopes for resource ownership.
+failures. Use `Effect.acquireRelease` and scopes for resource ownership: a row
+that a request takes and must give back (a running import job, a match claim) is
+released by the finalizer of its acquire, and `src/test/interrupt-each-step.ts`
+interrupts its user after each database step to prove it.
 
 Use the official oRPC `handlerGen` integration with the application service
 context. Its `effect/wrap` hook registers framework-owned fibers with the

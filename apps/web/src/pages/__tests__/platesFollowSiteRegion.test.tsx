@@ -44,7 +44,7 @@ describe('Plates following the header region', () => {
   })
 
   it('keeps a region the URL names on load, and the other query parameters on a switch', () => {
-    window.history.replaceState(null, '', '/plates?region=jp&locale=ja')
+    window.history.replaceState(null, '', '/ja/plates?region=jp&utm_source=share')
     context.region = 'intl'
     context.hydrated = true
     const hook = render({ region: 'jp', explicit: true })
@@ -52,7 +52,7 @@ describe('Plates following the header region', () => {
 
     context.region = 'cn'
     hook.rerender({ region: 'jp', explicit: true })
-    expect(navigate).toHaveBeenCalledWith({ href: '/plates?region=cn&locale=ja', replace: true })
+    expect(navigate).toHaveBeenCalledWith({ href: '/ja/plates?region=cn&utm_source=share', replace: true })
   })
 
   it('follows again when history brings back a URL without a region while the page stays mounted', () => {

@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/comments/useSheetComments.ts b/apps/web/src/components/comments/useSheetComments.ts
-index 0887ae9a..401896a5 100644
+index 0887ae9a59b9814730b5d972c6e05ea34eb07b07..401896a5f5de32e83b72cb69e25ec16925c74dd1 100644
 --- a/apps/web/src/components/comments/useSheetComments.ts
 +++ b/apps/web/src/components/comments/useSheetComments.ts
 @@ -1,5 +1,5 @@

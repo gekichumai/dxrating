@@ -1,7 +1,7 @@
 import { Clock, Effect } from 'effect'
-import type { NetImportError, NetRequestError, RecentPlay } from '../../../lib/functions/client'
+import type { NetImportError, NetRequestError } from '../../../lib/functions/client'
 import { NO_NOTES, type NoNotes } from '../../../lib/functions/parsePlaylogDetail'
-import type { PlaylogDetail, RecentRecord } from '../../../lib/functions/record'
+import type { PlaylogDetail, RecentPlay, RecentRecord } from '../../../lib/functions/record'
 
 // Per-play judgement tables for a NET import (gekichumai/meta#90). The owner's decisions: one playlog detail page per
 // NEW recent play (the caller says which plays it already has), at most the 50 plays the recent page lists, and the

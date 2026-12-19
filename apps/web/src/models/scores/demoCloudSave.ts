@@ -1,4 +1,4 @@
-import type { ImportJobDTO, SaveDTO } from '@gekichumai/api-contract'
+import type { ImportJobDTO, SaveDTO } from '@/lib/serverTypes'
 import {
   decideManualMutation,
   type ManualEntryMethod,

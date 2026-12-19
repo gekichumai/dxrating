@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DOMParser } from 'xmldom-qsa'
 import { describe, expect, it } from 'vitest'
-import { syntheticHomePage, syntheticNameplatePage } from '../../test/net-profile-fixtures'
-import { netAssetFromSource, parseCurrentNameplate, parseHomePlayerProfile } from './parsePlayerProfile'
+import { netAssetFromSource, parseHomePlayerProfile } from './parsePlayerProfile'
 
 const parse = (html: string) => new DOMParser({ errorHandler: () => {} }).parseFromString(html, 'text/html')
 // Real player blocks (gekichumai/dxrating-ios#245), each naming its source in its header comment
@@ -23,7 +22,7 @@ describe('player block (real markup)', () => {
   })
 
   it('reads the markup 日本 shares, on the 日本 origin whatever host the page names', () => {
-    expect(parseHomePlayerProfile(parse(page('player-block-cn.html')), 'jp')).toEqual({
+    expect(parseHomePlayerProfile(parse(page('friend-code-cn.html')), 'jp')).toEqual({
       name: 'ＰＬＡＹＥＲ',
       title: { text: '称号', rarity: 'normal' },
       icon: {
@@ -62,22 +61,10 @@ describe('player block (real markup)', () => {
 })
 
 describe('home page player profile', () => {
-  it('reads the name, title, rarity and icon file name of the player block', () => {
-    expect(parseHomePlayerProfile(parse(syntheticHomePage()), 'intl')).toEqual({
-      name: 'ＳＹＮＴＨ☆',
-      title: { text: 'シンセティック', rarity: 'gold' },
-      icon: {
-        kind: 'icon',
-        sourceKey: '0123456789abcdef',
-        sourceUrl: 'https://maimaidx-eng.com/maimai-mobile/img/Icon/0123456789abcdef.png',
-      },
-    })
-  })
-
   it("rebuilds the icon URL on the region's own origin, whatever host the page names", () => {
-    const page = parse(syntheticHomePage('https://attacker.example'))
-    expect(parseHomePlayerProfile(page, 'jp').icon?.sourceUrl).toBe(
-      'https://maimaidx.jp/maimai-mobile/img/Icon/0123456789abcdef.png',
+    const html = page('player-block-intl.html').replaceAll('https://maimaidx-eng.com', 'https://attacker.example')
+    expect(parseHomePlayerProfile(parse(html), 'jp').icon?.sourceUrl).toBe(
+      'https://maimaidx.jp/maimai-mobile/img/Icon/0000000000000000.png',
     )
   })
 
@@ -95,22 +82,5 @@ describe('home page player profile', () => {
     expect(netAssetFromSource('https://maimaidx.jp/maimai-mobile/img/Icon/abc.png?v=1', 'icon', 'jp')?.sourceKey).toBe(
       'abc',
     )
-  })
-})
-
-describe('current nameplate', () => {
-  it('takes the plate shown outside the forms that set an owned one', () => {
-    expect(parseCurrentNameplate(parse(syntheticNameplatePage()), 'intl')).toEqual({
-      kind: 'plate',
-      sourceKey: 'aaaaaaaaaaaaaaaa',
-      sourceUrl: 'https://maimaidx-eng.com/maimai-mobile/img/NamePlate/aaaaaaaaaaaaaaaa.png',
-    })
-  })
-
-  it('takes nothing when every plate is an owned one in a form', () => {
-    const page = parse(
-      `<html><body><form><img src="https://maimaidx.jp/maimai-mobile/img/NamePlate/b.png"/></form></body></html>`,
-    )
-    expect(parseCurrentNameplate(page, 'jp')).toBe(undefined)
   })
 })

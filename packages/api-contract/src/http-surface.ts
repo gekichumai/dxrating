@@ -22,6 +22,13 @@ export const DXDATA_V2_COMMUNITY_PATH = '/api/v2/dxdata/community'
 export const ARCADE_VENUES_PATH = '/api/v1/arcades/venues'
 export const MCP_PATH = '/mcp'
 export const MCP_SERVER_CARD_PATH = '/mcp/server-card'
+export const MY_MCP_PATH = '/my/mcp'
+export const OAUTH_PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource'
+export const OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH = '/.well-known/oauth-protected-resource/my/mcp'
+export const OAUTH_AUTH_SERVER_METADATA_PATH = '/.well-known/oauth-authorization-server'
+export const OAUTH_REGISTER_PATH = '/oauth/register'
+export const OAUTH_TOKEN_PATH = '/oauth/token'
+export const OAUTH_REVOKE_PATH = '/oauth/revoke'
 
 const API_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const
 export type ApiMethod = (typeof API_METHODS)[number]
@@ -57,7 +64,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
       CLOUD_SAVE_EXPECTED_USER_HEADER,
     ],
     allowMethods: [...API_METHODS, 'OPTIONS'],
-    exposeHeaders: ['Content-Length', 'X-DXRating-Request-ID'],
+    exposeHeaders: ['Content-Length', 'X-DXRating-Request-ID', 'WWW-Authenticate'],
     maxAge: 600,
     credentials: true,
   },
@@ -81,13 +88,14 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
     exposeHeaders: ['Content-Length', 'ETag', 'Cache-Control', 'CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control'],
     maxAge: 86400,
   },
-  /** The MCP server takes no credentials and makes no writes: any page may call it, as browser-based MCP clients do */
+  /** The MCP server answers public catalog queries without auth and personal queries with a Bearer token */
   mcp: {
     origin: '*',
     // Mcp-Method and Mcp-Name mirror the method and tool of 2026-07-28 requests, which must carry them
     allowHeaders: [
       'Content-Type',
       'Accept',
+      'Authorization',
       'Mcp-Protocol-Version',
       'Mcp-Method',
       'Mcp-Name',
@@ -95,7 +103,7 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
       'Last-Event-ID',
     ],
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-    exposeHeaders: ['Mcp-Session-Id', 'Mcp-Protocol-Version'],
+    exposeHeaders: ['Mcp-Session-Id', 'Mcp-Protocol-Version', 'WWW-Authenticate'],
     maxAge: 86400,
   },
 }
@@ -104,7 +112,17 @@ export const CORS_POLICIES: Record<CorsGroup, CorsPolicy> = {
 export const CORS_GROUP_PATHS = {
   catalog: [ARCADE_VENUES_PATH, DXDATA_PATH, DXDATA_V2_PATH, DXDATA_V2_COMMUNITY_PATH],
   publicList: ['/api/v1/tags', '/api/v1/aliases', '/api/v1/announcements', ...APP_UPDATE_PLATFORMS.map(appUpdatePath)],
-  mcp: [MCP_PATH, MCP_SERVER_CARD_PATH],
+  mcp: [
+    MCP_PATH,
+    MCP_SERVER_CARD_PATH,
+    MY_MCP_PATH,
+    OAUTH_PROTECTED_RESOURCE_PATH,
+    OAUTH_PROTECTED_RESOURCE_MY_MCP_PATH,
+    OAUTH_AUTH_SERVER_METADATA_PATH,
+    OAUTH_REGISTER_PATH,
+    OAUTH_TOKEN_PATH,
+    OAUTH_REVOKE_PATH,
+  ],
 } satisfies Partial<Record<CorsGroup, string[]>>
 
 /** The CORS policy of a request; a preflight passes the method it asks for */

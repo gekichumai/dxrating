@@ -1,5 +1,5 @@
 diff --git a/apps/backend/src/app.ts b/apps/backend/src/app.ts
-index 18a66335..ce36a85a 100644
+index 9a5aa1ffdb1cc634cb274636525afe9c41cd3582..bf6e1ec8587390d53a24e65c37fb543090c72ac1 100644
 --- a/apps/backend/src/app.ts
 +++ b/apps/backend/src/app.ts
 @@ -29,8 +29,8 @@ import { COMMON_ERROR_STATUS_MAP, OpenAPIGenerator } from '@orpc/openapi'
@@ -13,7 +13,7 @@ index 18a66335..ce36a85a 100644
  import { Database } from './db/index'
  import { compressCatalogBody, createDxdataEffect, createPostgresDxdataEffects } from './services/dxdata'
  import { createDxdataV2Store, DXDATA_V2_CACHE_TAG } from './services/dxdata-v2'
-@@ -641,7 +641,17 @@ const openAPIHandler = new OpenAPIHandler(appRouter, {
+@@ -640,7 +640,17 @@ const openAPIHandler = new OpenAPIHandler(appRouter, {
      status: COMMON_ERROR_STATUS_MAP[error.code as keyof typeof COMMON_ERROR_STATUS_MAP] ?? 500,
    }),
    plugins: [new RequestHeadersHandlerPlugin<ApiContext>(), new ResponseHeadersHandlerPlugin<ApiContext>()],

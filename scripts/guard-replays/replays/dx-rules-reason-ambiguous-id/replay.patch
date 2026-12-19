@@ -1,0 +1,16 @@
+diff --git a/packages/maimai-domain/src/__tests__/score-validation.test.ts b/packages/maimai-domain/src/__tests__/score-validation.test.ts
+index 5638920d41a09543f47871d8ed3139932ca27ba7..5c49fa34f4b0e1a1d0125003f0ce060c0bf5cc27 100644
+--- a/packages/maimai-domain/src/__tests__/score-validation.test.ts
++++ b/packages/maimai-domain/src/__tests__/score-validation.test.ts
+@@ -313,7 +313,10 @@ describe('import normalizers reject impossible rows', () => {
+     // about the DX score is checked (maimai NET gets the DX rules, so only the ambiguity skips them here)
+     const noMaximum = (title: string) => netRow(title, { achieved: 5000, total: 0 })
+     expect(normalizeMaimaiNetRecords(catalog, [noMaximum('Song A')]).warnings).toMatchObject([{ rules: ['R3'] }])
+-    const ambiguous = normalizeMaimaiNetRecords(catalog, [noMaximum('Song B')])
++    // #691's fixture: a Diving-Fish row on dxdata 360
++    const ambiguous = normalizeDivingFishRows(catalog, [
++      { achievements: 100.7, fc: 'ap', fs: null, level_index: 3, title: 'Song B', type: 'DX', song_id: 360, dxScore: 5000 },
++    ])
+     expect(ambiguous.warnings).toEqual([])
+     expect(ambiguous.entries).toHaveLength(1)
+     // the ambiguity decided it, not the provider: a CN row would skip the DX rules anyway (#691's test sent one)

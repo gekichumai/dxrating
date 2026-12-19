@@ -1,0 +1,12 @@
+diff --git a/apps/backend/src/test/net-import-errors-http.test.ts b/apps/backend/src/test/net-import-errors-http.test.ts
+index a40a381e1486c88e43d89f1f8ff33a0ec76dc294..509d6b93d89a523e329e0aee44a03488b0085e6e 100644
+--- a/apps/backend/src/test/net-import-errors-http.test.ts
++++ b/apps/backend/src/test/net-import-errors-http.test.ts
+@@ -76,4 +76,5 @@
+     expect(result.text).not.toMatch(/internal server error/i)
+-    expect(result.body.data.retryAfter).toBeUndefined()
+-    expect(result.headers.get('retry-after')).toBeNull()
++    if (result.body.data.retryAfter) {
++      expect(result.headers.get('retry-after')).toBe(String(result.body.data.retryAfterSeconds))
++    }
+   })

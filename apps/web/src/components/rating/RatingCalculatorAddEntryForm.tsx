@@ -272,7 +272,7 @@ export const RatingCalculatorAddEntryFormAutoComplete: FC<{
       // form keeps its height; there is nothing to pick from until then
       disabled={!sheets}
       options={sheets ?? NO_SHEETS}
-      getOptionLabel={(sheet) => formatSheetToString(sheet)}
+      getOptionLabel={(sheet) => formatSheetToString(sheet, locale)}
       renderInput={(params) => (
         <TextField {...params} label={m.ratingCalculator_addEntry_chart({}, { locale })} variant="outlined" />
       )}

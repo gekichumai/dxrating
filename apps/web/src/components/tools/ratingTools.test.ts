@@ -28,11 +28,15 @@ describe('toleranceRows', () => {
   it('keeps each type within the allowed loss', () => {
     const counts = { tap: 500, hold: 60, slide: 80, touch: 20, break: 40 }
     const result = calculateTolerance(counts, 100.5)
-    for (const row of toleranceRows(counts, result)) {
+    const rows = toleranceRows(counts, result)
+    for (const row of rows) {
       expect(calculateAchievement(counts, { great: { [row.type]: row.great } })).toBeGreaterThanOrEqual(100.5)
-      if (row.great < row.count) {
-        expect(calculateAchievement(counts, { great: { [row.type]: row.great + 1 } })).toBeLessThan(100.5)
-      }
+    }
+    // One more great than allowed falls short, for every type that has a note left to miss
+    const capped = rows.filter((row) => row.great < row.count)
+    expect(capped.length).toBeGreaterThan(0)
+    for (const row of capped) {
+      expect(calculateAchievement(counts, { great: { [row.type]: row.great + 1 } })).toBeLessThan(100.5)
     }
   })
 

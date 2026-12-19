@@ -26,16 +26,34 @@ describe('privateContractRoutes', () => {
       'cloudSave.imports.client',
       'cloudSave.imports.lxns',
       'cloudSave.imports.divingFish',
+      'cloudSave.imports.maishift',
+      'cloudSave.imports.kamaitachi',
       'cloudSave.imports.get',
       'cloudSave.imports.list',
       'cloudSave.snapshots.create',
       'cloudSave.snapshots.list',
+      'cloudSave.playlogs.upload',
+      'cloudSave.playlogs.changes',
       'cloudSave.export',
       'sessions.list',
       'sessions.revoke',
+      'tokens.list',
+      'tokens.create',
+      'tokens.revoke',
+      'oauth.authorizePreview',
+      'oauth.authorizeDecision',
+      'oauth.listGrants',
+      'oauth.revokeGrant',
+      'dailyPuzzle.today',
+      'dailyPuzzle.guess',
     ])
     for (const [path, procedure] of entries) {
-      const domain = path.startsWith('sessions.') ? 'account' : 'cloud-save'
+      const domain =
+        path.startsWith('sessions.') || path.startsWith('tokens.') || path.startsWith('oauth.')
+          ? 'account'
+          : path.startsWith('dailyPuzzle.')
+            ? 'daily-puzzle'
+            : 'cloud-save'
       expect(getOpenAPIMeta(procedure as never)?.tags).toEqual(expect.arrayContaining(['internal', domain]))
     }
   })

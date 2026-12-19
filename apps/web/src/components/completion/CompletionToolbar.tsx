@@ -110,7 +110,7 @@ export const CompletionToolbar: FC<{ table: ConstantTable; overlay: CompletionOv
                 summary,
                 title: m.completion_shareTitle({ level: table.level, target: targetLabel }, { locale }),
                 summaryLine: m.completion_summaryLine({ ...summary, percent }, { locale }),
-                link: shareLink(constantTablePath(table.level), {
+                link: shareLink('completion', constantTablePath(table.level), {
                   [COMPLETION_TARGET_QUERY_PARAM]: target === DEFAULT_COMPLETION_TARGET ? undefined : target,
                 }),
                 footerCaption: m.share_image_footerCaption({}, { locale }),

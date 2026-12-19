@@ -8,6 +8,7 @@ import { Sentry } from './lib/functions/sentry'
 import { rateLimit, requireExpectedUser, requireFeature, requireSession, writeConcurrency } from './orpc-middleware'
 import type { ApiContext } from './router'
 import { listRecordEvents, pullChanges } from './services/cloud-save/changes'
+import { pullPlaylogChanges, uploadPlaylogs } from './services/cloud-save/playlogs'
 import {
   CloudSaveBadRequest,
   CloudSaveBusy,
@@ -29,18 +30,25 @@ import {
   listSnapshots,
   updateSave,
 } from './services/cloud-save/saves'
-import { cloudSaveRateLimits } from './services/rate-limit'
+import { cloudSaveRateLimits, serverImportConcurrency } from './services/rate-limit'
 import { applyClientImportChunk } from './services/cloud-save/client-imports'
 import { importCatalog } from './services/cloud-save/import-catalog'
 import {
-  beginServerImport,
-  failInterruptedImport,
+  acquireServerImport,
   replayOutcome,
   runServerImport,
   type ServerImportFailure,
   type UpstreamFetch,
 } from './services/cloud-save/server-imports'
-import { fetchDivingFishImport, fetchLxnsImport } from './services/cloud-save/upstream-imports'
+import {
+  fetchDivingFishImport,
+  fetchDivingFishOauthImport,
+  fetchKamaitachiOauthImport,
+  fetchKamaitachiPublicImport,
+  fetchLxnsImport,
+  fetchMaishiftHandleImport,
+  fetchMaishiftOauthImport,
+} from './services/cloud-save/upstream-imports'
 import { withViewer } from './proofs/viewer-is'
 import { runApp } from './runtime'
 
@@ -214,7 +222,7 @@ const recordsHandler = {
 /** Server imports (LXNS and Diving-Fish) one user may run at a time (§11.4) */
 export const SERVER_IMPORT_CONCURRENCY = 1
 // LXNS and Diving-Fish share one slot per user; they hold no write slot while they wait for the upstream
-const serverImportSlot = writeConcurrency(SERVER_IMPORT_CONCURRENCY)
+const serverImportSlot = writeConcurrency(SERVER_IMPORT_CONCURRENCY, serverImportConcurrency)
 const serverImports = requireFeature('server_imports')
 
 /** How long an LXNS or Diving-Fish fetch may take before the job fails (`timeout`) */
@@ -227,16 +235,15 @@ const API_IMPORT_TIMEOUT = '2 minutes'
 const serverImport = <R>(
   context: { user: { id: string }; refundRateLimit: () => void },
   input: { id: string; idempotencyKey: string; trigger: 'user' | 'auto' },
-  source: 'lxns' | 'diving-fish',
+  source: 'lxns' | 'diving-fish' | 'maishift-jp' | 'maishift-intl' | 'kamaitachi',
   fetch: Effect.Effect<UpstreamFetch, ServerImportFailure, R>,
 ) =>
-  // Starting and handing over are one unit: an interruption in between fails the new job (`interrupted`) instead of
-  // leaving it running
-  Effect.uninterruptibleMask((restore) =>
+  // The job belongs to this request's scope: an interruption anywhere after it started fails it (`interrupted`)
+  Effect.scoped(
     Effect.gen(function* () {
       const database = yield* Database
       const started = yield* apiErrors(
-        beginServerImport(database, {
+        acquireServerImport(database, {
           userId: context.user.id,
           saveId: input.id,
           source,
@@ -250,9 +257,7 @@ const serverImport = <R>(
         const { job, revision } = replayOutcome(started)
         return { job, revision }
       }
-      const { job, revision } = yield* restore(
-        runServerImport(database, started, fetch, { timeout: API_IMPORT_TIMEOUT }),
-      ).pipe(Effect.onInterrupt(() => failInterruptedImport(database, started.job.id)))
+      const { job, revision } = yield* runServerImport(database, started, fetch, { timeout: API_IMPORT_TIMEOUT })
       return { job, revision }
     }),
   )
@@ -322,8 +327,57 @@ const importsHandler = {
     .use(serverImportSlot)
     .handler(
       handlerGen(function* ({ context, input }) {
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            'diving-fish',
+            withViewer(viewer, (named, proof) => fetchDivingFishOauthImport(named, proof)),
+          )
+        }
         const query = input.username !== undefined ? { username: input.username } : { qq: input.qq! }
         return yield* serverImport(context, input, 'diving-fish', fetchDivingFishImport(query))
+      }),
+    ),
+  maishift: cloudSave.imports.maishift
+    .use(serverImports)
+    .use(limit('serverImports'))
+    .use(serverImportSlot)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const source = input.region === 'jp' ? 'maishift-jp' : 'maishift-intl'
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            source,
+            withViewer(viewer, (named, proof) => fetchMaishiftOauthImport(named, proof, input.region)),
+          )
+        }
+        return yield* serverImport(context, input, source, fetchMaishiftHandleImport(input.handle, input.region))
+      }),
+    ),
+  kamaitachi: cloudSave.imports.kamaitachi
+    .use(serverImports)
+    .use(limit('serverImports'))
+    .use(serverImportSlot)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        if (input.mode === 'oauth') {
+          const viewer = context.viewer
+          if (!viewer) return yield* Effect.fail(new ORPCError('UNAUTHORIZED'))
+          return yield* serverImport(
+            context,
+            input,
+            'kamaitachi',
+            withViewer(viewer, (named, proof) => fetchKamaitachiOauthImport(named, proof)),
+          )
+        }
+        return yield* serverImport(context, input, 'kamaitachi', fetchKamaitachiPublicImport(input.user))
       }),
     ),
   get: cloudSave.imports.get.use(limit('default')).handler(
@@ -360,6 +414,25 @@ const snapshotsHandler = {
   ),
 }
 
+const playlogsHandler = {
+  upload: cloudSave.playlogs.upload
+    .use(limit('mutations'))
+    .use(writes)
+    .handler(
+      handlerGen(function* ({ context, input }) {
+        const database = yield* Database
+        const catalog = yield* uploadCatalog
+        return yield* apiErrors(uploadPlaylogs(database, context.user.id, input.id, input.playlogs, catalog))
+      }),
+    ),
+  changes: cloudSave.playlogs.changes.use(limit('changes')).handler(
+    handlerGen(function* ({ context, input }) {
+      const database = yield* Database
+      return yield* apiErrors(pullPlaylogChanges(database, context.user.id, input.id, input.since, input.limit))
+    }),
+  ),
+}
+
 /**
  * `GET /me/export` is served as a stream by a direct Hono route in `app.ts` (registered ahead of the oRPC handler);
  * this procedure builds the same document in memory for in-process callers.
@@ -389,5 +462,6 @@ export const cloudSaveHandler = {
   records: recordsHandler,
   imports: importsHandler,
   snapshots: snapshotsHandler,
+  playlogs: playlogsHandler,
   export: exportHandler,
 }

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
-import { strayFixes } from './check.ts'
+import { commitMessageText, strayFixes } from './check.ts'
 
 const issues = (text: string) => strayFixes(text).map(({ issue }) => issue)
 
@@ -61,4 +65,71 @@ test('a Fixes line quoted in a code block or comment still resolves the issue', 
 
 test('issues mentioned without a fix keyword pass', () => {
   assert.deepEqual(issues('Investigates DXRATING-BACKEND-2J; a fix comes later.'), [])
+})
+const runCheck = (args: string[], files: Record<string, string>) => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'sentry-fixes-'))
+  try {
+    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(directory, name), text)
+    const check = path.join(import.meta.dirname, 'check.ts')
+    return spawnSync(process.execPath, [check, ...args], { cwd: directory, encoding: 'utf8', env: {} })
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+test('the commit-msg hook reads the message git will record (#729)', () => {
+  const message = [
+    'fix(backend): attribute the catalog miss',
+    '',
+    "Fixes DXRATING-BACKEND-31's misattribution (the issue itself stays open).",
+    '# Please enter the commit message. Fixes DXRATING-BACKEND-99',
+  ].join('\n')
+  const result = runCheck(['--message-file', 'COMMIT_EDITMSG'], { COMMIT_EDITMSG: message })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /^commit message: resolves DXRATING-BACKEND-31 through "Fixes DXRATING-BACKEND-31's/)
+  assert.doesNotMatch(result.stderr, /DXRATING-BACKEND-99/)
+})
+
+test('comment lines and the verbose diff below the scissors line are not part of the message', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'sentry-fixes-'))
+  try {
+    const file = path.join(directory, 'COMMIT_EDITMSG')
+    writeFileSync(
+      file,
+      [
+        'subject',
+        '# comment Fixes DXRATING-WEB-1',
+        '# ------------------------ >8 ------------------------',
+        'diff Fixes DXRATING-WEB-2',
+      ].join('\n'),
+    )
+    assert.equal(commitMessageText(file), 'subject')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('a message given with -m keeps its # lines, which git records', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'sentry-fixes-'))
+  try {
+    const file = path.join(directory, 'COMMIT_EDITMSG')
+    writeFileSync(file, ['fix: x', '', "#729 Fixes DXRATING-BACKEND-31's misattribution"].join('\n'))
+    assert.match(commitMessageText(file), /#729 Fixes DXRATING-BACKEND-31/)
+    writeFileSync(
+      file,
+      ['fix: x', '# Please enter the commit message for your changes.', '# Fixes DXRATING-X'].join('\n'),
+    )
+    assert.equal(commitMessageText(file), 'fix: x')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('pr:check-body checks a PR body file and its title before the PR is opened (#730)', () => {
+  const body = 'Replaces #729, whose commit message would have made Sentry resolve DXRATING-BACKEND-31.\n'
+  const result = runCheck(['--body-file', 'body.md', '--title', 'fix: catalog'], { 'body.md': body })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /^PR body: resolves DXRATING-BACKEND-31 through/)
+  const fine = runCheck(['--body-file', 'body.md'], { 'body.md': 'Fixes DXRATING-BACKEND-31\n' })
+  assert.equal(fine.status, 0, fine.stderr)
 })

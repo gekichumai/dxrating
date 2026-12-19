@@ -1,13 +1,7 @@
-diff --git a/packages/api-contract/src/contract.ts b/packages/api-contract/src/contract.ts
-index e0940165..3d142a61 100644
---- a/packages/api-contract/src/contract.ts
-+++ b/packages/api-contract/src/contract.ts
-@@ -1,7 +1,7 @@
- import { oc as contractBuilder } from '@orpc/contract'
- import { openapi } from '@orpc/openapi'
- import { z } from 'zod'
--import { announcementsContract } from './announcements.ts'
-+import { announcementsContract } from './announcements'
- import { appUpdateContract } from './app-update.ts'
- import { credentials } from './credentials.ts'
- import { SUPPORTED_LOCALES } from './locales.ts'
+diff --git a/packages/api-contract/src/public-contract.ts b/packages/api-contract/src/public-contract.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa7a721e9a3cbf92bbf6be4d5b35bcd374593612
+--- /dev/null
++++ b/packages/api-contract/src/public-contract.ts
+@@ -0,0 +1 @@
++export { announcementsContract } from './announcements'
