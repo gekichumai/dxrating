@@ -89,6 +89,8 @@ const open = (now: number, overrides: Partial<Parameters<typeof refreshProbersOn
   refreshProbersOnOpen({ catalog, repository, saveId: null, userId: null, locale: 'en', now, ...overrides })
 
 beforeEach(() => {
+  // An import records its success at Date.now(): with a running clock, a slow run moves the end of the cooldown
+  vi.useFakeTimers({ toFake: ['Date'] })
   capture = vi.fn()
   attachAnalyticsClient({
     capture,
@@ -104,6 +106,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   localStorage.clear()
