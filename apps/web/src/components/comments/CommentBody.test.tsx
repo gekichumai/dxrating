@@ -1,0 +1,236 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { CommentBody } from './CommentBody'
+import { CommentDraftPreview } from './CommentDraftPreview'
+import { COMMENT_IMAGES_STORAGE_KEY } from './commentImages'
+import { COMMENT_MARKDOWN_MAX_LENGTH } from './commentMarkdown'
+
+const IMAGE = 'https://images.example/chart-pattern.png'
+
+const renderBody = (content: string) => render(<CommentBody content={content} />).container
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
+describe('CommentBody formatting', () => {
+  it('keeps a single newline as a line break inside one paragraph', () => {
+    const body = renderBody('The second half is all about stamina.\nKeep your hands low for the slides.')
+
+    expect(body.querySelectorAll('p')).toHaveLength(1)
+    expect(body.querySelectorAll('br')).toHaveLength(1)
+    expect(body.textContent).toBe('The second half is all about stamina.Keep your hands low for the slides.')
+  })
+
+  it('renders emphasis, strikethrough and inline code as elements', () => {
+    const body = renderBody('**Watch out** for the *trill*, ~~not the slide~~, keep `1-8-1-8` loose')
+
+    expect(body.querySelector('strong')?.textContent).toBe('Watch out')
+    expect(body.querySelector('em')?.textContent).toBe('trill')
+    expect(body.querySelector('del')?.textContent).toBe('not the slide')
+    expect(body.querySelector('code')?.textContent).toBe('1-8-1-8')
+  })
+
+  it('renders lists, with the number an ordered list starts at', () => {
+    const body = renderBody('- left hand first\n- then cross over\n\n3. tap\n4. slide')
+
+    expect([...body.querySelectorAll('ul > li')].map((item) => item.textContent)).toEqual([
+      'left hand first',
+      'then cross over',
+    ])
+    expect(body.querySelector('ol')?.getAttribute('start')).toBe('3')
+    expect([...body.querySelectorAll('ol > li')].map((item) => item.textContent)).toEqual(['tap', 'slide'])
+  })
+
+  it('renders a quote and a code block with its text as typed', () => {
+    const body = renderBody('> is the ending really 14.2?\n\n```\n1 3 5 7\n2 < 4 && "6" 8\n```')
+
+    expect(body.querySelector('blockquote')?.textContent).toBe('is the ending really 14.2?')
+    expect(body.querySelector('pre > code')?.textContent).toBe('1 3 5 7\n2 < 4 && "6" 8')
+  })
+
+  it('renders a heading as a bold paragraph, not as a heading element', () => {
+    const body = renderBody('# Tips for the ending')
+
+    expect(body.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull()
+    expect(body.querySelector('p')?.textContent).toBe('Tips for the ending')
+  })
+
+  it('opens an http(s) link in a new tab without opener, referrer or ranking credit', () => {
+    renderBody('[hand-cam reference](https://example.com/handcam?t=42&v=2) and https://example.com/chart?a=1&b=2')
+
+    const labelled = screen.getByRole('link', { name: 'hand-cam reference' })
+    expect(labelled.getAttribute('href')).toBe('https://example.com/handcam?t=42&v=2')
+    expect(labelled.getAttribute('target')).toBe('_blank')
+    expect(labelled.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer')
+    const bare = screen.getByRole('link', { name: 'https://example.com/chart?a=1&b=2' })
+    expect(bare.getAttribute('href')).toBe('https://example.com/chart?a=1&b=2')
+  })
+})
+
+describe('CommentBody shows what it does not render as typed', () => {
+  it.each(['a < b && c', 'AT&amp;T', 'she said "quotes" and \'more\'', '5 > 3 & 2 < 4'])(
+    'prints %j character for character',
+    (content) => {
+      expect(renderBody(content).textContent).toBe(content)
+    },
+  )
+
+  it('prints inline code with <, & and quotes as typed', () => {
+    expect(renderBody('`a < b && "c"`').querySelector('code')?.textContent).toBe('a < b && "c"')
+  })
+
+  it('prints raw HTML as text and creates no element from it', () => {
+    const body = renderBody('<script>alert(1)</script><b>x</b> testing\n\nhi <img src=x onerror=alert(1)> <i>there</i>')
+
+    expect(body.querySelector('script, b, i, img')).toBeNull()
+    expect(body.textContent).toBe(
+      '<script>alert(1)</script><b>x</b> testinghi <img src=x onerror=alert(1)> <i>there</i>',
+    )
+  })
+
+  it.each([
+    '[click me](javascript:alert(1))',
+    '[click me](data:text/html,<script>alert(1)</script>)',
+    '[rating](/rating)',
+    '[elsewhere](//example.com/handcam)',
+  ])('prints the link %j as text, with no anchor', (content) => {
+    const body = renderBody(content)
+
+    expect(body.querySelector('a')).toBeNull()
+    expect(body.textContent).toBe(content)
+  })
+
+  it('prints a table as its source', () => {
+    const table = '| hand | lane |\n|---|---|\n| left | 1 |'
+    const body = renderBody(table)
+
+    expect(body.querySelector('table')).toBeNull()
+    expect(body.textContent).toBe(table)
+  })
+
+  it('prints a comment over the Markdown length limit as plain text', () => {
+    const content = '**stamina** '.repeat(COMMENT_MARKDOWN_MAX_LENGTH / 12 + 1)
+    const body = renderBody(content)
+
+    expect(body.querySelector('strong')).toBeNull()
+    expect(body.textContent).toBe(content)
+  })
+})
+
+describe('CommentBody images', () => {
+  it('renders no img element until the reader presses Show image', () => {
+    const body = renderBody(`The crossover I mean:\n\n![crossover at measure 57](${IMAGE})`)
+
+    expect(body.querySelector('img')).toBeNull()
+    expect(body.textContent).toContain('Image from images.example')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show image' }))
+
+    const image = screen.getByRole('img', { name: 'crossover at measure 57' })
+    expect(image.getAttribute('src')).toBe(IMAGE)
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(image.getAttribute('loading')).toBe('lazy')
+    expect(image.closest('a')?.getAttribute('href')).toBe(IMAGE)
+    expect(image.closest('a')?.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer')
+  })
+
+  it('hides a shown image again', () => {
+    const body = renderBody(`![crossover at measure 57](${IMAGE})`)
+    fireEvent.click(screen.getByRole('button', { name: 'Show image' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide image' }))
+
+    expect(body.querySelector('img')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show image' })).toBeTruthy()
+  })
+
+  it('stores Always show images and shows the images of every comment on the page', () => {
+    const { container } = render(
+      <>
+        <CommentBody content={`![crossover at measure 57](${IMAGE})`} />
+        <CommentBody content="![ending stream](https://images.example/ending-stream.png)" />
+      </>,
+    )
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Always show images' })[0])
+
+    expect(window.localStorage.getItem(COMMENT_IMAGES_STORAGE_KEY)).toBe('always')
+    expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
+      IMAGE,
+      'https://images.example/ending-stream.png',
+    ])
+  })
+
+  it('goes back to asking when Ask before showing images is pressed', () => {
+    window.localStorage.setItem(COMMENT_IMAGES_STORAGE_KEY, 'always')
+    const body = renderBody(`![crossover at measure 57](${IMAGE})`)
+    expect(body.querySelectorAll('img')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask before showing images' }))
+
+    expect(window.localStorage.getItem(COMMENT_IMAGES_STORAGE_KEY)).toBeNull()
+    expect(body.querySelector('img')).toBeNull()
+  })
+
+  it('renders the fifth image of a comment as a link', () => {
+    window.localStorage.setItem(COMMENT_IMAGES_STORAGE_KEY, 'always')
+    const body = renderBody(
+      [1, 2, 3, 4, 5].map((n) => `![pattern ${n}](https://images.example/pattern-${n}.png)`).join('\n\n'),
+    )
+
+    expect(body.querySelectorAll('img')).toHaveLength(4)
+    const fifth = screen.getByRole('link', { name: 'pattern 5' })
+    expect(fifth.getAttribute('href')).toBe('https://images.example/pattern-5.png')
+    expect(fifth.querySelector('img')).toBeNull()
+  })
+
+  it('renders an http image as a link and an image with any other address as text', () => {
+    window.localStorage.setItem(COMMENT_IMAGES_STORAGE_KEY, 'always')
+    const body = renderBody(
+      '![old host](http://images.example/chart-pattern.png)\n\n![inline](data:image/png;base64,iVBORw0KGgo=)',
+    )
+
+    expect(body.querySelector('img')).toBeNull()
+    expect(screen.getByRole('link', { name: 'old host' }).getAttribute('href')).toBe(
+      'http://images.example/chart-pattern.png',
+    )
+    expect(body.textContent).toContain('![inline](data:image/png;base64,iVBORw0KGgo=)')
+  })
+
+  it('falls back to a link when the image fails to load', () => {
+    window.localStorage.setItem(COMMENT_IMAGES_STORAGE_KEY, 'always')
+    const body = renderBody(`![crossover at measure 57](${IMAGE})`)
+
+    fireEvent.error(screen.getByRole('img', { name: 'crossover at measure 57' }))
+
+    expect(body.querySelector('img')).toBeNull()
+    expect(screen.getByRole('link', { name: 'crossover at measure 57' }).getAttribute('href')).toBe(IMAGE)
+  })
+
+  it('keeps an image in a link label as its description, with no image control inside the anchor', () => {
+    const body = renderBody(`[![crossover at measure 57](${IMAGE})](https://example.com/handcam)`)
+
+    expect(body.querySelector('img, button')).toBeNull()
+    expect(screen.getByRole('link', { name: 'crossover at measure 57' }).getAttribute('href')).toBe(
+      'https://example.com/handcam',
+    )
+  })
+})
+
+describe('CommentDraftPreview', () => {
+  it('shows the formatting hint alone for a plain draft', () => {
+    const { container } = render(<CommentDraftPreview draft="The second half is all about stamina." />)
+
+    expect(container.textContent).toContain('Markdown works here')
+    expect(container.querySelector('[data-attr="comment-preview"]')).toBeNull()
+  })
+
+  it('previews a draft that uses formatting', () => {
+    const { container } = render(<CommentDraftPreview draft="**Watch out** for the trill" />)
+
+    const preview = container.querySelector('[data-attr="comment-preview"]')
+    expect(preview?.textContent).toContain('Preview')
+    expect(preview?.querySelector('strong')?.textContent).toBe('Watch out')
+  })
+})

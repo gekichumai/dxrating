@@ -55,6 +55,10 @@ const CSP_DIRECTIVES = [
       'https://gravatar.com',
       'https://avatars.githubusercontent.com',
       'https://lh3.googleusercontent.com',
+      // Images in chart comments (components/comments/CommentBody.tsx) come from whichever https host the commenter
+      // names, so no list of hosts can cover them. An image is requested only once the reader asks to see it.
+      // Scripts, styles, fonts, connections and frames stay on their lists
+      'https:',
     ],
   ],
   [

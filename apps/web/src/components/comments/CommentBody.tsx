@@ -1,0 +1,222 @@
+import { Button } from '@mui/material'
+import clsx from 'clsx'
+import type { Token, Tokens } from 'marked'
+import { createElement, type FC, Fragment, type ReactNode, useMemo, useState } from 'react'
+import MdiImageOutline from '~icons/mdi/image-outline'
+import { useLocale } from '@/i18n/LocaleProvider'
+import { m } from '@/paraglide/messages'
+import { usePersisted } from '@/utils/persisted'
+import { commentImagesPreference } from './commentImages'
+import { COMMENT_MAX_IMAGES, commentImageUrl, commentLinkUrl, lexComment, unescapeTokenText } from './commentMarkdown'
+
+// A comment's links are someone else's: no ranking credit, no opener, no referrer
+const LINK_REL = 'nofollow ugc noopener noreferrer'
+
+/** Quotes and lists nested deeper than this show as their source */
+const MAX_DEPTH = 8
+
+interface RenderState {
+  /** Images rendered so far in this comment */
+  images: number
+}
+
+/** Children go in as arguments, not as an array: the tokens of a comment have no identity to key them by */
+const element = (type: string, className: string | undefined, children: ReactNode[]) =>
+  createElement(type, className ? { className } : null, ...children)
+
+const CommentLink: FC<{ href: string; children?: ReactNode }> = ({ href, children }) => (
+  <a className="link" href={href} target="_blank" rel={LINK_REL}>
+    {children}
+  </a>
+)
+
+/**
+ * An image in a comment. It is not requested until the reader asks for it (or has chosen to always show them in this
+ * browser): a remote image tells its host the reader's IP address, and comments are written by anyone.
+ */
+const CommentImage: FC<{ src: string; host: string; alt: string }> = ({ src, host, alt }) => {
+  const locale = useLocale()
+  const [preference, setPreference] = usePersisted(commentImagesPreference)
+  const [shown, setShown] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const always = preference === 'always'
+
+  if (failed) return <CommentLink href={src}>{alt || src}</CommentLink>
+
+  if (!always && !shown) {
+    return (
+      <span className="my-1 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[var(--radius-md)] border border-solid border-black/10 bg-black/4 px-3 py-1.5 text-sm">
+        <MdiImageOutline aria-hidden="true" className="h-4 w-4 shrink-0 text-fg-2" />
+        <span className="min-w-48 flex-1 text-fg-2 [overflow-wrap:anywhere]">
+          {m.sheet_comments_image_from({ host }, { locale })}
+        </span>
+        <Button size="small" variant="outlined" onClick={() => setShown(true)}>
+          {m.sheet_comments_image_show({}, { locale })}
+        </Button>
+        <Button size="small" onClick={() => setPreference('always')}>
+          {m.sheet_comments_image_alwaysShow({}, { locale })}
+        </Button>
+      </span>
+    )
+  }
+
+  return (
+    <span className="my-1 flex flex-col items-start gap-1">
+      <a className="inline-flex max-w-full" href={src} target="_blank" rel={LINK_REL}>
+        <img
+          className="block max-h-80 max-w-full rounded-[var(--radius-md)] object-contain"
+          src={src}
+          alt={alt || m.sheet_comments_image_fallbackAlt({}, { locale })}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      </a>
+      <span className="flex flex-wrap items-center gap-x-2 text-xs text-fg-2">
+        <span className="break-all">{host}</span>
+        <Button
+          size="small"
+          color="inherit"
+          onClick={() => {
+            if (always) commentImagesPreference.remove()
+            setShown(false)
+          }}
+        >
+          {always ? m.sheet_comments_image_askFirst({}, { locale }) : m.sheet_comments_image_hide({}, { locale })}
+        </Button>
+      </span>
+    </span>
+  )
+}
+
+const renderInline = (tokens: Token[] | undefined, state: RenderState, inLink = false): ReactNode[] =>
+  (tokens ?? []).map((token) => renderInlineToken(token, state, inLink))
+
+const renderInlineToken = (token: Token, state: RenderState, inLink: boolean): ReactNode => {
+  switch (token.type) {
+    case 'text':
+      // marked's `text` is HTML-escaped; `raw` is what was typed
+      return token.raw
+    case 'escape':
+      // `\*`: the character after the backslash
+      return token.raw.slice(1)
+    case 'strong':
+      return element('strong', 'font-semibold', renderInline(token.tokens, state, inLink))
+    case 'em':
+      return element('em', undefined, renderInline(token.tokens, state, inLink))
+    case 'del':
+      return element('del', undefined, renderInline(token.tokens, state, inLink))
+    case 'codespan':
+      return (
+        <code className="rounded-[var(--radius-xs)] bg-black/6 px-1 py-0.5 font-mono text-[0.9em]">
+          {unescapeTokenText((token as Tokens.Codespan).text)}
+        </code>
+      )
+    case 'br':
+      return <br />
+    case 'link': {
+      const link = token as Tokens.Link
+      const href = commentLinkUrl(link.href)
+      if (!href) return link.raw
+      // A bare or <bracketed> address has no label of its own, and its text token is HTML-escaped: show the source
+      const children = link.raw.startsWith('[')
+        ? renderInline(link.tokens, state, true)
+        : [link.raw.replace(/^<|>$/g, '')]
+      return createElement(CommentLink, { href }, ...children)
+    }
+    case 'image': {
+      const image = token as Tokens.Image
+      const alt = unescapeTokenText(image.text)
+      // Inside a link's label its controls would nest in the anchor: the label keeps the description
+      if (inLink) return alt || image.href
+      const url = commentImageUrl(image.href)
+      if (url && state.images < COMMENT_MAX_IMAGES) {
+        state.images += 1
+        return <CommentImage src={url.href} host={url.host} alt={alt} />
+      }
+      const href = commentLinkUrl(image.href)
+      return href ? <CommentLink href={href}>{alt || href}</CommentLink> : image.raw
+    }
+    default:
+      // Inline HTML and anything this renderer does not know: as typed
+      return token.raw
+  }
+}
+
+const source = (token: Token) => <p className="m-0 whitespace-pre-wrap">{token.raw.replace(/\n+$/, '')}</p>
+
+const renderBlocks = (tokens: Token[] | undefined, state: RenderState, depth: number): ReactNode[] =>
+  (tokens ?? []).map((token) => renderBlock(token, state, depth)).filter((node) => node !== null)
+
+const renderBlock = (token: Token, state: RenderState, depth: number): ReactNode => {
+  if (depth > MAX_DEPTH) return source(token)
+  switch (token.type) {
+    case 'space':
+      return null
+    case 'paragraph':
+      return element('p', 'm-0', renderInline(token.tokens, state))
+    case 'text': {
+      // The text of a tight list item
+      const { tokens } = token as Tokens.Text
+      return tokens ? createElement(Fragment, null, ...renderInline(tokens, state)) : token.raw
+    }
+    case 'heading':
+      // Not an h1-h6: a comment must not add to the page's heading outline
+      return element('p', 'm-0 font-semibold', renderInline(token.tokens, state))
+    case 'code':
+      return (
+        <pre className="m-0 max-w-full overflow-x-auto rounded-[var(--radius-md)] bg-black/6 px-3 py-2 font-mono text-[0.9em] leading-snug">
+          <code>{(token as Tokens.Code).text}</code>
+        </pre>
+      )
+    case 'blockquote':
+      return element(
+        'blockquote',
+        'm-0 flex flex-col gap-2 border-0 border-l-2 border-solid border-black/20 pl-3 text-fg-2',
+        renderBlocks(token.tokens, state, depth + 1),
+      )
+    case 'list': {
+      const list = token as Tokens.List
+      const start = list.ordered && typeof list.start === 'number' && list.start !== 1 ? list.start : undefined
+      return createElement(
+        list.ordered ? 'ol' : 'ul',
+        { className: clsx('m-0 pl-5', list.ordered ? 'list-decimal' : 'list-disc'), start },
+        ...list.items.map((item) =>
+          element('li', '[&>*+*]:mt-1', [
+            // The lexer takes a task item's box out of its text
+            item.task ? (item.checked ? '[x] ' : '[ ] ') : null,
+            ...renderBlocks(item.tokens, state, depth + 1),
+          ]),
+        ),
+      )
+    }
+    case 'hr':
+      return <hr className="m-0 w-full border-0 border-t border-solid border-black/15" />
+    default:
+      // Raw HTML, tables and anything this renderer does not know: as typed
+      return source(token)
+  }
+}
+
+const renderComment = (content: string): ReactNode[] => {
+  const tokens = lexComment(content)
+  if (tokens) {
+    try {
+      return renderBlocks(tokens, { images: 0 }, 0)
+    } catch {
+      // Falls through to the text as typed
+    }
+  }
+  return [element('p', 'm-0 whitespace-pre-wrap', [content])]
+}
+
+/**
+ * The text of a chart comment, read as Markdown: emphasis, code, quotes, lists, links and images. It is built as React
+ * elements from the lexer's tokens (commentMarkdown.ts), never from an HTML string, so markup typed in a comment shows
+ * as text.
+ */
+export const CommentBody: FC<{ content: string; className?: string }> = ({ content, className }) => {
+  const blocks = useMemo(() => renderComment(content), [content])
+  return createElement('div', { className: clsx('flex min-w-0 flex-col gap-2 break-words', className) }, ...blocks)
+}
