@@ -263661,8 +263661,8 @@
                     },
                     "regions": {
                         "jp": true,
-                        "intl": false,
-                        "usa": false,
+                        "intl": true,
+                        "usa": true,
                         "cn": false
                     },
                     "regionOverrides": {
@@ -263689,8 +263689,8 @@
                     },
                     "regions": {
                         "jp": true,
-                        "intl": false,
-                        "usa": false,
+                        "intl": true,
+                        "usa": true,
                         "cn": false
                     },
                     "regionOverrides": {
@@ -263717,8 +263717,8 @@
                     },
                     "regions": {
                         "jp": true,
-                        "intl": false,
-                        "usa": false,
+                        "intl": true,
+                        "usa": true,
                         "cn": false
                     },
                     "regionOverrides": {
@@ -263745,8 +263745,8 @@
                     },
                     "regions": {
                         "jp": true,
-                        "intl": false,
-                        "usa": false,
+                        "intl": true,
+                        "usa": true,
                         "cn": false
                     },
                     "regionOverrides": {
@@ -263786,8 +263786,8 @@
                     },
                     "regions": {
                         "jp": true,
-                        "intl": false,
-                        "usa": false,
+                        "intl": true,
+                        "usa": true,
                         "cn": false
                     },
                     "regionOverrides": {
@@ -263828,8 +263828,8 @@
                     },
                     "regions": {
                         "jp": true,
-                        "intl": false,
-                        "usa": false,
+                        "intl": true,
+                        "usa": true,
                         "cn": false
                     },
                     "regionOverrides": {
@@ -270668,7 +270668,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "6",
-                    "internalLevelValue": 6.0,
+                    "internalLevelValue": 6.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270722,7 +270722,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.7,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270818,7 +270818,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11+",
-                    "internalLevelValue": 11.6,
+                    "internalLevelValue": 11.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270845,7 +270845,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.9,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270912,7 +270912,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "8+",
-                    "internalLevelValue": 8.6,
+                    "internalLevelValue": 8.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270939,7 +270939,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "12",
-                    "internalLevelValue": 12.0,
+                    "internalLevelValue": 12.4,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -270966,7 +270966,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "14",
-                    "internalLevelValue": 14.0,
+                    "internalLevelValue": 14.1,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271035,7 +271035,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "7",
-                    "internalLevelValue": 7.0,
+                    "internalLevelValue": 7.5,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271062,7 +271062,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11+",
-                    "internalLevelValue": 11.6,
+                    "internalLevelValue": 11.9,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271089,7 +271089,7 @@
                     "type": "dx",
                     "difficulty": "master",
                     "level": "13+",
-                    "internalLevelValue": 13.6,
+                    "internalLevelValue": 13.8,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271349,5 +271349,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-17T06:02:32.132985675+00:00"
+    "updateTime": "2026-12-19T05:01:01.260448994+00:00"
 }

@@ -8,10 +8,8 @@ import { dailyPuzzleContract, decodeLegacyErrorResponse } from '@gekichumai/api-
 const contract = oc.router({ dailyPuzzle: dailyPuzzleContract })
 
 /**
- * The client of the daily puzzle routes (gekichumai/meta#99). They are private routes (an experiment, kept out of the
- * public contract), but they need no session and answer every caller alike, so unlike `privateApiClientFor` this
- * client names no account. Its type reaches no other private route, so an account-scoped request cannot go through it.
- * Load it with a dynamic import.
+ * The daily puzzle uses private routes that need no session. This client names no account and its type
+ * excludes account-scoped requests. Load it with a dynamic import.
  */
 export const dailyPuzzleApiClient: JsonifiedClient<RouterContractClient<typeof contract>> = createORPCClient(
   new OpenAPILink(contract, {

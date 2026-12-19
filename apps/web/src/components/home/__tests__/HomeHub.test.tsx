@@ -16,14 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('../useHomeQuickStats', () => ({ useHomeQuickStats: () => null }))
 
-const flag = vi.hoisted(() => ({ daily: undefined as boolean | undefined }))
-vi.mock('@/lib/featureFlags', () => ({
-  DAILY_PUZZLE_FLAG: 'daily-song-puzzle',
-  useFeatureFlag: () => flag.daily,
-}))
-
 afterEach(() => {
-  flag.daily = undefined
   localStorage.clear()
 })
 
@@ -54,36 +47,17 @@ describe('HomeHub', () => {
     expect(content.className).toContain('hidden sm:block')
   })
 
-  it('keeps the B50 card in the server render, where the daily puzzle flag is unknown', () => {
-    flag.daily = undefined
-    const html = renderToString(<HomeHub recentSongs={recentSongs} />)
-
-    expect(html).toContain('href="/rating"')
-    expect(html).not.toContain('href="/daily"')
-  })
-
-  it('puts the daily puzzle in the B50 card’s slot once the flag is on', () => {
-    flag.daily = true
-    render(<HomeHub recentSongs={recentSongs} />)
+  it('lists the daily puzzle first and attributes visits to the home card', () => {
+    render(<HomeHub recentSongs={[]} />)
     const cards = screen.getAllByRole('listitem').map((item) => item.querySelector('a')?.getAttribute('href'))
 
-    // The link says it came from home; the puzzle reports that with its view and drops it from the address
-    expect(cards).toContain('/daily?from=home')
+    expect(cards[0]).toBe('/daily?from=home')
     expect(cards).not.toContain('/rating')
     expect(screen.getByRole('link', { name: /Daily song puzzle/ })).toBeTruthy()
     expect(screen.getByText('A new song to guess every day')).toBeTruthy()
   })
 
-  it('keeps the B50 card while the flag is off', () => {
-    flag.daily = false
-    render(<HomeHub recentSongs={recentSongs} />)
-
-    expect(screen.getByRole('link', { name: /My B50/ }).getAttribute('href')).toBe('/rating')
-    expect(screen.queryByRole('link', { name: /Daily song puzzle/ })).toBeNull()
-  })
-
-  it('says in how many guesses today’s puzzle was solved on this device', () => {
-    flag.daily = true
+  it('hydrates the same daily link before showing this device’s result', () => {
     const today = dailyPuzzleNumberAt(Date.now())
     const guesses = [{ solved: false }, { solved: false }, { solved: true }]
     localStorage.setItem(
@@ -94,8 +68,18 @@ describe('HomeHub', () => {
         streak: { current: 1, best: 1, lastSolved: today },
       }),
     )
-    render(<HomeHub recentSongs={recentSongs} />)
+    const hub = <HomeHub recentSongs={[]} />
+    const container = document.createElement('div')
+    container.innerHTML = renderToString(hub)
+    const link = container.querySelector('a[href="/daily?from=home"]')
+    expect(link?.textContent).toContain('A new song to guess every day')
+    expect(container.textContent).not.toContain('Solved in 3/8')
 
-    expect(screen.getByText('Solved in 3/8')).toBeTruthy()
+    const onRecoverableError = vi.fn()
+    render(hub, { container, hydrate: true, onRecoverableError })
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(container.querySelector('a[href="/daily?from=home"]')).toBe(link)
+    expect(link?.textContent).toContain('Solved in 3/8')
   })
 })
