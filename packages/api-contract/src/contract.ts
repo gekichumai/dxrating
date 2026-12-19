@@ -6,6 +6,7 @@ import { appUpdateContract } from './app-update.ts'
 import { credentials } from './credentials.ts'
 import { SUPPORTED_LOCALES } from './locales.ts'
 import { meContract } from './me.ts'
+import { PgText } from './private/storable.ts'
 
 const oc = contractBuilder.errors({})
 
@@ -43,6 +44,60 @@ export const TagSongSchema = z.object({
   sheet_type: z.string(),
   sheet_difficulty: z.string(),
   tag_id: z.number(),
+  score: z.number(),
+})
+
+/**
+ * Tag-sheet associations whose net vote score is at or below this threshold are
+ * considered buried by the community and are omitted from the global tag list.
+ */
+export const TAG_SONG_HIDDEN_SCORE_THRESHOLD = -3
+
+export const SheetTagsInputSchema = z.object({
+  songId: PgText,
+  sheetId: PgText.optional(),
+  sheetType: PgText,
+  sheetDifficulty: PgText,
+})
+
+export const SheetTagSongSchema = z.object({
+  id: z.number(),
+  song_id: z.string(),
+  sheet_id: z.string().optional(),
+  sheet_type: z.string(),
+  sheet_difficulty: z.string(),
+  tag_id: z.number(),
+  created_at: z.date().or(z.string()),
+  created_by: z.string(),
+  upvotes: z.number(),
+  downvotes: z.number(),
+  score: z.number(),
+})
+
+export const TagSongVoteValueSchema = z.union([z.literal(1), z.literal(-1)])
+
+/** An association ID a client sends: one PostgreSQL's bigint column can hold, so a bad one is a 400 and not a 500 */
+const TagSongIdInputSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+
+export const TagSongVoteInputSchema = z.object({
+  tagSongId: TagSongIdInputSchema,
+  value: TagSongVoteValueSchema,
+})
+
+export const TagSongVoteResultSchema = z.object({
+  tagSongId: z.number(),
+  upvotes: z.number(),
+  downvotes: z.number(),
+  score: z.number(),
+  userVote: z.number().nullable(),
+})
+
+export const TagSongDetachInputSchema = z.object({
+  tagSongId: TagSongIdInputSchema,
+})
+
+export const TagSongDetachResultSchema = z.object({
+  success: z.boolean(),
 })
 
 export const TagsListResponseSchema = z.object({
@@ -406,6 +461,40 @@ export const publicContractRoutes = {
       )
       .input(TagSongAttachSchema)
       .output(z.object({ id: z.number() })),
+    sheetTags: oc
+      .meta(
+        openapi({
+          method: 'GET',
+          path: '/tags/sheet',
+          summary: 'List tag associations for a single sheet, including buried ones, with vote breakdowns',
+          tags: ['Tags'],
+          spec: (spec) => ({ ...spec, security: [] }),
+        }),
+      )
+      .input(SheetTagsInputSchema)
+      .output(z.array(SheetTagSongSchema)),
+    vote: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/tags/vote',
+          summary: 'Cast or change a vote on a tag-sheet association',
+          tags: ['Tags'],
+        }),
+      )
+      .input(TagSongVoteInputSchema)
+      .output(TagSongVoteResultSchema),
+    detach: oc
+      .meta(
+        openapi({
+          method: 'POST',
+          path: '/tags/detach',
+          summary: 'Remove a tag-sheet association created by the current user',
+          tags: ['Tags'],
+        }),
+      )
+      .input(TagSongDetachInputSchema)
+      .output(TagSongDetachResultSchema),
   },
   comments: {
     report: oc

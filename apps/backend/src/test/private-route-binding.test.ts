@@ -60,6 +60,9 @@ const VALID_INPUTS: Record<string, unknown> = {
   },
 }
 
+/** Query strings for the reads whose input is required: the input is parsed before the handler's binding answers */
+const VALID_QUERIES: Record<string, string> = { 'tagVotes.mine': '?tagSongIds[]=1' }
+
 interface PrivateRoute {
   name: string
   method: string
@@ -88,7 +91,7 @@ const send = (cookie: string, route: PrivateRoute, headers: Record<string, strin
   api(
     cookie,
     route.method,
-    route.path.replace(/^\/api\/v1/, '').replace(/\{[^}]+\}/g, 'dsav_bound'),
+    route.path.replace(/^\/api\/v1/, '').replace(/\{[^}]+\}/g, 'dsav_bound') + (VALID_QUERIES[route.name] ?? ''),
     route.method === 'DELETE' || route.method === 'GET' ? undefined : (VALID_INPUTS[route.name] ?? {}),
     headers,
   )

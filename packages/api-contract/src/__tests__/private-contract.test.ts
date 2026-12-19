@@ -48,6 +48,7 @@ describe('privateContractRoutes', () => {
       'dailyPuzzle.guess',
       'wallet.playerCardStatus',
       'wallet.signPlayerCard',
+      'tagVotes.mine',
     ])
     for (const [path, procedure] of entries) {
       const domain =
@@ -57,7 +58,9 @@ describe('privateContractRoutes', () => {
             ? 'daily-puzzle'
             : path.startsWith('wallet.')
               ? 'wallet'
-              : 'cloud-save'
+              : path.startsWith('tagVotes.')
+                ? 'community'
+                : 'cloud-save'
       expect(getOpenAPIMeta(procedure as never)?.tags).toEqual(expect.arrayContaining(['internal', domain]))
     }
   })
