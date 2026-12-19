@@ -104,7 +104,9 @@ const renderInlineToken = (token: Token, state: RenderState, inLink: boolean): R
     case 'strong':
       return element('strong', 'font-semibold', renderInline(token.tokens, state, inLink))
     case 'em':
-      return element('em', undefined, renderInline(token.tokens, state, inLink))
+      // The site's typeface has no italic face and font-synthesis is off page-wide (index.css): without the slant
+      // synthesized here, emphasis would look like the text around it
+      return element('em', '[font-synthesis:style]', renderInline(token.tokens, state, inLink))
     case 'del':
       return element('del', undefined, renderInline(token.tokens, state, inLink))
     case 'codespan':
