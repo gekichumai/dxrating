@@ -2,7 +2,7 @@
 
 Each guard in this repo (a lint rule, a type, a test, a formal model) exists because someone made a mistake that reached a PR or production. A replay reintroduces that mistake and runs the guard. The guard must fail.
 
-`pnpm guard:replays --only <id>` runs one replay. The CI gate runs the replays that need nothing, the backend integration job runs those that need `postgres`, the formal models job runs those that need `tlc`, and the web e2e job runs those that need `e2e`. A guard that stops catching its mistake fails the build. A 3-way apply needs the recorded blobs, so these jobs check out the full history (`fetch-depth: 0`, `filter: blob:none`). `scripts/guard-replays/run.test.ts` (in `pnpm test:infra`) tests the runner itself.
+`pnpm guard:replays --only <id>` runs one replay. The CI gate runs the replays that need nothing, the backend integration job runs those that need `postgres`, the formal models job runs those that need `tlc`, and the web e2e replay job runs those that need `e2e`. On a pull request it runs only the replays whose patched files, spec or own files changed (`scripts/e2e-plan.mts`); main and the nightly run do all of them. A guard that stops catching its mistake fails the build. A 3-way apply needs the recorded blobs, so these jobs check out the full history (`fetch-depth: 0`, `filter: blob:none`). `scripts/guard-replays/run.test.ts` (in `pnpm test:infra`) tests the runner itself.
 
 ## Add a replay
 
@@ -18,6 +18,10 @@ Each guard in this repo (a lint rule, a type, a test, a formal model) exists bec
    | `check` | The command that must fail. It runs with `sh -c` from the repo root. |
    | `expect` | Text that the failing output must contain, so an unrelated failure does not count. Leave out a `file:line` the message starts with: the line moves when anyone edits the file, and the runner refuses it. |
    | `needs` | Optional. Services the check needs, such as `postgres` or `tlc`. `pnpm guard:replays` runs only replays with no needs; `pnpm guard:replays --needs postgres` runs only those that need `postgres`, in the job that has it. |
+   | `setup` | Optional. A command to run once before the check, such as the production build. It must pass. |
+   | `batch` | Optional, with `setup`. Replays that name the same batch are applied together and share one run of the setup. Their patches must change different files, and neither `expect` may contain the other, or one mistake could pass for the other; the runner refuses such a batch. Put a replay whose `expect` is taken in another batch. |
+
+   A Playwright `check` ends with `--retries=0 --trace=off`. Its tests are meant to fail, and on CI a failed test that keeps its trace hangs until the 60-second test timeout (gekichumai/dxrating#815).
 
 4. Run `pnpm guard:replays --only <id>`.
 
