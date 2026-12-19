@@ -6,7 +6,11 @@ import { buildSongHubLinks } from '@/components/song/hub/songHubLinks'
 import { SongHubPage } from '../SongHubPage'
 
 // WWW, by its public song ID
-const routeState = vi.hoisted(() => ({ params: { songId: 'dsng_d3kkdkrcqj' }, loaderData: {} as unknown }))
+const routeState = vi.hoisted(() => ({
+  params: { songId: 'dsng_d3kkdkrcqj' },
+  loaderData: {} as unknown,
+  location: { hash: '' },
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   getRouteApi: () => ({
@@ -14,6 +18,7 @@ vi.mock('@tanstack/react-router', () => ({
     useSearch: () => ({}),
     useLoaderData: () => routeState.loaderData,
   }),
+  useLocation: ({ select }: { select: (location: { hash: string }) => unknown }) => select(routeState.location),
   useCanGoBack: () => false,
   useRouter: () => ({ history: { back: vi.fn() }, navigate: vi.fn() }),
 }))
@@ -28,8 +33,21 @@ vi.mock('@/models/useServerAliases', () => ({
 }))
 
 vi.mock('@/components/song/hub/SongChartsTable', () => ({
-  SongChartsTable: ({ songId, sheets }: { songId: string; sheets: unknown[] }) => (
-    <section aria-label="All charts" data-song-id={songId} data-sheets={sheets.length} />
+  SongChartsTable: ({
+    songId,
+    sheets,
+    activeSheetId,
+  }: {
+    songId: string
+    sheets: unknown[]
+    activeSheetId?: string
+  }) => (
+    <section
+      aria-label="All charts"
+      data-song-id={songId}
+      data-sheets={sheets.length}
+      data-active-sheet-id={activeSheetId}
+    />
   ),
 }))
 
@@ -55,6 +73,22 @@ describe('SongHubPage', () => {
     const related = screen.getByRole('navigation', { name: 'Related pages' })
     expect(table.compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('link', { name: /Calculate your rating and B50/ }).getAttribute('href')).toBe('/rating')
+  })
+
+  it("highlights the chart a link's hash names, and none for a hash that names no chart of the song", () => {
+    const song = catalogSnapshot.songs.find((candidate) => candidate.id === 'dsng_d3kkdkrcqj')!
+    const master = song.sheets.find((sheet) => sheet.type === 'dx' && sheet.difficulty === 'master')!
+    routeState.loaderData = { song, links: buildSongHubLinks(catalogSnapshot, song) }
+
+    routeState.location = { hash: 'chart-dx-master' }
+    const { unmount } = render(<SongHubPage />)
+    expect(screen.getByLabelText('All charts').getAttribute('data-active-sheet-id')).toBe(master.id)
+    unmount()
+
+    routeState.location = { hash: 'chart-utage-【宴】' }
+    render(<SongHubPage />)
+    expect(screen.getByLabelText('All charts').hasAttribute('data-active-sheet-id')).toBe(false)
+    routeState.location = { hash: '' }
   })
 
   it('renders the not-found content for an unknown song', () => {

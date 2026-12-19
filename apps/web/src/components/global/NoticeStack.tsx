@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react'
 
 /**
- * The floating notices of every page (announcements, the version-update prompt), stacked bottom-start above the safe
+ * The floating notices of every page (announcements), stacked bottom-start above the safe
  * area. Floating rather than in the flow, so a notice that appears after hydration moves nothing on the page. The
  * stack itself lets clicks through; its cards take them. It never grows past the viewport: long notices scroll inside
  * it, starting from the first (most severe) one, so every heading and close button stays reachable.
