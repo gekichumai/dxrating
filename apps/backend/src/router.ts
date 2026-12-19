@@ -65,6 +65,9 @@ import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
 import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzle } from './services/daily-puzzle'
+import { clientKey } from './services/mcp/client-key'
+import { walletCardRateLimit } from './services/rate-limit'
+import { WalletCards } from './services/wallet/index'
 import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
@@ -1404,6 +1407,32 @@ const appUpdateHandler = {
   ),
 }
 
+const walletHandler = {
+  playerCardStatus: os.wallet.playerCardStatus.handler(
+    handlerGen(function* () {
+      return { available: yield* (yield* WalletCards).available }
+    }),
+  ),
+  signPlayerCard: os.wallet.signPlayerCard.handler(
+    handlerGen(function* ({ input, context }) {
+      const retryAfter = walletCardRateLimit.take(clientKey(context.reqHeaders ?? new Headers()))
+      if (retryAfter > 0) {
+        context.resHeaders?.set('Retry-After', String(retryAfter))
+        return yield* Effect.fail(new ORPCError('TOO_MANY_REQUESTS', { message: 'Too many cards, try again later' }))
+      }
+      const cards = yield* WalletCards
+      const pass = yield* cards
+        .signPlayerCard(input)
+        .pipe(
+          Effect.catchTag('WalletUnavailable', () =>
+            Effect.fail(new ORPCError('SERVICE_UNAVAILABLE', { message: 'The Wallet card is not available' })),
+          ),
+        )
+      return { pass: Buffer.from(pass).toString('base64') }
+    }),
+  ),
+}
+
 let dailyPuzzle: { secret: string; puzzle: DailyPuzzle } | undefined
 
 const dailyPuzzleHandler = {
@@ -1813,6 +1842,7 @@ export const appRouter = os.router({
   announcements: announcementsHandler,
   appUpdate: appUpdateHandler,
   dailyPuzzle: dailyPuzzleHandler,
+  wallet: walletHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,

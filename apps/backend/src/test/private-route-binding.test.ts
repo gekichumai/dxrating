@@ -28,9 +28,15 @@ const UNBOUND_WRITES = new Set(['sessions.revoke'])
 /**
  * Routes that belong to no account, so the binding has nothing to check: the daily puzzle needs no session, reads no
  * account and writes nothing (`dailyPuzzle.guess` is a POST only for its body). Every caller gets the same answer, and
- * the web calls them through `dailyPuzzleApiClient`, which names no account.
+ * the web calls them through `dailyPuzzleApiClient`, which names no account. The Wallet card is built from the request
+ * alone: it needs no session, reads no account and writes nothing.
  */
-const ACCOUNTLESS_ROUTES = new Set(['dailyPuzzle.today', 'dailyPuzzle.guess'])
+const ACCOUNTLESS_ROUTES = new Set([
+  'dailyPuzzle.today',
+  'dailyPuzzle.guess',
+  'wallet.playerCardStatus',
+  'wallet.signPlayerCard',
+])
 
 /** Bodies for the writes that check the binding in their handler, after the input is parsed */
 const VALID_INPUTS: Record<string, unknown> = {

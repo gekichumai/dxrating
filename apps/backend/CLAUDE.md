@@ -122,6 +122,7 @@ Optional:
 - `RESEND_API_KEY` — Resend API key for account email (verification links, password reset). Unset turns mail off: nothing is sent, `/send-verification-email` and `/request-password-reset` answer `VERIFICATION_EMAIL_NOT_ENABLED` / `RESET_PASSWORD_DISABLED`, and a warning is logged at startup. The web offers "Forgot password?" and the verification resend only when its build has `VITE_AUTH_MAIL_ENABLED=true` (the `AUTH_MAIL_ENABLED` repository variable, `apps/web/src/setup/auth-mail.ts`): set it when you set this key. See "Account email" below
 - `EMAIL_FROM` — Sender of account email (default `DXRating <no-reply@dxrating.net>`); its domain must be verified at Resend
 - `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_CACHE_PURGE_TOKEN` — purge the edge's public Cache-Tags at startup and invalidate `dxdata` on each new publication (see `src/services/edge-cache.ts`). The token needs only Zone → Cache Purge → Purge on dxrating.net
+- `WALLET_PASS_CERTIFICATE_B64`, `WALLET_PASS_PRIVATE_KEY_B64` — base64 of two PEM files: the Pass Type ID certificate and its RSA private key without a passphrase. They belong in the `VAULT_SECRET_PATH` file. Either one unset turns the Wallet player card off. See "Wallet player card" below
 
 ## Feature flags (cloud save, gekichumai/meta#17)
 
@@ -417,6 +418,29 @@ is not read: no real one is recorded, so it has no parser and `nameplateUrl` is 
   (`NetImportDoneEventSchema`), the SSE function in its `data` event. It is not
   stored: a replayed idempotency key and `GET /imports/{id}` answer the job without it, and it is not part of the
   payload hash.
+
+## Wallet player card (gekichumai/meta#134)
+
+The iOS app's Apple Wallet pass: player name, Rating on its colour band, dan, class, and the friend code as a QR code.
+The design and its decisions are in dxrating-ios `docs/wallet-pass.md`. Both routes are private
+(`packages/api-contract/src/private/wallet.ts`), need no session and keep nothing:
+
+- `GET /api/v1/wallet/player-card` answers `{ available }`. The app shows the feature only when it is true.
+- `POST /api/v1/wallet/player-card` builds and signs the pass from its body and answers it as base64. A client address
+  may sign 30 an hour and 200 a day (`walletCardRateLimit`). The body holds a player name and a friend code, so the
+  route is marked `credentials('secret')`, which keeps it out of logs and Sentry.
+
+`src/services/wallet/`: `certificate.ts` reads the certificate (the pass type and team identifiers come from it),
+`signature.ts` and `archive.ts` make the `.pkpass`, `player-card.ts` lays out `pass.json`, `artwork.ts` draws the
+images, `strings.ts` holds the words in every language. Tests sign with a throwaway chain made by the `openssl` command
+(`src/test/wallet-certificates.ts`), never with an Apple certificate.
+
+- The certificate is the switch. While it is missing, unreadable, expired, not for passes or without its private key,
+  the card is unavailable; every case but a missing one is reported to Sentry once per process (`component:wallet`).
+- A pass certificate lasts about a year. From 30 days before its end, Sentry gets "Renew the pass certificate". Renew
+  it for the same Pass Type ID, replace both variables and restart the backend. Cards already in Wallet stay.
+- Apple's G4 intermediate is built in. If Apple issues the certificate from another one, append that intermediate's PEM
+  to the certificate file before encoding it.
 
 ## App update policy (gekichumai/dxrating-ios#244)
 
