@@ -66,7 +66,8 @@
           "schemaLiteralNonFinite": "error",
           "schemaOpaqueInstanceMember": "error",
           "preferUnsafeConstructor": "error",
-          "lazyEffect": "error"
+          "lazyEffect": "error",
+          "unstableApiUsage": "off"
         },
         "missingDiagnosticNextLine": "error",
         "ignoreEffectWarningsInTscExitCode": false,

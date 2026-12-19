@@ -1,6 +1,6 @@
 # admin-api (gekichumai/meta#50 L3). Same base image as apps/backend.
 FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS builder
-RUN npm install -g pnpm@12.24.0
+RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
@@ -21,7 +21,7 @@ RUN pnpm build:bundle
 
 FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
-RUN npm install -g pnpm@12.24.0
+RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches

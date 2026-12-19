@@ -11,7 +11,6 @@ runMain(
     yield* Effect.logInfo('Migrations applied successfully')
   }).pipe(
     // The migration executable owns this layer and its connection lifetime.
-    // @effect-diagnostics-next-line strictEffectProvide:off
     Effect.provide(
       PgClient.layerConfig({
         url: Config.Redacted('DATABASE_URL'),

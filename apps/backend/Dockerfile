@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install pnpm
-RUN npm install -g pnpm@12.24.0
+RUN npm install -g pnpm@12.29.0
 
 WORKDIR /app
 
@@ -65,7 +65,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install pnpm
-RUN npm install -g pnpm@12.24.0
+RUN npm install -g pnpm@12.29.0
 
 WORKDIR /app
 

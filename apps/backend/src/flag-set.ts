@@ -60,5 +60,4 @@ const program = Effect.gen(function* () {
 })
 
 // The operator CLI is an application entry point; this layer owns its pool.
-// @effect-diagnostics-next-line strictEffectProvide:off
 runMain(program.pipe(Effect.provide(DatabaseLive)))
