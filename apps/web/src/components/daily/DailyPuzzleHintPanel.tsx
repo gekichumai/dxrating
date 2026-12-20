@@ -8,7 +8,7 @@ import { constantTablePath } from '@/components/chartDiscovery/constantTables'
 import { versionPagePath } from '@/components/chartDiscovery/versionPages'
 import { InternalLink } from '@/components/global/InternalLink'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
-import { type SheetFilterLinkSearch, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
+import { sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import { z } from 'zod'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
@@ -22,6 +22,7 @@ import {
   hasDailyPuzzleHints,
   LEVEL_CEILING,
   LEVEL_FLOOR,
+  sheetFilterSearchHref,
 } from './dailyPuzzleHints'
 
 /** The panel appears after this many guesses without the answer… */
@@ -51,14 +52,6 @@ const readPanel = (puzzle: number): PanelState | null => {
 const writePanel = (puzzle: number, state: PanelState) => panelStored.set({ puzzle, ...state })
 
 type HintTarget = Parameters<typeof captureAnalyticsEvent<'daily_puzzle_hint_link_opened'>>[1]['target']
-
-const searchHref = (search: SheetFilterLinkSearch & { q?: string }) => {
-  const query = (Object.entries(search) as [string, string | undefined][])
-    .filter((entry): entry is [string, string] => !!entry[1])
-    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-    .join('&')
-  return `/?${query}`
-}
 
 const CHIP_CLASS =
   'inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[rgb(var(--ink-rgb)/0.06)] px-2 py-0.5 text-xs font-semibold text-fg-1 no-underline transition-[background-color] duration-150 hover:bg-[rgb(var(--ink-rgb)/0.1)]'
@@ -177,7 +170,7 @@ const HintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> 
                 {hints.genre}
               </span>
               <InternalLink
-                href={searchHref(sheetFilterLinkSearch({ categories: [hints.genre as CategoryEnum] }))}
+                href={sheetFilterSearchHref(sheetFilterLinkSearch({ categories: [hints.genre as CategoryEnum] }))}
                 onClick={track('genre')}
                 className={CHIP_CLASS}
               >
@@ -242,7 +235,7 @@ const HintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> 
               {/* No filter of its own, but the list starts from the defaults (`filters=default`): filters this tab saved
                   earlier (Re:MASTER only, 14+) would leave the answer's charts out of the artist's list */}
               <InternalLink
-                href={searchHref({ q: hints.artist, ...sheetFilterLinkSearch({}) })}
+                href={sheetFilterSearchHref({ q: hints.artist, ...sheetFilterLinkSearch({}) })}
                 onClick={track('artist')}
                 className={CHIP_CLASS}
               >
@@ -254,7 +247,7 @@ const HintPanel: FC<{ puzzleNumber: number; guesses: DailyGuessFeedbackDto[] }> 
         </dl>
         {allPreset && (
           <InternalLink
-            href={searchHref(sheetFilterLinkSearch(allPreset))}
+            href={sheetFilterSearchHref(sheetFilterLinkSearch(allPreset))}
             onClick={track('search')}
             className="link self-start text-sm font-semibold"
           >

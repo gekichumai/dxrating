@@ -15,7 +15,15 @@ import { describe, expect, it } from 'vitest'
 import { parseSheetFilterLink, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import { DXVersionToDXDataVersionEnumMap } from '@/models/context/AppContext'
 import { sheetMatchesDifficultyFilter } from '@/pages/sheetDifficultyFilter'
-import { dailyPuzzleHints, dailyPuzzleSearchPreset, hasDailyPuzzleHints } from './dailyPuzzleHints'
+import {
+  chartPuzzleCombinedSearchPreset,
+  chartPuzzleSheetSearchPreset,
+  chartPuzzleSongSearchPreset,
+  dailyPuzzleHints,
+  dailyPuzzleSearchPreset,
+  hasDailyPuzzleHints,
+  levelLabelBounds,
+} from './dailyPuzzleHints'
 
 const feedback = (overrides: Partial<DailyGuessFeedbackDto> = {}): DailyGuessFeedbackDto => ({
   songId: 'dsng_aaaaaaaaaa',
@@ -277,6 +285,100 @@ describe('dailyPuzzleHints', () => {
       expect(missed).toEqual([])
       // The catalogs differ from the clue's values for some charts, so some ranges were widened
       expect(regional).toBeGreaterThan(0)
+    })
+
+    describe('chart puzzle one-click search presets', () => {
+      it('maps maimai DX level labels to internal level bounds', () => {
+        expect(levelLabelBounds('12+')).toEqual({ min: 12.6, max: 12.9 })
+        expect(levelLabelBounds('12')).toEqual({ min: 12.0, max: 12.5 })
+        expect(levelLabelBounds('6')).toEqual({ min: 6.0, max: 6.9 })
+        expect(levelLabelBounds('15')).toEqual({ min: 15.0, max: 15.0 })
+        expect(levelLabelBounds('6+')).toBeNull()
+        expect(levelLabelBounds('15+')).toBeNull()
+        expect(levelLabelBounds('13?')).toBeNull()
+      })
+
+      it('builds valid search presets for sheet, song, and combined clues', () => {
+        const sheetPreset = chartPuzzleSheetSearchPreset(
+          { type: 'std', level: '12+' },
+          { version: VersionEnum.MAGiCAL, catalog: null },
+        )
+        expect(sheetFilterLinkSearch(sheetPreset!)).toEqual({
+          constant: '12.6-12.9',
+          difficulties: 'master',
+        })
+
+        expect(sheetFilterLinkSearch(chartPuzzleSongSearchPreset({ genre: 'maimai', bpmBand: '160–179' })!)).toEqual({
+          genre: 'maimai',
+          filters: 'default',
+        })
+        expect(chartPuzzleSongSearchPreset({ genre: 'UnknownGenre', bpmBand: '160–179' })).toBeNull()
+
+        const combined = chartPuzzleCombinedSearchPreset(
+          [
+            feedback({
+              level: { value: '12+', internalLevel: 12.7, verdict: 'near', direction: 'higher' },
+            }),
+          ],
+          {
+            wideAvailable: true,
+            sheet: { type: 'std', level: '12+' },
+            song: { genre: 'maimai', bpmBand: '160–179' },
+          },
+          { version: VersionEnum.MAGiCAL, catalog: null },
+        )
+        expect(sheetFilterLinkSearch(combined!)).toEqual({
+          genre: 'maimai',
+          constant: '12.8-12.9',
+          difficulties: 'master',
+        })
+      })
+
+      it("always lists the answer from sheet and combined presets in every visitor's catalog", () => {
+        const answers = catalogSnapshot.songs.filter((song) => isDailyAnswerCandidate(song, '2099-01-01'))
+        const missed: string[] = []
+        for (const visitor of visitors) {
+          const catalog = catalogOf(visitor)
+          const sheetCache = new Map<string, ReturnType<typeof sheetFilterLinkSearch> | null>()
+          const combinedCache = new Map<string, ReturnType<typeof sheetFilterLinkSearch> | null>()
+          for (const answer of answers) {
+            if (!searchListsSong(answer, {}, catalog)) continue
+            const sheet = dailyPuzzleLevelSheet(answer)
+            if (!sheet) continue
+            let sheetSearch = sheetCache.get(sheet.level)
+            if (sheetSearch === undefined) {
+              const preset = chartPuzzleSheetSearchPreset(
+                { type: sheet.type === 'dx' ? 'dx' : 'std', level: sheet.level },
+                { version: visitor.version, catalog },
+              )
+              sheetSearch = preset ? sheetFilterLinkSearch(preset) : null
+              sheetCache.set(sheet.level, sheetSearch)
+            }
+            if (sheetSearch && !searchListsSong(answer, sheetSearch, catalog)) {
+              missed.push(`${answer.title} sheet on ${visitor.region} ${visitor.version}`)
+            }
+            const combinedKey = `${sheet.level}|${answer.category}`
+            let combinedSearch = combinedCache.get(combinedKey)
+            if (combinedSearch === undefined) {
+              const preset = chartPuzzleCombinedSearchPreset(
+                [],
+                {
+                  wideAvailable: true,
+                  sheet: { type: sheet.type === 'dx' ? 'dx' : 'std', level: sheet.level },
+                  song: { genre: answer.category, bpmBand: '160–179' },
+                },
+                { version: visitor.version, catalog },
+              )
+              combinedSearch = preset ? sheetFilterLinkSearch(preset) : null
+              combinedCache.set(combinedKey, combinedSearch)
+            }
+            if (combinedSearch && !searchListsSong(answer, combinedSearch, catalog)) {
+              missed.push(`${answer.title} combined on ${visitor.region} ${visitor.version}`)
+            }
+          }
+        }
+        expect(missed).toEqual([])
+      })
     })
   })
 })

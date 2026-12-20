@@ -1,11 +1,5 @@
-import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
-import {
-  type CategoryEnum,
-  DifficultyEnum,
-  VERSION_ID_MAP,
-  VERSION_SORT_ORDER,
-  type VersionEnum,
-} from '@gekichumai/dxdata'
+import type { ChartPuzzleHintsDto, DailyGuessFeedbackDto } from '@gekichumai/api-contract'
+import { CategoryEnum, DifficultyEnum, VERSION_ID_MAP, VERSION_SORT_ORDER, type VersionEnum } from '@gekichumai/dxdata'
 import {
   DAILY_NEAR_LIMITS,
   dailyPuzzleLevelSheet,
@@ -13,7 +7,7 @@ import {
   type SongCatalog,
 } from '@gekichumai/maimai-domain'
 import { CONSTANT_TABLE_LEVELS, type ConstantTableLevel } from '@/components/chartDiscovery/constantTables'
-import type { SheetFilterPreset } from '@/components/sheet/sheetFilterLink'
+import type { SheetFilterLinkSearch, SheetFilterPreset } from '@/components/sheet/sheetFilterLink'
 
 /**
  * What a player's own guesses already say about the answer, for the daily puzzle's hint panel (gekichumai/meta#99).
@@ -242,4 +236,75 @@ export function dailyPuzzleSearchPreset(
     preset.versions = hints.versions
   }
   return Object.keys(preset).length ? preset : null
+}
+
+const KNOWN_CATEGORIES = new Set<string>(Object.values(CategoryEnum))
+
+/** Build the chart-search href (`/?...`) for a filter link search object. */
+export const sheetFilterSearchHref = (search: SheetFilterLinkSearch & { q?: string }): string => {
+  const query = (Object.entries(search) as [string, string | undefined][])
+    .filter((entry): entry is [string, string] => !!entry[1])
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&')
+  return `/?${query}`
+}
+
+/** Internal level bounds for a maimai DX level label (`"12+"` → 12.6–12.9, `"12"` → 12.0–12.5, `"15"` → 15.0–15.0). */
+export function levelLabelBounds(level: string): Bounds | null {
+  const match = /^(\d{1,2})(\+)?$/.exec(level.trim())
+  if (!match) return null
+  const whole = Number(match[1])
+  const plus = match[2] === '+'
+  if (!Number.isInteger(whole) || whole < LEVEL_FLOOR || whole > LEVEL_CEILING) return null
+  if (whole === LEVEL_CEILING) return plus ? null : { min: LEVEL_CEILING, max: LEVEL_CEILING }
+  if (plus) return whole >= 7 ? { min: whole + 0.6, max: whole + 0.9 } : null
+  return whole >= 7 ? { min: whole, max: whole + 0.5 } : { min: whole, max: whole + 0.9 }
+}
+
+/** One-click chart search preset for an unlocked chart-puzzle sheet hint (`STD/DX MASTER <level>`). */
+export function chartPuzzleSheetSearchPreset(
+  sheet: NonNullable<ChartPuzzleHintsDto['sheet']>,
+  visitor: { version: VersionEnum; catalog: VisitorCatalog | null },
+): SheetFilterPreset | null {
+  const bounds = levelLabelBounds(sheet.level)
+  if (!bounds) return null
+  const range = visitor.catalog
+    ? dailyPuzzleListLevelRange(bounds, null, { version: visitor.version, catalog: visitor.catalog })
+    : bounds
+  if (!range) return null
+  return { internalLevelValue: range, difficulties: [DifficultyEnum.Master] }
+}
+
+/** One-click chart search preset for an unlocked chart-puzzle song hint (`<genre> · <bpmBand> BPM`). */
+export function chartPuzzleSongSearchPreset(song: NonNullable<ChartPuzzleHintsDto['song']>): SheetFilterPreset | null {
+  if (!KNOWN_CATEGORIES.has(song.genre)) return null
+  return { categories: [song.genre as CategoryEnum] }
+}
+
+/**
+ * Combined chart search preset merging guess-board clues with unlocked chart-puzzle hints (sheet level and song genre),
+ * widened against the visitor's catalog so cross-version/regional constant differences never drop the answer.
+ */
+export function chartPuzzleCombinedSearchPreset(
+  guesses: readonly DailyGuessFeedbackDto[],
+  unlocked: ChartPuzzleHintsDto,
+  visitor: { version: VersionEnum; catalog: VisitorCatalog | null },
+): SheetFilterPreset | null {
+  const base = dailyPuzzleHints(guesses)
+  const genre = base.genre ?? (unlocked.song && KNOWN_CATEGORIES.has(unlocked.song.genre) ? unlocked.song.genre : null)
+  const sheetBounds = unlocked.sheet ? levelLabelBounds(unlocked.sheet.level) : null
+  const mergedLevelBounds = intersect([base.level ? { min: base.level.min, max: base.level.max } : null, sheetBounds])
+  const level =
+    mergedLevelBounds && mergedLevelBounds.min <= mergedLevelBounds.max
+      ? { ...mergedLevelBounds, tables: tablesCovering(mergedLevelBounds) }
+      : base.level
+  const merged: DailyPuzzleHints = { ...base, genre, level }
+  if (!visitor.catalog && mergedLevelBounds) {
+    return {
+      ...(genre ? { categories: [genre as CategoryEnum] } : {}),
+      internalLevelValue: mergedLevelBounds,
+      difficulties: [DifficultyEnum.Master],
+    }
+  }
+  return dailyPuzzleSearchPreset(merged, visitor)
 }
