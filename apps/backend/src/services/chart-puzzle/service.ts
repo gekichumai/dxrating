@@ -60,7 +60,11 @@ interface PinnedChartAnswer {
   readonly excerptIndex: number
 }
 
-export function createChartPuzzle(secret: string, imageCache: ChartImageCache = createChartImageCache(32)) {
+export function createChartPuzzle(
+  secret: string,
+  imageCache: ChartImageCache = createChartImageCache(32),
+  getSongPuzzleAnswer?: (catalog: DailyPuzzleCatalog, puzzleNumber: number) => Song | undefined,
+) {
   const chartKey = chartPuzzleKey(secret)
   const songPuzzleKey = dailyPuzzleKey(secret)
 
@@ -84,9 +88,11 @@ export function createChartPuzzle(secret: string, imageCache: ChartImageCache = 
     }
 
     const puzzleDate = dailyPuzzleDate(puzzleNumber)
-    const songPuzzleAnswer = pickDailyAnswer(catalog.songs, puzzleNumber, rankSongPuzzle)
+    const songPuzzleAnswer = getSongPuzzleAnswer
+      ? getSongPuzzleAnswer(catalog, puzzleNumber)
+      : pickDailyAnswer(catalog.songs, puzzleNumber, rankSongPuzzle)
     const eligible = catalog.songs.filter(
-      (song) => isDailyAnswerCandidate(song, puzzleDate) && pool.songs[song.id] !== undefined,
+      (song) => isDailyAnswerCandidate(song, puzzleDate) && (pool.songs[song.id]?.excerpts.length ?? 0) > 0,
     )
     const withoutSameDaySong =
       songPuzzleAnswer && eligible.length > 1 ? eligible.filter((song) => song.id !== songPuzzleAnswer.id) : eligible
@@ -150,7 +156,8 @@ export function createChartPuzzle(secret: string, imageCache: ChartImageCache = 
     if (!resolved) return { kind: 'no-answer' }
     const excerpt = resolved.entry.excerpts[resolved.excerptIndex]
     if (!excerpt) return { kind: 'no-answer' }
-    const cacheKey = `${poolHash}:${input.number}:${input.stage}:${input.theme}`
+    // Internal LRU key includes resolved song + excerpt so a catalog replacement never hits stale bytes; never exposed
+    const cacheKey = `${poolHash}:${input.number}:${resolved.song.id}:${resolved.excerptIndex}:${input.stage}:${input.theme}`
     const image = await imageCache.getOrRender(cacheKey, () => renderChartExcerptPng(excerpt, input.stage, input.theme))
     return { kind: 'ok', image }
   }
@@ -171,10 +178,16 @@ export interface ChartPuzzlePoolSettings {
   readonly poolFile: string | undefined
 }
 
+const DEFAULT_POOL_FETCH_TIMEOUT_MS = 15_000
+
 /**
  * Lazy, deduplicated encrypted pool loader. Never fetches or reads anything while the feature flag is off.
  */
-export function createChartPuzzlePoolLoader(settings: ChartPuzzlePoolSettings, fetchFn: typeof fetch = fetch) {
+export function createChartPuzzlePoolLoader(
+  settings: ChartPuzzlePoolSettings,
+  fetchFn: typeof fetch = fetch,
+  timeoutMs: number = DEFAULT_POOL_FETCH_TIMEOUT_MS,
+) {
   let cached: LoadedChartPuzzlePool | undefined
   let inflight: Promise<LoadedChartPuzzlePool> | undefined
 
@@ -191,7 +204,7 @@ export function createChartPuzzlePoolLoader(settings: ChartPuzzlePoolSettings, f
       if (settings.poolFile) {
         raw = await readFile(settings.poolFile)
       } else {
-        const res = await fetchFn(settings.poolUrl)
+        const res = await fetchFn(settings.poolUrl, { signal: AbortSignal.timeout(timeoutMs) })
         if (!res.ok) {
           throw new Error(`Failed to fetch chart puzzle pool (${res.status})`)
         }

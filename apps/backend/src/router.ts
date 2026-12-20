@@ -66,13 +66,13 @@ import {
 import { CatalogIdentityError } from './services/catalog-identities'
 import { CatalogIdentities, McpCatalogSource } from './services/application'
 import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
-import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzle } from './services/daily-puzzle'
+import { dailyPuzzleToday } from './services/daily-puzzle'
 import { chartPuzzleToday } from './services/chart-puzzle/service'
-import { getChartPuzzleRuntime } from './services/chart-puzzle/runtime'
+import { getChartPuzzleRuntime, getDailyPuzzle } from './services/chart-puzzle/runtime'
 import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
-import { netDailyMaintenanceWindow } from '@gekichumai/maimai-domain'
+import { dailyPuzzleNumberAt, netDailyMaintenanceWindow } from '@gekichumai/maimai-domain'
 import { cloudSaveHandler } from './cloud-save-router'
 import * as authSchema from './db/auth-schema'
 
@@ -1676,8 +1676,6 @@ const appUpdateHandler = {
   ),
 }
 
-let dailyPuzzle: { secret: string; puzzle: DailyPuzzle } | undefined
-
 const dailyPuzzleHandler = {
   today: os.dailyPuzzle.today.handler(
     handlerGen(function* () {
@@ -1687,7 +1685,7 @@ const dailyPuzzleHandler = {
   guess: os.dailyPuzzle.guess.handler(
     handlerGen(function* ({ input }) {
       const { secret } = (yield* AppConfig).auth
-      if (dailyPuzzle?.secret !== secret) dailyPuzzle = { secret, puzzle: createDailyPuzzle(dailyPuzzleKey(secret)) }
+      const songPuzzle = getDailyPuzzle(secret)
       const catalogSource = yield* McpCatalogSource
       const catalog = yield* catalogSource.current.pipe(
         Effect.mapError(
@@ -1695,7 +1693,7 @@ const dailyPuzzleHandler = {
         ),
       )
       const songs = catalog.document.songs as unknown as Song[]
-      const result = dailyPuzzle.puzzle.guess(
+      const result = songPuzzle.guess(
         {
           catalogRunId: catalog.catalogRunId,
           songs,
@@ -1720,7 +1718,8 @@ const dailyPuzzleHandler = {
 
 const chartPuzzleHandler = {
   today: os.chartPuzzle.today.handler(
-    handlerGen(function* () {
+    handlerGen(function* ({ context }) {
+      context.resHeaders?.set('Cache-Control', 'no-store')
       const appConfig = yield* AppConfig
       if (!appConfig.chartPuzzle.enabled) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Chart puzzle is not enabled' }))
@@ -1729,10 +1728,15 @@ const chartPuzzleHandler = {
     }),
   ),
   guess: os.chartPuzzle.guess.handler(
-    handlerGen(function* ({ input }) {
+    handlerGen(function* ({ input, context }) {
+      context.resHeaders?.set('Cache-Control', 'no-store')
       const appConfig = yield* AppConfig
       if (!appConfig.chartPuzzle.enabled) {
         return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'Chart puzzle is not enabled' }))
+      }
+      const nowMs = yield* Clock.currentTimeMillis
+      if (input.number > dailyPuzzleNumberAt(nowMs)) {
+        return yield* Effect.fail(new ORPCError('NOT_FOUND', { message: 'This puzzle has not started yet' }))
       }
       const runtime = getChartPuzzleRuntime(appConfig.auth.secret, appConfig.chartPuzzle)
       const loaded = yield* Effect.tryPromise({
@@ -1755,7 +1759,7 @@ const chartPuzzleHandler = {
         },
         loaded.pool,
         input,
-        yield* Clock.currentTimeMillis,
+        nowMs,
       )
       switch (result.kind) {
         case 'ok':

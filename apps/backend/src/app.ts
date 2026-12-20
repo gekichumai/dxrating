@@ -13,7 +13,7 @@ import { refuseWhileDraining } from './lifecycle'
 import { ClientClosedRequestError, isExpectedRequestEnd } from './request-runner'
 import { HttpClient } from './services/http-client'
 import { getBuildInfo } from './version'
-import type { SongCatalogSource } from '@gekichumai/maimai-domain'
+import { dailyPuzzleNumberAt, type SongCatalogSource } from '@gekichumai/maimai-domain'
 import { createOneshotHandler } from './services/functions/oneshot-renderer/index'
 import {
   v0Handler as fetchNetRecordsV0Handler,
@@ -1272,7 +1272,7 @@ const chartPuzzleImageHandler = (c: Context<EvlogVariables>) =>
         })
       }
 
-      const rawNumber = c.req.param('number')
+      const rawNumber = c.req.param('number') ?? ''
       const rawStage = c.req.param('stage')
       const rawTheme = c.req.param('theme')
       const parsedNumber = /^[1-9]\d*$/.test(rawNumber) ? Number(rawNumber) : Number.NaN
@@ -1289,6 +1289,13 @@ const chartPuzzleImageHandler = (c: Context<EvlogVariables>) =>
       }
       const stage: ChartPuzzleStage = rawStage
       const theme: ChartPuzzleTheme = rawTheme
+
+      const nowMs = yield* Clock.currentTimeMillis
+      if (parsedNumber > dailyPuzzleNumberAt(nowMs)) {
+        return c.json({ code: 'NOT_FOUND', message: 'This puzzle has not started yet' }, 404, {
+          'Cache-Control': 'no-store',
+        })
+      }
 
       const runtime = getChartPuzzleRuntime(appConfig.auth.secret, appConfig.chartPuzzle)
       const loaded = yield* Effect.tryPromise({
@@ -1312,7 +1319,6 @@ const chartPuzzleImageHandler = (c: Context<EvlogVariables>) =>
         })
       }
 
-      const nowMs = yield* Clock.currentTimeMillis
       const rendered = yield* Effect.tryPromise({
         try: () =>
           runtime.puzzle.renderImage(
@@ -1377,6 +1383,13 @@ const chartPuzzleImageHandler = (c: Context<EvlogVariables>) =>
 
 app.get(`${CHART_PUZZLE_IMAGE_PATH_PREFIX}:number/:stage/:theme`, chartPuzzleImageHandler)
 app.on('HEAD', `${CHART_PUZZLE_IMAGE_PATH_PREFIX}:number/:stage/:theme`, chartPuzzleImageHandler)
+
+const chartPuzzleNoStore: MiddlewareHandler = async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'no-store')
+}
+app.use('/api/v1/chart-puzzle/today', chartPuzzleNoStore)
+app.use('/api/v1/chart-puzzle/guess', chartPuzzleNoStore)
 
 app.all('/api/v1/*', (c) =>
   runApp(
