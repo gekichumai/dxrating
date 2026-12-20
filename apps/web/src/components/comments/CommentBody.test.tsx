@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommentBody } from './CommentBody'
 import { CommentDraftPreview } from './CommentDraftPreview'
 import { COMMENT_IMAGES_STORAGE_KEY } from './commentImages'
@@ -65,6 +65,56 @@ describe('CommentBody formatting', () => {
     expect(labelled.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer')
     const bare = screen.getByRole('link', { name: 'https://example.com/chart?a=1&b=2' })
     expect(bare.getAttribute('href')).toBe('https://example.com/chart?a=1&b=2')
+  })
+})
+
+describe('CommentBody external links', () => {
+  it('asks before opening a link that leaves DXRating, naming the real host', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    renderBody('[https://dxrating.net/rating](https://evil.example/login)')
+
+    const clicked = fireEvent.click(screen.getByRole('link', { name: 'https://dxrating.net/rating' }))
+
+    expect(clicked).toBe(false)
+    expect(screen.getByRole('dialog').textContent).toContain('evil.example')
+    expect(open).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Open link' }))
+    expect(open).toHaveBeenCalledWith('https://evil.example/login', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
+  })
+
+  it('opens a link to DXRating itself without asking', () => {
+    renderBody('[my rating](https://dxrating.net/rating)')
+
+    expect(fireEvent.click(screen.getByRole('link', { name: 'my rating' }))).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('prints a link with a user name before the host as text', () => {
+    const body = renderBody('[dxrating](https://dxrating.net@evil.example/)')
+
+    expect(body.querySelector('a')).toBeNull()
+    expect(body.textContent).toBe('[dxrating](https://dxrating.net@evil.example/)')
+  })
+})
+
+describe('CommentBody height', () => {
+  it('cuts a very tall comment off behind Show more and expands it', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(5000)
+    const body = renderBody('line\n'.repeat(400))
+
+    const content = body.firstElementChild?.firstElementChild as HTMLElement
+    expect(content.style.maxHeight).toBe('480px')
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(content.style.maxHeight).toBe('')
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy()
+    height.mockRestore()
+  })
+
+  it('shows a short comment whole, with no Show more', () => {
+    renderBody('Short and sweet.')
+
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   })
 })
 

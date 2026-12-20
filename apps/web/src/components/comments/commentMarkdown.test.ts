@@ -4,6 +4,7 @@ import {
   commentImageUrl,
   commentLinkUrl,
   hasRichFormatting,
+  isDxratingUrl,
   lexComment,
 } from './commentMarkdown'
 
@@ -59,6 +60,10 @@ describe('commentLinkUrl', () => {
     '//example.com/handcam',
     'example.com/handcam',
     '',
+    // A user name or password before the host: the address reads as dxrating.net but goes to evil.example
+    'https://dxrating.net@evil.example/login',
+    'https://dxrating.net:password@evil.example/',
+    'http://user@example.com/',
   ])('refuses %j', (href) => {
     expect(commentLinkUrl(href)).toBeNull()
   })
@@ -75,7 +80,23 @@ describe('commentImageUrl', () => {
     'blob:https://dxrating.net/3f1c',
     '/favicon.png',
     '//images.example/chart-pattern.png',
+    'https://dxrating.net@images.example/chart-pattern.png',
   ])('refuses %j', (href) => {
     expect(commentImageUrl(href)).toBeNull()
+  })
+})
+
+describe('isDxratingUrl', () => {
+  it.each(['https://dxrating.net/rating', 'https://shama.dxrating.net/x.png'])('treats %s as DXRating', (href) => {
+    expect(isDxratingUrl(href)).toBe(true)
+  })
+
+  it.each([
+    'https://dxrating.net.evil.example/',
+    'https://evildxrating.net/',
+    'http://dxrating.net/',
+    'https://dxrating.net@evil.example/',
+  ])('treats %s as leaving the site', (href) => {
+    expect(isDxratingUrl(href)).toBe(false)
   })
 })
