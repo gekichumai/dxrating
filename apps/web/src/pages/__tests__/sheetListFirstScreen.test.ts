@@ -41,25 +41,22 @@ describe('home page catalog slice', () => {
 })
 
 describe('the filters a search runs with', () => {
-  const auto = {
-    difficulties: [DifficultyEnum.Master, DifficultyEnum.ReMaster],
-    internalLevelValue: { min: 13.4, max: 15 },
-  }
-  const withLevel = (internalLevelValue: { min: number; max: number }) => {
+  const withLevel = (internalLevelValue: { min: number; max: number }, levelFromAuto: boolean) => {
     const form = getDefaultSheetSortFilterForm()
-    return { ...form, filters: { ...form.filters, difficulties: [...auto.difficulties], internalLevelValue } }
+    const difficulties = [DifficultyEnum.Master, DifficultyEnum.ReMaster]
+    return { ...form, filters: { ...form.filters, difficulties, internalLevelValue, levelFromAuto } }
   }
 
   it('leave out the level range Auto chose, and keep its difficulties', () => {
-    const filters = searchSortFilter(withLevel({ min: 13.4, max: 15 }), auto).filters
+    const filters = searchSortFilter(withLevel({ min: 13.4, max: 15 }, true)).filters
 
     expect(filters.internalLevelValue).toBeUndefined()
-    expect(filters.difficulties).toEqual(auto.difficulties)
+    expect(filters.difficulties).toEqual([DifficultyEnum.Master, DifficultyEnum.ReMaster])
   })
 
-  it('keep a level range set by hand', () => {
-    const form = withLevel({ min: 12, max: 12.9 })
+  it('keep a level range the visitor or a link set, even one equal to what Auto would choose', () => {
+    const form = withLevel({ min: 13.4, max: 15 }, false)
 
-    expect(searchSortFilter(form, auto)).toBe(form)
+    expect(searchSortFilter(form)).toBe(form)
   })
 })

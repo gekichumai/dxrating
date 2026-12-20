@@ -86,9 +86,8 @@ const SheetDifficultyFilterInput = ({
       <ButtonBase
         aria-pressed={auto}
         className="rounded-lg overflow-hidden"
-        onClick={() => {
-          if (!auto) onAuto()
-        }}
+        // Also while it is on: it brings back Auto's level range after one was entered by hand
+        onClick={onAuto}
         focusRipple
       >
         <Chip

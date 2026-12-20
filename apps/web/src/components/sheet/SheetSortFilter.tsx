@@ -42,7 +42,6 @@ import {
   DEFAULT_AUTO_SHEET_FILTERS,
   EVERY_LEVEL,
   inGameOrder,
-  type LevelRange,
   readChosenSheetDifficulties,
   sameDifficulties,
   sameLevelRange,
@@ -62,6 +61,8 @@ export interface SheetSortFilterForm {
       min: number
       max: number
     }
+    /** The level range is the one "Auto" chose from the player's Best 50, not one the visitor or a link set */
+    levelFromAuto?: boolean
     tags: number[]
     categories: CategoryEnum[]
     difficulties: DifficultyEnum[]
@@ -134,10 +135,10 @@ export const countActiveSortFilters = (
   const defaults = getDefaultSheetSortFilterForm()
   const { filters } = form
   const level = filters.internalLevelValue
-  const defaultLevel = auto.internalLevelValue ?? defaults.filters.internalLevelValue!
+  const defaultLevel = defaults.filters.internalLevelValue!
   return [
     !sameMembers(filters.versions, defaults.filters.versions),
-    !!level && (level.min !== defaultLevel.min || level.max !== defaultLevel.max),
+    !filters.levelFromAuto && !!level && (level.min !== defaultLevel.min || level.max !== defaultLevel.max),
     (filters.tags ?? []).length > 0,
     !sameMembers(filters.categories, defaults.filters.categories),
     !sameMembers(filters.difficulties, auto.difficulties),
@@ -227,6 +228,9 @@ export const validateAndMigrate = (alreadySaved: unknown): SheetSortFilterForm =
     payload.filters.difficulties = [...DEFAULT_SHEET_DIFFICULTIES]
   }
 
+  // Auto's level range is never saved (toPersisted), so a saved range is the visitor's own
+  payload.filters.levelFromAuto = false
+
   // apply migrations
   let migrated = payload
   for (let i = version + 1; i <= CURRENT_SCHEMA_VERSION; i++) {
@@ -312,8 +316,7 @@ export const SheetSortFilter: FC<{
   // difficulty when it names none, as its author saw it) until the visitor changes a difficulty by hand
   const chosenDifficulties = useChosenSheetDifficulties()
   const [linked, setLinked] = useState(false)
-  const followsAuto = chosenDifficulties === null && !linked
-  const latest = useLatest({ linked, followsAuto, chosenDifficulties, autoFilters })
+  const latest = useLatest({ linked, chosenDifficulties, autoFilters })
   const setDifficulties = useCallback(
     (difficulties: readonly DifficultyEnum[]) => {
       if (sameDifficulties(methods.getValues('filters.difficulties'), difficulties)) return
@@ -321,28 +324,28 @@ export const SheetSortFilter: FC<{
     },
     [methods],
   )
-  // The level range Auto last put in the form, so that it can take it back out when the scores go away
-  const autoLevelShown = useRef<LevelRange | null>(null)
-  const applyAuto = useCallback(() => {
-    const auto = latest.current.autoFilters
-    const shown = methods.getValues('filters.internalLevelValue')
-    setDifficulties(auto.difficulties)
-    const level =
-      auto.internalLevelValue ??
-      // No scores any more: the range Auto set goes with them, a range set by hand stays
-      (autoLevelShown.current && sameLevelRange(shown, autoLevelShown.current) ? EVERY_LEVEL : undefined)
-    if (level && !sameLevelRange(shown, level)) {
-      methods.setValue('filters.internalLevelValue', { ...level }, { shouldDirty: true })
+  // The level range has no stored choice. It follows Auto (a range for a player with scores, every level otherwise)
+  // until a level is entered by hand in this tab, or a link or the tab's saved filters bring one. The form carries
+  // `filters.levelFromAuto` while the range is Auto's, so the list, the saved filters and the caption read where it
+  // came from and never guess it from the numbers
+  const levelByHand = useRef(false)
+  const applyAutoLevel = useCallback(() => {
+    if (levelByHand.current) return
+    const range = latest.current.autoFilters.internalLevelValue
+    if (!!methods.getValues('filters.levelFromAuto') !== !!range) {
+      methods.setValue('filters.levelFromAuto', !!range, { shouldDirty: true })
     }
-    autoLevelShown.current = auto.internalLevelValue ?? null
-  }, [latest, methods, setDifficulties])
+    if (!sameLevelRange(methods.getValues('filters.internalLevelValue'), range ?? EVERY_LEVEL)) {
+      methods.setValue('filters.internalLevelValue', { ...(range ?? EVERY_LEVEL) }, { shouldDirty: true })
+    }
+  }, [latest, methods])
   // The visitor's choice or their scores changed (here or in another tab) after the mount effect below read them
   const ownFiltersKey = `${chosenDifficulties?.join(',') ?? 'auto'}|${JSON.stringify(autoFilters)}`
   useUpdateEffect(() => {
-    if (latest.current.linked) return
-    if (latest.current.chosenDifficulties) setDifficulties(latest.current.chosenDifficulties)
-    else applyAuto()
-  }, [ownFiltersKey, latest, setDifficulties, applyAuto])
+    const { linked, chosenDifficulties, autoFilters } = latest.current
+    if (!linked) setDifficulties(chosenDifficulties ?? autoFilters.difficulties)
+    applyAutoLevel()
+  }, [ownFiltersKey, latest, setDifficulties, applyAutoLevel])
   const chooseDifficulties = useCallback(
     (picked: DifficultyEnum[]) => {
       const difficulties = inGameOrder(picked)
@@ -352,17 +355,23 @@ export const SheetSortFilter: FC<{
     },
     [setDifficulties],
   )
+  const followAutoLevel = useCallback(() => {
+    levelByHand.current = false
+    applyAutoLevel()
+  }, [applyAutoLevel])
+  /** The Auto chip and "Reset all": the difficulties and the level range both go back to Auto */
   const followAuto = useCallback(() => {
     setLinked(false)
     clearChosenSheetDifficulties()
-    applyAuto()
-  }, [applyAuto])
-  // A level range set by hand over the one Auto chose: the visitor has taken over, and the difficulties Auto was
-  // showing become their own choice
-  const takeOverFromAuto = useCallback(() => {
-    if (!latest.current.followsAuto || !latest.current.autoFilters.internalLevelValue) return
-    chooseSheetDifficulties(methods.getValues('filters.difficulties'))
-  }, [latest, methods])
+    setDifficulties(latest.current.autoFilters.difficulties)
+    followAutoLevel()
+  }, [latest, setDifficulties, followAutoLevel])
+  const levelEnteredByHand = useCallback(() => {
+    levelByHand.current = true
+    if (methods.getValues('filters.levelFromAuto')) {
+      methods.setValue('filters.levelFromAuto', false, { shouldDirty: true })
+    }
+  }, [methods])
 
   // The URL's genre is laid over the categories the user chose, and is never saved as their choice: while the
   // categories are still that one genre, the saved form keeps the categories from underneath, so leaving the genre
@@ -370,41 +379,39 @@ export const SheetSortFilter: FC<{
   const genreOverlay = useRef<{ genre: CategoryEnum; underneath: CategoryEnum[] } | null>(
     genre ? { genre, underneath: getDefaultSheetSortFilterForm().filters.categories } : null,
   )
-  const toPersisted = useCallback(
-    (shown: SheetSortFilterForm): SheetSortFilterForm => {
-      // The level range Auto chose is not the tab's own filter: saved, it would outlive the scores it came from.
-      // The next mount gets it from Auto again
-      const auto = latest.current.followsAuto ? latest.current.autoFilters.internalLevelValue : undefined
-      const form =
-        auto && sameLevelRange(shown.filters?.internalLevelValue, auto)
-          ? { ...shown, filters: { ...shown.filters, internalLevelValue: { ...EVERY_LEVEL } } }
-          : shown
-      const overlay = genreOverlay.current
-      if (!overlay) return form
-      const categories = form.filters?.categories ?? []
-      if (categories.length === 1 && categories[0] === overlay.genre) {
-        return { ...form, filters: { ...form.filters, categories: overlay.underneath } }
-      }
-      // The categories were changed by hand: from here on they are the user's own
-      genreOverlay.current = null
-      return form
-    },
-    [latest],
-  )
+  const toPersisted = useCallback((shown: SheetSortFilterForm): SheetSortFilterForm => {
+    // The level range Auto chose is not the tab's own filter: saved, it would outlive the scores it came from.
+    // The next mount gets it from Auto again
+    const form = shown.filters?.levelFromAuto
+      ? { ...shown, filters: { ...shown.filters, internalLevelValue: { ...EVERY_LEVEL }, levelFromAuto: false } }
+      : shown
+    const overlay = genreOverlay.current
+    if (!overlay) return form
+    const categories = form.filters?.categories ?? []
+    if (categories.length === 1 && categories[0] === overlay.genre) {
+      return { ...form, filters: { ...form.filters, categories: overlay.underneath } }
+    }
+    // The categories were changed by hand: from here on they are the user's own
+    genreOverlay.current = null
+    return form
+  }, [])
 
   useEffectOnce(() => {
     // The base the URL genre (if any) lies over: the filters a link set, over the defaults and in place of the saved
     // ones (the link's list never depends on what the visitor filtered before), else the filters this tab saved
     const defaults = getDefaultSheetSortFilterForm()
-    const base = preset ? { ...defaults, filters: { ...defaults.filters, ...preset } } : loadSavedSheetSortFilterForm()
+    const saved = preset ? null : loadSavedSheetSortFilterForm()
+    const base = preset ? { ...defaults, filters: { ...defaults.filters, ...preset } } : saved
     // Read here, not at render: during hydration the render still has the server's "nothing chosen"
     const chosen = preset ? null : readChosenSheetDifficulties()
     const difficulties = preset
       ? (preset.difficulties ?? [...SHEET_DIFFICULTIES])
       : (chosen ?? [...autoFilters.difficulties])
-    // Auto's level range, when the scores are already known at mount (they usually arrive after it)
-    const level = !preset && !chosen ? autoFilters.internalLevelValue : undefined
-    autoLevelShown.current = level ?? null
+    // A link's level range (every level when it names none) and one the tab saved are the visitor's to keep;
+    // otherwise the range is Auto's, when the scores are already known at mount (they usually arrive after it)
+    levelByHand.current =
+      !!base && !(saved && sameLevelRange(saved.filters.internalLevelValue ?? EVERY_LEVEL, EVERY_LEVEL))
+    const level = levelByHand.current ? undefined : autoFilters.internalLevelValue
     if (preset) setLinked(true)
 
     if (base || level || !sameDifficulties(difficulties, defaults.filters.difficulties)) {
@@ -413,7 +420,14 @@ export const SheetSortFilter: FC<{
         genreOverlay.current = { ...genreOverlay.current, underneath: base.filters.categories }
       }
       const values = withGenreFilter(
-        { ...form, filters: { ...form.filters, difficulties, ...(level && { internalLevelValue: { ...level } }) } },
+        {
+          ...form,
+          filters: {
+            ...form.filters,
+            difficulties,
+            ...(level && { internalLevelValue: { ...level }, levelFromAuto: true }),
+          },
+        },
         genre,
       )
       methods.reset(values)
@@ -457,7 +471,8 @@ export const SheetSortFilter: FC<{
         difficultiesFrom={linked ? 'link' : chosenDifficulties === null ? 'auto' : 'choice'}
         onChooseDifficulties={chooseDifficulties}
         onAuto={followAuto}
-        onLevelEdited={takeOverFromAuto}
+        onLevelEdited={levelEnteredByHand}
+        onAutoLevel={followAutoLevel}
       />
     </FormProvider>
   )
@@ -647,6 +662,8 @@ const SheetSortFilterFormContent: FC<{
   onAuto: () => void
   /** The visitor changed the level range by hand */
   onLevelEdited: () => void
+  /** The level section's reset: back to the range Auto shows */
+  onAutoLevel: () => void
 }> = ({
   expanded: controlledExpanded,
   contentId,
@@ -657,6 +674,7 @@ const SheetSortFilterFormContent: FC<{
   onChooseDifficulties,
   onAuto,
   onLevelEdited,
+  onAutoLevel,
 }) => {
   const locale = useLocale()
   const { queryActive } = useContext(SheetDetailsContext)
@@ -728,6 +746,7 @@ const SheetSortFilterFormContent: FC<{
                   ...defaults.filters,
                   difficulties: [...autoFilters.difficulties],
                   internalLevelValue: { ...(autoFilters.internalLevelValue ?? EVERY_LEVEL) },
+                  levelFromAuto: !!autoFilters.internalLevelValue,
                 },
               })
               clearPersistedSheetSortFilter()
@@ -736,15 +755,7 @@ const SheetSortFilterFormContent: FC<{
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
           <SheetTagFilter control={control} reset={() => resetByFilter('tags')} />
-          <SheetInternalLevelFilter
-            control={control}
-            autoRange={difficultiesFrom === 'auto' ? autoFilters.internalLevelValue : undefined}
-            onEdit={onLevelEdited}
-            reset={() => {
-              onLevelEdited()
-              resetByFilter('internalLevelValue')
-            }}
-          />
+          <SheetInternalLevelFilter control={control} onEdit={onLevelEdited} reset={onAutoLevel} />
           <SheetCategoryFilter control={control} reset={() => resetByFilter('categories')} />
           <SheetDifficultyFilter
             control={control}

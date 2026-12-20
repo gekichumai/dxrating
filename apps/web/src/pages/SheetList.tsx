@@ -126,7 +126,7 @@ const summarizeSortFilter = (form: SheetSortFilterForm, auto: AutoSheetFilters) 
   const activeFilterCount = [
     filters.versions.length !== Object.values(VersionEnum).length,
     // Neither is a filter while it is what "Auto" shows this visitor, the list's default
-    !sameLevelRange(filters.internalLevelValue, auto.internalLevelValue ?? EVERY_LEVEL),
+    !filters.levelFromAuto && !sameLevelRange(filters.internalLevelValue, EVERY_LEVEL),
     filters.tags.length > 0,
     filters.categories.length !== Object.values(CategoryEnum).length,
     !sameDifficulties(filters.difficulties, auto.difficulties),
@@ -239,10 +239,8 @@ export const getSheetListFirstScreenSongs = (document: SongCatalogDocument, genr
  * The filters a search runs with. The level range Auto chose narrows the list to browse, not a search: someone
  * looking a song up wants to find it whatever its level. A range set by hand applies to both, as every other filter.
  */
-export const searchSortFilter = (form: SheetSortFilterForm, auto: AutoSheetFilters): SheetSortFilterForm =>
-  auto.internalLevelValue && sameLevelRange(form.filters.internalLevelValue, auto.internalLevelValue)
-    ? { ...form, filters: { ...form.filters, internalLevelValue: undefined } }
-    : form
+export const searchSortFilter = (form: SheetSortFilterForm): SheetSortFilterForm =>
+  form.filters.levelFromAuto ? { ...form, filters: { ...form.filters, internalLevelValue: undefined } } : form
 
 const computeSortFilteredSheets = (
   results: FlattenedSheet[],
@@ -593,8 +591,8 @@ const SheetListInnerContent: FC<{
   )
 
   const appliedSortFilter = useMemo(
-    () => (resultsQuery ? searchSortFilter(sortFilterOptions, autoFilters) : sortFilterOptions),
-    [resultsQuery, autoFilters, sortFilterOptions],
+    () => (resultsQuery ? searchSortFilter(sortFilterOptions) : sortFilterOptions),
+    [resultsQuery, sortFilterOptions],
   )
   const { filteredResults, elapsed: filteringElapsed } = useMemo(() => {
     const startTime = performance.now()

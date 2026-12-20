@@ -9,7 +9,6 @@ import { SheetFilterInternalLevelInputLongPressSlider } from './SheetFilterLevel
 import { SheetFilterSection } from './SheetFilterSection'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
-import { type LevelRange, sameLevelRange } from '../sheetDifficultyPreference'
 
 const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
   label,
@@ -22,7 +21,7 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
   label: string
   name: FieldPath<T>
   control: Control<T>
-  /** Called before a value the visitor entered is applied */
+  /** Called before a value the visitor changed is applied */
   onEdit?: () => void
   TextFieldProps?: TextFieldProps
   controllerProps?: Omit<UseControllerProps<T>, 'control' | 'name'>
@@ -36,7 +35,8 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
     ...controllerProps,
   })
   const edit = (next: number) => {
-    onEdit?.()
+    // The field commits its number on every blur: only a different one is the visitor's doing
+    if (next !== value) onEdit?.()
     onChange(next)
   }
 
@@ -70,19 +70,17 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
 }
 
 /**
- * The level range of the list. For a player with scores "Auto" sets it (`autoRange`, see autoSheetFilters): the
- * section then says so while the fields still show that range, and a value entered by hand takes over from Auto.
+ * The level range of the list. For a player with scores "Auto" sets it (autoSheetFilters): the section says so
+ * while the range is Auto's, a value changed by hand replaces it, and the section's reset goes back to it.
  */
 export const SheetInternalLevelFilter: FC<{
   control: Control<SheetSortFilterForm>
   reset: () => void
-  /** The range Auto set for this visitor, while the list follows Auto */
-  autoRange?: LevelRange
-  /** Called before a value the visitor entered is applied */
+  /** Called before a value the visitor changed is applied */
   onEdit?: () => void
-}> = ({ control, reset, autoRange, onEdit }) => {
+}> = ({ control, reset, onEdit }) => {
   const locale = useLocale()
-  const shown = useWatch({ control, name: 'filters.internalLevelValue' })
+  const fromAuto = useWatch({ control, name: 'filters.levelFromAuto' })
   const rulePresets = useControllerRulePresets()
   const internalLevelValueBoundRules = useMemo(
     () => ({
@@ -118,7 +116,7 @@ export const SheetInternalLevelFilter: FC<{
           className: 'md:max-w-36',
         }}
       />
-      {autoRange && sameLevelRange(shown, autoRange) && (
+      {fromAuto && (
         <p className="m-0 w-full text-xs text-fg-2 text-pretty md:w-auto md:self-center">
           {m.sheet_filter_internalLevelValue_autoDescription({}, { locale })}
         </p>

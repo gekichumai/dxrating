@@ -173,7 +173,7 @@ describe('the difficulties and levels of the chart list', () => {
     expect(chip('BASIC').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('stop following Auto once a difficulty is picked by hand', () => {
+  it('keep following Auto for the levels after a difficulty is picked by hand', () => {
     const { shown, levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
     rerender({ autoFilters: AROUND_14 })
 
@@ -182,41 +182,68 @@ describe('the difficulties and levels of the chart list', () => {
     rerender({ autoFilters: { difficulties: [ReMaster], internalLevelValue: { min: 14.5, max: 15 } } })
 
     expect(shown()).toEqual([Expert, Master, ReMaster])
-    expect(levels()).toEqual({ min: 13.4, max: 15 })
+    expect(levels()).toEqual({ min: 14.5, max: 15 })
   })
 
-  it('hand the list over to the visitor when they enter a level over the one Auto set', () => {
+  it('keep a level entered by hand over the one Auto set, while Auto goes on choosing the difficulties', () => {
     const { shown, levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
     rerender({ autoFilters: AROUND_14 })
 
     enterLevel('Min', '12')
 
     expect(levels()).toEqual({ min: 12, max: 15 })
-    expect(shown()).toEqual([Master, ReMaster])
-    expect(JSON.parse(stored()!)).toEqual([Master, ReMaster])
-    expect(chip('Auto').getAttribute('aria-pressed')).toBe('false')
     expect(screen.queryByText(setByAuto)).toBeNull()
+    expect(chip('Auto').getAttribute('aria-pressed')).toBe('true')
+    expect(stored()).toBeNull()
     expect(savedForTheTab().internalLevelValue).toEqual({ min: 12, max: 15 })
 
     rerender({ autoFilters: { difficulties: [ReMaster], internalLevelValue: { min: 14.5, max: 15 } } })
     expect(levels()).toEqual({ min: 12, max: 15 })
+    expect(shown()).toEqual([ReMaster])
   })
 
-  it('leave Auto on when a visitor without scores enters a level', () => {
-    const { levels } = renderFilter()
+  it("leave Auto's range in place when a level field is left without a change", () => {
+    const { levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
+    rerender({ autoFilters: AROUND_14 })
 
+    const field = screen.getByLabelText('Min')
+    fireEvent.focus(field)
+    fireEvent.blur(field)
+
+    expect(screen.getByText(setByAuto)).toBeTruthy()
+    expect(stored()).toBeNull()
+    rerender({ autoFilters: { difficulties: [ReMaster], internalLevelValue: { min: 14.5, max: 15 } } })
+    expect(levels()).toEqual({ min: 14.5, max: 15 })
+  })
+
+  it('keep a level entered before the scores arrived', () => {
+    const { shown, levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
     enterLevel('Min', '12')
 
+    rerender({ autoFilters: AROUND_14 })
+
     expect(levels()).toEqual({ min: 12, max: 15 })
-    expect(chip('Auto').getAttribute('aria-pressed')).toBe('true')
-    expect(stored()).toBeNull()
+    expect(shown()).toEqual([Master, ReMaster])
+    expect(screen.queryByText(setByAuto)).toBeNull()
   })
 
-  it('go back to Auto with the Auto chip, which forgets the stored choice', () => {
+  it("go back to Auto's range with the level section's reset", () => {
+    const { levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
+    rerender({ autoFilters: AROUND_14 })
+    enterLevel('Min', '12')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Level' }))
+
+    expect(levels()).toEqual({ min: 13.4, max: 15 })
+    expect(screen.getByText(setByAuto)).toBeTruthy()
+  })
+
+  it('go back to Auto with the Auto chip, for the difficulties and the levels, and forget the stored choice', () => {
     window.localStorage.setItem(SHEET_DIFFICULTIES_STORAGE_KEY, JSON.stringify([Expert]))
     const { shown, levels } = renderFilter({ autoFilters: AROUND_14 })
     expect(shown()).toEqual([Expert])
-    expect(levels()).toEqual(EVERY_LEVEL)
+    enterLevel('Min', '12')
+    expect(levels()).toEqual({ min: 12, max: 15 })
 
     fireEvent.click(chip('Auto'))
 
@@ -224,19 +251,33 @@ describe('the difficulties and levels of the chart list', () => {
     expect(levels()).toEqual({ min: 13.4, max: 15 })
     expect(chip('Auto').getAttribute('aria-pressed')).toBe('true')
     expect(stored()).toBeNull()
+    // The range the chip brought back is Auto's, not the tab's own filter
+    expect(savedForTheTab().internalLevelValue).toEqual(EVERY_LEVEL)
   })
 
-  it('count as filters on the trigger only when they differ from what Auto shows', async () => {
+  it("bring Auto's level range back with the Auto chip while Auto already chooses the difficulties", () => {
+    const { levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
+    rerender({ autoFilters: AROUND_14 })
+    enterLevel('Min', '12')
+    expect(chip('Auto').getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(chip('Auto'))
+
+    expect(levels()).toEqual({ min: 13.4, max: 15 })
+    expect(screen.getByText(setByAuto)).toBeTruthy()
+  })
+
+  it('count as filters on the trigger only when they are not what Auto shows', async () => {
     const { countActiveSortFilters, getDefaultSheetSortFilterForm } = await import('../SheetSortFilter')
     const form = getDefaultSheetSortFilterForm()
-    const followingAuto = {
-      ...form,
-      filters: { ...form.filters, difficulties: [Master, ReMaster], internalLevelValue: { min: 13.4, max: 15 } },
-    }
+    const around14 = { difficulties: [Master, ReMaster], internalLevelValue: { min: 13.4, max: 15 } }
+    const followingAuto = { ...form, filters: { ...form.filters, ...around14, levelFromAuto: true } }
+    const sameByHand = { ...form, filters: { ...form.filters, ...around14, levelFromAuto: false } }
 
     expect(countActiveSortFilters(form)).toBe(0)
     expect(countActiveSortFilters(followingAuto, AROUND_14)).toBe(0)
-    expect(countActiveSortFilters(form, AROUND_14)).toBe(2)
+    expect(countActiveSortFilters(sameByHand, AROUND_14)).toBe(1)
+    expect(countActiveSortFilters(form, AROUND_14)).toBe(1)
   })
 
   describe('under a link preset', () => {
@@ -268,6 +309,23 @@ describe('the difficulties and levels of the chart list', () => {
 
       expect(shown()).toEqual([Master])
       expect(levels()).toEqual({ min: 5, max: 6 })
+    })
+
+    it("keep a level range that equals Auto's as the link's own", () => {
+      const onChange = vi.fn<(form: SheetSortFilterForm) => void>()
+      render(
+        <SheetSortFilter
+          onChange={onChange}
+          expanded
+          preset={{ internalLevelValue: { min: 13.4, max: 15 } }}
+          autoFilters={AROUND_14}
+        />,
+        { wrapper },
+      )
+
+      expect(onChange.mock.lastCall![0].filters.internalLevelValue).toEqual({ min: 13.4, max: 15 })
+      expect(onChange.mock.lastCall![0].filters.levelFromAuto).toBeFalsy()
+      expect(screen.queryByText(setByAuto)).toBeNull()
     })
 
     it('become the visitor’s own once changed by hand', () => {
