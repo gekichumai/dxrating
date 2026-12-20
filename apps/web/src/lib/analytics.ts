@@ -3,6 +3,7 @@ import type { DailyGuessErrorKind, DailyPuzzleEntry } from '@/components/daily/d
 import type { DXVersion, Region } from '@/models/context/AppContext'
 import { reportRejection } from '@/lib/rejections'
 import { type PersistentStorageTrigger, requestPersistentStorage } from '@/utils/persistentStorage'
+import { type IosBrowser, offerHomeScreenHint } from '@/utils/homeScreenHint'
 
 /**
  * The app's handle on PostHog. Nothing here imports the SDK at runtime: it loads after hydration
@@ -372,6 +373,13 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     trigger: PersistentStorageTrigger
   }
   /**
+   * The one-time hint to add DXRating to the Home Screen, shown in an iOS browser after a successful import (meta#99):
+   * those browsers refuse `storage.persist()`, so Safari may clear the scores after 7 days without a visit
+   */
+  home_screen_hint_shown: { browser: IosBrowser }
+  /** The visitor closed that hint */
+  home_screen_hint_dismissed: { browser: IosBrowser }
+  /**
    * The daily song puzzle (gekichumai/meta#99): opened, with where this device stands on today's puzzle and the link it
    * came through (components/daily/dailyPuzzleEntry.ts)
    */
@@ -427,11 +435,13 @@ export const requestPersistentStorageAndReport = (trigger: PersistentStorageTrig
 
 /**
  * `rating_import_succeeded`. Every successful import reports through here, so it can also ask the browser to keep the
- * site's storage, which holds the scores it imported.
+ * site's storage, which holds the scores it imported, and offer the Home Screen hint where the browser won't.
  */
 export const captureRatingImportSucceeded = (properties: AnalyticsEventProperties['rating_import_succeeded']) => {
   captureAnalyticsEvent('rating_import_succeeded', properties)
   requestPersistentStorageAndReport('import')
+  // iOS browsers refuse to keep the storage; there, the Home Screen hint (HomeScreenHint.tsx) offers the way that works
+  offerHomeScreenHint()
 }
 
 export const createRatingImportTracker = (
