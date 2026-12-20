@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { buildCatalogSlice, toCatalogMeta } from '@/catalog/catalogSource'
 import { SHEET_LIST_FIRST_SCREEN_ROWS } from '@/components/sheet/SheetListContainer'
 import { getDefaultSheetSortFilterForm, withGenreFilter } from '@/components/sheet/SheetSortFilter'
-import { getSheetListFirstScreen, getSheetListFirstScreenSongs } from '../SheetList'
+import { getSheetListFirstScreen, getSheetListFirstScreenSongs, searchSortFilter } from '../SheetList'
 
 describe('home page catalog slice', () => {
   it('holds the songs of the first rows of the default list, and renders those rows in the same order', () => {
@@ -37,5 +37,29 @@ describe('home page catalog slice', () => {
     expect(rows.map((row) => row.id)).toEqual(
       getSheetListFirstScreen(catalogSnapshot, undefined, form).map((row) => row.id),
     )
+  })
+})
+
+describe('the filters a search runs with', () => {
+  const auto = {
+    difficulties: [DifficultyEnum.Master, DifficultyEnum.ReMaster],
+    internalLevelValue: { min: 13.4, max: 15 },
+  }
+  const withLevel = (internalLevelValue: { min: number; max: number }) => {
+    const form = getDefaultSheetSortFilterForm()
+    return { ...form, filters: { ...form.filters, difficulties: [...auto.difficulties], internalLevelValue } }
+  }
+
+  it('leave out the level range Auto chose, and keep its difficulties', () => {
+    const filters = searchSortFilter(withLevel({ min: 13.4, max: 15 }), auto).filters
+
+    expect(filters.internalLevelValue).toBeUndefined()
+    expect(filters.difficulties).toEqual(auto.difficulties)
+  })
+
+  it('keep a level range set by hand', () => {
+    const form = withLevel({ min: 12, max: 12.9 })
+
+    expect(searchSortFilter(form, auto)).toBe(form)
   })
 })

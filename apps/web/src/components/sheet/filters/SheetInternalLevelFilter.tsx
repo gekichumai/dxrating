@@ -1,6 +1,6 @@
 import type { TextFieldProps } from '@mui/material'
 import { type FC, useMemo } from 'react'
-import { type Control, type FieldPath, useController, type UseControllerProps } from 'react-hook-form'
+import { type Control, type FieldPath, useController, type UseControllerProps, useWatch } from 'react-hook-form'
 import { useControllerRulePresets } from '../../global/form/useControllerRulePresets'
 import { TouchDeviceGuard } from '../../global/TouchDeviceGuard'
 import type { SheetSortFilterForm } from '../SheetSortFilter'
@@ -9,17 +9,21 @@ import { SheetFilterInternalLevelInputLongPressSlider } from './SheetFilterLevel
 import { SheetFilterSection } from './SheetFilterSection'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
+import { type LevelRange, sameLevelRange } from '../sheetDifficultyPreference'
 
 const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
   label,
   name,
   control,
+  onEdit,
   TextFieldProps,
   controllerProps,
 }: {
   label: string
   name: FieldPath<T>
   control: Control<T>
+  /** Called before a value the visitor entered is applied */
+  onEdit?: () => void
   TextFieldProps?: TextFieldProps
   controllerProps?: Omit<UseControllerProps<T>, 'control' | 'name'>
 }) => {
@@ -31,11 +35,15 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
     name,
     ...controllerProps,
   })
+  const edit = (next: number) => {
+    onEdit?.()
+    onChange(next)
+  }
 
   return (
     <div className="flex items-center gap-2 w-full md:w-auto">
       <FloatValueInputField
-        onChange={(v) => onChange(v)}
+        onChange={edit}
         value={value as number}
         // rest props
         ref={ref}
@@ -55,17 +63,26 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
       </TouchDeviceGuard>
 
       <TouchDeviceGuard renderOnlyOn="touch">
-        <SheetFilterInternalLevelInputLongPressSlider value={value as number} onChange={onChange} min={9} max={15} />
+        <SheetFilterInternalLevelInputLongPressSlider value={value as number} onChange={edit} min={9} max={15} />
       </TouchDeviceGuard>
     </div>
   )
 }
 
+/**
+ * The level range of the list. For a player with scores "Auto" sets it (`autoRange`, see autoSheetFilters): the
+ * section then says so while the fields still show that range, and a value entered by hand takes over from Auto.
+ */
 export const SheetInternalLevelFilter: FC<{
   control: Control<SheetSortFilterForm>
   reset: () => void
-}> = ({ control, reset }) => {
+  /** The range Auto set for this visitor, while the list follows Auto */
+  autoRange?: LevelRange
+  /** Called before a value the visitor entered is applied */
+  onEdit?: () => void
+}> = ({ control, reset, autoRange, onEdit }) => {
   const locale = useLocale()
+  const shown = useWatch({ control, name: 'filters.internalLevelValue' })
   const rulePresets = useControllerRulePresets()
   const internalLevelValueBoundRules = useMemo(
     () => ({
@@ -81,6 +98,7 @@ export const SheetInternalLevelFilter: FC<{
         label={m.sheet_filter_internalLevelValue_min({}, { locale })}
         name="filters.internalLevelValue.min"
         control={control}
+        onEdit={onEdit}
         controllerProps={{
           rules: internalLevelValueBoundRules,
         }}
@@ -92,6 +110,7 @@ export const SheetInternalLevelFilter: FC<{
         label={m.sheet_filter_internalLevelValue_max({}, { locale })}
         name="filters.internalLevelValue.max"
         control={control}
+        onEdit={onEdit}
         controllerProps={{
           rules: internalLevelValueBoundRules,
         }}
@@ -99,6 +118,11 @@ export const SheetInternalLevelFilter: FC<{
           className: 'md:max-w-36',
         }}
       />
+      {autoRange && sameLevelRange(shown, autoRange) && (
+        <p className="m-0 w-full text-xs text-fg-2 text-pretty md:w-auto md:self-center">
+          {m.sheet_filter_internalLevelValue_autoDescription({}, { locale })}
+        </p>
+      )}
     </SheetFilterSection>
   )
 }
