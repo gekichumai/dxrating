@@ -66,6 +66,11 @@ export const SheetListItem: FC<{
   startAdornment?: ReactNode
   children?: ReactNode
   sheet: FlattenedSheet
+  /**
+   * Where the row links for a new tab, a modified click and crawlers (a plain click opens the dialog). Defaults to the
+   * chart page; chart lists pass the song hub link (`buildSongHubChartPath`), the URL chart pages name as canonical
+   */
+  href?: string
   dialogOpen?: boolean
   onDialogOpenChange?: (open: boolean) => void
 
@@ -80,6 +85,7 @@ export const SheetListItem: FC<{
     startAdornment,
     children,
     sheet,
+    href,
     dialogOpen,
     onDialogOpenChange,
     SheetListItemContentProps,
@@ -107,7 +113,7 @@ export const SheetListItem: FC<{
 
         <ListItemButton
           component={LinkBehavior}
-          href={buildSheetPath(sheet)}
+          href={href ?? buildSheetPath(sheet)}
           onClick={(e) => {
             if (!isPlainNavigationClick(e)) return
             e.preventDefault()

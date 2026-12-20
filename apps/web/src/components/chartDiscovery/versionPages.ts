@@ -6,7 +6,7 @@ import {
   type SongCatalogDocument,
   type VersionEnum,
 } from '@gekichumai/dxdata'
-import { buildSheetPath } from '@/components/sheet/sheetLinks'
+import { buildSongHubChartPath } from '@/components/sheet/sheetLinks'
 
 /** Versions newest first, as `/versions/<slug>` pages */
 export const VERSION_PAGE_VERSIONS = [...VERSION_SORT_ORDER].reverse() as VersionEnum[]
@@ -91,11 +91,11 @@ export function buildVersionPage(document: SongCatalogDocument, version: Version
               difficulty,
               level: sheet.level,
               constant: sheet.internalLevelValue > 0 ? sheet.internalLevelValue.toFixed(1) : null,
-              href: buildSheetPath({ songId: song.id, type, difficulty }),
+              href: buildSongHubChartPath({ songId: song.id, type, difficulty }),
             },
           ]
         }),
-        href: buildSheetPath({ songId: song.id, type, difficulty: main.difficulty }),
+        href: buildSongHubChartPath({ songId: song.id, type, difficulty: main.difficulty }),
       })
     }
   }

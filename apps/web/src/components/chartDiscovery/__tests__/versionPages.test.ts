@@ -21,8 +21,12 @@ describe('buildVersionPage', () => {
     expect(dates).toEqual([...dates].sort().reverse())
     for (const row of page.groups.flatMap((group) => group.rows)) {
       expect(['dx', 'std']).toContain(row.type)
-      expect(row.href).toMatch(/^\/songs\/dsng_/)
+      // Links land on the song hub at the chart's row, the URL chart pages name as their canonical
+      expect(row.href).toMatch(/^\/songs\/dsng_[^/#]+#chart-(dx|std)-[a-z]+$/)
       expect(row.charts.length).toBeGreaterThan(0)
+      for (const chart of row.charts) {
+        expect(chart.href).toBe(`${row.href.split('#')[0]}#chart-${row.type}-${chart.difficulty}`)
+      }
     }
   })
 })

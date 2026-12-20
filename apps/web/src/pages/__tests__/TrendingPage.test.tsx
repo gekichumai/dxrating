@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
     level: '13+',
     internalLevelValue: 13.7,
     releaseDate: '2025-05-01',
-    href: '/songs/song-a/dx/master',
+    href: '/songs/song-a#chart-dx-master',
   }
 
   return {
@@ -58,8 +58,8 @@ vi.mock('@/components/chartDiscovery/trendingCharts', () => ({
 }))
 
 vi.mock('@/components/sheet/SheetListItem', () => ({
-  SheetListItem: ({ sheet }: { sheet: typeof mocks.chartSheet }) => (
-    <a data-testid="sheet-list-item" href={sheet.href}>
+  SheetListItem: ({ sheet, href }: { sheet: typeof mocks.chartSheet; href?: string }) => (
+    <a data-testid="sheet-list-item" href={href}>
       {sheet.title}
     </a>
   ),
@@ -88,7 +88,7 @@ describe('TrendingPage', () => {
 
     const sheetListItem = screen.getByTestId('sheet-list-item')
     expect(sheetListItem.textContent).toBe('Song A')
-    expect(sheetListItem.getAttribute('href')).toBe('/songs/song-a/dx/master')
+    expect(sheetListItem.getAttribute('href')).toBe('/songs/song-a#chart-dx-master')
   })
 
   it('renders crawlable chart anchors in server HTML from initial trending data', () => {
@@ -104,7 +104,7 @@ describe('TrendingPage', () => {
       />,
     )
 
-    expect(html).toContain('href="/songs/song-a/dx/master"')
+    expect(html).toContain('href="/songs/song-a#chart-dx-master"')
     expect(html).toContain('itemType="https://schema.org/CollectionPage"')
     expect(html).toContain('itemType="https://schema.org/ItemList"')
     expect(html).toContain('itemType="https://schema.org/ListItem"')

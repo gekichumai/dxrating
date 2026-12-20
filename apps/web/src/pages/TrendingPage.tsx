@@ -177,6 +177,7 @@ export const TrendingPage: FC<TrendingPageProps> = ({ initialTrendingData }) => 
                     {chart.releaseDate && <meta itemProp="datePublished" content={chart.releaseDate} />}
                     <SheetListItem
                       sheet={chart}
+                      href={chart.href}
                       analytics={{ source: 'trending', position: index + 1 }}
                       insetClassName={SHEET_ROW_INSET_IMPORTANT}
                       // Two columns hide the ranking's order, so from lg each row shows its rank (the list is an ol)
