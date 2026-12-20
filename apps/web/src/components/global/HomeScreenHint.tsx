@@ -3,6 +3,7 @@ import toast, { useToasterStore } from 'react-hot-toast'
 import IconMdiCellphoneArrowDown from '~icons/mdi/cellphone-arrow-down'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
+import { useScoreRepository } from '@/models/scores/useScoreRepository'
 import { m } from '@/paraglide/messages'
 import {
   currentHomeScreenHintBrowser,
@@ -38,18 +39,23 @@ const HomeScreenHintMessage: FC<{ browser: IosBrowser }> = ({ browser }) => {
 }
 
 /**
- * After the first successful import in an iOS browser, a one-time note to add DXRating to the Home Screen (meta#99).
- * Safari and the other iOS browsers refuse `storage.persist()`, so Safari clears the imported scores after 7 days
- * without a visit; a Home Screen web app keeps them. It links the iOS app as the other way. It stays until closed, and
- * once shown never comes back on this browser. Client only: the browser is read in an effect, so nothing of it is in
- * the server render.
+ * After the first successful import into a local save in an iOS browser, a one-time note about Safari's 7-day limit
+ * (meta#99). Safari and the other iOS browsers refuse `storage.persist()`, so Safari may clear the scores after 7 days
+ * without a visit. A Home Screen web app has storage of its own that it keeps, but it starts empty, so the note says to
+ * import there rather than promising the scores in this tab carry over; it links the iOS app as the other way. A cloud
+ * save keeps the scores on the server, so its imports never show it. It stays until closed, and once shown never comes
+ * back on this browser. Client only: the browser is read in an effect, so nothing of it is in the server render.
  */
 export const HomeScreenHint: FC = () => {
   const offered = useSyncExternalStore(subscribeToHomeScreenHintOffer, isHomeScreenHintOffered, () => false)
   const shownFor = useRef<IosBrowser | null>(null)
+  // The save the import went to: read when the offer comes, so switching saves later shows nothing by itself
+  const repository = useScoreRepository()
+  const repositoryRef = useRef(repository)
+  repositoryRef.current = repository
 
   useEffect(() => {
-    if (!offered || shownFor.current) return
+    if (!offered || shownFor.current || repositoryRef.current.kind !== 'local') return
     const browser = currentHomeScreenHintBrowser()
     if (!browser) return
     shownFor.current = browser

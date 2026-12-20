@@ -373,7 +373,7 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     trigger: PersistentStorageTrigger
   }
   /**
-   * The one-time hint to add DXRating to the Home Screen, shown in an iOS browser after a successful import (meta#99):
+   * The one-time hint to add DXRating to the Home Screen, shown in an iOS browser after an import into a local save (meta#99):
    * those browsers refuse `storage.persist()`, so Safari may clear the scores after 7 days without a visit
    */
   home_screen_hint_shown: { browser: IosBrowser }

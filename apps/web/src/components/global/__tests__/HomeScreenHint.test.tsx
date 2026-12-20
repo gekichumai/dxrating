@@ -1,8 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { IDBFactory } from 'fake-indexeddb'
+import type { ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import { attachAnalyticsClient, captureRatingImportSucceeded, resetAnalyticsForTests } from '@/lib/analytics'
+import { CloudScoreRepository } from '@/models/scores/CloudScoreRepository'
+import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
+import { FakeCloudSaveServer } from '@/models/scores/__tests__/fakeCloudSaveServer'
+import { ScoreRepositoryContext } from '@/models/scores/useScoreRepository'
 import { resetHomeScreenHintOfferForTests } from '@/utils/homeScreenHint'
 import { IOS_APP_STORE_URL } from '@/utils/iosApp'
 import { resetPersistentStorageRequestForTests } from '@/utils/persistentStorage'
@@ -32,13 +38,24 @@ const importSucceeded = () =>
     })
   })
 
-const renderApp = () =>
-  render(
+/** Without a repository, the app's default: a local save */
+const renderApp = (repository?: WebScoreRepository) => {
+  const app = (
     <LocaleProvider initialLocale="en">
       <CustomizedToaster />
       <HomeScreenHint />
-    </LocaleProvider>,
+    </LocaleProvider>
   )
+  const withSave = (children: ReactNode) =>
+    repository ? (
+      <ScoreRepositoryContext.Provider value={repository}>{children}</ScoreRepositoryContext.Provider>
+    ) : (
+      children
+    )
+  return render(withSave(app))
+}
+
+const openedRepos: CloudScoreRepository[] = []
 
 const hintEvents = () =>
   posthog.capture.mock.calls.filter(([event]) => String(event).startsWith('home_screen_hint_')).map(([event]) => event)
@@ -53,20 +70,21 @@ describe('HomeScreenHint', () => {
     resetPersistentStorageRequestForTests()
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     act(() => toast.remove())
     cleanup()
     vi.unstubAllGlobals()
+    await Promise.all(openedRepos.splice(0).map((repo) => repo.dispose({ flushTimeoutMs: 0 })))
   })
 
-  it('shows once after an import in iOS Safari, links the iOS app, and reports shown and dismissed', () => {
+  it('shows once after an import into a local save in iOS Safari, links the iOS app, and reports shown and dismissed', () => {
     stubBrowser(IPHONE_SAFARI)
     renderApp()
     expect(screen.queryByText('Keep your scores on this device')).toBeNull()
 
     importSucceeded()
     expect(screen.getByText('Keep your scores on this device')).toBeTruthy()
-    expect(screen.getByText(/Tap Share, then Add to Home Screen/)).toBeTruthy()
+    expect(screen.getByText(/tap Share, then Add to Home Screen\) and import there/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Or get the iOS app' }).getAttribute('href')).toBe(IOS_APP_STORE_URL)
     expect(hintEvents()).toEqual(['home_screen_hint_shown'])
     expect(posthog.capture).toHaveBeenCalledWith('home_screen_hint_shown', { browser: 'safari' })
@@ -83,6 +101,26 @@ describe('HomeScreenHint', () => {
     importSucceeded()
     expect(screen.queryByText('Keep your scores on this device')).toBeNull()
     expect(hintEvents()).toEqual(['home_screen_hint_shown', 'home_screen_hint_dismissed'])
+  })
+
+  it('stays hidden after an import into a cloud save, whose scores live on the server', async () => {
+    stubBrowser(IPHONE_SAFARI)
+    const repository = await CloudScoreRepository.open({
+      userId: 'user-1',
+      saveId: 'dsav_one',
+      api: new FakeCloudSaveServer().api,
+      indexedDB: new IDBFactory(),
+      locks: null,
+      createChannel: null,
+      eventTarget: null,
+      isVisible: () => true,
+    })
+    openedRepos.push(repository)
+    renderApp(repository)
+    importSucceeded()
+    expect(screen.queryByText('Keep your scores on this device')).toBeNull()
+    expect(hintEvents()).toEqual([])
+    expect(window.localStorage.getItem('home-screen-hint')).toBeNull()
   })
 
   it('stays hidden when opened from the Home Screen', () => {
