@@ -88,7 +88,7 @@ export const createDailyPuzzle = (key: Buffer) => {
     return { kind: 'ok', output: { feedback, answer: over ? { songId: answer.id } : null } }
   }
 
-  return { guess }
+  return { guess, answerOf }
 }
 
 export type DailyPuzzle = ReturnType<typeof createDailyPuzzle>

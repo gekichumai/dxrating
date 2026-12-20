@@ -20,6 +20,8 @@ export const DXDATA_V2_PATH = '/api/v2/dxdata'
 /** The v2 community overlay (gekichumai/meta#43): tags and aliases by public ID, visible associations only */
 export const DXDATA_V2_COMMUNITY_PATH = '/api/v2/dxdata/community'
 export const ARCADE_VENUES_PATH = '/api/v1/arcades/venues'
+/** Rendered PNG excerpts for the daily chart puzzle: credential-free so the edge caches one copy for all callers */
+export const CHART_PUZZLE_IMAGE_PATH_PREFIX = '/api/v1/chart-puzzle/image/'
 export const MCP_PATH = '/mcp'
 export const MCP_SERVER_CARD_PATH = '/mcp/server-card'
 export const MY_MCP_PATH = '/my/mcp'
@@ -128,7 +130,12 @@ export const CORS_GROUP_PATHS = {
 /** The CORS policy of a request; a preflight passes the method it asks for */
 export const corsGroupFor = (path: string, method: string): CorsGroup => {
   if (CORS_GROUP_PATHS.catalog.includes(path)) return 'catalog'
-  if (CORS_GROUP_PATHS.publicList.includes(path) && (method === 'GET' || method === 'HEAD')) return 'publicList'
+  if (
+    (CORS_GROUP_PATHS.publicList.includes(path) || path.startsWith(CHART_PUZZLE_IMAGE_PATH_PREFIX)) &&
+    (method === 'GET' || method === 'HEAD')
+  ) {
+    return 'publicList'
+  }
   if (CORS_GROUP_PATHS.mcp.includes(path)) return 'mcp'
   return 'api'
 }

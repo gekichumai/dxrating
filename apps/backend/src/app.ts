@@ -13,7 +13,7 @@ import { refuseWhileDraining } from './lifecycle'
 import { ClientClosedRequestError, isExpectedRequestEnd } from './request-runner'
 import { HttpClient } from './services/http-client'
 import { getBuildInfo } from './version'
-import type { SongCatalogSource } from '@gekichumai/maimai-domain'
+import { dailyPuzzleNumberAt, type SongCatalogSource } from '@gekichumai/maimai-domain'
 import { createOneshotHandler } from './services/functions/oneshot-renderer/index'
 import {
   v0Handler as fetchNetRecordsV0Handler,
@@ -32,9 +32,17 @@ import { onError, ORPCError } from '@orpc/server'
 import { reportFailure } from './lib/functions/sentry'
 import { reportProcedureError } from './orpc-error-reporting'
 import { Database } from './db/index'
-import { compressCatalogBody, createDxdataEffect, createPostgresDxdataEffects } from './services/dxdata'
+import {
+  compressCatalogBody,
+  createDxdataEffect,
+  createPostgresDxdataEffects,
+  ifNoneMatchMatches,
+} from './services/dxdata'
 import { createDxdataV2Store, DXDATA_V2_CACHE_TAG } from './services/dxdata-v2'
 import { createCommunityOverlayHandler, readListsThrough } from './services/dxdata-v2-community'
+import { getChartPuzzleRuntime } from './services/chart-puzzle/runtime'
+import type { ChartPuzzleStage, ChartPuzzleTheme } from './services/chart-puzzle/render'
+import type { Song } from '@gekichumai/dxdata'
 import { addPublishedDxdataToOpenApi } from './services/dxdata-openapi'
 import { applyApiPolicyToOpenApi } from './services/api-policy'
 import { addPublicApiExamplesToOpenApi } from './services/openapi-examples'
@@ -52,6 +60,7 @@ import {
   APP_UPDATE_PLATFORMS,
   appUpdatePath,
   ARCADE_VENUES_PATH,
+  CHART_PUZZLE_IMAGE_PATH_PREFIX,
   CLOUD_SAVE_EXPECTED_USER_HEADER,
   CLOUD_SAVE_NET_IMPORT_ROUTE,
   CORS_GROUP_PATHS,
@@ -1249,6 +1258,138 @@ for (const path of ['/api/v1/me/export', '/api/v1/me/export/']) app.get(path, st
 // The maimai NET server import streams progress over SSE (design §5.1, §7.1), so it is a direct route ahead of the
 // oRPC handler, with the same session, flag and rate-limit rules as the cloud save procedures.
 app.post(CLOUD_SAVE_NET_IMPORT_ROUTE.honoPath, netImportHandler)
+
+// Daily chart puzzle PNG excerpts (gekichumai/meta#144): credential-free publicList CORS so Cloudflare edge can cache
+// one shared PNG per (number, stage, theme) without reflecting caller Origin. Never emits song IDs or metadata.
+const CHART_PUZZLE_IMAGE_CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400'
+const chartPuzzleImageHandler = (c: Context<EvlogVariables>) =>
+  runApp(
+    Effect.gen(function* () {
+      const appConfig = yield* AppConfig
+      if (!appConfig.chartPuzzle.enabled) {
+        return c.json({ code: 'NOT_FOUND', message: 'Chart puzzle is not enabled' }, 404, {
+          'Cache-Control': 'no-store',
+        })
+      }
+
+      const rawNumber = c.req.param('number') ?? ''
+      const rawStage = c.req.param('stage')
+      const rawTheme = c.req.param('theme')
+      const parsedNumber = /^[1-9]\d*$/.test(rawNumber) ? Number(rawNumber) : Number.NaN
+      if (
+        !Number.isSafeInteger(parsedNumber) ||
+        parsedNumber < 1 ||
+        parsedNumber > 100_000 ||
+        (rawStage !== 'core' && rawStage !== 'wide') ||
+        (rawTheme !== 'light' && rawTheme !== 'dark')
+      ) {
+        return c.json({ code: 'BAD_REQUEST', message: 'Invalid chart puzzle image parameters' }, 400, {
+          'Cache-Control': 'no-store',
+        })
+      }
+      const stage: ChartPuzzleStage = rawStage
+      const theme: ChartPuzzleTheme = rawTheme
+
+      const nowMs = yield* Clock.currentTimeMillis
+      if (parsedNumber > dailyPuzzleNumberAt(nowMs)) {
+        return c.json({ code: 'NOT_FOUND', message: 'This puzzle has not started yet' }, 404, {
+          'Cache-Control': 'no-store',
+        })
+      }
+
+      const runtime = getChartPuzzleRuntime(appConfig.auth.secret, appConfig.chartPuzzle)
+      const loaded = yield* Effect.tryPromise({
+        try: () => runtime.loadPool(),
+        catch: (cause) => new HttpAdapterError({ operation: 'Load chart puzzle pool', cause }),
+      }).pipe(
+        Effect.tapError((err) => Effect.sync(() => c.get('log')?.error(err))),
+        Effect.option,
+      )
+      if (Option.isNone(loaded)) {
+        return c.json({ code: 'SERVICE_UNAVAILABLE', message: 'The chart puzzle pool is unavailable' }, 503, {
+          'Cache-Control': 'no-store',
+        })
+      }
+
+      const catalogSource = yield* McpCatalogSource
+      const catalog = yield* catalogSource.current.pipe(Effect.option)
+      if (Option.isNone(catalog)) {
+        return c.json({ code: 'SERVICE_UNAVAILABLE', message: 'The song catalog is still loading' }, 503, {
+          'Cache-Control': 'no-store',
+        })
+      }
+
+      const rendered = yield* Effect.tryPromise({
+        try: () =>
+          runtime.puzzle.renderImage(
+            {
+              catalogRunId: catalog.value.catalogRunId,
+              songs: catalog.value.document.songs as unknown as Song[],
+              getSong: (songId) => catalog.value.songsById.get(songId)?.song as Song | undefined,
+            },
+            loaded.value.pool,
+            loaded.value.poolHash,
+            { number: parsedNumber, stage, theme },
+            nowMs,
+          ),
+        catch: (cause) => new HttpAdapterError({ operation: 'Render chart puzzle image', cause }),
+      }).pipe(
+        Effect.tapError((err) => Effect.sync(() => c.get('log')?.error(err))),
+        Effect.option,
+      )
+
+      if (Option.isNone(rendered)) {
+        return c.json({ code: 'SERVICE_UNAVAILABLE', message: 'Failed to render chart puzzle image' }, 503, {
+          'Cache-Control': 'no-store',
+        })
+      }
+
+      switch (rendered.value.kind) {
+        case 'not-open':
+          return c.json({ code: 'NOT_FOUND', message: 'This puzzle has not started yet' }, 404, {
+            'Cache-Control': 'no-store',
+          })
+        case 'no-answer':
+          return c.json({ code: 'SERVICE_UNAVAILABLE', message: 'This puzzle has no answer' }, 503, {
+            'Cache-Control': 'no-store',
+          })
+        case 'ok': {
+          const { png, etag: imageEtag } = rendered.value.image
+          if (ifNoneMatchMatches(c.req.header('If-None-Match'), imageEtag)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                ETag: imageEtag,
+                'Cache-Control': CHART_PUZZLE_IMAGE_CACHE_CONTROL,
+                'X-Content-Type-Options': 'nosniff',
+              },
+            })
+          }
+          return new Response(c.req.method === 'HEAD' ? null : new Uint8Array(png), {
+            status: 200,
+            headers: {
+              'Content-Type': 'image/png',
+              'Content-Length': String(png.byteLength),
+              ETag: imageEtag,
+              'Cache-Control': CHART_PUZZLE_IMAGE_CACHE_CONTROL,
+              'X-Content-Type-Options': 'nosniff',
+            },
+          })
+        }
+      }
+    }),
+    { signal: c.req.raw.signal },
+  )
+
+app.get(`${CHART_PUZZLE_IMAGE_PATH_PREFIX}:number/:stage/:theme`, chartPuzzleImageHandler)
+app.on('HEAD', `${CHART_PUZZLE_IMAGE_PATH_PREFIX}:number/:stage/:theme`, chartPuzzleImageHandler)
+
+const chartPuzzleNoStore: MiddlewareHandler = async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'no-store')
+}
+app.use('/api/v1/chart-puzzle/today', chartPuzzleNoStore)
+app.use('/api/v1/chart-puzzle/guess', chartPuzzleNoStore)
 
 app.all('/api/v1/*', (c) =>
   runApp(
