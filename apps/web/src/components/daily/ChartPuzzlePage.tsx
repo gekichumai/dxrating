@@ -222,9 +222,10 @@ const ChartPuzzleHintsBar: FC<{ game: ChartPuzzleGameState }> = ({ game }) => {
   }, [song])
 
   const allHref = useMemo(() => {
+    if (!sheet && !song && game.guesses.length < HINT_PANEL_FROM_GUESS) return null
     const preset = chartPuzzleCombinedSearchPreset(game.guesses, game.hints, { version, catalog })
     return preset ? sheetFilterSearchHref(sheetFilterLinkSearch(preset)) : null
-  }, [game.guesses, game.hints, version, catalog])
+  }, [sheet, song, game.guesses, game.hints, version, catalog])
 
   const showAllLink =
     allHref !== null &&

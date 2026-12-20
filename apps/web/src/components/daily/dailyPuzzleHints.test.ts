@@ -295,7 +295,32 @@ describe('dailyPuzzleHints', () => {
         expect(levelLabelBounds('15')).toEqual({ min: 15.0, max: 15.0 })
         expect(levelLabelBounds('6+')).toBeNull()
         expect(levelLabelBounds('15+')).toBeNull()
+        expect(levelLabelBounds('07')).toBeNull()
         expect(levelLabelBounds('13?')).toBeNull()
+      })
+
+      it('drops contradicting level bounds consistently across null and loaded catalogs', () => {
+        const guesses = [
+          feedback({
+            level: { value: '14', internalLevel: 14.0, verdict: 'match', direction: null },
+          }),
+        ]
+        const hints = {
+          wideAvailable: true,
+          sheet: { type: 'std' as const, level: '12+' },
+          song: { genre: 'maimai', bpmBand: '160–179' },
+        }
+        const loadedCatalog = catalogOf({ region: 'jp', version: VersionEnum.MAGiCAL })
+        expect(
+          sheetFilterLinkSearch(
+            chartPuzzleCombinedSearchPreset(guesses, hints, { version: VersionEnum.MAGiCAL, catalog: null })!,
+          ),
+        ).toEqual({ genre: 'maimai', filters: 'default' })
+        expect(
+          sheetFilterLinkSearch(
+            chartPuzzleCombinedSearchPreset(guesses, hints, { version: VersionEnum.MAGiCAL, catalog: loadedCatalog })!,
+          ),
+        ).toEqual({ genre: 'maimai', filters: 'default' })
       })
 
       it('builds valid search presets for sheet, song, and combined clues', () => {

@@ -209,4 +209,32 @@ describe('ChartPuzzlePage', () => {
     const allLink = screen.getByRole('link', { name: /Search charts with all of this/ })
     expect(allLink.getAttribute('href')).toBe('/?genre=maimai&constant=12.6-12.8&difficulties=master')
   })
+
+  it('omits duplicate combined search link when it matches the unlocked sheet chip href', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
+    window.localStorage.setItem(
+      CHART_PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        games: {
+          12: {
+            guesses: [],
+            hints: {
+              wideAvailable: true,
+              sheet: { type: 'std', level: '12+' },
+              song: null,
+            },
+            answer: null,
+            usedWide: true,
+          },
+        },
+        streak: { current: 0, best: 0, lastSolved: null },
+      }),
+    )
+
+    renderApp('/daily/chart', puzzle(12))
+    const sheetLink = await screen.findByRole('link', { name: 'Chart: STD MASTER 12+' })
+    expect(sheetLink.getAttribute('href')).toBe('/?constant=12.6-12.9&difficulties=master')
+    expect(screen.queryByRole('link', { name: /Search charts with all of this/ })).toBeNull()
+  })
 })
