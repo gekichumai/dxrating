@@ -159,15 +159,39 @@ describe('Comment safety', () => {
     expect(cookie).not.toBe('')
     return cookie
   }
-  async function create(cookie: string, songId = 'song-1') {
-    const response = await authenticatedFetch(`${getBaseUrl()}/api/v1/comments`, cookie, {
+  let posted = 0
+  const post = (cookie: string, content: string, songId = 'song-1') =>
+    authenticatedFetch(`${getBaseUrl()}/api/v1/comments`, cookie, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ songId, sheetType: 'dx', sheetDifficulty: 'master', content: 'Sample chart discussion' }),
+      body: JSON.stringify({ songId, sheetType: 'dx', sheetDifficulty: 'master', content }),
     })
+  async function create(cookie: string, songId = 'song-1') {
+    // Each comment says something new: the same text twice on one chart is turned away as a repost
+    posted += 1
+    const response = await post(cookie, `Sample chart discussion ${posted}`, songId)
     expect(response.status).toBe(200)
     return (await response.json()).id as number
   }
+
+  it('turns away a repost on the same chart, a link-stuffed comment and a burst of comments', async () => {
+    const author = await account('spammer')
+    expect((await post(author, 'Watch the slides at the end')).status).toBe(200)
+    const repost = await post(author, '  watch the SLIDES at the end ')
+    expect(repost.status).toBe(400)
+    expect((await repost.json()).data).toEqual({ reason: 'duplicate' })
+    expect((await post(author, 'Watch the slides at the end', 'song-2')).status).toBe(200)
+
+    const links = Array.from({ length: 6 }, (_, index) => `https://spam.example/${index}`).join(' ')
+    const stuffed = await post(author, links)
+    expect(stuffed.status).toBe(400)
+    expect((await stuffed.json()).data).toEqual({ reason: 'too_many_links' })
+
+    const statuses = []
+    for (let index = 0; index < 4; index += 1) statuses.push((await post(author, `burst ${index}`)).status)
+    // Five per minute: two above, plus the link-stuffed and the repost attempts, which were counted
+    expect(statuses).toContain(400)
+  })
   const list = (cookie = '', song = 'song-1') =>
     authenticatedFetch(`${getBaseUrl()}/api/v1/comments?songId=${song}&sheetType=dx&sheetDifficulty=master`, cookie)
   const act = (cookie: string, id: number, action: string) =>

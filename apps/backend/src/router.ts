@@ -3,6 +3,16 @@ import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 import { Database } from './db/index'
 import { reportFailure, Sentry } from './lib/functions/sentry'
+import {
+  COMMENT_DUPLICATE_WINDOW_MS,
+  COMMENT_MAX_CROSS_CHART_REPEATS,
+  COMMENT_MAX_LINKS,
+  type CommentRejectionReason,
+  commentLinks,
+  commentRateLimit,
+  moderateCommentContent,
+  normalizeCommentForDuplicate,
+} from './services/comments/spam-guard'
 import { Clock, Data, Duration, Effect, Schema, Semaphore } from 'effect'
 import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
@@ -550,6 +560,68 @@ const moderateComment = Effect.fn('Comments.moderate')(function* (
   return { success: result.success, author_id: result.author_id }
 })
 
+const rejectComment = (reason: CommentRejectionReason, message: string, retryAfterSeconds?: number) =>
+  Effect.fail(
+    new ORPCError('BAD_REQUEST', { message, data: retryAfterSeconds ? { reason, retryAfterSeconds } : { reason } }),
+  )
+
+/** Rate, duplicate, link-count and OpenAI moderation checks before a comment is stored (services/comments/spam-guard.ts) */
+const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (
+  userId: string,
+  content: string,
+  chart: { songId: string; sheetType: string; sheetDifficulty: string },
+) {
+  const retryAfterSeconds = commentRateLimit.take(userId)
+  if (retryAfterSeconds > 0)
+    return yield* rejectComment(
+      'rate_limited',
+      `Too many comments. Retry in ${retryAfterSeconds} seconds.`,
+      retryAfterSeconds,
+    )
+
+  if (commentLinks(content).length > COMMENT_MAX_LINKS)
+    return yield* rejectComment('too_many_links', `A comment may contain at most ${COMMENT_MAX_LINKS} links.`)
+
+  const database = yield* Database
+  const since = new Date(Date.now() - COMMENT_DUPLICATE_WINDOW_MS)
+  const recent = yield* database.query('Comments.recentByAuthor', (db) =>
+    db
+      .select({
+        content: comments.content,
+        song_id: comments.song_id,
+        sheet_type: comments.sheet_type,
+        sheet_difficulty: comments.sheet_difficulty,
+      })
+      .from(comments)
+      .where(and(eq(comments.created_by, userId), gte(comments.created_at, since)))
+      .limit(200),
+  )
+  // The same text again on the same chart, or pasted across several charts, is a repost: a short "great chart!" on a
+  // second chart is still fine
+  const normalized = normalizeCommentForDuplicate(content)
+  const same = recent.filter((row) => normalizeCommentForDuplicate(row.content) === normalized)
+  const sameChart = same.some(
+    (row) =>
+      row.song_id === chart.songId &&
+      row.sheet_type === chart.sheetType &&
+      row.sheet_difficulty === chart.sheetDifficulty,
+  )
+  if (sameChart || same.length >= COMMENT_MAX_CROSS_CHART_REPEATS)
+    return yield* rejectComment('duplicate', 'You already posted this comment.')
+
+  const config = yield* AppConfig
+  const verdict = yield* Effect.promise(() => moderateCommentContent(content, config.openaiApiKey))
+  if (verdict.flagged) {
+    Sentry.captureMessage('Comment rejected by moderation', {
+      level: 'info',
+      fingerprint: ['comment-moderation-rejected'],
+      tags: { moderation_action: 'auto_reject' },
+      extra: { userId, categories: verdict.categories, content: content.slice(0, 500) },
+    })
+    return yield* rejectComment('flagged', 'This comment was flagged by automated moderation.')
+  }
+})
+
 const commentsHandler = {
   report: os.comments.report.handler(
     handlerGen(function* ({ input, context }) {
@@ -598,6 +670,12 @@ const commentsHandler = {
           )
         }
       }
+
+      yield* guardCommentSpam(user.id, input.content, {
+        songId: identity.legacySongId,
+        sheetType: identity.sheetType,
+        sheetDifficulty: identity.sheetDifficulty,
+      })
 
       const newComment = yield* database.query('Comments.create', (db) =>
         db
