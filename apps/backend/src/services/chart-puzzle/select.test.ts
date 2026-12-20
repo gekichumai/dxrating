@@ -380,14 +380,119 @@ describe('chart-puzzle excerpt selection — synthetic accept corpus (5 cases)',
     })
     const closeExcerpts = closeSelected.excerpts
     expect(closeExcerpts).toHaveLength(1)
-    // Verify the kept excerpt never contains a zero-overlap pre-window hold (t < 0 && e === 0)
-    expect(closeExcerpts[0]!.notes.some((n) => n.t < 0 && n.e <= 0)).toBe(false)
-    // Verify extractRebasedExcerpt directly keeps overlapping pre-window holds (t < 0, e > 0) and drops holds ending at e === 0
+    // Verify the kept excerpt never contains negative ticks or zero-overlap pre-window holds
+    expect(closeExcerpts[0]!.notes.every((n) => n.t >= 0 && n.e <= 4 * RES)).toBe(true)
+    // Verify extractRebasedExcerpt clamps overlapping pre-window holds to t=0 with ci=true and drops holds ending at bar 0
     const evalBar20 = evaluateWindow(closeDoc, collectChartEvents(closeDoc), 20, closeCorpus, DEFAULT_EXCERPT_CONFIG)
     expect(evalBar20.accepted).toBe(true)
     const rebased = evalBar20.accepted ? extractRebasedExcerpt(closeDoc, evalBar20.window) : null
-    expect(rebased?.notes.some((n) => n.t === -48 && n.e === 48)).toBe(true)
-    expect(rebased?.notes.some((n) => n.t === -96 && n.e === 0)).toBe(false)
+    expect(
+      rebased?.notes.some((n) => n.t === 0 && n.e === 48 && n.ci === true && n.p.on === 'button' && n.p.key === 6),
+    ).toBe(true)
+    expect(rebased?.notes.some((n) => n.p.on === 'button' && n.p.key === 7 && n.k === 'hold')).toBe(false)
+  })
+
+  it('clamps carry-in/carry-out holds and drops out-of-window slide legs through the default selector', () => {
+    const startBar = 24
+    const base = startBar * RES
+    const wideEnd = (startBar + 4) * RES
+    const seg = makePassingSegment(startBar, 0)
+    const carryInHold: ChartExportNote = {
+      tick: base - 192,
+      end_tick: base + 64,
+      kind: 'hold',
+      place: { on: 'button', key: 5 },
+      is_break: false,
+      is_ex: false,
+    }
+    const carryOutHold: ChartExportNote = {
+      tick: wideEnd - 96,
+      end_tick: wideEnd + 240,
+      kind: 'hold',
+      place: { on: 'button', key: 7 },
+      is_break: false,
+      is_ex: false,
+    }
+    const crossingChain: ChartExportSlide = {
+      is_break: true,
+      legs: [
+        // Leg 1: wholly inside bar 4 — must be preserved
+        {
+          tick: base + 3 * RES + 48,
+          wait_ticks: 48,
+          end_tick: base + 3 * RES + 288,
+          shape: 'straight',
+          code: 'SI_',
+          start_key: 1,
+          end_key: 5,
+        },
+        // Leg 2: crosses bar 4 boundary — must be dropped so post-window timing/geometry stay out of pool
+        {
+          tick: base + 3 * RES + 288,
+          wait_ticks: 0,
+          end_tick: wideEnd + 96,
+          shape: 'straight',
+          code: 'SI_',
+          start_key: 5,
+          end_key: 2,
+        },
+        // Leg 3: wholly beyond bar 4 — must be dropped
+        {
+          tick: wideEnd + 96,
+          wait_ticks: 0,
+          end_tick: wideEnd + 288,
+          shape: 'ring_right',
+          code: 'SCR',
+          start_key: 2,
+          end_key: 6,
+        },
+      ],
+    }
+
+    const doc = buildSyntheticChart({
+      totalBars: 60,
+      fillerPerBar: 6,
+      clearBars: [startBar, startBar + 1, startBar + 2, startBar + 3],
+      notes: [carryInHold, carryOutHold, ...seg.notes],
+      slides: [...seg.slides, crossingChain],
+    })
+    const corpus = buildCorpusFrequencyIndex([doc])
+    const result = evaluateWindow(doc, collectChartEvents(doc), startBar, corpus, DEFAULT_EXCERPT_CONFIG)
+    expect(result.accepted).toBe(true)
+    const excerpt = result.accepted ? extractRebasedExcerpt(doc, result.window) : null
+    expect(excerpt).not.toBeNull()
+    expect(excerpt!.notes.length + excerpt!.slides.length).toBe(result.accepted ? result.window.wideCount : -1)
+
+    // Carry-in hold clamped to t=0 with ci=true; original -192 tick stripped
+    expect(
+      excerpt!.notes.some((n) => n.t === 0 && n.e === 64 && n.ci === true && n.p.on === 'button' && n.p.key === 5),
+    ).toBe(true)
+    // Carry-out hold clamped to e=4*RES; original +240 overshoot stripped
+    expect(
+      excerpt!.notes.some((n) => n.t === 4 * RES - 96 && n.e === 4 * RES && n.p.on === 'button' && n.p.key === 7),
+    ).toBe(true)
+    // Crossing chain keeps only the in-window first leg
+    const chain = excerpt!.slides.find((s) => s.b === true)
+    expect(chain?.l).toHaveLength(1)
+    expect(chain?.l[0]).toEqual({
+      t: 3 * RES + 48,
+      w: 48,
+      e: 3 * RES + 288,
+      s: 'straight',
+      sk: 1,
+      ek: 5,
+    })
+
+    // Also verify through selectExcerptsForChart that every selected excerpt obeys [0, bars[4]]
+    const selected = selectExcerptsForChart(doc, corpus, DEFAULT_EXCERPT_CONFIG)
+    expect(selected.excerpts.length).toBeGreaterThanOrEqual(1)
+    for (const ex of selected.excerpts) {
+      const span = ex.bars[4]
+      expect(ex.notes.every((n) => n.t >= 0 && n.t <= n.e && n.e <= span)).toBe(true)
+      expect(ex.slides.every((s) => s.l.every((l) => l.t >= 0 && l.w >= 0 && l.t + l.w <= l.e && l.e <= span))).toBe(
+        true,
+      )
+    }
   })
 })
 
@@ -565,7 +670,7 @@ describe('chart-puzzle excerpt selection — synthetic reject corpus (15 cases)'
     expectRejectedFor(doc, 24, 'duration')
   })
 
-  it('reject_too_much_of_chart: rejects 4-bar wide window holding > 10% of total chart objects', () => {
+  it('reject_too_much_of_chart: rejects 4-bar wide window holding > 10% of total chart objects, including carry-in holds', () => {
     const seg = makePassingSegment(10)
     // Total bars = 24 with 4 filler notes/bar (~80 filler + 25 in seg = ~105 total; 25/105 = 23.8% > 10%)
     const doc = buildSyntheticChart({
@@ -575,6 +680,55 @@ describe('chart-puzzle excerpt selection — synthetic reject corpus (15 cases)'
       ...seg,
     })
     expectRejectedFor(doc, 10, 'too_much_of_chart')
+
+    // Regression: 321 total objects with 32 in-window onsets (9.97%) + 1 carry-in hold = 33 serialized objects (10.28% > 10%)
+    const targetBar = 24
+    const base = targetBar * RES
+    const inWindowNotes: ChartExportNote[] = [
+      // 20 notes in bars 1-2 (core) + 12 notes in bars 3-4 (continuation) = 32 onsets inside [a, w1)
+      ...Array.from({ length: 20 }, (_, i) => ({
+        tick: base + i * 36,
+        end_tick: i === 2 ? base + i * 36 + 96 : base + i * 36,
+        kind: i === 2 ? ('hold' as const) : ('tap' as const),
+        place: { on: 'button' as const, key: i % 8 },
+        is_break: i === 19,
+        is_ex: false,
+      })),
+      ...Array.from({ length: 12 }, (_, i) => ({
+        tick: base + 2 * RES + i * 64,
+        end_tick: base + 2 * RES + i * 64,
+        kind: 'tap' as const,
+        place: { on: 'button' as const, key: i % 8 },
+        is_break: false,
+        is_ex: false,
+      })),
+    ]
+    const carryInHold: ChartExportNote = {
+      tick: base - 48,
+      end_tick: base + 48,
+      kind: 'hold',
+      place: { on: 'button', key: 7 },
+      is_break: false,
+      is_ex: false,
+    }
+    // 60 total bars: clear 4 target bars + bar 23 (where we place 1 carry-in hold + 4 normal taps = 5 notes).
+    // Remaining 55 bars × 5 filler = 275 + 13 extra taps in bar 50 + 1 carry-in hold + 32 in-window = 321 total objects.
+    const extraFiller: ChartExportNote[] = Array.from({ length: 13 }, (_, i) => ({
+      tick: 50 * RES + 12 + i * 24,
+      end_tick: 50 * RES + 12 + i * 24,
+      kind: 'tap',
+      place: { on: 'button', key: i % 8 },
+      is_break: false,
+      is_ex: false,
+    }))
+    const boundaryDoc = buildSyntheticChart({
+      totalBars: 60,
+      fillerPerBar: 5,
+      clearBars: [targetBar, targetBar + 1, targetBar + 2, targetBar + 3, targetBar - 1],
+      notes: [carryInHold, ...inWindowNotes, ...extraFiller],
+    })
+    expect(collectChartEvents(boundaryDoc)).toHaveLength(321)
+    expectRejectedFor(boundaryDoc, targetBar, 'too_much_of_chart')
   })
 
   it('reject_not_unique: rejects core whose exact 2-bar signature appears in another song, including after a 3/4 bar', () => {
@@ -698,5 +852,37 @@ describe('chart-puzzle encrypted pool codec', () => {
       },
     }
     expect(() => encryptChartPuzzlePool(badBarsPool, key)).toThrow(/strictly increasing/i)
+
+    const outOfRangeNotePool: ChartPuzzlePool = {
+      ...samplePool,
+      songs: {
+        dsng_synth00001: {
+          ...samplePool.songs.dsng_synth00001!,
+          excerpts: [
+            {
+              ...samplePool.songs.dsng_synth00001!.excerpts[0]!,
+              notes: [{ t: -48, e: 48, k: 'hold', p: { on: 'button', key: 0 } }],
+            },
+          ],
+        },
+      },
+    }
+    expect(() => encryptChartPuzzlePool(outOfRangeNotePool, key)).toThrow()
+
+    const outOfRangeSlidePool: ChartPuzzlePool = {
+      ...samplePool,
+      songs: {
+        dsng_synth00001: {
+          ...samplePool.songs.dsng_synth00001!,
+          excerpts: [
+            {
+              ...samplePool.songs.dsng_synth00001!.excerpts[0]!,
+              slides: [{ l: [{ t: 1440, w: 0, e: 1632, s: 'straight', sk: 0, ek: 4 }] }],
+            },
+          ],
+        },
+      },
+    }
+    expect(() => encryptChartPuzzlePool(outOfRangeSlidePool, key)).toThrow(/bars\[4\]/i)
   })
 })

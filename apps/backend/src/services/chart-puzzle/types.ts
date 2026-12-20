@@ -59,14 +59,16 @@ export interface ChartExportDocument {
 }
 
 export interface CompactChartNote {
-  /** Onset tick relative to excerpt bar 0 (may be negative for holds starting just before bar 0) */
+  /** Onset tick relative to excerpt bar 0 (`0 <= t <= e <= bars[4]`) */
   readonly t: number
-  /** End tick relative to excerpt bar 0 */
+  /** End tick relative to excerpt bar 0 (`0 <= t <= e <= bars[4]`) */
   readonly e: number
   readonly k: ChartNoteKind
   readonly p: ChartExportPlace
   readonly b?: true
   readonly x?: true
+  /** True when a hold started before bar 0 and its onset was clamped to `0` */
+  readonly ci?: true
 }
 
 export interface CompactSlideLeg {

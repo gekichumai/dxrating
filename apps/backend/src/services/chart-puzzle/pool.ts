@@ -20,18 +20,19 @@ const PlaceSchema = z.discriminatedUnion('on', [
 ])
 
 const CompactNoteSchema = z.object({
-  t: z.number().int(),
-  e: z.number().int(),
+  t: z.number().int().min(0),
+  e: z.number().int().min(0),
   k: z.enum(['tap', 'hold', 'star', 'touch_tap', 'touch_hold']),
   p: PlaceSchema,
   b: z.literal(true).optional(),
   x: z.literal(true).optional(),
+  ci: z.literal(true).optional(),
 })
 
 const CompactSlideLegSchema = z.object({
-  t: z.number().int(),
+  t: z.number().int().min(0),
   w: z.number().int().min(0),
-  e: z.number().int(),
+  e: z.number().int().min(0),
   s: z.string().min(1),
   sk: z.number().int().min(0).max(7),
   ek: z.number().int().min(0).max(7),
@@ -42,17 +43,32 @@ const CompactSlideSchema = z.object({
   l: z.array(CompactSlideLegSchema).min(1),
 })
 
-const ExcerptSchema = z.object({
-  resolution: z.number().int().positive(),
-  bars: z
-    .tuple([z.literal(0), z.number().int(), z.number().int(), z.number().int(), z.number().int()])
-    .refine(
-      ([b0, b1, b2, b3, b4]) => b0 < b1 && b1 < b2 && b2 < b3 && b3 < b4,
-      'Bar ticks must be strictly increasing',
-    ),
-  notes: z.array(CompactNoteSchema),
-  slides: z.array(CompactSlideSchema),
-})
+const ExcerptSchema = z
+  .object({
+    resolution: z.number().int().positive(),
+    bars: z
+      .tuple([z.literal(0), z.number().int(), z.number().int(), z.number().int(), z.number().int()])
+      .refine(
+        ([b0, b1, b2, b3, b4]) => b0 < b1 && b1 < b2 && b2 < b3 && b3 < b4,
+        'Bar ticks must be strictly increasing',
+      ),
+    notes: z.array(CompactNoteSchema),
+    slides: z.array(CompactSlideSchema),
+  })
+  .refine((excerpt) => {
+    const wideSpan = excerpt.bars[4]
+    const notesValid = excerpt.notes.every(
+      (n) =>
+        n.t >= 0 &&
+        n.t <= n.e &&
+        n.e <= wideSpan &&
+        (!n.ci || (n.t === 0 && n.e > 0 && (n.k === 'hold' || n.k === 'touch_hold'))),
+    )
+    const slidesValid = excerpt.slides.every((s) =>
+      s.l.every((l) => l.t >= 0 && l.w >= 0 && l.t + l.w <= l.e && l.e <= wideSpan),
+    )
+    return notesValid && slidesValid
+  }, 'All excerpt notes and slide legs must stay within [0, bars[4]]')
 
 const SongEntrySchema = z.object({
   type: z.enum(['std', 'dx']),

@@ -6,6 +6,7 @@ import {
   type ChartPuzzleExcerpt,
   type CompactChartNote,
   type CompactChartSlide,
+  type CompactSlideLeg,
   type ExcerptRejectReason,
   type ExcerptSelectionConfig,
 } from './types'
@@ -229,11 +230,12 @@ export function evaluateWindow(
   const chartAverageNps = events.length / activeSpanSec
 
   const core = sliceOnsets(events, a, b)
-  const wide = sliceOnsets(events, a, w1)
   const bar1 = sliceOnsets(events, a, m1)
   const bar2 = sliceOnsets(events, m1, b)
   const bar3 = sliceOnsets(events, b, m2)
   const bar4 = sliceOnsets(events, m2, w1)
+  const serialized = extractExcerptObjects(doc, a, w1)
+  const serializedCount = serialized.notes.length + serialized.slides.length
 
   const sa = sec(a)
   const sb = sec(b)
@@ -283,7 +285,7 @@ export function evaluateWindow(
     reasons.push('duration')
   }
 
-  const chartShare = wide.length / Math.max(1, events.length)
+  const chartShare = serializedCount / Math.max(1, events.length)
   if (chartShare > config.maxChartShare) {
     reasons.push('too_much_of_chart')
   }
@@ -324,7 +326,7 @@ export function evaluateWindow(
       m2,
       w1,
       coreCount: core.length,
-      wideCount: wide.length,
+      wideCount: serializedCount,
       nps,
       coreSeconds,
       wideSeconds,
@@ -349,39 +351,68 @@ const percentileRank = <T>(items: readonly T[], valueOf: (item: T) => number): (
   }
 }
 
-export function extractRebasedExcerpt(doc: ChartExportDocument, window: EvaluatedWindow): ChartPuzzleExcerpt {
-  const { a, m1, b, m2, w1 } = window
-  const notes: CompactChartNote[] = doc.notes
-    .filter((note) => (note.tick >= a || note.end_tick > a) && note.tick < w1)
-    .map((note) => {
-      const entry: CompactChartNote = {
-        t: note.tick - a,
-        e: note.end_tick - a,
-        k: note.kind,
-        p: note.place,
-        ...(note.is_break ? { b: true as const } : {}),
-        ...(note.is_ex ? { x: true as const } : {}),
-      }
-      return entry
-    })
+function extractExcerptObjects(
+  doc: ChartExportDocument,
+  a: number,
+  w1: number,
+): { readonly notes: CompactChartNote[]; readonly slides: CompactChartSlide[] } {
+  const wideSpan = w1 - a
+  const notes: CompactChartNote[] = []
 
-  const slides: CompactChartSlide[] = doc.slides
-    .filter((slide) => {
-      const first = slide.legs[0]
-      const last = slide.legs.at(-1)
-      return first !== undefined && last !== undefined && last.end_tick > a && first.tick < w1
+  for (const note of doc.notes) {
+    const isHold = note.kind === 'hold' || note.kind === 'touch_hold'
+    const inWindow = isHold ? (note.tick >= a || note.end_tick > a) && note.tick < w1 : note.tick >= a && note.tick < w1
+    if (!inWindow) continue
+    const carriedIn = isHold && note.tick < a
+    const t = carriedIn ? 0 : note.tick - a
+    const e = Math.min(wideSpan, Math.max(t, note.end_tick - a))
+    notes.push({
+      t,
+      e,
+      k: note.kind,
+      p: note.place,
+      ...(note.is_break ? { b: true as const } : {}),
+      ...(note.is_ex ? { x: true as const } : {}),
+      ...(carriedIn ? { ci: true as const } : {}),
     })
-    .map((slide) => ({
-      ...(slide.is_break ? { b: true as const } : {}),
-      l: slide.legs.map((leg) => ({
-        t: leg.tick - a,
-        w: leg.wait_ticks,
-        e: leg.end_tick - a,
+  }
+
+  const slides: CompactChartSlide[] = []
+  for (const slide of doc.slides) {
+    const keptLegs: CompactSlideLeg[] = []
+    for (const leg of slide.legs) {
+      const travelStart = leg.tick + leg.wait_ticks
+      // Drop legs whose travel starts before bar 0 or finishes past bar 4 so source timing and geometry outside the 4 bars never enter the pool
+      if (leg.tick >= w1 || travelStart < a || travelStart >= w1 || leg.end_tick <= a || leg.end_tick > w1) {
+        continue
+      }
+      const t = Math.max(0, leg.tick - a)
+      const w = travelStart - a - t
+      const e = leg.end_tick - a
+      if (w < 0 || e < t + w || e > wideSpan) continue
+      keptLegs.push({
+        t,
+        w,
+        e,
         s: leg.shape,
         sk: leg.start_key,
         ek: leg.end_key,
-      })),
-    }))
+      })
+    }
+    if (keptLegs.length > 0) {
+      slides.push({
+        ...(slide.is_break ? { b: true as const } : {}),
+        l: keptLegs,
+      })
+    }
+  }
+
+  return { notes, slides }
+}
+
+export function extractRebasedExcerpt(doc: ChartExportDocument, window: EvaluatedWindow): ChartPuzzleExcerpt {
+  const { a, m1, b, m2, w1 } = window
+  const { notes, slides } = extractExcerptObjects(doc, a, w1)
 
   return {
     resolution: doc.timing.resolution,
