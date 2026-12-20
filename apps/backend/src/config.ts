@@ -78,6 +78,9 @@ const envSchema = z.object({
   // Cloudflare Turnstile (CAPTCHA)
   TURNSTILE_SECRET_KEY: optionalString,
 
+  // OpenAI moderation for chart comments (free endpoint). Unset: comments are stored unchecked
+  OPENAI_API_KEY: optionalString,
+
   // LXNS OAuth (maimai.lxns.net)
   LXNS_CLIENT_ID: optionalString,
   LXNS_CLIENT_SECRET: optionalString,
@@ -169,6 +172,7 @@ const env = envSchema.parse(currentEnvironment())
 
 export const config = {
   nodeEnv: env.NODE_ENV,
+  openaiApiKey: env.OPENAI_API_KEY,
   port: env.PORT,
   databaseUrl: env.DATABASE_URL,
   auth: {

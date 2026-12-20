@@ -3,6 +3,15 @@ import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 import { Database } from './db/index'
 import { reportFailure, Sentry } from './lib/functions/sentry'
+import {
+  COMMENT_DUPLICATE_WINDOW_MS,
+  COMMENT_MAX_CROSS_CHART_REPEATS,
+  COMMENT_MAX_LINKS,
+  type CommentRejectionReason,
+  commentLinks,
+  commentRateLimit,
+  moderateCommentContent,
+} from './services/comments/spam-guard'
 import { Clock, Data, Duration, Effect, Schema, Semaphore } from 'effect'
 import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
@@ -552,6 +561,40 @@ const moderateComment = Effect.fn('Comments.moderate')(function* (
   return { success: result.success, author_id: result.author_id }
 })
 
+const rejectComment = (reason: CommentRejectionReason, message: string, retryAfterSeconds?: number) =>
+  Effect.fail(
+    new ORPCError('BAD_REQUEST', { message, data: retryAfterSeconds ? { reason, retryAfterSeconds } : { reason } }),
+  )
+
+/**
+ * Rate, link-count and OpenAI moderation checks before a comment is stored (services/comments/spam-guard.ts). The
+ * repost check runs with the insert, under the author's lock (insertCommentUnlessRepost)
+ */
+const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (userId: string, content: string) {
+  const retryAfterSeconds = commentRateLimit.take(userId)
+  if (retryAfterSeconds > 0)
+    return yield* rejectComment(
+      'rate_limited',
+      `Too many comments. Retry in ${retryAfterSeconds} seconds.`,
+      retryAfterSeconds,
+    )
+
+  if (commentLinks(content).length > COMMENT_MAX_LINKS)
+    return yield* rejectComment('too_many_links', `A comment may contain at most ${COMMENT_MAX_LINKS} links.`)
+
+  const config = yield* AppConfig
+  const verdict = yield* Effect.promise(() => moderateCommentContent(content, config.openaiApiKey))
+  if (verdict.flagged) {
+    Sentry.captureMessage('Comment rejected by moderation', {
+      level: 'info',
+      fingerprint: ['comment-moderation-rejected'],
+      tags: { moderation_action: 'auto_reject' },
+      extra: { userId, categories: verdict.categories, content: content.slice(0, 500) },
+    })
+    return yield* rejectComment('flagged', 'This comment was flagged by automated moderation.')
+  }
+})
+
 const commentsHandler = {
   report: os.comments.report.handler(
     handlerGen(function* ({ input, context }) {
@@ -601,18 +644,61 @@ const commentsHandler = {
         }
       }
 
-      const newComment = yield* database.query('Comments.create', (db) =>
-        db
-          .insert(comments)
-          .values({
-            song_id: identity.legacySongId,
-            sheet_type: identity.sheetType,
-            sheet_difficulty: identity.sheetDifficulty,
-            parent_id: input.parentId,
-            content: input.content,
-            created_by: user.id,
-          })
-          .returning({ id: comments.id, created_at: comments.created_at }),
+      yield* guardCommentSpam(user.id, input.content)
+
+      const newComment = yield* database.transaction((tx) =>
+        Effect.gen(function* () {
+          // One author's comments are checked and stored one at a time, so two identical requests in flight can't
+          // both pass the repost check
+          yield* database.query('Comments.lockAuthor', () =>
+            tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`comments:${user.id}`}))`),
+          )
+          const since = new Date(Date.now() - COMMENT_DUPLICATE_WINDOW_MS)
+          // Matched in SQL against every comment of the window, not a sample of recent rows, with one normalization
+          // for both sides (NFKC, lower case, runs of white space as one space, trimmed): JavaScript and Postgres
+          // lower-case and trim some characters differently
+          const normalize = (text: SQL | string) =>
+            sql`lower(btrim(regexp_replace(normalize(${text}, NFKC), ${'\\s+'}, ' ', 'g')))`
+          const same = yield* database.query('Comments.sameTextByAuthor', () =>
+            tx
+              .select({
+                song_id: comments.song_id,
+                sheet_type: comments.sheet_type,
+                sheet_difficulty: comments.sheet_difficulty,
+              })
+              .from(comments)
+              .where(
+                and(
+                  eq(comments.created_by, user.id),
+                  gte(comments.created_at, since),
+                  sql`${normalize(sql`${comments.content}`)} = ${normalize(input.content)}`,
+                ),
+              ),
+          )
+          // The same text again on the same chart (under any of its song IDs), or pasted across several charts, is a
+          // repost: a short "great chart!" on a second chart is still fine
+          const sameChart = same.some(
+            (row) =>
+              identity.legacySongIds.includes(row.song_id) &&
+              row.sheet_type === identity.sheetType &&
+              row.sheet_difficulty === identity.sheetDifficulty,
+          )
+          if (sameChart || same.length >= COMMENT_MAX_CROSS_CHART_REPEATS)
+            return yield* rejectComment('duplicate', 'You already posted this comment.')
+          return yield* database.query('Comments.create', () =>
+            tx
+              .insert(comments)
+              .values({
+                song_id: identity.legacySongId,
+                sheet_type: identity.sheetType,
+                sheet_difficulty: identity.sheetDifficulty,
+                parent_id: input.parentId,
+                content: input.content,
+                created_by: user.id,
+              })
+              .returning({ id: comments.id, created_at: comments.created_at }),
+          )
+        }),
       )
 
       return newComment[0]

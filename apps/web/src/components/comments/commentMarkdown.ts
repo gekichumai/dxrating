@@ -38,10 +38,22 @@ export const hasRichFormatting = (content: string): boolean =>
 const parseUrl = (href: string): URL | null => {
   try {
     // No base: a relative or protocol-relative address is not a link a comment can make
-    return new URL(href)
+    const url = new URL(href)
+    // `https://dxrating.net@evil.example/` reads like our site but goes to evil.example: an address carrying a user
+    // name or password is how such phishing links are built, and no real link in a comment needs one
+    if (url.username || url.password) return null
+    return url
   } catch {
     return null
   }
+}
+
+/** Whether a link stays on DXRating itself (dxrating.net or one of its subdomains), so it needs no leaving warning */
+export const isDxratingUrl = (href: string): boolean => {
+  const url = parseUrl(href)
+  return (
+    !!url && url.protocol === 'https:' && (url.hostname === 'dxrating.net' || url.hostname.endsWith('.dxrating.net'))
+  )
 }
 
 /** The address of a link a comment may carry: an absolute http(s) URL, else null */

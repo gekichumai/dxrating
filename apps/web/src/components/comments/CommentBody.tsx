@@ -1,13 +1,20 @@
-import { Button } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 import clsx from 'clsx'
 import type { Token, Tokens } from 'marked'
-import { createElement, type FC, Fragment, type ReactNode, useMemo, useState } from 'react'
+import { createElement, type FC, Fragment, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import MdiImageOutline from '~icons/mdi/image-outline'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { usePersisted } from '@/utils/persisted'
 import { commentImagesPreference } from './commentImages'
-import { COMMENT_MAX_IMAGES, commentImageUrl, commentLinkUrl, lexComment, unescapeTokenText } from './commentMarkdown'
+import {
+  COMMENT_MAX_IMAGES,
+  commentImageUrl,
+  commentLinkUrl,
+  isDxratingUrl,
+  lexComment,
+  unescapeTokenText,
+} from './commentMarkdown'
 
 // A comment's links are someone else's: no ranking credit, no opener, no referrer
 const LINK_REL = 'nofollow ugc noopener noreferrer'
@@ -26,11 +33,70 @@ interface RenderState {
 const element = (type: string, className: string | undefined, children: ReactNode[]) =>
   createElement(type, className ? { className } : null, ...children)
 
-const CommentLink: FC<{ href: string; children?: ReactNode }> = ({ href, children }) => (
-  <a className="link" href={href} target="_blank" rel={LINK_REL}>
-    {children}
-  </a>
-)
+/** A comment taller than this is cut off behind "Show more" */
+const COLLAPSED_MAX_HEIGHT_PX = 480
+
+/**
+ * A link in a comment. Its label is written by the commenter and may name another address than the one it opens, so a
+ * link that leaves DXRating first says where it really goes (the host as the browser parsed it, in punycode for a
+ * look-alike domain) and opens only when the reader confirms.
+ */
+const CommentLink: FC<{ href: string; className?: string; children?: ReactNode }> = ({ href, className, children }) => {
+  const locale = useLocale()
+  const [confirming, setConfirming] = useState(false)
+  const host = useMemo(() => new URL(href).host, [href])
+
+  if (isDxratingUrl(href)) {
+    return (
+      <a className={className ?? 'link'} href={href} target="_blank" rel={LINK_REL}>
+        {children}
+      </a>
+    )
+  }
+
+  // No href: the browser's own "open in new tab", long press or drag would otherwise follow the address without the
+  // warning. It is a button that reads as a link, with the address in its tooltip
+  return (
+    <>
+      <button
+        type="button"
+        className={clsx(
+          className ?? 'link',
+          'cursor-pointer appearance-none border-0 bg-transparent p-0 text-left font-[inherit] text-[length:inherit]',
+        )}
+        title={href}
+        onClick={() => setConfirming(true)}
+        // A middle click asks too, instead of doing nothing
+        onAuxClick={(event) => {
+          if (event.button === 1) setConfirming(true)
+        }}
+      >
+        {children}
+      </button>
+      <Dialog open={confirming} onClose={() => setConfirming(false)}>
+        <DialogTitle>{m.sheet_comments_link_leaveTitle({}, { locale })}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>{m.sheet_comments_link_leaveBody({ host }, { locale })}</DialogContentText>
+          <DialogContentText className="!mt-2 break-all font-mono !text-sm">{href}</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setConfirming(false)}>
+            {m.sheet_comments_link_cancel({}, { locale })}
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setConfirming(false)
+              window.open(href, '_blank', 'noopener,noreferrer')
+            }}
+          >
+            {m.sheet_comments_link_continue({}, { locale })}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  )
+}
 
 /**
  * An image in a comment. It is not requested until the reader asks for it (or has chosen to always show them in this
@@ -78,7 +144,7 @@ const CommentImage: FC<{ src: string; host: string; alt: string }> = ({ src, hos
 
   return (
     <span className="my-1 flex flex-col items-start gap-1">
-      <a className="inline-flex max-w-full" href={src} target="_blank" rel={LINK_REL}>
+      <CommentLink className="inline-flex max-w-full" href={src}>
         <img
           className="block max-h-80 max-w-full rounded-[var(--radius-md)] object-contain"
           src={src}
@@ -86,9 +152,12 @@ const CommentImage: FC<{ src: string; host: string; alt: string }> = ({ src, hos
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          // Dragging the image or its context menu ("open image in new tab") would take its address past the warning
+          draggable={false}
+          onContextMenu={(event) => event.preventDefault()}
           onError={() => setFailed(true)}
         />
-      </a>
+      </CommentLink>
       <span className="flex flex-wrap items-center gap-x-2 text-xs text-fg-2">
         <span className="break-all">{host}</span>
         <Button
@@ -135,6 +204,10 @@ const renderInlineToken = (token: Token, state: RenderState, inLink: boolean): R
       return <br />
     case 'link': {
       const link = token as Tokens.Link
+      // A link inside another link's label (`[<https://a.example>](https://b.example)`) is its text: controls must
+      // not nest, or one click would open two warnings
+      if (inLink)
+        return link.raw.startsWith('[') ? renderInline(link.tokens, state, true) : link.raw.replace(/^<|>$/g, '')
       const href = commentLinkUrl(link.href)
       if (!href) return link.raw
       // A bare or <bracketed> address has no label of its own, and its text token is HTML-escaped: show the source
@@ -185,11 +258,12 @@ const renderBlock = (token: Token, state: RenderState, depth: number): ReactNode
       return tokens ? createElement(Fragment, null, ...renderInline(tokens, state)) : token.raw
     }
     case 'heading':
-      // Not an h1-h6: a comment must not add to the page's heading outline
-      return element('p', 'm-0 font-semibold', renderInline(token.tokens, state))
+      // Not an h1-h6 and no larger than the text around it: a comment must not add to the page's heading outline or
+      // shout over the page
+      return element('p', 'm-0 text-[1em] font-semibold', renderInline(token.tokens, state))
     case 'code':
       return (
-        <pre className="m-0 max-w-full overflow-x-auto rounded-[var(--radius-md)] bg-black/6 px-3 py-2 font-mono text-[0.9em] leading-snug">
+        <pre className="m-0 max-h-64 max-w-full overflow-auto rounded-[var(--radius-md)] bg-black/6 px-3 py-2 font-mono text-[0.9em] leading-snug">
           <code>{(token as Tokens.Code).text}</code>
         </pre>
       )
@@ -242,12 +316,61 @@ const renderComment = (content: string): ReactNode[] => {
  * as text.
  */
 export const CommentBody: FC<{ content: string; className?: string }> = ({ content, className }) => {
+  const locale = useLocale()
   const blocks = useMemo(() => renderComment(content), [content])
-  // `anywhere`, not `break-word`: a long address must also count as breakable when a quote or list sizes its
-  // content, or it sets the width of the whole page
-  return createElement(
-    'div',
-    { className: clsx('flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]', className) },
-    ...blocks,
+  const ref = useRef<HTMLDivElement>(null)
+  const [overflows, setOverflows] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+
+  // A comment can be 20,000 characters of line breaks, a stack of images or a long code block: past a sane height it
+  // is cut off until the reader asks for the rest. The content is measured in an inner wrapper that the cap never
+  // squeezes, so capping can't change the measurement (which would toggle the cap every frame)
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const measure = () => setOverflows(node.offsetHeight > COLLAPSED_MAX_HEIGHT_PX + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [blocks])
+
+  const collapsed = overflows && !expanded
+  return (
+    <div className={clsx('flex min-w-0 flex-col gap-1', className)}>
+      <div
+        className={clsx(
+          'min-w-0',
+          collapsed && 'overflow-hidden [mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]',
+        )}
+        style={collapsed ? { maxHeight: COLLAPSED_MAX_HEIGHT_PX } : undefined}
+        // Tabbing to a link below the cut opens the comment, instead of scrolling it inside the cap
+        onFocus={
+          collapsed
+            ? (event) => {
+                const target = event.target
+                setExpanded(true)
+                // Once the cap is gone, bring the focused control into view: it may sit far below the old cut
+                requestAnimationFrame(() => target.scrollIntoView?.({ block: 'nearest' }))
+              }
+            : undefined
+        }
+      >
+        {createElement(
+          'div',
+          // `anywhere`, not `break-word`: a long address must also count as breakable when a quote or list sizes its
+          // content, or it sets the width of the whole page
+          { ref, className: 'flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]' },
+          // Children go in as arguments: the tokens of a comment have no identity to key them by
+          ...blocks,
+        )}
+      </div>
+      {overflows && (
+        <Button size="small" color="inherit" className="!self-start" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? m.sheet_comments_showLess({}, { locale }) : m.sheet_comments_showMore({}, { locale })}
+        </Button>
+      )}
+    </div>
   )
 }

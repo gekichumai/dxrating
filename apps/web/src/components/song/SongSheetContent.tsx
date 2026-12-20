@@ -1,4 +1,5 @@
 import { SERVER_BADGE_ORDER } from '@/models/constants'
+import { explainCommentRejection } from '@/components/comments/commentRejection'
 import { CommentActions } from '../comments/CommentActions'
 import { CommentBody } from '../comments/CommentBody'
 import { CommentDraftPreview } from '../comments/CommentDraftPreview'
@@ -219,11 +220,17 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
       sheetDifficulty: sheet.difficulty,
       content,
     }
-    await client.comments.create(payload)
+    try {
+      await client.comments.create(payload)
+    } catch (error) {
+      // Turned away by the spam guard: say why and keep the draft
+      if (explainCommentRejection(error, locale)) return
+      throw error
+    }
 
     refetch().catch(reportRejection)
     setContent('')
-  }, [sheet, content, ensureAuthenticated, refetch])
+  }, [sheet, content, ensureAuthenticated, refetch, locale])
 
   const visibleComments = filterComments(comments ?? [], visibility)
 

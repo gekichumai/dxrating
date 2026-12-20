@@ -366,6 +366,9 @@ importers:
       jose:
         specifier: 'catalog:'
         version: 6.3.1
+      marked:
+        specifier: ^14.1.4
+        version: 14.1.4
       pg:
         specifier: 'catalog:'
         version: 8.23.1
