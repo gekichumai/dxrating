@@ -112,6 +112,14 @@ const envSchema = z.object({
   CLOUDFLARE_ZONE_ID: optionalString,
   CLOUDFLARE_CACHE_PURGE_TOKEN: optionalString,
 
+  // === Daily chart puzzle (gekichumai/meta#144) ===
+  // Default `off`: public launch requires explicit owner approval and an encrypted excerpt pool on R2.
+  CHART_PUZZLE_ENABLED: z.preprocess(emptyStringToUndefined, z.enum(['on', 'off']).default('off')),
+  // 32-byte AES-256-GCM key (64 hex chars or base64) to decrypt pool.v1.enc
+  CHART_PUZZLE_POOL_KEY: optionalString,
+  CHART_PUZZLE_POOL_URL: optionalUrl,
+  CHART_PUZZLE_POOL_FILE: optionalString,
+
   // === Email (services/mailer.ts) ===
   // Resend API key; unset turns mail off (no verification mail, no password reset)
   RESEND_API_KEY: optionalString,
@@ -218,6 +226,12 @@ export const config = {
     cloudSaveMode: env.CLOUD_SAVE_MODE,
     cloudSaveAllowlistEmails: parseEmailAllowlist(env.CLOUD_SAVE_ALLOWLIST_EMAILS),
     serverImports: env.SERVER_IMPORTS === 'on',
+  },
+  chartPuzzle: {
+    enabled: env.CHART_PUZZLE_ENABLED === 'on',
+    poolKey: env.CHART_PUZZLE_POOL_KEY,
+    poolUrl: env.CHART_PUZZLE_POOL_URL ?? 'https://shama.dxrating.net/chart-puzzle/pool.v1.enc',
+    poolFile: env.CHART_PUZZLE_POOL_FILE,
   },
   email: resolveEmailSettings(env),
   edgeCache:

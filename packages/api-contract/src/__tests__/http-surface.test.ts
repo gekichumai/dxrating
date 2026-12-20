@@ -86,4 +86,13 @@ describe('the HTTP surface', () => {
   it('refuses a method no route has', () => {
     expect(preflightPasses({ method: 'PUT', path: '/api/v1/saves/x' })).toBe(false)
   })
+
+  it('routes daily chart puzzle PNG images under credential-free publicList CORS for edge caching', () => {
+    const path = '/api/v1/chart-puzzle/image/1/core/dark'
+    expect(corsGroupFor(path, 'GET')).toBe('publicList')
+    expect(corsGroupFor(path, 'HEAD')).toBe('publicList')
+    expect(CORS_POLICIES.publicList.origin).toBe('*')
+    expect(CORS_POLICIES.publicList.credentials).toBeUndefined()
+    expect(preflightPasses({ method: 'GET', path }, ['If-None-Match'])).toBe(true)
+  })
 })

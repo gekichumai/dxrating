@@ -1,3 +1,4 @@
+import { chartPuzzleContract } from './chart-puzzle.ts'
 import { cloudSaveContract } from './cloud-save.ts'
 import { dailyPuzzleContract } from './daily-puzzle.ts'
 import { featuresContract } from './features.ts'
@@ -6,6 +7,7 @@ import { sessionsContract } from './sessions.ts'
 import { tagVotesContract } from './tag-votes.ts'
 import { tokensContract } from './tokens.ts'
 
+export * from './chart-puzzle.ts'
 export * from './daily-puzzle.ts'
 export * from './features.ts'
 export * from './oauth.ts'
@@ -15,7 +17,7 @@ export * from './tokens.ts'
 
 /**
  * Routes for first-party clients. Most need a signed-in session, while the
- * daily puzzle supports anonymous play. They are part of the backend's
+ * daily puzzles support anonymous play. They are part of the backend's
  * `appContract` but never of `publicContractRoutes`, and each one is tagged
  * `internal` so the public OpenAPI document leaves it out.
  */
@@ -26,5 +28,6 @@ export const privateContractRoutes = {
   tokens: tokensContract,
   oauth: oauthContract,
   dailyPuzzle: dailyPuzzleContract,
+  chartPuzzle: chartPuzzleContract,
   tagVotes: tagVotesContract,
 }

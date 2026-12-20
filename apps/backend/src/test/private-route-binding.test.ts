@@ -30,7 +30,7 @@ const UNBOUND_WRITES = new Set(['sessions.revoke'])
  * account and writes nothing (`dailyPuzzle.guess` is a POST only for its body). Every caller gets the same answer, and
  * the web calls them through `dailyPuzzleApiClient`, which names no account.
  */
-const ACCOUNTLESS_ROUTES = new Set(['dailyPuzzle.today', 'dailyPuzzle.guess'])
+const ACCOUNTLESS_ROUTES = new Set(['dailyPuzzle.today', 'dailyPuzzle.guess', 'chartPuzzle.today', 'chartPuzzle.guess'])
 
 /** Bodies for the writes that check the binding in their handler, after the input is parsed */
 const VALID_INPUTS: Record<string, unknown> = {
