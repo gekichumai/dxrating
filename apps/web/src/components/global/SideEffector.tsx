@@ -33,6 +33,7 @@ import { refreshProbersOnOpen } from '../rating/io/import/proberRefreshOnOpen'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { CatalogUnverifiedHint } from './CatalogUnverifiedHint'
+import { HomeScreenHint } from './HomeScreenHint'
 import { reportRejection } from '@/lib/rejections'
 
 const SideEffectorThemeMeta: FC = () => {
@@ -262,6 +263,7 @@ export const SideEffector: FC = memo(() => {
       <SideEffectorRefreshProbers />
       <SideEffectorAnalytics />
       <CatalogUnverifiedHint />
+      <HomeScreenHint />
     </>
   )
 })

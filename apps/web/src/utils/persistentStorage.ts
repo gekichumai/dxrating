@@ -17,7 +17,7 @@ export const PERSIST_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000
 let requestedThisPage = false
 
 /** Whether the site runs as an installed app: the manifest's `display: standalone`, or an iOS Home Screen web app */
-const isStandalone = (): boolean => {
+export const isStandalone = (): boolean => {
   try {
     if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return true
     return typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches
