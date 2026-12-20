@@ -68,7 +68,7 @@ describe('buildTrendingChartLinks', () => {
     )
 
     expect(links.map((link) => link.songId)).toEqual(['second', 'popular'])
-    expect(links.map((link) => link.href)).toEqual(['/songs/second/dx/master', '/songs/popular/dx/master'])
+    expect(links.map((link) => link.href)).toEqual(['/songs/second#chart-dx-master', '/songs/popular#chart-dx-master'])
     expect(links[0]).toMatchObject({
       id: 'sheet-3',
       identity: {

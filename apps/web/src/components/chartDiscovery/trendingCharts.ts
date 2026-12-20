@@ -1,6 +1,6 @@
 import { DifficultyEnum, TypeEnum, type Sheet, type Song } from '@gekichumai/dxdata'
 import type { SheetIdentity } from '@gekichumai/maimai-domain'
-import { buildSheetPath } from '@/components/sheet/sheetLinks'
+import { buildSongHubChartPath } from '@/components/sheet/sheetLinks'
 import type { FlattenedSheet } from '@/songs'
 import { sheetReleaseDateTimestamp } from '@/utils/dateFormatting'
 
@@ -68,7 +68,7 @@ const toTrendingChartLink = (song: Song, sheet: Sheet): TrendingChartLink => {
     isRatingEligible: !isTypeUtage,
     releaseDateTimestamp: sheetReleaseDateTimestamp(sheet.releaseDate),
     tags: [],
-    href: buildSheetPath(identity),
+    href: buildSongHubChartPath(identity),
   }
 }
 
