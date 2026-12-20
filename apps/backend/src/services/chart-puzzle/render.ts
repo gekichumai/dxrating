@@ -122,6 +122,7 @@ function renderSystem(
     }
   }
 
+  const ringClipId = `${clipId}r`
   const body: string[] = []
 
   // Slides underneath notes
@@ -145,11 +146,12 @@ function renderSystem(
         const steps = (dir * (leg.ek - leg.sk) + 8) % 8 || 8
         const y0 = yLane(leg.sk)
         const y1 = y0 + dir * steps * ROW
-        body.push(`<path d="M${fmt(x0)} ${y0}L${fmt(x1)} ${y1}" ${style}/>`)
-        // Emit the wrapped copy only when the ring actually crosses the 8-lane boundary
+        const ringPaths = [`<path d="M${fmt(x0)} ${y0}L${fmt(x1)} ${y1}" ${style}/>`]
+        // Emit the wrapped copy only when the ring crosses the 8-lane boundary, clipped to exact staff height [TOP, TOP + 8*ROW]
         if (dir === 1 ? leg.sk + steps >= 8 : leg.sk - steps < 0) {
-          body.push(`<path d="M${fmt(x0)} ${y0 - dir * 8 * ROW}L${fmt(x1)} ${y1 - dir * 8 * ROW}" ${style}/>`)
+          ringPaths.push(`<path d="M${fmt(x0)} ${y0 - dir * 8 * ROW}L${fmt(x1)} ${y1 - dir * 8 * ROW}" ${style}/>`)
         }
+        body.push(`<g clip-path="url(#${ringClipId})">${ringPaths.join('')}</g>`)
       } else if (leg.s === 'fan') {
         for (const offset of [-1, 0, 1]) {
           body.push(`<path d="M${fmt(x0)} ${yLane(leg.sk)}L${fmt(x1)} ${yLane((leg.ek + offset + 8) % 8)}" ${style}/>`)
@@ -175,10 +177,10 @@ function renderSystem(
   // Keep zero-duration onsets at startTick and holds genuinely overlapping (startTick, endTick); exclude holds ending at startTick
   const visibleNotes = excerpt.notes.filter((note) => note.t < endTick && (note.t >= startTick || note.e > startTick))
 
-  // Chord bars connecting simultaneous onsets
+  // Chord bars connecting simultaneous onsets (excluding carry-in holds clamped to tick 0)
   const byTick = new Map<number, CompactChartNote[]>()
   for (const note of visibleNotes) {
-    if (note.t < startTick) continue
+    if (note.t < startTick || note.ci) continue
     const group = byTick.get(note.t)
     if (group) group.push(note)
     else byTick.set(note.t, [note])
@@ -239,7 +241,7 @@ function renderSystem(
     }
   }
 
-  return `<defs><clipPath id="${clipId}"><rect x="${PAD_LEFT - 24}" y="${TOP - 28}" width="${spanPx + 48}" height="${SYSTEM_HEIGHT - 2 * TOP + 56}"/></clipPath></defs>${grid.join('')}<g clip-path="url(#${clipId})">${body.join('')}</g>`
+  return `<defs><clipPath id="${clipId}"><rect x="${PAD_LEFT - 24}" y="${TOP - 28}" width="${spanPx + 48}" height="${SYSTEM_HEIGHT - 2 * TOP + 56}"/></clipPath><clipPath id="${ringClipId}"><rect x="${PAD_LEFT}" y="${TOP}" width="${spanPx}" height="${ROW * 8}"/></clipPath></defs>${grid.join('')}<g clip-path="url(#${clipId})">${body.join('')}</g>`
 }
 
 /**

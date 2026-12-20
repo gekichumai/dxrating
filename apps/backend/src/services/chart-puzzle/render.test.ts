@@ -91,6 +91,36 @@ describe('chart-puzzle renderer', () => {
     expect(system2Part).toContain('r="13"')
   })
 
+  it('clips both ring_right and ring_left wrapping slides to exact staff height so wrapped copies never overlap in time', () => {
+    const wrapExcerpt: ChartPuzzleExcerpt = {
+      resolution: 384,
+      bars: [0, 384, 768, 1152, 1536],
+      notes: [
+        // Carry-in hold at t=0 + real tap at t=0 must NOT emit a chord bar
+        { t: 0, e: 96, k: 'hold', p: { on: 'button', key: 3 }, ci: true },
+        { t: 0, e: 0, k: 'tap', p: { on: 'button', key: 0 } },
+      ],
+      slides: [
+        // Wraps across bottom edge (lane 6 -> lane 3, right/clockwise) entirely inside row 1
+        { l: [{ t: 96, w: 0, e: 336, s: 'ring_right', sk: 5, ek: 2 }] },
+        // Wraps across top edge (lane 2 -> lane 7, left/counter-clockwise) entirely inside row 1
+        { l: [{ t: 384, w: 0, e: 672, s: 'ring_left', sk: 1, ek: 6 }] },
+      ],
+    }
+    const svg = renderChartExcerptSvg(wrapExcerpt, 'core', 'light')
+    // Exact staff-area clip [x=76, y=60, width=1092, height=480] separates ring wraps while outer clip keeps ±28px/±24px note margin
+    expect(svg).toContain('<clipPath id="cp0r"><rect x="76" y="60" width="1092" height="480"/></clipPath>')
+    expect(svg).toContain('<clipPath id="cp0"><rect x="52" y="32" width="1140" height="536"/></clipPath>')
+    // Both wrapping rings are wrapped in the staff-height clip group and emit outgoing + incoming paths separated by 480px
+    const ringGroups = svg.match(/<g clip-path="url\(#cp0r\)">.*?<\/g>/g) ?? []
+    expect(ringGroups).toHaveLength(2)
+    expect(ringGroups[0]).toContain('L')
+    expect((ringGroups[0]!.match(/<path /g) ?? []).length).toBe(2)
+    expect((ringGroups[1]!.match(/<path /g) ?? []).length).toBe(2)
+    // Carry-in hold does not form a chord connector with the beat-0 tap
+    expect(svg).not.toContain('stroke="#4a426255"')
+  })
+
   it('rasterizes core (1200x600) and wide (1200x1160) PNGs in light and dark with zero metadata chunks', async () => {
     const coreLight = await renderChartExcerptPng(SYNTHETIC_EXCERPT, 'core', 'light')
     const coreDark = await renderChartExcerptPng(SYNTHETIC_EXCERPT, 'core', 'dark')
