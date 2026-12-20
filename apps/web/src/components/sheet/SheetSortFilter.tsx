@@ -134,14 +134,16 @@ export const countActiveSortFilters = (
   if (!form) return 0
   const defaults = getDefaultSheetSortFilterForm()
   const { filters } = form
-  const level = filters.internalLevelValue
-  const defaultLevel = defaults.filters.internalLevelValue!
+  const everyLevel = sameLevelRange(filters.internalLevelValue ?? EVERY_LEVEL, EVERY_LEVEL)
+  // Difficulties picked by hand drop the level range Auto would apply (SheetSortFilter): picked back to the very set
+  // Auto shows, the list still differs from Auto's, and the difficulties are what made it so
+  const autoRangeDropped = !!auto.internalLevelValue && !filters.levelFromAuto && everyLevel
   return [
     !sameMembers(filters.versions, defaults.filters.versions),
-    !filters.levelFromAuto && !!level && (level.min !== defaultLevel.min || level.max !== defaultLevel.max),
+    !filters.levelFromAuto && !everyLevel,
     (filters.tags ?? []).length > 0,
     !sameMembers(filters.categories, defaults.filters.categories),
-    !sameMembers(filters.difficulties, auto.difficulties),
+    !sameMembers(filters.difficulties, auto.difficulties) || autoRangeDropped,
     !!filters.favoritesOnly,
     JSON.stringify(form.sorts ?? []) !== JSON.stringify(defaults.sorts),
   ].filter(Boolean).length
@@ -315,8 +317,14 @@ export const SheetSortFilter: FC<{
   // for a player with scores, the level range. A link's preset is neither: its list shows what the link names (every
   // difficulty when it names none, as its author saw it) until the visitor changes a difficulty by hand
   const chosenDifficulties = useChosenSheetDifficulties()
-  const [linked, setLinked] = useState(false)
-  const latest = useLatest({ linked, chosenDifficulties, autoFilters })
+  const [linked, setLinkedState] = useState(false)
+  // As it is now, for the handlers and effects that run before the next render
+  const linkedNow = useRef(false)
+  const setLinked = useCallback((next: boolean) => {
+    linkedNow.current = next
+    setLinkedState(next)
+  }, [])
+  const latest = useLatest({ chosenDifficulties, autoFilters })
   const setDifficulties = useCallback(
     (difficulties: readonly DifficultyEnum[]) => {
       if (sameDifficulties(methods.getValues('filters.difficulties'), difficulties)) return
@@ -332,8 +340,10 @@ export const SheetSortFilter: FC<{
   const levelByHand = useRef(false)
   const applyAutoLevel = useCallback(() => {
     if (levelByHand.current) return
-    // The stored choice as it is now, not as the last render saw it: this also runs right after it changes
-    const range = readChosenSheetDifficulties() === null ? latest.current.autoFilters.internalLevelValue : undefined
+    // The stored choice and the link as they are now, not as the last render saw them: this also runs right after
+    // they change. A link's difficulties are no more Auto's than a stored choice
+    const autoDifficulties = readChosenSheetDifficulties() === null && !linkedNow.current
+    const range = autoDifficulties ? latest.current.autoFilters.internalLevelValue : undefined
     if (!!methods.getValues('filters.levelFromAuto') !== !!range) {
       methods.setValue('filters.levelFromAuto', !!range, { shouldDirty: true })
     }
@@ -344,8 +354,8 @@ export const SheetSortFilter: FC<{
   // The visitor's choice or their scores changed (here or in another tab) after the mount effect below read them
   const ownFiltersKey = `${chosenDifficulties?.join(',') ?? 'auto'}|${JSON.stringify(autoFilters)}`
   useUpdateEffect(() => {
-    const { linked, chosenDifficulties, autoFilters } = latest.current
-    if (!linked) setDifficulties(chosenDifficulties ?? autoFilters.difficulties)
+    const { chosenDifficulties, autoFilters } = latest.current
+    if (!linkedNow.current) setDifficulties(chosenDifficulties ?? autoFilters.difficulties)
     applyAutoLevel()
   }, [ownFiltersKey, latest, setDifficulties, applyAutoLevel])
   const chooseDifficulties = useCallback(
@@ -356,7 +366,7 @@ export const SheetSortFilter: FC<{
       setDifficulties(difficulties)
       applyAutoLevel()
     },
-    [setDifficulties, applyAutoLevel],
+    [setLinked, setDifficulties, applyAutoLevel],
   )
   const followAutoLevel = useCallback(() => {
     levelByHand.current = false
@@ -368,7 +378,7 @@ export const SheetSortFilter: FC<{
     clearChosenSheetDifficulties()
     setDifficulties(latest.current.autoFilters.difficulties)
     applyAutoLevel()
-  }, [latest, setDifficulties, applyAutoLevel])
+  }, [latest, setLinked, setDifficulties, applyAutoLevel])
   /** The Auto chip and "Reset all": the difficulties and the level range both go back to Auto */
   const followAuto = useCallback(() => {
     levelByHand.current = false

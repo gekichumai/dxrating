@@ -97,6 +97,7 @@ describe('the difficulties and levels of the chart list', () => {
     const view = render(<SheetSortFilter onChange={onChange} expanded {...props} />, { wrapper })
     return {
       view,
+      lastForm: () => onChange.mock.lastCall![0],
       shown: () => onChange.mock.lastCall![0].filters.difficulties,
       levels: () => onChange.mock.lastCall![0].filters.internalLevelValue,
       rerender: (next: Partial<Parameters<typeof SheetSortFilter>[0]>) =>
@@ -316,6 +317,19 @@ describe('the difficulties and levels of the chart list', () => {
     expect(countActiveSortFilters(form, AROUND_14)).toBe(1)
   })
 
+  it('count once on the trigger when difficulties picked back to Auto’s own set still show every level', async () => {
+    const { countActiveSortFilters } = await import('../SheetSortFilter')
+    const { rerender, lastForm } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
+    rerender({ autoFilters: AROUND_14 })
+    press('BASIC')
+    press('BASIC')
+    const form = lastForm()
+
+    expect(form.filters.difficulties).toEqual([Master, ReMaster])
+    expect(form.filters.internalLevelValue).toEqual(EVERY_LEVEL)
+    expect(countActiveSortFilters(form, AROUND_14)).toBe(1)
+  })
+
   describe('under a link preset', () => {
     it('are every difficulty when the link names none, and leave the stored choice alone', () => {
       window.localStorage.setItem(SHEET_DIFFICULTIES_STORAGE_KEY, JSON.stringify([Master]))
@@ -362,6 +376,26 @@ describe('the difficulties and levels of the chart list', () => {
       expect(onChange.mock.lastCall![0].filters.internalLevelValue).toEqual({ min: 13.4, max: 15 })
       expect(onChange.mock.lastCall![0].filters.levelFromAuto).toBeFalsy()
       expect(screen.queryByText(setByAuto)).toBeNull()
+    })
+
+    it("go to every level, not Auto's range, with the level section's reset", () => {
+      const preset = { difficulties: [Basic], internalLevelValue: { min: 5, max: 6 } }
+      const { shown, levels } = renderFilter({ preset, autoFilters: AROUND_14 })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reset Level' }))
+
+      expect(shown()).toEqual([Basic])
+      expect(levels()).toEqual(EVERY_LEVEL)
+    })
+
+    it("go to Auto's difficulties and range with the Auto chip", () => {
+      const preset = { difficulties: [Basic], internalLevelValue: { min: 5, max: 6 } }
+      const { shown, levels } = renderFilter({ preset, autoFilters: AROUND_14 })
+
+      fireEvent.click(chip('Auto'))
+
+      expect(shown()).toEqual([Master, ReMaster])
+      expect(levels()).toEqual({ min: 13.4, max: 15 })
     })
 
     it('become the visitor’s own once changed by hand', () => {
