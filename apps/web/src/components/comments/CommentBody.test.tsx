@@ -59,12 +59,10 @@ describe('CommentBody formatting', () => {
   it('opens an http(s) link in a new tab without opener, referrer or ranking credit', () => {
     renderBody('[hand-cam reference](https://example.com/handcam?t=42&v=2) and https://example.com/chart?a=1&b=2')
 
-    const labelled = screen.getByRole('link', { name: 'hand-cam reference' })
-    expect(labelled.getAttribute('href')).toBe('https://example.com/handcam?t=42&v=2')
-    expect(labelled.getAttribute('target')).toBe('_blank')
-    expect(labelled.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer')
-    const bare = screen.getByRole('link', { name: 'https://example.com/chart?a=1&b=2' })
-    expect(bare.getAttribute('href')).toBe('https://example.com/chart?a=1&b=2')
+    const labelled = screen.getByRole('button', { name: 'hand-cam reference' })
+    expect(labelled.getAttribute('title')).toBe('https://example.com/handcam?t=42&v=2')
+    const bare = screen.getByRole('button', { name: 'https://example.com/chart?a=1&b=2' })
+    expect(bare.getAttribute('title')).toBe('https://example.com/chart?a=1&b=2')
   })
 })
 
@@ -73,9 +71,12 @@ describe('CommentBody external links', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     renderBody('[https://dxrating.net/rating](https://evil.example/login)')
 
-    const clicked = fireEvent.click(screen.getByRole('link', { name: 'https://dxrating.net/rating' }))
+    const link = screen.getByRole('button', { name: 'https://dxrating.net/rating' })
+    // No native address to follow without the warning (context menu, long press, drag)
+    expect(link.getAttribute('href')).toBeNull()
+    expect(link.getAttribute('title')).toBe('https://evil.example/login')
+    fireEvent.click(link)
 
-    expect(clicked).toBe(false)
     expect(screen.getByRole('dialog').textContent).toContain('evil.example')
     expect(open).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Open link' }))
@@ -100,7 +101,7 @@ describe('CommentBody external links', () => {
 
 describe('CommentBody height', () => {
   it('cuts a very tall comment off behind Show more and expands it', () => {
-    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(5000)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(5000)
     const body = renderBody('line\n'.repeat(400))
 
     const content = body.firstElementChild?.firstElementChild as HTMLElement
@@ -108,6 +109,16 @@ describe('CommentBody height', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
     expect(content.style.maxHeight).toBe('')
     expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy()
+    height.mockRestore()
+  })
+
+  it('opens a cut-off comment when focus moves into it', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(5000)
+    const body = renderBody(`${'line\n'.repeat(400)}[deep](https://dxrating.net/rating)`)
+
+    const content = body.firstElementChild?.firstElementChild as HTMLElement
+    fireEvent.focus(screen.getByRole('link', { name: 'deep' }))
+    expect(content.style.maxHeight).toBe('')
     height.mockRestore()
   })
 
@@ -189,8 +200,9 @@ describe('CommentBody images', () => {
     expect(image.getAttribute('src')).toBe(IMAGE)
     expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
     expect(image.getAttribute('loading')).toBe('lazy')
-    expect(image.closest('a')?.getAttribute('href')).toBe(IMAGE)
-    expect(image.closest('a')?.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer')
+    // Opening the full image goes through the leaving warning like any other external link
+    expect(image.closest('a')).toBeNull()
+    expect(image.closest('button')?.getAttribute('title')).toBe(IMAGE)
   })
 
   it('hides a shown image again', () => {
@@ -238,8 +250,8 @@ describe('CommentBody images', () => {
     )
 
     expect(body.querySelectorAll('img')).toHaveLength(4)
-    const fifth = screen.getByRole('link', { name: 'pattern 5' })
-    expect(fifth.getAttribute('href')).toBe('https://images.example/pattern-5.png')
+    const fifth = screen.getByRole('button', { name: 'pattern 5' })
+    expect(fifth.getAttribute('title')).toBe('https://images.example/pattern-5.png')
     expect(fifth.querySelector('img')).toBeNull()
   })
 
@@ -250,7 +262,7 @@ describe('CommentBody images', () => {
     )
 
     expect(body.querySelector('img')).toBeNull()
-    expect(screen.getByRole('link', { name: 'old host' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('button', { name: 'old host' }).getAttribute('title')).toBe(
       'http://images.example/chart-pattern.png',
     )
     expect(body.textContent).toContain('![inline](data:image/png;base64,iVBORw0KGgo=)')
@@ -263,7 +275,7 @@ describe('CommentBody images', () => {
     fireEvent.error(screen.getByRole('img', { name: 'crossover at measure 57' }))
 
     expect(body.querySelector('img')).toBeNull()
-    expect(screen.getByRole('link', { name: 'crossover at measure 57' }).getAttribute('href')).toBe(IMAGE)
+    expect(screen.getByRole('button', { name: 'crossover at measure 57' }).getAttribute('title')).toBe(IMAGE)
   })
 
   it('keeps Ask before showing images within reach when an image fails under Always show images', () => {
@@ -280,8 +292,10 @@ describe('CommentBody images', () => {
   it('keeps an image in a link label as its description, with no image control inside the anchor', () => {
     const body = renderBody(`[![crossover at measure 57](${IMAGE})](https://example.com/handcam)`)
 
-    expect(body.querySelector('img, button')).toBeNull()
-    expect(screen.getByRole('link', { name: 'crossover at measure 57' }).getAttribute('href')).toBe(
+    // The only control is the link itself: no image controls nested in it
+    expect(body.querySelector('img')).toBeNull()
+    expect(body.querySelectorAll('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'crossover at measure 57' }).getAttribute('title')).toBe(
       'https://example.com/handcam',
     )
   })

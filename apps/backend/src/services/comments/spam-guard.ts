@@ -1,3 +1,4 @@
+import { Marked, type Token, type Tokens } from 'marked'
 import { createKeyedRateLimit } from '../rate-limit'
 
 /**
@@ -29,20 +30,58 @@ export const COMMENT_MAX_CROSS_CHART_REPEATS = 3
 /** How far back an identical comment by the same author counts as a duplicate */
 export const COMMENT_DUPLICATE_WINDOW_MS = DAY
 
-const LINK_PATTERN = /https?:\/\/[^\s<>()[\]]+/gi
+// Parsed exactly as the web renders a comment (apps/web/src/components/comments/commentMarkdown.ts): GFM, single
+// newlines as breaks, no link reference definitions. Counting with a regex disagreed with what readers see (bare
+// `www.` autolinks, titled or <bracketed> image destinations, image syntax inside code)
+const markdown = new Marked({ gfm: true, breaks: true, tokenizer: { def: () => undefined } })
 
-/** The http(s) addresses in a comment, bare or inside Markdown links and images */
-export const commentLinks = (content: string): string[] => content.match(LINK_PATTERN) ?? []
+/** Same limit as the web renderer: longer comments are shown as plain text */
+const COMMENT_MARKDOWN_MAX_LENGTH = 20_000
 
-/** Comparable form of a comment for duplicate detection: case, spacing and punctuation runs don't make it new */
+interface RenderedDestinations {
+  links: string[]
+  images: string[]
+}
+
+/** The link and image destinations a comment renders, outside code spans and blocks */
+export const commentDestinations = (content: string): RenderedDestinations => {
+  const found: RenderedDestinations = { links: [], images: [] }
+  if (content.length > COMMENT_MARKDOWN_MAX_LENGTH) return found
+  let tokens: Token[]
+  try {
+    tokens = markdown.lexer(content)
+  } catch {
+    return found
+  }
+  markdown.walkTokens(tokens, (token) => {
+    if (token.type === 'link') found.links.push((token as Tokens.Link).href)
+    else if (token.type === 'image') found.images.push((token as Tokens.Image).href)
+  })
+  return found
+}
+
+/** The distinct addresses a comment links to or shows */
+export const commentLinks = (content: string): string[] => {
+  const { links, images } = commentDestinations(content)
+  return [...new Set([...links, ...images])]
+}
+
+/** Comparable form of a comment for duplicate detection: case and spacing don't make it new */
 export const normalizeCommentForDuplicate = (content: string): string =>
   content.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 
-const IMAGE_PATTERN = /!\[[^\]]*\]\((https:\/\/[^\s)]+)\)/g
-
 /** The https image addresses a comment shows (at most 4, as CommentBody renders) */
 export const commentImageAddresses = (content: string): string[] =>
-  [...content.matchAll(IMAGE_PATTERN)].map((match) => match[1]).slice(0, 4)
+  commentDestinations(content)
+    .images.filter((href) => {
+      try {
+        const url = new URL(href)
+        return url.protocol === 'https:' && !url.username && !url.password
+      } catch {
+        return false
+      }
+    })
+    .slice(0, 4)
 
 type ModerationInput = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
 

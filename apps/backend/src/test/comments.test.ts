@@ -174,6 +174,12 @@ describe('Comment safety', () => {
     return (await response.json()).id as number
   }
 
+  it('stores only one of two identical comments sent at the same time', async () => {
+    const author = await account('racer')
+    const statuses = (await Promise.all([post(author, 'Same time'), post(author, 'Same time')])).map((r) => r.status)
+    expect(statuses.sort()).toEqual([200, 400])
+  })
+
   it('turns away a repost on the same chart, a link-stuffed comment and a burst of comments', async () => {
     const author = await account('spammer')
     expect((await post(author, 'Watch the slides at the end')).status).toBe(200)

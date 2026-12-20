@@ -5,12 +5,12 @@ const reply = (body: unknown, status = 200) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch
 
 describe('comment spam guard', () => {
-  it('counts bare and Markdown links', () => {
-    expect(commentLinks('see https://a.example/x and [b](http://b.example/y) ![c](https://c.example/z.png)')).toEqual([
-      'https://a.example/x',
-      'http://b.example/y',
-      'https://c.example/z.png',
-    ])
+  it('counts the links a reader sees: bare, www, Markdown and images, once per address, none inside code', () => {
+    expect(
+      commentLinks(
+        'see https://a.example/x and www.b.example [https://a.example/x](https://a.example/x) ![c](<https://c.example/z.png> "t") `![d](https://d.example/e.png)`',
+      ),
+    ).toEqual(['https://a.example/x', 'http://www.b.example', 'https://c.example/z.png'])
   })
 
   it('treats spacing and case changes as the same comment', () => {
@@ -21,6 +21,9 @@ describe('comment spam guard', () => {
     const content = Array.from({ length: 6 }, (_, index) => `![i](https://img.example/${index}.png)`).join(' ')
     expect(commentImageAddresses(content)).toHaveLength(4)
     expect(commentImageAddresses('![x](http://img.example/a.png)')).toEqual([])
+    expect(commentImageAddresses('![x](https://img.example/a(1).png "title")')).toEqual([
+      'https://img.example/a(1).png',
+    ])
   })
 
   it('passes unchecked without a key and never calls OpenAI', async () => {

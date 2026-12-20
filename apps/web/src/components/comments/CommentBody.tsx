@@ -1,17 +1,7 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material'
 import clsx from 'clsx'
 import type { Token, Tokens } from 'marked'
-import {
-  createElement,
-  type FC,
-  Fragment,
-  type MouseEvent,
-  type ReactNode,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { createElement, type FC, Fragment, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import MdiImageOutline from '~icons/mdi/image-outline'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
@@ -54,51 +44,52 @@ const COLLAPSED_MAX_HEIGHT_PX = 480
 const CommentLink: FC<{ href: string; className?: string; children?: ReactNode }> = ({ href, className, children }) => {
   const locale = useLocale()
   const [confirming, setConfirming] = useState(false)
-  const internal = isDxratingUrl(href)
   const host = useMemo(() => new URL(href).host, [href])
-  const intercept = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (internal) return
-    // Middle and modified clicks too: every way of opening the link goes through the warning
-    event.preventDefault()
-    setConfirming(true)
-  }
-  return (
-    <>
-      <a
-        className={className ?? 'link'}
-        href={href}
-        target="_blank"
-        rel={LINK_REL}
-        onClick={intercept}
-        onAuxClick={(event) => {
-          if (event.button === 1) intercept(event)
-        }}
-      >
+
+  if (isDxratingUrl(href)) {
+    return (
+      <a className={className ?? 'link'} href={href} target="_blank" rel={LINK_REL}>
         {children}
       </a>
-      {!internal && (
-        <Dialog open={confirming} onClose={() => setConfirming(false)}>
-          <DialogTitle>{m.sheet_comments_link_leaveTitle({}, { locale })}</DialogTitle>
-          <DialogContent>
-            <DialogContentText>{m.sheet_comments_link_leaveBody({ host }, { locale })}</DialogContentText>
-            <DialogContentText className="!mt-2 break-all font-mono !text-sm">{href}</DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button color="inherit" onClick={() => setConfirming(false)}>
-              {m.sheet_comments_link_cancel({}, { locale })}
-            </Button>
-            <Button
-              variant="contained"
-              onClick={() => {
-                setConfirming(false)
-                window.open(href, '_blank', 'noopener,noreferrer')
-              }}
-            >
-              {m.sheet_comments_link_continue({}, { locale })}
-            </Button>
-          </DialogActions>
-        </Dialog>
-      )}
+    )
+  }
+
+  // No href: the browser's own "open in new tab", long press or drag would otherwise follow the address without the
+  // warning. It is a button that reads as a link, with the address in its tooltip
+  return (
+    <>
+      <button
+        type="button"
+        className={clsx(
+          className ?? 'link',
+          'cursor-pointer appearance-none border-0 bg-transparent p-0 text-left font-[inherit] text-[length:inherit]',
+        )}
+        title={href}
+        onClick={() => setConfirming(true)}
+      >
+        {children}
+      </button>
+      <Dialog open={confirming} onClose={() => setConfirming(false)}>
+        <DialogTitle>{m.sheet_comments_link_leaveTitle({}, { locale })}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>{m.sheet_comments_link_leaveBody({ host }, { locale })}</DialogContentText>
+          <DialogContentText className="!mt-2 break-all font-mono !text-sm">{href}</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setConfirming(false)}>
+            {m.sheet_comments_link_cancel({}, { locale })}
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setConfirming(false)
+              window.open(href, '_blank', 'noopener,noreferrer')
+            }}
+          >
+            {m.sheet_comments_link_continue({}, { locale })}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   )
 }
@@ -321,15 +312,15 @@ export const CommentBody: FC<{ content: string; className?: string }> = ({ conte
   const [expanded, setExpanded] = useState(false)
 
   // A comment can be 20,000 characters of line breaks, a stack of images or a long code block: past a sane height it
-  // is cut off until the reader asks for the rest. Re-measured when images load or the width changes
+  // is cut off until the reader asks for the rest. The content is measured in an inner wrapper that the cap never
+  // squeezes, so capping can't change the measurement (which would toggle the cap every frame)
   useLayoutEffect(() => {
     const node = ref.current
     if (!node) return
-    const measure = () => setOverflows(node.scrollHeight > COLLAPSED_MAX_HEIGHT_PX + 1)
+    const measure = () => setOverflows(node.offsetHeight > COLLAPSED_MAX_HEIGHT_PX + 1)
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
-    for (const child of Array.from(node.children)) observer.observe(child)
     observer.observe(node)
     return () => observer.disconnect()
   }, [blocks])
@@ -337,21 +328,24 @@ export const CommentBody: FC<{ content: string; className?: string }> = ({ conte
   const collapsed = overflows && !expanded
   return (
     <div className={clsx('flex min-w-0 flex-col gap-1', className)}>
-      {/* `anywhere`, not `break-word`: a long address must also count as breakable when a quote or list sizes its
-          content, or it sets the width of the whole page */}
-      {createElement(
-        'div',
-        {
-          ref,
-          className: clsx(
-            'flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]',
-            collapsed && 'overflow-hidden [mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]',
-          ),
-          style: collapsed ? { maxHeight: COLLAPSED_MAX_HEIGHT_PX } : undefined,
-        },
-        // Children go in as arguments: the tokens of a comment have no identity to key them by
-        ...blocks,
-      )}
+      <div
+        className={clsx(
+          'min-w-0',
+          collapsed && 'overflow-hidden [mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]',
+        )}
+        style={collapsed ? { maxHeight: COLLAPSED_MAX_HEIGHT_PX } : undefined}
+        // Tabbing to a link below the cut opens the comment, instead of scrolling it inside the cap
+        onFocus={collapsed ? () => setExpanded(true) : undefined}
+      >
+        {createElement(
+          'div',
+          // `anywhere`, not `break-word`: a long address must also count as breakable when a quote or list sizes its
+          // content, or it sets the width of the whole page
+          { ref, className: 'flex min-w-0 flex-col gap-2 [overflow-wrap:anywhere]' },
+          // Children go in as arguments: the tokens of a comment have no identity to key them by
+          ...blocks,
+        )}
+      </div>
       {overflows && (
         <Button size="small" color="inherit" className="!self-start" onClick={() => setExpanded((value) => !value)}>
           {expanded ? m.sheet_comments_showLess({}, { locale }) : m.sheet_comments_showMore({}, { locale })}

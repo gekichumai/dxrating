@@ -71,6 +71,7 @@
     "evlog": "^2.40.1",
     "hono": "catalog:",
     "jose": "catalog:",
+    "marked": "^14.1.4",
     "pg": "catalog:",
     "postgres": "^3.4.11",
     "react": "catalog:",

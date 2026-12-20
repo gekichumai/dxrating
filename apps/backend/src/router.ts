@@ -565,12 +565,11 @@ const rejectComment = (reason: CommentRejectionReason, message: string, retryAft
     new ORPCError('BAD_REQUEST', { message, data: retryAfterSeconds ? { reason, retryAfterSeconds } : { reason } }),
   )
 
-/** Rate, duplicate, link-count and OpenAI moderation checks before a comment is stored (services/comments/spam-guard.ts) */
-const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (
-  userId: string,
-  content: string,
-  chart: { songId: string; sheetType: string; sheetDifficulty: string },
-) {
+/**
+ * Rate, link-count and OpenAI moderation checks before a comment is stored (services/comments/spam-guard.ts). The
+ * repost check runs with the insert, under the author's lock (insertCommentUnlessRepost)
+ */
+const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (userId: string, content: string) {
   const retryAfterSeconds = commentRateLimit.take(userId)
   if (retryAfterSeconds > 0)
     return yield* rejectComment(
@@ -581,33 +580,6 @@ const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (
 
   if (commentLinks(content).length > COMMENT_MAX_LINKS)
     return yield* rejectComment('too_many_links', `A comment may contain at most ${COMMENT_MAX_LINKS} links.`)
-
-  const database = yield* Database
-  const since = new Date(Date.now() - COMMENT_DUPLICATE_WINDOW_MS)
-  const recent = yield* database.query('Comments.recentByAuthor', (db) =>
-    db
-      .select({
-        content: comments.content,
-        song_id: comments.song_id,
-        sheet_type: comments.sheet_type,
-        sheet_difficulty: comments.sheet_difficulty,
-      })
-      .from(comments)
-      .where(and(eq(comments.created_by, userId), gte(comments.created_at, since)))
-      .limit(200),
-  )
-  // The same text again on the same chart, or pasted across several charts, is a repost: a short "great chart!" on a
-  // second chart is still fine
-  const normalized = normalizeCommentForDuplicate(content)
-  const same = recent.filter((row) => normalizeCommentForDuplicate(row.content) === normalized)
-  const sameChart = same.some(
-    (row) =>
-      row.song_id === chart.songId &&
-      row.sheet_type === chart.sheetType &&
-      row.sheet_difficulty === chart.sheetDifficulty,
-  )
-  if (sameChart || same.length >= COMMENT_MAX_CROSS_CHART_REPEATS)
-    return yield* rejectComment('duplicate', 'You already posted this comment.')
 
   const config = yield* AppConfig
   const verdict = yield* Effect.promise(() => moderateCommentContent(content, config.openaiApiKey))
@@ -671,24 +643,54 @@ const commentsHandler = {
         }
       }
 
-      yield* guardCommentSpam(user.id, input.content, {
-        songId: identity.legacySongId,
-        sheetType: identity.sheetType,
-        sheetDifficulty: identity.sheetDifficulty,
-      })
+      yield* guardCommentSpam(user.id, input.content)
 
-      const newComment = yield* database.query('Comments.create', (db) =>
-        db
-          .insert(comments)
-          .values({
-            song_id: identity.legacySongId,
-            sheet_type: identity.sheetType,
-            sheet_difficulty: identity.sheetDifficulty,
-            parent_id: input.parentId,
-            content: input.content,
-            created_by: user.id,
-          })
-          .returning({ id: comments.id, created_at: comments.created_at }),
+      const newComment = yield* database.transaction((tx) =>
+        Effect.gen(function* () {
+          // One author's comments are checked and stored one at a time, so two identical requests in flight can't
+          // both pass the repost check
+          yield* database.query('Comments.lockAuthor', () =>
+            tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`comments:${user.id}`}))`),
+          )
+          const since = new Date(Date.now() - COMMENT_DUPLICATE_WINDOW_MS)
+          const recent = yield* database.query('Comments.recentByAuthor', () =>
+            tx
+              .select({
+                content: comments.content,
+                song_id: comments.song_id,
+                sheet_type: comments.sheet_type,
+                sheet_difficulty: comments.sheet_difficulty,
+              })
+              .from(comments)
+              .where(and(eq(comments.created_by, user.id), gte(comments.created_at, since)))
+              .limit(200),
+          )
+          // The same text again on the same chart (under any of its song IDs), or pasted across several charts, is a
+          // repost: a short "great chart!" on a second chart is still fine
+          const normalized = normalizeCommentForDuplicate(input.content)
+          const same = recent.filter((row) => normalizeCommentForDuplicate(row.content) === normalized)
+          const sameChart = same.some(
+            (row) =>
+              identity.legacySongIds.includes(row.song_id) &&
+              row.sheet_type === identity.sheetType &&
+              row.sheet_difficulty === identity.sheetDifficulty,
+          )
+          if (sameChart || same.length >= COMMENT_MAX_CROSS_CHART_REPEATS)
+            return yield* rejectComment('duplicate', 'You already posted this comment.')
+          return yield* database.query('Comments.create', () =>
+            tx
+              .insert(comments)
+              .values({
+                song_id: identity.legacySongId,
+                sheet_type: identity.sheetType,
+                sheet_difficulty: identity.sheetDifficulty,
+                parent_id: input.parentId,
+                content: input.content,
+                created_by: user.id,
+              })
+              .returning({ id: comments.id, created_at: comments.created_at }),
+          )
+        }),
       )
 
       return newComment[0]
