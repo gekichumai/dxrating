@@ -52,17 +52,43 @@ function pngChunkTypes(buf: Buffer): string[] {
 }
 
 describe('chart-puzzle renderer', () => {
-  it('emits font-free SVG with center touch dot, slides, holds, breaks, EX rings, and no text tags', () => {
+  it('emits font-free SVG with vector digits, chords, center touch dot, slides, holds, breaks, EX rings, and no text tags', () => {
     const svg = renderChartExcerptSvg(SYNTHETIC_EXCERPT, 'wide', 'dark')
     expect(svg).not.toContain('<text')
     expect(svg).toContain(`width="${CHART_EXCERPT_WIDTH}"`)
     expect(svg).toContain(`height="${CHART_EXCERPT_WIDE_HEIGHT}"`)
+    // Vector digit path for button 1
+    expect(svg).toContain('M-5-7L0-11V11')
+    // Hold pill rect
+    expect(svg).toContain('rx="13"')
+    // Break hexagon path
+    expect(svg).toContain('M-15 0L-7.5-13H7.5L15 0L7.5 13H-7.5Z')
+    // Chord connector bar (simultaneous taps at t=0)
+    expect(svg).toContain('stroke="#cfc7e655"')
     // C-area touch diamond carries an inner dot of radius 4.5
     expect(svg).toContain('r="4.5"')
     // EX halo ring of radius 20
     expect(svg).toContain('r="20"')
     // Slide wait dashed path
     expect(svg).toContain('stroke-dasharray="3 9"')
+  })
+
+  it('does not render a ghost hold tail in system 2 when a hold ends exactly on the bar 2 boundary', () => {
+    const boundaryExcerpt: ChartPuzzleExcerpt = {
+      resolution: 384,
+      bars: [0, 384, 768, 1152, 1536],
+      notes: [
+        // Ends exactly at bars[2] (768) -> belongs only to system 1 (cp0), NOT system 2 (cp1)
+        { t: 576, e: 768, k: 'hold', p: { on: 'button', key: 2 } },
+        // Tap right on bars[2] -> belongs to system 2 (cp1)
+        { t: 768, e: 768, k: 'tap', p: { on: 'button', key: 5 } },
+      ],
+      slides: [],
+    }
+    const svg = renderChartExcerptSvg(boundaryExcerpt, 'wide', 'light')
+    const system2Part = svg.split('clip-path="url(#cp1)"')[1] ?? ''
+    expect(system2Part).not.toContain('rx="13"')
+    expect(system2Part).toContain('r="13"')
   })
 
   it('rasterizes core (1200x600) and wide (1200x1160) PNGs in light and dark with zero metadata chunks', async () => {
@@ -94,7 +120,7 @@ describe('chart-puzzle renderer', () => {
     }
   })
 
-  it('caches rendered PNGs in bounded LRU and deduplicates concurrent renders', async () => {
+  it('evicts least-recently-used entries, deduplicates concurrent renders, and cleans up after rejections', async () => {
     const cache = createChartImageCache(2)
     let renderCalls = 0
     const render = async () => {
@@ -106,16 +132,35 @@ describe('chart-puzzle renderer', () => {
     expect(renderCalls).toBe(1)
     expect(a.etag).toBe(b.etag)
 
-    // Cache hit
-    await cache.getOrRender('k1', render)
-    expect(renderCalls).toBe(1)
-
-    // Fill capacity and verify LRU eviction of oldest key
+    // Populate k2, then hit k1 to refresh its recency above k2; inserting k3 must evict k2 (not k1)
     await cache.getOrRender('k2', render)
+    await cache.getOrRender('k1', render)
     await cache.getOrRender('k3', render)
     expect(cache.size()).toBe(2)
+    expect(renderCalls).toBe(3)
 
+    // k1 is still cached (no new render), while k2 was evicted (triggers a render)
     await cache.getOrRender('k1', render)
+    expect(renderCalls).toBe(3)
+    await cache.getOrRender('k2', render)
     expect(renderCalls).toBe(4)
+
+    // Rejections propagate to all concurrent waiters, do not populate cache, and allow subsequent retry
+    cache.clear()
+    let attempts = 0
+    const flaky = async () => {
+      attempts++
+      if (attempts === 1) throw new Error('boom')
+      return renderChartExcerptPng(SYNTHETIC_EXCERPT, 'core', 'dark')
+    }
+    const results = await Promise.allSettled([cache.getOrRender('f1', flaky), cache.getOrRender('f1', flaky)])
+    expect(results.every((r) => r.status === 'rejected')).toBe(true)
+    expect(attempts).toBe(1)
+    expect(cache.size()).toBe(0)
+
+    const recovered = await cache.getOrRender('f1', flaky)
+    expect(attempts).toBe(2)
+    expect(cache.size()).toBe(1)
+    expect(recovered.png.length).toBeGreaterThan(0)
   })
 })

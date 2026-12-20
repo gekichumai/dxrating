@@ -146,7 +146,10 @@ function renderSystem(
         const y0 = yLane(leg.sk)
         const y1 = y0 + dir * steps * ROW
         body.push(`<path d="M${fmt(x0)} ${y0}L${fmt(x1)} ${y1}" ${style}/>`)
-        body.push(`<path d="M${fmt(x0)} ${y0 - dir * 8 * ROW}L${fmt(x1)} ${y1 - dir * 8 * ROW}" ${style}/>`)
+        // Emit the wrapped copy only when the ring actually crosses the 8-lane boundary
+        if (dir === 1 ? leg.sk + steps >= 8 : leg.sk - steps < 0) {
+          body.push(`<path d="M${fmt(x0)} ${y0 - dir * 8 * ROW}L${fmt(x1)} ${y1 - dir * 8 * ROW}" ${style}/>`)
+        }
       } else if (leg.s === 'fan') {
         for (const offset of [-1, 0, 1]) {
           body.push(`<path d="M${fmt(x0)} ${yLane(leg.sk)}L${fmt(x1)} ${yLane((leg.ek + offset + 8) % 8)}" ${style}/>`)
@@ -169,7 +172,8 @@ function renderSystem(
     return yLane(note.p.index) - (note.p.area === 'D' || note.p.area === 'E' ? ROW / 2 : 0)
   }
 
-  const visibleNotes = excerpt.notes.filter((note) => note.e >= startTick && note.t < endTick)
+  // Keep zero-duration onsets at startTick and holds genuinely overlapping (startTick, endTick); exclude holds ending at startTick
+  const visibleNotes = excerpt.notes.filter((note) => note.t < endTick && (note.t >= startTick || note.e > startTick))
 
   // Chord bars connecting simultaneous onsets
   const byTick = new Map<number, CompactChartNote[]>()
@@ -292,6 +296,7 @@ export async function renderChartExcerptPng(
 export function createChartImageCache(maxEntries = 32) {
   const entries = new Map<string, RenderedChartImage>()
   const inflight = new Map<string, Promise<RenderedChartImage>>()
+  let generation = 0
 
   const getOrRender = async (
     cacheKey: string,
@@ -308,17 +313,20 @@ export function createChartImageCache(maxEntries = 32) {
     const pending = inflight.get(cacheKey)
     if (pending) return pending
 
+    const gen = generation
     const work = render()
       .then((image) => {
-        entries.set(cacheKey, image)
-        if (entries.size > maxEntries) {
-          const oldest = entries.keys().next().value
-          if (oldest !== undefined) entries.delete(oldest)
+        if (gen === generation) {
+          entries.set(cacheKey, image)
+          if (entries.size > maxEntries) {
+            const oldest = entries.keys().next().value
+            if (oldest !== undefined) entries.delete(oldest)
+          }
         }
         return image
       })
       .finally(() => {
-        inflight.delete(cacheKey)
+        if (inflight.get(cacheKey) === work) inflight.delete(cacheKey)
       })
 
     inflight.set(cacheKey, work)
@@ -328,7 +336,11 @@ export function createChartImageCache(maxEntries = 32) {
   return {
     getOrRender,
     size: () => entries.size,
-    clear: () => entries.clear(),
+    clear: () => {
+      generation++
+      entries.clear()
+      inflight.clear()
+    },
   }
 }
 
