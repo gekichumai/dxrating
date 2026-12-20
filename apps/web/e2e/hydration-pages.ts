@@ -36,6 +36,7 @@ export const PAGES: Record<string, string> = {
   'me/progress.tsx': '/me/progress',
   'me/records.tsx': '/me/records',
   'me/recommend.tsx': '/me/recommend',
+  'account/index.tsx': '/account',
   'account/security.tsx': '/account/security',
   'developers.tsx': '/developers',
   'privacy-policy.tsx': '/privacy-policy',
