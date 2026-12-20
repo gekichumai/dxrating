@@ -47,6 +47,7 @@ describe('security headers', () => {
     expect(scriptSources).toContain("'wasm-unsafe-eval'")
     expect(styleSources).toContain('https://fonts.googleapis.com')
     expect(fontSources).toContain('https://fonts.gstatic.com')
+    expect(imageSources).toContain('https://miruku.dxrating.net/api/v1/chart-puzzle/image/')
     expect(imageSources).toContain('https://gravatar.com')
     expect(imageSources).toContain('https://avatars.githubusercontent.com')
     expect(imageSources).toContain('https://lh3.googleusercontent.com')
@@ -182,6 +183,19 @@ describe('security headers', () => {
     expect(getDirectiveSources(buildContentSecurityPolicy({ backendUrl: 'not a url' }), 'connect-src')).toEqual(
       getDirectiveSources(buildContentSecurityPolicy(), 'connect-src'),
     )
+
+    const localImages = getDirectiveSources(
+      buildContentSecurityPolicy({ backendUrl: 'http://localhost:3000' }),
+      'img-src',
+    )
+    const prodImages = getDirectiveSources(
+      buildContentSecurityPolicy({ backendUrl: 'https://miruku.dxrating.net/' }),
+      'img-src',
+    )
+    expect(localImages).toContain('http://localhost:3000/api/v1/chart-puzzle/image/')
+    expect(
+      prodImages.filter((source) => source === 'https://miruku.dxrating.net/api/v1/chart-puzzle/image/'),
+    ).toHaveLength(1)
   })
 
   it('only reports on the development server, whose own scripts carry no nonce', () => {
