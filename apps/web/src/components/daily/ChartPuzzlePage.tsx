@@ -4,19 +4,31 @@ import { Button, CircularProgress } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
-import { type FC, useEffect, useState } from 'react'
+import { type FC, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
+import IconMdiMagnify from '~icons/mdi/magnify'
 import IconXLogo from '~icons/simple-icons/x'
+import { useCompleteSongCatalog } from '@/catalog/CatalogContext'
+import { InternalLink } from '@/components/global/InternalLink'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
 import { ScorePageFrame, ScorePageHeader } from '@/components/scores/ScorePage'
+import { sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import { songHubPath } from '@/components/sheet/sheetLinks'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { requestQuery } from '@/lib/query'
 import { asyncHandler, reportRejection } from '@/lib/rejections'
+import { useAppContextDXDataVersion } from '@/models/context/useAppContext'
 import { m } from '@/paraglide/messages'
 import { useSongs } from '@/songs'
 import { GuessBoard, SongGuessInput } from './DailyGuessBoard'
+import { HINT_PANEL_FROM_GUESS } from './DailyPuzzleHintPanel'
+import {
+  chartPuzzleCombinedSearchPreset,
+  chartPuzzleSheetSearchPreset,
+  chartPuzzleSongSearchPreset,
+  sheetFilterSearchHref,
+} from './dailyPuzzleHints'
 import { type DailyPuzzleEntry, dailyGuessErrorKind, withoutDailyPuzzleEntry } from './dailyPuzzleEntry'
 import { currentStreak, xPostIntentUrl } from './dailyPuzzleState'
 import {
@@ -188,27 +200,86 @@ const ChartExcerptCard: FC<{
   )
 }
 
+const HINT_CHIP_CLASS =
+  'inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[rgb(var(--ink-rgb)/0.07)] px-2.5 py-1 text-xs font-semibold text-fg-1 no-underline transition-[background-color] duration-150 hover:bg-[rgb(var(--ink-rgb)/0.12)]'
+
 const ChartPuzzleHintsBar: FC<{ game: ChartPuzzleGameState }> = ({ game }) => {
   const locale = useLocale()
+  const version = useAppContextDXDataVersion()
+  const catalog = useCompleteSongCatalog()
   const { sheet, song } = game.hints
+
+  const sheetHref = useMemo(() => {
+    if (!sheet) return null
+    const preset = chartPuzzleSheetSearchPreset(sheet, { version, catalog })
+    return preset ? sheetFilterSearchHref(sheetFilterLinkSearch(preset)) : null
+  }, [sheet, version, catalog])
+
+  const songHref = useMemo(() => {
+    if (!song) return null
+    const preset = chartPuzzleSongSearchPreset(song)
+    return preset ? sheetFilterSearchHref(sheetFilterLinkSearch(preset)) : null
+  }, [song])
+
+  const allHref = useMemo(() => {
+    if (!sheet && !song && game.guesses.length < HINT_PANEL_FROM_GUESS) return null
+    const preset = chartPuzzleCombinedSearchPreset(game.guesses, game.hints, { version, catalog })
+    return preset ? sheetFilterSearchHref(sheetFilterLinkSearch(preset)) : null
+  }, [sheet, song, game.guesses, game.hints, version, catalog])
+
+  const showAllLink =
+    allHref !== null &&
+    (sheet || song ? allHref !== sheetHref && allHref !== songHref : game.guesses.length >= HINT_PANEL_FROM_GUESS)
+
   if (!sheet && !song) {
-    return <p className="m-0 text-xs text-fg-2">{m.chartPuzzle_hint_schedule({}, { locale })}</p>
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 text-xs text-fg-2">{m.chartPuzzle_hint_schedule({}, { locale })}</p>
+        {showAllLink && (
+          <InternalLink href={allHref} className="link text-xs font-semibold">
+            {m.daily_hint_searchAll({}, { locale })}
+            <span aria-hidden> →</span>
+          </InternalLink>
+        )}
+      </div>
+    )
   }
+
   return (
     <MaterialSurface variant="thin" className="flex flex-col gap-2 p-3">
       <span className="text-xs font-semibold text-fg-2">{m.chartPuzzle_hintsTitle({}, { locale })}</span>
-      <div className="flex flex-wrap gap-2">
-        {sheet && (
-          <span className="rounded-[var(--radius-sm)] bg-[rgb(var(--ink-rgb)/0.07)] px-2 py-1 text-xs font-semibold text-fg-1">
-            {m.chartPuzzle_hint_sheet({ type: sheetTypeLabel(sheet.type), level: sheet.level }, { locale })}
-          </span>
-        )}
-        {song && (
-          <span className="rounded-[var(--radius-sm)] bg-[rgb(var(--ink-rgb)/0.07)] px-2 py-1 text-xs font-semibold text-fg-1">
-            {m.chartPuzzle_hint_song({ genre: song.genre, bpmBand: song.bpmBand }, { locale })}
-          </span>
-        )}
+      <div className="flex flex-wrap items-center gap-2">
+        {sheet &&
+          (sheetHref ? (
+            <InternalLink href={sheetHref} className={HINT_CHIP_CLASS}>
+              <IconMdiMagnify aria-hidden className="size-3.5 shrink-0 text-fg-2" />
+              <span>
+                {m.chartPuzzle_hint_sheet({ type: sheetTypeLabel(sheet.type), level: sheet.level }, { locale })}
+              </span>
+            </InternalLink>
+          ) : (
+            <span className="rounded-[var(--radius-sm)] bg-[rgb(var(--ink-rgb)/0.07)] px-2.5 py-1 text-xs font-semibold text-fg-1">
+              {m.chartPuzzle_hint_sheet({ type: sheetTypeLabel(sheet.type), level: sheet.level }, { locale })}
+            </span>
+          ))}
+        {song &&
+          (songHref ? (
+            <InternalLink href={songHref} className={HINT_CHIP_CLASS}>
+              <IconMdiMagnify aria-hidden className="size-3.5 shrink-0 text-fg-2" />
+              <span>{m.chartPuzzle_hint_song({ genre: song.genre, bpmBand: song.bpmBand }, { locale })}</span>
+            </InternalLink>
+          ) : (
+            <span className="rounded-[var(--radius-sm)] bg-[rgb(var(--ink-rgb)/0.07)] px-2.5 py-1 text-xs font-semibold text-fg-1">
+              {m.chartPuzzle_hint_song({ genre: song.genre, bpmBand: song.bpmBand }, { locale })}
+            </span>
+          ))}
       </div>
+      {showAllLink && (
+        <InternalLink href={allHref} className="link self-start text-xs font-semibold">
+          {m.daily_hint_searchAll({}, { locale })}
+          <span aria-hidden> →</span>
+        </InternalLink>
+      )}
     </MaterialSurface>
   )
 }

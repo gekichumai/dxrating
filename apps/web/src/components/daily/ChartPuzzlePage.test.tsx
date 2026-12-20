@@ -166,4 +166,75 @@ describe('ChartPuzzlePage', () => {
       target: 'x',
     })
   })
+
+  it('links unlocked sheet/song clue chips and combined clues to filtered chart search', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
+    const wrongGuess = {
+      songId: 'dsng_synth00001',
+      solved: false,
+      genre: { value: 'POPS＆アニメ', verdict: 'miss' },
+      version: { value: 'ORANGE PLUS', verdict: 'near', direction: 'lower' },
+      bpm: { value: 120, verdict: 'miss', direction: 'higher' },
+      level: { value: '13', internalLevel: 13.4, verdict: 'miss', direction: 'lower' },
+      artist: { value: 'Synth Artist', verdict: 'miss' },
+    }
+    window.localStorage.setItem(
+      CHART_PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        games: {
+          12: {
+            guesses: [wrongGuess],
+            hints: {
+              wideAvailable: true,
+              sheet: { type: 'std', level: '12+' },
+              song: { genre: 'maimai', bpmBand: '160–179' },
+            },
+            answer: null,
+            usedWide: true,
+          },
+        },
+        streak: { current: 0, best: 0, lastSolved: null },
+      }),
+    )
+
+    renderApp('/daily/chart', puzzle(12))
+    const sheetLink = await screen.findByRole('link', { name: 'Chart: STD MASTER 12+' })
+    expect(sheetLink.getAttribute('href')).toBe('/?constant=12.6-12.9&difficulties=master')
+
+    const songLink = screen.getByRole('link', { name: 'Song: maimai · 160–179 BPM' })
+    expect(songLink.getAttribute('href')).toBe('/?genre=maimai&filters=default')
+
+    // Wrong guess 13.4 miss-lower proves <= 12.8; intersected with 12+ (12.6-12.9) yields 12.6-12.8
+    const allLink = screen.getByRole('link', { name: /Search charts with all of this/ })
+    expect(allLink.getAttribute('href')).toBe('/?genre=maimai&constant=12.6-12.8&difficulties=master')
+  })
+
+  it('omits duplicate combined search link when it matches the unlocked sheet chip href', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
+    window.localStorage.setItem(
+      CHART_PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        games: {
+          12: {
+            guesses: [],
+            hints: {
+              wideAvailable: true,
+              sheet: { type: 'std', level: '12+' },
+              song: null,
+            },
+            answer: null,
+            usedWide: true,
+          },
+        },
+        streak: { current: 0, best: 0, lastSolved: null },
+      }),
+    )
+
+    renderApp('/daily/chart', puzzle(12))
+    const sheetLink = await screen.findByRole('link', { name: 'Chart: STD MASTER 12+' })
+    expect(sheetLink.getAttribute('href')).toBe('/?constant=12.6-12.9&difficulties=master')
+    expect(screen.queryByRole('link', { name: /Search charts with all of this/ })).toBeNull()
+  })
 })
