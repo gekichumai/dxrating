@@ -1,3 +1,5 @@
+import { CHART_PUZZLE_IMAGE_PATH_PREFIX } from '@gekichumai/api-contract'
+
 export const SENTRY_SECURITY_REPORT_ENDPOINT =
   'https://o4506648698683392.ingest.us.sentry.io/api/4511398317064192/security/?sentry_key=9346c04036724f129e00a750c8ab9415'
 
@@ -51,6 +53,7 @@ const CSP_DIRECTIVES = [
       "'self'",
       'data:',
       'blob:',
+      `https://miruku.dxrating.net${CHART_PUZZLE_IMAGE_PATH_PREFIX}`,
       'https://shama.dxrating.net',
       'https://gravatar.com',
       'https://avatars.githubusercontent.com',
@@ -126,6 +129,12 @@ export function buildContentSecurityPolicy({
     // The API and auth requests of the client go to the backend of the build, which is not always production's.
     if (directive === 'connect-src' && backendOrigin && !allSources.includes(backendOrigin)) {
       allSources.push(backendOrigin)
+    }
+    if (directive === 'img-src' && backendOrigin) {
+      const chartImagePrefix = `${backendOrigin}${CHART_PUZZLE_IMAGE_PATH_PREFIX}`
+      if (!allSources.includes(chartImagePrefix)) {
+        allSources.push(chartImagePrefix)
+      }
     }
     return `${directive} ${allSources.join(' ')}`
   })

@@ -173,7 +173,7 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday; entry: DailyPuzzleEntry }> 
   )
 }
 
-const SongGuessInput: FC<{ guessed: string[]; disabled: boolean; onGuess: (songId: string) => void }> = ({
+export const SongGuessInput: FC<{ guessed: string[]; disabled: boolean; onGuess: (songId: string) => void }> = ({
   guessed,
   disabled,
   onGuess,

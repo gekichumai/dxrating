@@ -410,6 +410,44 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     guess_count: number
     target: 'genre' | 'version' | 'versions' | 'constants' | 'artist' | 'search'
   }
+  chart_puzzle_viewed: {
+    puzzle_number: number
+    status: 'new' | 'playing' | 'solved' | 'failed'
+    entry: DailyPuzzleEntry
+  }
+  chart_puzzle_guessed: {
+    puzzle_number: number
+    attempt: number
+    solved: boolean
+    stage: 'core' | 'wide'
+  }
+  chart_puzzle_guess_failed: {
+    puzzle_number: number
+    attempt: number
+    error_kind: DailyGuessErrorKind
+  }
+  chart_puzzle_finished: {
+    puzzle_number: number
+    solved: boolean
+    guess_count: number
+    streak: number
+    used_wide: boolean
+  }
+  chart_puzzle_hint_unlocked: {
+    puzzle_number: number
+    hint: 'wide' | 'sheet' | 'song'
+    attempt: number
+  }
+  chart_puzzle_stage_toggled: {
+    puzzle_number: number
+    stage: 'core' | 'wide'
+  }
+  chart_puzzle_shared: {
+    puzzle_number: number
+    outcome: 'shared' | 'copied' | 'failed' | 'opened'
+    target: 'native' | 'copy' | 'x'
+  }
+  chart_puzzle_answer_opened: { puzzle_number: number }
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventProperties
