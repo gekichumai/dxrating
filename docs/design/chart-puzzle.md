@@ -22,7 +22,7 @@ Running `chart-export` (`dxdata-assembly-line`) followed by excerpt selection an
   - **51,146 / 113,308** candidate 4-bar windows pass all checks.
   - **12** songs are rejected (mostly sparse low-note early charts, extreme tempo shifts, or very high-BPM charts whose 2-bar duration falls under 1.5 s).
 - **Excerpt size**: median 2-bar core has 24 objects over 2.8 s; median 4-bar wide excerpt has 43 objects over 5.7 s (~6% of the chart, hard-capped at ≤10%).
-- **Encrypted pool size**: 1,281 songs / 3,803 excerpts serialize to 10.34 MB raw JSON → **675,174 bytes** gzipped (level 9) → **675,202 bytes** AES-256-GCM encrypted (~660 KB).
+- **Encrypted pool size**: 1,281 songs / 3,802 excerpts serialize to ~10.3 MiB raw JSON → **676,152 bytes** (~660 KiB) gzipped (level 9) + AES-256-GCM encrypted.
 - **Render speed & PNG size** (`sharp` rasterizing font-free SVG):
   - `1200 × 600` (2-bar core): 10–16 KB PNG, 20–40 ms.
   - `1200 × 1160` (4-bar wide): 18–37 KB PNG, 45–66 ms.
@@ -40,10 +40,10 @@ Six real rendered charts spanning high-density 14+ taps/holds (`PANDORA PARADOXX
 
 ## 3. Source & Encrypted Pool Architecture
 
-1. **Offline extraction CLI** (`packages/chart-puzzle/`):
+1. **Offline extraction CLI** (`apps/backend/scripts/chart-puzzle/build-pool.ts`, backed by pure modules in `apps/backend/src/services/chart-puzzle/`):
    - Reads `chart-export` output and `dxdata.json` from local paths outside git.
    - Evaluates every candidate chart's windows, selects up to 3 top-scoring excerpts spaced ≥8 bars apart, rebases all ticks so each excerpt starts at tick `0` (stripping absolute measure numbers and timestamps), and drops all chart data outside those 4 bars.
-   - Compresses with `gzip` and encrypts with `AES-256-GCM` (`[12-byte IV || ciphertext || 16-byte auth tag]`) using a 32-byte key (`CHART_PUZZLE_POOL_KEY`), writing `pool.v1.enc`.
+   - Compresses with `gzip` and encrypts with `AES-256-GCM` (`['DXCP' (4B) || version=1 (1B) || 12-byte IV || ciphertext || 16-byte auth tag]`) using a 32-byte key (`CHART_PUZZLE_POOL_KEY`, encoded as 64 hex chars or 32-byte base64), writing `pool.v1.enc`.
 2. **Distribution**:
    - Operator uploads `pool.v1.enc` to Cloudflare R2 (`galvinr2:dxrating-assets/chart-puzzle/pool.v1.enc`, served at `https://shama.dxrating.net/chart-puzzle/pool.v1.enc`).
    - Backend loads the encrypted blob lazily on first enabled request (from `CHART_PUZZLE_POOL_URL`, default R2 URL, or `CHART_PUZZLE_POOL_FILE` for local dev/tests), decrypts in memory with `CHART_PUZZLE_POOL_KEY`, and caches the parsed pool.
@@ -83,7 +83,7 @@ Accepted windows are scored by `0.45 × percentile(nps) + 0.35 × percentile(bea
 
 ### Synthetic Accept/Reject Test Corpus
 
-Unit tests live in `packages/chart-puzzle/` using **100% synthetic** charts constructed in code (zero official chart data):
+Unit tests live in `apps/backend/src/services/chart-puzzle/select.test.ts` using **100% synthetic** charts constructed in code (zero official chart data):
 - **5 accept cases**: dense mixed climax, DX touch waterfall, hold-bridged gap (>192 ticks covered by hold), slide-bridged gap (>192 ticks covered by slide), multi-excerpt spacing (≥8 bars apart).
 - **15 reject cases**: one targeted synthetic chart per rejection rule (`intro`, `outro`, `too_few_notes`, `empty_bar`, `thin_context`, `long_gap`, `sparse`, `below_average`, `one_kind`, `few_places`, `tempo_change`, `duration` too short, `duration` too long, `too_much_of_chart`, `not_unique`).
 
@@ -110,10 +110,13 @@ Both stages render in `light` and `dark` themes → **4 PNGs per puzzle day**.
 ### Caching
 
 - **Backend in-memory LRU**: caches rendered PNG buffers keyed by `${poolHash}:${puzzleNumber}:${stage}:${theme}`, max 32 entries (~1 MB max RAM). Renders at most 4 images per day per backend instance.
-- **HTTP headers** on `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}`:
+- **HTTP headers & CORS** on `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}`:
+  - Routed through the credential-free `publicList` (`origin: '*'`, no credentials) CORS policy in `packages/api-contract/src/http-surface.ts` so Cloudflare edge caches one shared PNG across all callers without reflecting any caller's `Origin`.
+  - Invalid `number < 1`, invalid `stage`/`theme` → `400`/`404` with `Cache-Control: no-store`.
   - `number > todayNumber` or feature disabled → `404` with `Cache-Control: no-store`.
+  - Pool or `CHART_PUZZLE_POOL_KEY` unavailable while enabled → `503` with `Cache-Control: no-store` (never edge-cached).
   - `number <= todayNumber` → `200 image/png`, `Cache-Control: public, max-age=3600, s-maxage=86400`, `ETag` (SHA-256 prefix of PNG bytes), `X-Content-Type-Options: nosniff`, stripped PNG metadata (no EXIF/tEXt/iTXt chunks).
-- **Daily answer pinning**: matches `daily-puzzle.ts` — keyed HMAC (`dxrating chart-puzzle answer v1`) over candidate songs present in the pool, excluding the same day's song-puzzle answer so players never get the same song twice on one day. A second hash selects which of the song's up to 3 excerpts is used. Pinned in memory (`MAX_PINNED_ANSWERS = 16`).
+- **Daily answer pinning**: matches `daily-puzzle.ts` — keyed HMAC derived from `BETTER_AUTH_SECRET` (`dxrating chart-puzzle answer v1`, distinct from `CHART_PUZZLE_POOL_KEY`) over candidate songs present in the pool, excluding the same day's song-puzzle answer so players never get the same song twice on one day. A second hash selects which of the song's up to 3 excerpts is used. Pinned in memory (`MAX_PINNED_ANSWERS = 16`).
 
 ## 6. Gameplay & Progressive Hint Order
 
@@ -126,15 +129,15 @@ Players have **8 guesses** (`DAILY_PUZZLE_MAX_GUESSES`), guessing songs via the 
 | **4** (before guess 5) | **Sheet metadata**: chart type (`STD`/`DX`) + level label (e.g. `13+`, `14`) | Never reveals decimal internal level |
 | **6** (before guess 7) | **Song metadata**: genre + 20-BPM band (e.g. `160–179`) | Broad band, narrows final 2 attempts |
 
-On solve or guess 8, the response reveals `{ songId, chartType, difficulty, level }`, showing the song card (linking to the song hub) and share text (emoji grid with no song spoiler, separate storage key `dxrating-chart-puzzle` and independent streak).
+On solve or guess 8, the response reveals `{ songId, type, difficulty, level }`, showing the song card (linking to the song hub) and share text (emoji grid with no song spoiler, separate storage key `dxrating-chart-puzzle` and independent streak).
 
 ## 7. Private API Contract & Feature Flags
 
 Routes live under `packages/api-contract/src/private/chart-puzzle.ts` (`tags: ['internal', 'chart-puzzle']`, accountless like `dailyPuzzle`):
 
 - `GET /api/v1/chart-puzzle/today` → `{ number, date, nextPuzzleAt, maxGuesses }`
-- `POST /api/v1/chart-puzzle/guess` → input `{ number, songId, attempt }`, output `{ feedback, hints: { wideAvailable, sheet: { type, level } | null, song: { genre, bpmBand } | null }, answer: { songId, type, level } | null }`
-- `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}` (`stage: 'core' | 'wide'`, `theme: 'light' | 'dark'`) → `image/png` binary stream (direct Hono/oRPC detailed output, never exposes song/chart identifiers).
+- `POST /api/v1/chart-puzzle/guess` → input `{ number, songId, attempt }`, output `{ feedback, hints: { wideAvailable, sheet: { type, level } | null, song: { genre, bpmBand } | null }, answer: { songId, type, difficulty, level } | null }`. Progressive hints unlock on wrong guesses (`!feedback.solved`): `wideAvailable` at `attempt >= 2`, `sheet` at `attempt >= 4`, `song` at `attempt >= 6` (and remain populated on subsequent guesses).
+- `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}` (`stage: 'core' | 'wide'`, `theme: 'light' | 'dark'`) → `image/png` binary stream (under credential-free `publicList` CORS policy, never exposes song/chart identifiers).
 
 ### Feature Flags (All Default OFF)
 
@@ -196,7 +199,7 @@ No new database table and no public API contract are required. Before launching 
 
 | # | Decision | Status | Rationale |
 | --- | --- | --- | --- |
-| D1 | Encrypted excerpt-only pool on R2 (`pool.v1.enc`, AES-256-GCM + gzip, ~675 KB) + backend env key | Settled for dark launch; production upload & secret await owner | Avoids DB table, bucket creds in backend, and raw game data in git or public CDN |
+| D1 | Encrypted excerpt-only pool on R2 (`pool.v1.enc`, AES-256-GCM + gzip, ~660 KiB) + backend env key | Settled for dark launch; production upload & secret await owner | Avoids DB table, bucket creds in backend, and raw game data in git or public CDN |
 | D2 | No new DB table; stateless keyed-hash daily pick excluding song puzzle's answer | Settled | Matches `daily-puzzle.ts`, zero migration risk, reversible |
 | D3 | Forward 4-bar window (row 1 = 2-bar core, row 2 = bars 3–4 continuation) + hold/slide-bridged gap check | Settled (verified by image inspection) | Keeps core intact when wide hint unlocks; 1,281/1,293 coverage |
 | D4 | Abstract horizontal 8-lane font-free SVG → `sharp` PNG (`1200×600` core, `1200×1160` wide, light/dark) | Settled (verified by image inspection) | Readable, no SEGA art, 4 PNGs/day total, ~25–65 ms render |
