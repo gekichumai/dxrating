@@ -174,6 +174,14 @@ describe('Comment safety', () => {
     return (await response.json()).id as number
   }
 
+  it('turns away an exact repost whatever its characters', async () => {
+    const author = await account('unicode')
+    for (const text of ['İstanbul', '\uFEFFleading mark']) {
+      expect((await post(author, text)).status).toBe(200)
+      expect((await post(author, text)).status).toBe(400)
+    }
+  })
+
   it('finds a repost among many recent comments', async () => {
     const author = await account('prolific')
     expect((await post(author, 'The first one')).status).toBe(200)

@@ -24,6 +24,13 @@ describe('comment spam guard', () => {
     expect(commentImageAddresses(content)).toEqual(['https://img.example/c.png'])
   })
 
+  it('skips images in quotes nested deeper than the renderer interprets', () => {
+    const deep = `${'> '.repeat(10)}![deep](https://img.example/deep.png)`
+    expect(commentImageAddresses(`${deep}\n\n![shown](https://img.example/shown.png)`)).toEqual([
+      'https://img.example/shown.png',
+    ])
+  })
+
   it('treats spacing and case changes as the same comment', () => {
     expect(normalizeCommentForDuplicate('  Buy  NOW\n\nat x ')).toBe(normalizeCommentForDuplicate('buy now at x'))
   })
@@ -56,6 +63,17 @@ describe('comment spam guard', () => {
     )
     expect(body.model).toBe('omni-moderation-latest')
     expect(body.input).toHaveLength(2)
+  })
+
+  it('checks the text alone when the request with images fails', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('{}', { status: 400 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ results: [{ flagged: true, categories: { hate: true } }] }), { status: 200 }),
+      ) as unknown as typeof fetch
+    const verdict = await moderateCommentContent('bad ![a](https://img.example/a.png)', 'key', fetchImpl)
+    expect(verdict).toEqual({ flagged: true, categories: ['hate'], checked: true })
   })
 
   it('fails open on an error status or a network failure', async () => {

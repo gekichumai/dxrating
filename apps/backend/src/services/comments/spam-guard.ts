@@ -35,6 +35,9 @@ export const COMMENT_DUPLICATE_WINDOW_MS = DAY
 // `www.` autolinks, titled or <bracketed> image destinations, image syntax inside code)
 const markdown = new Marked({ gfm: true, breaks: true, tokenizer: { def: () => undefined } })
 
+/** Same nesting limit as the web renderer (CommentBody.tsx MAX_DEPTH) */
+const COMMENT_MAX_BLOCK_DEPTH = 8
+
 /** Same limit as the web renderer: longer comments are shown as plain text */
 const COMMENT_MARKDOWN_MAX_LENGTH = 20_000
 
@@ -76,13 +79,15 @@ export const commentDestinations = (content: string): RenderedDestinations => {
   } catch {
     return found
   }
-  const visit = (list: readonly Token[] | undefined, inLink: boolean) => {
+  // Quotes and lists deeper than this are printed as their source by the renderer (MAX_DEPTH in CommentBody.tsx)
+  const visit = (list: readonly Token[] | undefined, inLink: boolean, depth: number) => {
+    if (depth > COMMENT_MAX_BLOCK_DEPTH) return
     for (const token of list ?? []) {
       if (SOURCE_ONLY.has(token.type)) continue
       if (token.type === 'link') {
         const { href } = token as Tokens.Link
         if (!inLink && isLinkable(href)) found.links.push(href)
-        visit((token as Tokens.Link).tokens, true)
+        visit((token as Tokens.Link).tokens, true, depth)
         continue
       }
       if (token.type === 'image') {
@@ -94,13 +99,13 @@ export const commentDestinations = (content: string): RenderedDestinations => {
         continue
       }
       if (token.type === 'list') {
-        for (const item of (token as Tokens.List).items) visit(item.tokens, inLink)
+        for (const item of (token as Tokens.List).items) visit(item.tokens, inLink, depth + 1)
         continue
       }
-      visit((token as { tokens?: Token[] }).tokens, inLink)
+      visit((token as { tokens?: Token[] }).tokens, inLink, token.type === 'blockquote' ? depth + 1 : depth)
     }
   }
-  visit(tokens, false)
+  visit(tokens, false, 0)
   return found
 }
 
@@ -141,32 +146,37 @@ export const moderateCommentContent = async (
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 5_000,
 ): Promise<ModerationVerdict> => {
-  if (!apiKey) return { flagged: false, categories: [], checked: false }
-  const input: ModerationInput[] = [
-    { type: 'text', text: content },
-    ...commentImageAddresses(content).map((url) => ({ type: 'image_url' as const, image_url: { url } })),
-  ]
-  try {
-    const response = await fetchImpl('https://api.openai.com/v1/moderations', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'omni-moderation-latest', input }),
-      signal: AbortSignal.timeout(timeoutMs),
-    })
-    if (!response.ok) return { flagged: false, categories: [], checked: false }
-    const body = (await response.json()) as ModerationResponse
-    const results = body.results ?? []
-    const categories = [
-      ...new Set(
-        results.flatMap((result) =>
-          Object.entries(result.categories ?? {})
-            .filter(([, hit]) => hit)
-            .map(([name]) => name),
+  const unchecked: ModerationVerdict = { flagged: false, categories: [], checked: false }
+  if (!apiKey) return unchecked
+  const ask = async (input: ModerationInput[]): Promise<ModerationVerdict> => {
+    try {
+      const response = await fetchImpl('https://api.openai.com/v1/moderations', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'omni-moderation-latest', input }),
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      if (!response.ok) return unchecked
+      const body = (await response.json()) as ModerationResponse
+      const results = body.results ?? []
+      const categories = [
+        ...new Set(
+          results.flatMap((result) =>
+            Object.entries(result.categories ?? {})
+              .filter(([, hit]) => hit)
+              .map(([name]) => name),
+          ),
         ),
-      ),
-    ]
-    return { flagged: results.some((result) => result.flagged === true), categories, checked: true }
-  } catch {
-    return { flagged: false, categories: [], checked: false }
+      ]
+      return { flagged: results.some((result) => result.flagged === true), categories, checked: true }
+    } catch {
+      return unchecked
+    }
   }
+  const text: ModerationInput = { type: 'text', text: content }
+  const images = commentImageAddresses(content).map((url) => ({ type: 'image_url' as const, image_url: { url } }))
+  const verdict = await ask([text, ...images])
+  // An image OpenAI can't fetch fails the whole request: the text is still worth checking on its own
+  if (!verdict.checked && images.length > 0) return ask([text])
+  return verdict
 }

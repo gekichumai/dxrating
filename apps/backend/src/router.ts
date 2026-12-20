@@ -11,7 +11,6 @@ import {
   commentLinks,
   commentRateLimit,
   moderateCommentContent,
-  normalizeCommentForDuplicate,
 } from './services/comments/spam-guard'
 import { Clock, Data, Duration, Effect, Schema, Semaphore } from 'effect'
 import { HttpBody, HttpClientResponse } from 'effect/http'
@@ -653,9 +652,11 @@ const commentsHandler = {
             tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`comments:${user.id}`}))`),
           )
           const since = new Date(Date.now() - COMMENT_DUPLICATE_WINDOW_MS)
-          // Matched in SQL against every comment of the window, not a sample of recent rows. Same normalization as
-          // normalizeCommentForDuplicate: NFKC, lower case, runs of white space as one space, trimmed
-          const normalized = normalizeCommentForDuplicate(input.content)
+          // Matched in SQL against every comment of the window, not a sample of recent rows, with one normalization
+          // for both sides (NFKC, lower case, runs of white space as one space, trimmed): JavaScript and Postgres
+          // lower-case and trim some characters differently
+          const normalize = (text: SQL | string) =>
+            sql`lower(btrim(regexp_replace(normalize(${text}, NFKC), ${'\\s+'}, ' ', 'g')))`
           const same = yield* database.query('Comments.sameTextByAuthor', () =>
             tx
               .select({
@@ -668,7 +669,7 @@ const commentsHandler = {
                 and(
                   eq(comments.created_by, user.id),
                   gte(comments.created_at, since),
-                  sql`lower(btrim(regexp_replace(normalize(${comments.content}, NFKC), ${'\\s+'}, ' ', 'g'))) = ${normalized}`,
+                  sql`${normalize(sql`${comments.content}`)} = ${normalize(input.content)}`,
                 ),
               ),
           )
