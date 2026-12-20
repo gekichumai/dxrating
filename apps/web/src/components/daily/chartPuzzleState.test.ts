@@ -7,6 +7,7 @@ import {
   chartPuzzleShareText,
   emptyChartPuzzleHints,
   emptyChartPuzzleState,
+  latestChartPuzzleState,
   markChartUsedWide,
   readChartPuzzleEntry,
   readChartPuzzleState,
@@ -120,5 +121,45 @@ describe('chartPuzzleState', () => {
     expect(readChartPuzzleEntry('?utm_source=chart_share&utm_medium=share&utm_campaign=chart_puzzle')).toBe('share')
     expect(readChartPuzzleEntry('?from=home')).toBe('home')
     expect(readChartPuzzleEntry('')).toBe('direct')
+  })
+
+  it('keeps stored completions terminal and preserves in-memory progress when storage writes fail', () => {
+    const answer: ChartPuzzleAnswerDto = { songId: 'dsng_synth00001', type: 'dx', difficulty: 'master', level: '13+' }
+    const finished = withChartGuess(
+      emptyChartPuzzleState(),
+      12,
+      makeFeedback('dsng_synth00001', true),
+      emptyChartPuzzleHints(),
+      answer,
+    )
+    // A stale tab submitting a non-terminal guess must not overwrite the finished puzzle
+    const afterStale = withChartGuess(
+      finished,
+      12,
+      makeFeedback('dsng_synth00002', false),
+      emptyChartPuzzleHints(),
+      null,
+    )
+    expect(afterStale).toBe(finished)
+    expect(afterStale.games[12]?.answer).toEqual(answer)
+    expect(afterStale.games[12]?.guesses).toHaveLength(1)
+
+    // When storage writes throw (private mode / quota full), latestChartPuzzleState keeps the in-memory board
+    const readOnlyStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError')
+      },
+    }
+    const inMemory = withChartGuess(
+      emptyChartPuzzleState(),
+      12,
+      makeFeedback('dsng_synth00002', false),
+      emptyChartPuzzleHints(),
+      null,
+    )
+    expect(writeChartPuzzleState(inMemory, readOnlyStorage)).toBe(false)
+    const reconciled = latestChartPuzzleState(inMemory, 12, readOnlyStorage)
+    expect(reconciled.games[12]?.guesses).toHaveLength(1)
   })
 })

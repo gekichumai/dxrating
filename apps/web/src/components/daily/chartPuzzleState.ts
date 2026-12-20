@@ -1,4 +1,11 @@
-import type { ChartPuzzleAnswerDto, ChartPuzzleHintsDto, DailyGuessFeedbackDto } from '@gekichumai/api-contract'
+import {
+  CHART_PUZZLE_IMAGE_PATH_PREFIX,
+  type ChartPuzzleAnswerDto,
+  type ChartPuzzleHintsDto,
+  type ChartPuzzleStageDto,
+  type ChartPuzzleThemeDto,
+  type DailyGuessFeedbackDto,
+} from '@gekichumai/api-contract'
 import { browserStorage } from '@/utils/persisted'
 import { type DailyPuzzleEntry, readDailyPuzzleEntry } from './dailyPuzzleEntry'
 import { type DailyPuzzleStreak } from './dailyPuzzleState'
@@ -16,6 +23,14 @@ export const chartPuzzleShareUrl = (source: 'chart_share' | 'x'): string =>
 
 export const CHART_PUZZLE_SHARE_URL = chartPuzzleShareUrl('chart_share')
 export const CHART_PUZZLE_X_SHARE_URL = chartPuzzleShareUrl('x')
+
+/** Public credential-free PNG excerpt URL; load via `<img src={...} crossOrigin="anonymous" />` */
+export const chartPuzzleImageUrl = (
+  puzzleNumber: number,
+  stage: ChartPuzzleStageDto,
+  theme: ChartPuzzleThemeDto,
+  backendUrl: string = import.meta.env.VITE_BACKEND_URL ?? '',
+): string => `${backendUrl.replace(/\/+$/, '')}${CHART_PUZZLE_IMAGE_PATH_PREFIX}${puzzleNumber}/${stage}/${theme}`
 
 export const readChartPuzzleEntry = (search: string): DailyPuzzleEntry => {
   const base = readDailyPuzzleEntry(search)
@@ -90,12 +105,34 @@ export function readChartPuzzleState(storage: StorageLike | null = browserStorag
 export function writeChartPuzzleState(
   state: ChartPuzzleState,
   storage: StorageLike | null = browserStorage('local'),
-): void {
+): boolean {
   try {
-    storage?.setItem(CHART_PUZZLE_STORAGE_KEY, JSON.stringify(state))
+    if (!storage) return false
+    storage.setItem(CHART_PUZZLE_STORAGE_KEY, JSON.stringify(state))
+    return true
   } catch {
     // Private mode or full quota: simply do not persist
+    return false
   }
+}
+
+/**
+ * Reconciles in-memory state with storage before applying an update: prefers storage when another tab advanced or
+ * finished the puzzle, and falls back to `inMemory` when storage writes are blocked so the game never stalls.
+ */
+export function latestChartPuzzleState(
+  inMemory: ChartPuzzleState,
+  puzzleNumber: number,
+  storage: StorageLike | null = browserStorage('local'),
+): ChartPuzzleState {
+  const stored = readChartPuzzleState(storage)
+  const storedGame = stored.games[puzzleNumber]
+  const memoryGame = inMemory.games[puzzleNumber]
+  if (!storedGame) return inMemory
+  if (!memoryGame) return stored
+  if (storedGame.answer !== null && memoryGame.answer === null) return stored
+  if (memoryGame.answer !== null && storedGame.answer === null) return inMemory
+  return storedGame.guesses.length >= memoryGame.guesses.length ? stored : inMemory
 }
 
 export function withChartGuess(
@@ -106,6 +143,8 @@ export function withChartGuess(
   answer: ChartPuzzleAnswerDto | null,
 ): ChartPuzzleState {
   const game = state.games[puzzleNumber] ?? emptyChartPuzzleGame()
+  // Keep stored completions terminal so a stale tab cannot append guesses or clear the answer
+  if (game.answer !== null) return state
   const games: Record<string, ChartPuzzleGame> = {}
   for (const [number, kept] of Object.entries(state.games)) {
     if (Number(number) > puzzleNumber - KEPT_GAMES) games[number] = kept

@@ -22,6 +22,7 @@ import { ChartPuzzlePage, chartPuzzleTodayQuery } from './ChartPuzzlePage'
 import { CHART_PUZZLE_STORAGE_KEY, resetChartPuzzleViewsForTests } from './chartPuzzleState'
 
 const fetchToday = vi.fn<() => Promise<Response>>()
+const fetchCalls: string[] = []
 const capture = vi.fn()
 
 const puzzle = (number: number): ChartPuzzleToday => ({
@@ -56,9 +57,11 @@ const renderApp = (path: string, today?: ChartPuzzleToday) => {
 
 describe('ChartPuzzlePage', () => {
   beforeEach(() => {
+    fetchCalls.length = 0
     vi.stubEnv('VITE_BACKEND_URL', 'https://api.example.test')
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const url = input instanceof Request ? input.url : String(input)
+      fetchCalls.push(url)
       if (new URL(url, window.location.href).pathname === '/api/v1/chart-puzzle/today') return fetchToday()
       return Response.json(toV2Community({ tagGroups: [], tags: [], tagSongs: [] }, []))
     })
@@ -79,10 +82,11 @@ describe('ChartPuzzlePage', () => {
     resetCommunityListsForTests()
   })
 
-  it('stays disabled by default and issues zero backend requests when VITE_CHART_PUZZLE_ENABLED is unset', async () => {
+  it('stays disabled by default and issues zero network requests when VITE_CHART_PUZZLE_ENABLED is unset', async () => {
     renderApp('/daily/chart')
     await screen.findByText('The daily chart puzzle is not available yet.')
     expect(fetchToday).not.toHaveBeenCalled()
+    expect(fetchCalls).toEqual([])
     expect(screen.queryByRole('img')).toBeNull()
     expect(capture).not.toHaveBeenCalled()
   })

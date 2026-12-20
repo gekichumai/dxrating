@@ -2,7 +2,7 @@ import type { ChartPuzzleStageDto, ChartPuzzleThemeDto, ChartPuzzleToday } from 
 import { coverUrl } from '@gekichumai/dxdata'
 import { Button, CircularProgress } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useRouter } from '@tanstack/react-router'
 import { type FC, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -12,12 +12,11 @@ import { ScorePageFrame, ScorePageHeader } from '@/components/scores/ScorePage'
 import { songHubPath } from '@/components/sheet/sheetLinks'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { captureAnalyticsEvent } from '@/lib/analytics'
-import { chartPuzzleImageUrl } from '@/lib/dailyPuzzleApi'
 import { requestQuery } from '@/lib/query'
 import { asyncHandler, reportRejection } from '@/lib/rejections'
 import { m } from '@/paraglide/messages'
 import { useSongs } from '@/songs'
-import { GuessBoard, SongGuessInput } from './DailyPuzzlePage'
+import { GuessBoard, SongGuessInput } from './DailyGuessBoard'
 import { type DailyPuzzleEntry, dailyGuessErrorKind, withoutDailyPuzzleEntry } from './dailyPuzzleEntry'
 import { currentStreak, xPostIntentUrl } from './dailyPuzzleState'
 import {
@@ -26,9 +25,11 @@ import {
   CHART_PUZZLE_X_SHARE_URL,
   type ChartPuzzleGame as ChartPuzzleGameState,
   type ChartPuzzleState,
+  chartPuzzleImageUrl,
   chartPuzzleShareText,
   claimChartPuzzleView,
   emptyChartPuzzleGame,
+  latestChartPuzzleState,
   markChartUsedWide,
   readChartPuzzleEntry,
   readChartPuzzleState,
@@ -44,7 +45,7 @@ export const chartPuzzleTodayQuery = requestQuery('chartPuzzle.today', {}, async
   (await loadChartPuzzleApi()).chartPuzzle.today(),
 )
 
-const sheetTypeLabel = (type: 'std' | 'dx') => (type === 'dx' ? 'DX' : 'STD')
+const sheetTypeLabel = (type: string) => (type === 'dx' ? 'DX' : type === 'std' ? 'STD' : type.toUpperCase())
 
 export const ChartPuzzlePage: FC = () => {
   const locale = useLocale()
@@ -65,6 +66,7 @@ export const ChartPuzzlePage: FC = () => {
 
 const ChartPuzzleEnabledPage: FC = () => {
   const locale = useLocale()
+  const queryClient = useQueryClient()
   const today = useQuery(chartPuzzleTodayQuery)
   const [entry] = useState(() => readChartPuzzleEntry(window.location.search))
   const router = useRouter()
@@ -76,6 +78,22 @@ const ChartPuzzleEnabledPage: FC = () => {
       .navigate({ href: `${window.location.pathname}${search}${window.location.hash}`, replace: true })
       .catch(reportRejection)
   }, [router])
+
+  // Refresh today's puzzle when the advertised UTC+8 rollover arrives so an open tab does not stay on yesterday's
+  const nextPuzzleAt = today.data?.nextPuzzleAt
+  useEffect(() => {
+    if (!nextPuzzleAt) return
+    const delayMs = Date.parse(nextPuzzleAt) - Date.now()
+    if (!Number.isFinite(delayMs) || delayMs <= 0) return
+    // Cap timer at 24h to stay well within setTimeout's 32-bit signed int limit
+    const timer = window.setTimeout(
+      () => {
+        queryClient.invalidateQueries({ queryKey: chartPuzzleTodayQuery.queryKey }).catch(reportRejection)
+      },
+      Math.min(delayMs + 1_000, 86_400_000),
+    )
+    return () => window.clearTimeout(timer)
+  }, [nextPuzzleAt, queryClient])
 
   return (
     <ScorePageFrame width="3xl">
@@ -216,7 +234,7 @@ const ChartPuzzleGame: FC<{ today: ChartPuzzleToday; entry: DailyPuzzleEntry }> 
     if (nextStage === stage) return
     setStage(nextStage)
     if (nextStage === 'wide') {
-      const next = markChartUsedWide(readChartPuzzleState(), today.number)
+      const next = markChartUsedWide(latestChartPuzzleState(state, today.number), today.number)
       writeChartPuzzleState(next)
       setState(next)
     }
@@ -226,15 +244,23 @@ const ChartPuzzleGame: FC<{ today: ChartPuzzleToday; entry: DailyPuzzleEntry }> 
   const submit = async (songId: string) => {
     setSubmitting(true)
     setFailed(false)
-    const attempt = game.guesses.length + 1
+    const baseState = latestChartPuzzleState(state, today.number)
+    const baseGame = baseState.games[today.number] ?? emptyChartPuzzleGame()
+    if (baseGame.answer !== null) {
+      setState(baseState)
+      setSubmitting(false)
+      return
+    }
+    const attempt = baseGame.guesses.length + 1
     const activeStage = stage
     let loadStage: 'load' | 'request' = 'load'
     try {
       const client = await loadChartPuzzleApi()
       loadStage = 'request'
       const { feedback, hints, answer } = await client.chartPuzzle.guess({ number: today.number, songId, attempt })
-      const prevHints = game.hints
-      const next = withChartGuess(readChartPuzzleState(), today.number, feedback, hints, answer)
+      const latest = latestChartPuzzleState(state, today.number)
+      const prevHints = (latest.games[today.number] ?? emptyChartPuzzleGame()).hints
+      const next = withChartGuess(latest, today.number, feedback, hints, answer)
       writeChartPuzzleState(next)
       setState(next)
 
