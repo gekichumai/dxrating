@@ -174,7 +174,9 @@ The Android CN check dates from 2026-12-06 and the 375 × 812 sensitivity check 
 - `single_pv_375` counts the person-days behind the December spike within `web_v1_nofleet`.
   `web_v1_sensitivity` drops those person-days from `web_v1_nofleets` only for the sensitivity check.
 - The `*_cut` columns count only events before minute 1270 (21:10). Use them only to compare a partial day with the same
-  time on earlier days, and change 1270 to the current minute minus 10. A full day ends 16-20% above its 21:00 count.
+  time on earlier days, and change 1270 to the current minute minus 10. The partial-day headline is
+  `web_v2_cut + ios_cut + mcp_cut`; `web_v1_nofleet_cut` stays for the v1 column until 2026-12-25. A full day ends 16-20%
+  above its 21:00 count on v1, and 13-23% above its 21:10 count on the v2 headline (2026-12-13 to 12-19).
 
 ```sql
 SELECT d,
@@ -184,6 +186,7 @@ SELECT d,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf AND quiet_375) AS single_pv_375,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND NOT lf AND NOT af AND NOT quiet_375) AS web_v1_sensitivity,
   uniqExactIf(pid, s = 'web' AND (eng OR pv >= 2 OR oc_nomount > 0) AND NOT lf) AS web_v2,
+  uniqExactIf(pid, s = 'web' AND (eng_c OR pv_c >= 2 OR oc_nomount_c > 0) AND NOT lf) AS web_v2_cut,
   uniqExactIf(pid, s = 'web' AND (pv_c >= 2 OR cust_c > 0 OR mob_c) AND NOT lf) AS web_v1_nofleet_cut,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND lf) AS linux_fleet_passing,
   uniqExactIf(pid, s = 'web' AND (pv >= 2 OR cust > 0 OR mob) AND af) AS android_cn_passing,
@@ -210,6 +213,9 @@ FROM (
     sumIf(1, event = '$pageview' AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS pv_c,
     sumIf(1, NOT startsWith(event, '$') AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS cust_c,
     maxIf(properties.$device_type IN ('Mobile','Tablet'), toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS mob_c,
+    maxIf(event = 'engaged', toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS eng_c,
+    sumIf(1, NOT startsWith(event, '$') AND event NOT IN ('engaged','song_hub_viewed','storage_persist_requested','session_recap_viewed','auto_import_skipped','chart_entry_exposed')
+      AND toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS oc_nomount_c,
     max(toHour(timestamp)*60 + toMinute(timestamp) < 1270) AS any_c
   FROM events
   WHERE timestamp >= toDateTime('2026-11-20 00:00:00') AND timestamp < toDateTime('2026-12-06 00:00:00')
