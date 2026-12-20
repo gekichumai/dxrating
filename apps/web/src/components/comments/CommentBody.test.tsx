@@ -84,6 +84,25 @@ describe('CommentBody external links', () => {
     open.mockRestore()
   })
 
+  it('asks once for a link nested in another link label', () => {
+    renderBody('[<https://label.example>](https://destination.example/)')
+
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'https://label.example' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('dialog').textContent).toContain('destination.example')
+  })
+
+  it('asks on a middle click too', () => {
+    renderBody('[elsewhere](https://evil.example/)')
+
+    fireEvent(
+      screen.getByRole('button', { name: 'elsewhere' }),
+      new MouseEvent('auxclick', { bubbles: true, button: 1 }),
+    )
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
   it('opens a link to DXRating itself without asking', () => {
     renderBody('[my rating](https://dxrating.net/rating)')
 
@@ -202,6 +221,7 @@ describe('CommentBody images', () => {
     expect(image.getAttribute('loading')).toBe('lazy')
     // Opening the full image goes through the leaving warning like any other external link
     expect(image.closest('a')).toBeNull()
+    expect(image.getAttribute('draggable')).toBe('false')
     expect(image.closest('button')?.getAttribute('title')).toBe(IMAGE)
   })
 

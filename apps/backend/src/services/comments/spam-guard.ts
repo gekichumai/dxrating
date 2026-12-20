@@ -43,7 +43,30 @@ interface RenderedDestinations {
   images: string[]
 }
 
-/** The link and image destinations a comment renders, outside code spans and blocks */
+const parseAddress = (href: string): URL | null => {
+  try {
+    const url = new URL(href)
+    return url.username || url.password ? null : url
+  } catch {
+    return null
+  }
+}
+
+const isLinkable = (href: string) => {
+  const url = parseAddress(href)
+  return !!url && (url.protocol === 'https:' || url.protocol === 'http:')
+}
+
+const isShowableImage = (href: string) => parseAddress(href)?.protocol === 'https:'
+
+/** Block tokens the web prints as their source text, so nothing inside them is a link or an image */
+const SOURCE_ONLY = new Set(['table', 'html', 'code', 'codespan'])
+
+/**
+ * The link and image destinations a comment renders, as CommentBody.tsx renders them: only addresses it accepts
+ * (absolute http(s), no user name or password; images https), nothing inside code or tables, and nothing inside a
+ * link's label (an image or link there is shown as text)
+ */
 export const commentDestinations = (content: string): RenderedDestinations => {
   const found: RenderedDestinations = { links: [], images: [] }
   if (content.length > COMMENT_MARKDOWN_MAX_LENGTH) return found
@@ -53,10 +76,31 @@ export const commentDestinations = (content: string): RenderedDestinations => {
   } catch {
     return found
   }
-  markdown.walkTokens(tokens, (token) => {
-    if (token.type === 'link') found.links.push((token as Tokens.Link).href)
-    else if (token.type === 'image') found.images.push((token as Tokens.Image).href)
-  })
+  const visit = (list: readonly Token[] | undefined, inLink: boolean) => {
+    for (const token of list ?? []) {
+      if (SOURCE_ONLY.has(token.type)) continue
+      if (token.type === 'link') {
+        const { href } = token as Tokens.Link
+        if (!inLink && isLinkable(href)) found.links.push(href)
+        visit((token as Tokens.Link).tokens, true)
+        continue
+      }
+      if (token.type === 'image') {
+        const { href } = token as Tokens.Image
+        if (inLink) continue
+        // An image the renderer can't show (http, or past the fourth) becomes a link to its address
+        if (isShowableImage(href)) found.images.push(href)
+        else if (isLinkable(href)) found.links.push(href)
+        continue
+      }
+      if (token.type === 'list') {
+        for (const item of (token as Tokens.List).items) visit(item.tokens, inLink)
+        continue
+      }
+      visit((token as { tokens?: Token[] }).tokens, inLink)
+    }
+  }
+  visit(tokens, false)
   return found
 }
 
@@ -71,17 +115,7 @@ export const normalizeCommentForDuplicate = (content: string): string =>
   content.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 
 /** The https image addresses a comment shows (at most 4, as CommentBody renders) */
-export const commentImageAddresses = (content: string): string[] =>
-  commentDestinations(content)
-    .images.filter((href) => {
-      try {
-        const url = new URL(href)
-        return url.protocol === 'https:' && !url.username && !url.password
-      } catch {
-        return false
-      }
-    })
-    .slice(0, 4)
+export const commentImageAddresses = (content: string): string[] => commentDestinations(content).images.slice(0, 4)
 
 type ModerationInput = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
 

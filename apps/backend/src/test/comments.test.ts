@@ -174,6 +174,20 @@ describe('Comment safety', () => {
     return (await response.json()).id as number
   }
 
+  it('finds a repost among many recent comments', async () => {
+    const author = await account('prolific')
+    expect((await post(author, 'The first one')).status).toBe(200)
+    // More comments than any sample of recent rows would hold, written straight to the table
+    await pool.query(
+      `INSERT INTO comments (song_id, sheet_type, sheet_difficulty, content, created_by)
+       SELECT 'song-1', 'dx', 'master', 'filler ' || n, created_by FROM comments, generate_series(1, 250) AS n
+       WHERE content = 'The first one'`,
+    )
+    const repost = await post(author, 'the  FIRST one')
+    expect(repost.status).toBe(400)
+    expect((await repost.json()).data).toEqual({ reason: 'duplicate' })
+  })
+
   it('stores only one of two identical comments sent at the same time', async () => {
     const author = await account('racer')
     const statuses = (await Promise.all([post(author, 'Same time'), post(author, 'Same time')])).map((r) => r.status)

@@ -653,22 +653,27 @@ const commentsHandler = {
             tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`comments:${user.id}`}))`),
           )
           const since = new Date(Date.now() - COMMENT_DUPLICATE_WINDOW_MS)
-          const recent = yield* database.query('Comments.recentByAuthor', () =>
+          // Matched in SQL against every comment of the window, not a sample of recent rows. Same normalization as
+          // normalizeCommentForDuplicate: NFKC, lower case, runs of white space as one space, trimmed
+          const normalized = normalizeCommentForDuplicate(input.content)
+          const same = yield* database.query('Comments.sameTextByAuthor', () =>
             tx
               .select({
-                content: comments.content,
                 song_id: comments.song_id,
                 sheet_type: comments.sheet_type,
                 sheet_difficulty: comments.sheet_difficulty,
               })
               .from(comments)
-              .where(and(eq(comments.created_by, user.id), gte(comments.created_at, since)))
-              .limit(200),
+              .where(
+                and(
+                  eq(comments.created_by, user.id),
+                  gte(comments.created_at, since),
+                  sql`lower(btrim(regexp_replace(normalize(${comments.content}, NFKC), ${'\\s+'}, ' ', 'g'))) = ${normalized}`,
+                ),
+              ),
           )
           // The same text again on the same chart (under any of its song IDs), or pasted across several charts, is a
           // repost: a short "great chart!" on a second chart is still fine
-          const normalized = normalizeCommentForDuplicate(input.content)
-          const same = recent.filter((row) => normalizeCommentForDuplicate(row.content) === normalized)
           const sameChart = same.some(
             (row) =>
               identity.legacySongIds.includes(row.song_id) &&

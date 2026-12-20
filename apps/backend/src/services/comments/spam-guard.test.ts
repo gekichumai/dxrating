@@ -13,6 +13,17 @@ describe('comment spam guard', () => {
     ).toEqual(['https://a.example/x', 'http://www.b.example', 'https://c.example/z.png'])
   })
 
+  it('ignores images and links inside a link label, refused addresses and code', () => {
+    const content = [
+      '[![a](https://img.example/a.png) ![b](https://img.example/b.png)](https://dest.example/)',
+      '[x](#frag) [y](mailto:a@example.com) [z](https://user@evil.example/)',
+      '| t |\n|---|\n| https://table.example/ |',
+      '![shown](https://img.example/c.png)',
+    ].join('\n\n')
+    expect(commentLinks(content)).toEqual(['https://dest.example/', 'https://img.example/c.png'])
+    expect(commentImageAddresses(content)).toEqual(['https://img.example/c.png'])
+  })
+
   it('treats spacing and case changes as the same comment', () => {
     expect(normalizeCommentForDuplicate('  Buy  NOW\n\nat x ')).toBe(normalizeCommentForDuplicate('buy now at x'))
   })

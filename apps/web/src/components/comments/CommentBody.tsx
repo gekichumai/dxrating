@@ -66,6 +66,10 @@ const CommentLink: FC<{ href: string; className?: string; children?: ReactNode }
         )}
         title={href}
         onClick={() => setConfirming(true)}
+        // A middle click asks too, instead of doing nothing
+        onAuxClick={(event) => {
+          if (event.button === 1) setConfirming(true)
+        }}
       >
         {children}
       </button>
@@ -148,6 +152,9 @@ const CommentImage: FC<{ src: string; host: string; alt: string }> = ({ src, hos
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          // Dragging the image or its context menu ("open image in new tab") would take its address past the warning
+          draggable={false}
+          onContextMenu={(event) => event.preventDefault()}
           onError={() => setFailed(true)}
         />
       </CommentLink>
@@ -197,6 +204,10 @@ const renderInlineToken = (token: Token, state: RenderState, inLink: boolean): R
       return <br />
     case 'link': {
       const link = token as Tokens.Link
+      // A link inside another link's label (`[<https://a.example>](https://b.example)`) is its text: controls must
+      // not nest, or one click would open two warnings
+      if (inLink)
+        return link.raw.startsWith('[') ? renderInline(link.tokens, state, true) : link.raw.replace(/^<|>$/g, '')
       const href = commentLinkUrl(link.href)
       if (!href) return link.raw
       // A bare or <bracketed> address has no label of its own, and its text token is HTML-escaped: show the source
@@ -335,7 +346,16 @@ export const CommentBody: FC<{ content: string; className?: string }> = ({ conte
         )}
         style={collapsed ? { maxHeight: COLLAPSED_MAX_HEIGHT_PX } : undefined}
         // Tabbing to a link below the cut opens the comment, instead of scrolling it inside the cap
-        onFocus={collapsed ? () => setExpanded(true) : undefined}
+        onFocus={
+          collapsed
+            ? (event) => {
+                const target = event.target
+                setExpanded(true)
+                // Once the cap is gone, bring the focused control into view: it may sit far below the old cut
+                requestAnimationFrame(() => target.scrollIntoView?.({ block: 'nearest' }))
+              }
+            : undefined
+        }
       >
         {createElement(
           'div',
