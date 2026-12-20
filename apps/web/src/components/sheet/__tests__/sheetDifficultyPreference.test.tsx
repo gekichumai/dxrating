@@ -173,16 +173,52 @@ describe('the difficulties and levels of the chart list', () => {
     expect(chip('BASIC').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('keep following Auto for the levels after a difficulty is picked by hand', () => {
+  it("show every level of a difficulty picked by hand, not Auto's range", () => {
     const { shown, levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
     rerender({ autoFilters: AROUND_14 })
 
-    press('EXPERT')
-    expect(shown()).toEqual([Expert, Master, ReMaster])
-    rerender({ autoFilters: { difficulties: [ReMaster], internalLevelValue: { min: 14.5, max: 15 } } })
+    press('BASIC')
 
-    expect(shown()).toEqual([Expert, Master, ReMaster])
-    expect(levels()).toEqual({ min: 14.5, max: 15 })
+    expect(shown()).toEqual([Basic, Master, ReMaster])
+    expect(levels()).toEqual(EVERY_LEVEL)
+    expect(screen.queryByText(setByAuto)).toBeNull()
+
+    rerender({ autoFilters: { difficulties: [ReMaster], internalLevelValue: { min: 14.5, max: 15 } } })
+    expect(shown()).toEqual([Basic, Master, ReMaster])
+    expect(levels()).toEqual(EVERY_LEVEL)
+  })
+
+  it('show every level of a stored difficulty choice when the scores arrive', () => {
+    window.localStorage.setItem(SHEET_DIFFICULTIES_STORAGE_KEY, JSON.stringify([Basic]))
+    const { shown, levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
+
+    rerender({ autoFilters: AROUND_14 })
+
+    expect(shown()).toEqual([Basic])
+    expect(levels()).toEqual(EVERY_LEVEL)
+  })
+
+  it("go back to Auto's difficulties and range with the difficulty section's reset", () => {
+    window.localStorage.setItem(SHEET_DIFFICULTIES_STORAGE_KEY, JSON.stringify([Basic]))
+    const { shown, levels } = renderFilter({ autoFilters: AROUND_14 })
+    expect(levels()).toEqual(EVERY_LEVEL)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Difficulty' }))
+
+    expect(shown()).toEqual([Master, ReMaster])
+    expect(levels()).toEqual({ min: 13.4, max: 15 })
+    expect(stored()).toBeNull()
+  })
+
+  it("keep a level entered by hand through the difficulty section's reset", () => {
+    const { shown, levels, rerender } = renderFilter({ autoFilters: DEFAULT_AUTO_SHEET_FILTERS })
+    rerender({ autoFilters: AROUND_14 })
+    enterLevel('Min', '12')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Difficulty' }))
+
+    expect(shown()).toEqual([Master, ReMaster])
+    expect(levels()).toEqual({ min: 12, max: 15 })
   })
 
   it('keep a level entered by hand over the one Auto set, while Auto goes on choosing the difficulties', () => {

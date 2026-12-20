@@ -142,8 +142,11 @@ export const SheetDifficultyFilter: FC<{
   control: Control<SheetSortFilterForm>
   from: SheetDifficultiesSource
   onChoose: (difficulties: DifficultyEnum[]) => void
+  /** The Auto chip: Auto for the difficulties and the level range */
   onAuto: () => void
-}> = ({ control, from, onChoose, onAuto }) => {
+  /** The section's reset: Auto for the difficulties alone */
+  onReset: () => void
+}> = ({ control, from, onChoose, onAuto, onReset }) => {
   const locale = useLocale()
   const {
     field: { value },
@@ -160,7 +163,7 @@ export const SheetDifficultyFilter: FC<{
           <GestureHint gesture="tap-hold" description={m.sheet_filter_difficulty_gestureHint_tapHold({}, { locale })} />
         </>
       }
-      reset={onAuto}
+      reset={onReset}
     >
       <div className="flex flex-col gap-2">
         <SheetDifficultyFilterInput value={value} auto={from === 'auto'} onChange={onChoose} onAuto={onAuto} />

@@ -324,14 +324,16 @@ export const SheetSortFilter: FC<{
     },
     [methods],
   )
-  // The level range has no stored choice. It follows Auto (a range for a player with scores, every level otherwise)
-  // until a level is entered by hand in this tab, or a link or the tab's saved filters bring one. The form carries
-  // `filters.levelFromAuto` while the range is Auto's, so the list, the saved filters and the caption read where it
-  // came from and never guess it from the numbers
+  // The level range has no stored choice. Until a level is entered by hand in this tab, or a link or the tab's saved
+  // filters bring one, it is Auto's: the range around the Best 50 while Auto also chooses the difficulties, and every
+  // level otherwise (a difficulty picked by hand is shown whole: Auto's range would hide a Basic chart from a player
+  // at 14). The form carries `filters.levelFromAuto` while the range is Auto's, so the list, the saved filters and the
+  // caption read where it came from and never guess it from the numbers
   const levelByHand = useRef(false)
   const applyAutoLevel = useCallback(() => {
     if (levelByHand.current) return
-    const range = latest.current.autoFilters.internalLevelValue
+    // The stored choice as it is now, not as the last render saw it: this also runs right after it changes
+    const range = readChosenSheetDifficulties() === null ? latest.current.autoFilters.internalLevelValue : undefined
     if (!!methods.getValues('filters.levelFromAuto') !== !!range) {
       methods.setValue('filters.levelFromAuto', !!range, { shouldDirty: true })
     }
@@ -352,20 +354,26 @@ export const SheetSortFilter: FC<{
       setLinked(false)
       chooseSheetDifficulties(difficulties)
       setDifficulties(difficulties)
+      applyAutoLevel()
     },
-    [setDifficulties],
+    [setDifficulties, applyAutoLevel],
   )
   const followAutoLevel = useCallback(() => {
     levelByHand.current = false
     applyAutoLevel()
   }, [applyAutoLevel])
-  /** The Auto chip and "Reset all": the difficulties and the level range both go back to Auto */
-  const followAuto = useCallback(() => {
+  /** The difficulty section's reset: Auto chooses the difficulties again; a level entered by hand stays */
+  const followAutoDifficulties = useCallback(() => {
     setLinked(false)
     clearChosenSheetDifficulties()
     setDifficulties(latest.current.autoFilters.difficulties)
-    followAutoLevel()
-  }, [latest, setDifficulties, followAutoLevel])
+    applyAutoLevel()
+  }, [latest, setDifficulties, applyAutoLevel])
+  /** The Auto chip and "Reset all": the difficulties and the level range both go back to Auto */
+  const followAuto = useCallback(() => {
+    levelByHand.current = false
+    followAutoDifficulties()
+  }, [followAutoDifficulties])
   const levelEnteredByHand = useCallback(() => {
     levelByHand.current = true
     if (methods.getValues('filters.levelFromAuto')) {
@@ -411,7 +419,7 @@ export const SheetSortFilter: FC<{
     // otherwise the range is Auto's, when the scores are already known at mount (they usually arrive after it)
     levelByHand.current =
       !!base && !(saved && sameLevelRange(saved.filters.internalLevelValue ?? EVERY_LEVEL, EVERY_LEVEL))
-    const level = levelByHand.current ? undefined : autoFilters.internalLevelValue
+    const level = levelByHand.current || chosen ? undefined : autoFilters.internalLevelValue
     if (preset) setLinked(true)
 
     if (base || level || !sameDifficulties(difficulties, defaults.filters.difficulties)) {
@@ -471,6 +479,7 @@ export const SheetSortFilter: FC<{
         difficultiesFrom={linked ? 'link' : chosenDifficulties === null ? 'auto' : 'choice'}
         onChooseDifficulties={chooseDifficulties}
         onAuto={followAuto}
+        onAutoDifficulties={followAutoDifficulties}
         onLevelEdited={levelEnteredByHand}
         onAutoLevel={followAutoLevel}
       />
@@ -660,6 +669,7 @@ const SheetSortFilterFormContent: FC<{
   difficultiesFrom: SheetDifficultiesSource
   onChooseDifficulties: (difficulties: DifficultyEnum[]) => void
   onAuto: () => void
+  onAutoDifficulties: () => void
   /** The visitor changed the level range by hand */
   onLevelEdited: () => void
   /** The level section's reset: back to the range Auto shows */
@@ -673,6 +683,7 @@ const SheetSortFilterFormContent: FC<{
   difficultiesFrom,
   onChooseDifficulties,
   onAuto,
+  onAutoDifficulties,
   onLevelEdited,
   onAutoLevel,
 }) => {
@@ -762,6 +773,7 @@ const SheetSortFilterFormContent: FC<{
             from={difficultiesFrom}
             onChoose={onChooseDifficulties}
             onAuto={onAuto}
+            onReset={onAutoDifficulties}
           />
           <SheetVersionFilter control={control} reset={() => resetByFilter('versions')} />
           <SheetFavoritesFilter control={control} reset={() => resetByFilter('favoritesOnly')} />
