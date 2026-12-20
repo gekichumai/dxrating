@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
+import { LEGACY_SONG_IDS } from '@gekichumai/dxdata/legacy-song-ids'
 import { computePoolHash, encryptChartPuzzlePool, parsePoolKey } from '../../src/services/chart-puzzle/pool'
 import { buildCorpusFrequencyIndex, selectExcerptsForChart } from '../../src/services/chart-puzzle/select'
 import {
@@ -66,7 +67,10 @@ const isStandard = (sheet: DxDataSheet): sheet is DxDataSheet & { type: 'std' | 
   sheet.type === 'std' || sheet.type === 'dx'
 const onThreeServers = (sheet: DxDataSheet) => sheet.regions.jp && sheet.regions.intl && sheet.regions.cn
 
+const CANONICAL_SONG_ID_RE = /^dsng_[a-z0-9]+$/
+
 const candidates: { songId: string; sheet: DxDataSheet & { type: 'std' | 'dx' }; file: string }[] = []
+let unmappedSongs = 0
 for (const song of dxdata.songs) {
   if (song.category === '宴会場' || !song.bpm) continue
   const masters = song.sheets.filter(
@@ -77,7 +81,12 @@ for (const song of dxdata.songs) {
   if (!onThreeServers(hardest)) continue
   const exported = chartByKey.get(`${song.songId}|${hardest.type}|${hardest.difficulty}`)
   if (!exported) continue
-  candidates.push({ songId: song.songId, sheet: hardest, file: exported.file })
+  const canonicalSongId = CANONICAL_SONG_ID_RE.test(song.songId) ? song.songId : LEGACY_SONG_IDS[song.songId]
+  if (!canonicalSongId || !CANONICAL_SONG_ID_RE.test(canonicalSongId)) {
+    unmappedSongs++
+    continue
+  }
+  candidates.push({ songId: canonicalSongId, sheet: hardest, file: exported.file })
 }
 
 const loadDoc = (file: string) => JSON.parse(readFileSync(`${values.export}/${file}`, 'utf8')) as ChartExportDocument
@@ -127,6 +136,7 @@ console.log(
   JSON.stringify(
     {
       candidates: candidates.length,
+      unmappedSongs,
       keptSongs: Object.keys(songs).length,
       rejectedSongs,
       totalExcerpts,
