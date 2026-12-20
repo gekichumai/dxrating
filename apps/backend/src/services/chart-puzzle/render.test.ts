@@ -1,0 +1,121 @@
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+import {
+  CHART_EXCERPT_CORE_HEIGHT,
+  CHART_EXCERPT_WIDE_HEIGHT,
+  CHART_EXCERPT_WIDTH,
+  createChartImageCache,
+  renderChartExcerptPng,
+  renderChartExcerptSvg,
+} from './render'
+import type { ChartPuzzleExcerpt } from './types'
+
+const SYNTHETIC_EXCERPT: ChartPuzzleExcerpt = {
+  resolution: 384,
+  bars: [0, 384, 768, 1152, 1536],
+  notes: [
+    { t: 0, e: 0, k: 'tap', p: { on: 'button', key: 0 } },
+    { t: 0, e: 0, k: 'tap', p: { on: 'button', key: 4 } },
+    { t: 96, e: 288, k: 'hold', p: { on: 'button', key: 2 } },
+    { t: 192, e: 192, k: 'star', p: { on: 'button', key: 1 }, x: true },
+    { t: 288, e: 288, k: 'touch_tap', p: { on: 'touch', area: 'C', index: 0 } },
+    { t: 336, e: 336, k: 'touch_tap', p: { on: 'touch', area: 'D', index: 0 } },
+    { t: 384, e: 384, k: 'tap', p: { on: 'button', key: 7 }, b: true },
+    { t: 576, e: 576, k: 'star', p: { on: 'button', key: 5 } },
+    { t: 768, e: 960, k: 'touch_hold', p: { on: 'touch', area: 'A', index: 3 } },
+    { t: 1152, e: 1152, k: 'tap', p: { on: 'button', key: 6 }, b: true, x: true },
+  ],
+  slides: [
+    {
+      l: [{ t: 192, w: 48, e: 480, s: 'straight', sk: 1, ek: 5 }],
+    },
+    {
+      b: true,
+      l: [{ t: 576, w: 48, e: 864, s: 'ring_right', sk: 5, ek: 2 }],
+    },
+    {
+      l: [{ t: 960, w: 48, e: 1344, s: 'fan', sk: 0, ek: 4 }],
+    },
+  ],
+}
+
+/** Reads PNG chunk type codes (IHDR, PLTE, IDAT, tEXt, iTXt, eXIf, IEND...) */
+function pngChunkTypes(buf: Buffer): string[] {
+  const chunks: string[] = []
+  let offset = 8 // skip 8-byte PNG signature
+  while (offset + 12 <= buf.length) {
+    const length = buf.readUInt32BE(offset)
+    chunks.push(buf.subarray(offset + 4, offset + 8).toString('ascii'))
+    offset += 12 + length
+  }
+  return chunks
+}
+
+describe('chart-puzzle renderer', () => {
+  it('emits font-free SVG with center touch dot, slides, holds, breaks, EX rings, and no text tags', () => {
+    const svg = renderChartExcerptSvg(SYNTHETIC_EXCERPT, 'wide', 'dark')
+    expect(svg).not.toContain('<text')
+    expect(svg).toContain(`width="${CHART_EXCERPT_WIDTH}"`)
+    expect(svg).toContain(`height="${CHART_EXCERPT_WIDE_HEIGHT}"`)
+    // C-area touch diamond carries an inner dot of radius 4.5
+    expect(svg).toContain('r="4.5"')
+    // EX halo ring of radius 20
+    expect(svg).toContain('r="20"')
+    // Slide wait dashed path
+    expect(svg).toContain('stroke-dasharray="3 9"')
+  })
+
+  it('rasterizes core (1200x600) and wide (1200x1160) PNGs in light and dark with zero metadata chunks', async () => {
+    const coreLight = await renderChartExcerptPng(SYNTHETIC_EXCERPT, 'core', 'light')
+    const coreDark = await renderChartExcerptPng(SYNTHETIC_EXCERPT, 'core', 'dark')
+    const wideDark = await renderChartExcerptPng(SYNTHETIC_EXCERPT, 'wide', 'dark')
+
+    // PNG magic signature
+    expect(coreLight.png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+
+    const coreMeta = await sharp(coreLight.png).metadata()
+    expect(coreMeta.width).toBe(CHART_EXCERPT_WIDTH)
+    expect(coreMeta.height).toBe(CHART_EXCERPT_CORE_HEIGHT)
+
+    const wideMeta = await sharp(wideDark.png).metadata()
+    expect(wideMeta.width).toBe(CHART_EXCERPT_WIDTH)
+    expect(wideMeta.height).toBe(CHART_EXCERPT_WIDE_HEIGHT)
+
+    expect(coreLight.etag).not.toBe(coreDark.etag)
+    expect(coreLight.png.equals(coreDark.png)).toBe(false)
+
+    // No EXIF / text metadata chunks that could leak answer info
+    for (const img of [coreLight, coreDark, wideDark]) {
+      const types = pngChunkTypes(img.png)
+      expect(types).not.toContain('tEXt')
+      expect(types).not.toContain('iTXt')
+      expect(types).not.toContain('zTXt')
+      expect(types).not.toContain('eXIf')
+    }
+  })
+
+  it('caches rendered PNGs in bounded LRU and deduplicates concurrent renders', async () => {
+    const cache = createChartImageCache(2)
+    let renderCalls = 0
+    const render = async () => {
+      renderCalls++
+      return renderChartExcerptPng(SYNTHETIC_EXCERPT, 'core', 'light')
+    }
+
+    const [a, b] = await Promise.all([cache.getOrRender('k1', render), cache.getOrRender('k1', render)])
+    expect(renderCalls).toBe(1)
+    expect(a.etag).toBe(b.etag)
+
+    // Cache hit
+    await cache.getOrRender('k1', render)
+    expect(renderCalls).toBe(1)
+
+    // Fill capacity and verify LRU eviction of oldest key
+    await cache.getOrRender('k2', render)
+    await cache.getOrRender('k3', render)
+    expect(cache.size()).toBe(2)
+
+    await cache.getOrRender('k1', render)
+    expect(renderCalls).toBe(4)
+  })
+})
