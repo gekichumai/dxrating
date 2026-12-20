@@ -44,8 +44,9 @@ Six real rendered charts spanning high-density 14+ taps/holds (`PANDORA PARADOXX
    - Reads `chart-export` output and `dxdata.json` from local paths outside git.
    - Evaluates every candidate chart's windows, selects up to 3 top-scoring excerpts spaced ≥8 bars apart, rebases all ticks so each excerpt starts at tick `0` (stripping absolute measure numbers and timestamps), and drops all chart data outside those 4 bars.
    - Compresses with `gzip` and encrypts with `AES-256-GCM` (`['DXCP' (4B) || version=1 (1B) || 12-byte IV || ciphertext || 16-byte auth tag]`) using a 32-byte key (`CHART_PUZZLE_POOL_KEY`, encoded as 64 hex chars or 32-byte base64), writing `pool.v1.enc`.
-2. **Distribution**:
+2. **Distribution & Immutability**:
    - Operator uploads `pool.v1.enc` to Cloudflare R2 (`galvinr2:dxrating-assets/chart-puzzle/pool.v1.enc`, served at `https://shama.dxrating.net/chart-puzzle/pool.v1.enc`).
+   - Pool files are immutable per versioned filename (e.g. `pool.v1.enc`, `pool.v2.enc`): a pool refresh publishes a new versioned URL and updates `CHART_PUZZLE_POOL_URL` in a coordinated deploy between UTC+8 puzzle days so replicas never split on a running day's answer or cached PNG.
    - Backend loads the encrypted blob lazily on first enabled request (from `CHART_PUZZLE_POOL_URL`, default R2 URL, or `CHART_PUZZLE_POOL_FILE` for local dev/tests), decrypts in memory with `CHART_PUZZLE_POOL_KEY`, and caches the parsed pool.
    - Neither git nor the unencrypted CDN ever stores chart note data.
 
@@ -74,7 +75,7 @@ A window is rejected if any condition holds:
 | `few_places` | `< 4` distinct button/touch placements in core | Rejects repetitive single-button jacks |
 | `tempo_change` | Any BPM change `> 5%` inside `[a, w1]` | Keeps bar grid visually faithful without revealing BPM shifts |
 | `duration` | Core lasts `< 1.5 s` or `> 7.0 s` | Rejects ultra-fast 2-bar blurs and ultra-slow drags |
-| `too_much_of_chart` | Wide holds `> 10%` of total chart objects | Hard cap on excerpt size (copyright & spoiler mitigation) |
+| `too_much_of_chart` | All serialized objects in the 4-bar excerpt (including carry-in holds/slides) exceed `10%` of total chart objects | Hard per-excerpt cap (copyright & spoiler mitigation); overlapping holds are clamped and out-of-window slide legs are dropped |
 | `not_unique` | Core signature appears in another song's MASTER/Re:MASTER | Guarantees the excerpt isn't a generic pattern shared verbatim |
 
 ### Ranking & Multi-Excerpt Selection
@@ -110,12 +111,13 @@ Both stages render in `light` and `dark` themes → **4 PNGs per puzzle day**.
 ### Caching
 
 - **Backend in-memory LRU**: caches rendered PNG buffers keyed by `${poolHash}:${puzzleNumber}:${stage}:${theme}`, max 32 entries (~1 MB max RAM). Renders at most 4 images per day per backend instance.
-- **HTTP headers & CORS** on `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}`:
-  - Routed through the credential-free `publicList` (`origin: '*'`, no credentials) CORS policy in `packages/api-contract/src/http-surface.ts` so Cloudflare edge caches one shared PNG across all callers without reflecting any caller's `Origin`.
+- **HTTP headers, CORS & Rollback** on `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}`:
+  - Routed through the credential-free `publicList` (`origin: '*'`, no credentials) CORS policy in `packages/api-contract/src/http-surface.ts`. The web client renders the PNG via a plain credential-free `<img src="...">` (no `crossorigin`, never through `dailyPuzzleApiClient`'s credentialed fetch), so browsers send no `Origin` header and share one Cloudflare edge cache entry; cross-origin `fetch()` calls still succeed under wildcard CORS (noting Cloudflare's default cache key partitions by `Origin` unless a Cache Rule omits `Origin`).
   - Invalid `number < 1`, invalid `stage`/`theme` → `400`/`404` with `Cache-Control: no-store`.
   - `number > todayNumber` or feature disabled → `404` with `Cache-Control: no-store`.
   - Pool or `CHART_PUZZLE_POOL_KEY` unavailable while enabled → `503` with `Cache-Control: no-store` (never edge-cached).
   - `number <= todayNumber` → `200 image/png`, `Cache-Control: public, max-age=3600, s-maxage=86400`, `ETag` (SHA-256 prefix of PNG bytes), `X-Content-Type-Options: nosniff`, stripped PNG metadata (no EXIF/tEXt/iTXt chunks).
+  - **Kill-switch withdrawal**: if `CHART_PUZZLE_ENABLED` is flipped back to `off`, run a Cloudflare cache purge on `/api/v1/chart-puzzle/image/*` for immediate withdrawal; otherwise previously cached PNGs expire within 1 hour in browsers and 24 hours at the edge.
 - **Daily answer pinning**: matches `daily-puzzle.ts` — keyed HMAC derived from `BETTER_AUTH_SECRET` (`dxrating chart-puzzle answer v1`, distinct from `CHART_PUZZLE_POOL_KEY`) over candidate songs present in the pool, excluding the same day's song-puzzle answer so players never get the same song twice on one day. A second hash selects which of the song's up to 3 excerpts is used. Pinned in memory (`MAX_PINNED_ANSWERS = 16`).
 
 ## 6. Gameplay & Progressive Hint Order
@@ -131,13 +133,20 @@ Players have **8 guesses** (`DAILY_PUZZLE_MAX_GUESSES`), guessing songs via the 
 
 On solve or guess 8, the response reveals `{ songId, type, difficulty, level }`, showing the song card (linking to the song hub) and share text (emoji grid with no song spoiler, separate storage key `dxrating-chart-puzzle` and independent streak).
 
+### Trust Model: Server Guarantees vs. UI Progression
+
+Like the existing accountless daily song puzzle (`daily-puzzle.ts`), the chart puzzle stores **no server-side playthrough state or database table**:
+
+- **Server-enforced guarantees**: future puzzles (`number > todayNumber`) are rejected with `404`; the feature flag (`CHART_PUZZLE_ENABLED=off`) blocks all routes with `404`; full charts never leave the operator's machine; and `today` / `image` responses reveal zero song IDs, chart IDs, measure numbers, or PNG metadata.
+- **UI-enforced progression (not server-verified per player)**: progressive unlocks in normal web and iOS play — revealing the `wide` image after 2 wrong guesses, text hints after 4 and 6 wrong guesses, and the terminal answer on guess 8 — are **client/UI progression rules**. Specifically, `POST /chart-puzzle/guess` trusts the client-supplied `attempt` number (identical to `dailyPuzzle.guess`), and `GET /chart-puzzle/image/{number}/wide/{theme}` is publicly cacheable for any open puzzle (`number <= todayNumber`) so edge caching stays shared and stateless. A user who manually crafts HTTP requests with a higher `attempt` or fetches the `wide` URL early can bypass UI pacing, just as they can on the existing daily song puzzle.
+
 ## 7. Private API Contract & Feature Flags
 
 Routes live under `packages/api-contract/src/private/chart-puzzle.ts` (`tags: ['internal', 'chart-puzzle']`, accountless like `dailyPuzzle`):
 
 - `GET /api/v1/chart-puzzle/today` → `{ number, date, nextPuzzleAt, maxGuesses }`
-- `POST /api/v1/chart-puzzle/guess` → input `{ number, songId, attempt }`, output `{ feedback, hints: { wideAvailable, sheet: { type, level } | null, song: { genre, bpmBand } | null }, answer: { songId, type, difficulty, level } | null }`. Progressive hints unlock on wrong guesses (`!feedback.solved`): `wideAvailable` at `attempt >= 2`, `sheet` at `attempt >= 4`, `song` at `attempt >= 6` (and remain populated on subsequent guesses).
-- `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}` (`stage: 'core' | 'wide'`, `theme: 'light' | 'dark'`) → `image/png` binary stream (under credential-free `publicList` CORS policy, never exposes song/chart identifiers).
+- `POST /api/v1/chart-puzzle/guess` → input `{ number, songId, attempt }`, output `{ feedback, hints: { wideAvailable, sheet: { type, level } | null, song: { genre, bpmBand } | null }, answer: { songId, type, difficulty, level } | null }`. Progressive hints unlock on wrong guesses (`!feedback.solved`): `wideAvailable` at `attempt >= 2`, `sheet` at `attempt >= 4`, `song` at `attempt >= 6` (and remain populated on subsequent guesses). As documented in §6, `attempt` is client-supplied and progression is a UI pacing rule for normal play.
+- `GET /api/v1/chart-puzzle/image/{number}/{stage}/{theme}` (`stage: 'core' | 'wide'`, `theme: 'light' | 'dark'`) → `image/png` binary stream (direct Hono route under credential-free `publicList` CORS policy, fetched credential-free via `<img src>` on web and `CachedRemoteImage` on iOS, never exposes song/chart identifiers).
 
 ### Feature Flags (All Default OFF)
 
@@ -171,7 +180,7 @@ All new events follow the `daily_puzzle_*` schema (no existing events are modifi
 ### Official Chart Excerpts — Case For vs. Against
 
 **Case for launching:**
-- **Minimal excerpt**: 2 bars initially (~2.8 s, ~3% of chart) and 4 bars maximum (~5.7 s, ~6% median, hard-capped ≤10%). Unplayable as a chart and cannot substitute for the game.
+- **Minimal excerpt**: 2 bars initially (~2.8 s, ~3% of chart) and 4 bars maximum (~5.7 s, ~6% median, hard-capped ≤10% of chart objects per served excerpt). Only one excerpt is ever rendered on a given day; the server-only encrypted pool stores up to 3 spaced candidate excerpts per song (≤30% aggregate across the 3 encrypted candidates, never served together to a player). Unplayable as a chart and cannot substitute for the game.
 - **Abstracted notation**: custom horizontal 8-lane diagram using our own geometric shapes and colors; zero SEGA art, fonts, circular ring, or audio.
 - **Data hygiene**: zero official chart data in public git; only pre-sliced 4-bar excerpts in an AES-256-GCM encrypted pool; clients receive only rasterized PNGs.
 - **Transformative quiz/reference use**: analogous to 2-bar sheet-music incipits in music identification quizzes.
