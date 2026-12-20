@@ -1,5 +1,7 @@
 import { SERVER_BADGE_ORDER } from '@/models/constants'
 import { CommentActions } from '../comments/CommentActions'
+import { CommentBody } from '../comments/CommentBody'
+import { CommentDraftPreview } from '../comments/CommentDraftPreview'
 import { filterComments, useCommentVisibility } from '../comments/commentVisibility'
 import { useSheetComments } from '../comments/useSheetComments'
 import { MULTIVER_AVAILABLE_VERSIONS, TypeEnum, VERSION_ID_MAP, VERSION_SLUG_MAP } from '@gekichumai/dxdata'
@@ -259,6 +261,8 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
         )}
       </div>
 
+      {session && <CommentDraftPreview draft={content} />}
+
       {isLoadingComments ? (
         <div className="h-16 rounded-[var(--radius-md)] bg-black/5 motion-safe:animate-pulse" />
       ) : visibleComments.length > 0 ? (
@@ -274,13 +278,7 @@ const Comments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
                   {dateFormat.format(new Date(comment.created_at))}
                 </time>
               </div>
-              <div className="text-sm text-fg-1 break-words">
-                {comment.content.split('\n').map((line) => (
-                  <p key={line} className="m-0">
-                    {line ?? ' '}
-                  </p>
-                ))}
-              </div>
+              <CommentBody content={comment.content} className="text-sm text-fg-1" />
             </li>
           ))}
         </ul>

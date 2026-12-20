@@ -67,6 +67,16 @@ describe('security headers', () => {
     })
   })
 
+  it('allows images from any https host, for chart comments, and a bare https: in no other directive', () => {
+    const policy = buildSecurityHeaders()['Content-Security-Policy']
+    const directives = policy.split('; ').map((entry) => entry.split(' '))
+    const withBareHttps = directives.filter(([, ...sources]) => sources.includes('https:')).map(([name]) => name)
+
+    expect(withBareHttps).toEqual(['img-src'])
+    expect(getDirectiveSources(policy, 'img-src')).not.toContain('http:')
+    expect(getDirectiveSources(policy, 'img-src')).not.toContain('*')
+  })
+
   it('forbids framing, consistently with X-Frame-Options: DENY', () => {
     const headers = buildSecurityHeaders()
 

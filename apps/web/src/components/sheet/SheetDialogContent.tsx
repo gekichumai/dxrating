@@ -1,5 +1,7 @@
 import { SERVER_BADGE_ORDER } from '@/models/constants'
 import { CommentActions } from '../comments/CommentActions'
+import { CommentBody } from '../comments/CommentBody'
+import { CommentDraftPreview } from '../comments/CommentDraftPreview'
 import { filterComments, useCommentVisibility } from '../comments/commentVisibility'
 import { useSheetComments } from '../comments/useSheetComments'
 import { MULTIVER_AVAILABLE_VERSIONS, VERSION_ID_MAP, VERSION_SLUG_MAP } from '@gekichumai/dxdata'
@@ -146,26 +148,29 @@ const SheetComments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
       {loginDialog}
 
       {session ? (
-        <div className="flex gap-2 mt-1">
-          <TextField
-            className="flex-grow"
-            label={m.sheet_comments_inputLabel({}, { locale })}
-            placeholder={m.sheet_comments_placeholder({}, { locale })}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            minRows={1}
-            maxRows={3}
-            multiline
-            data-attr="comment-input"
-          />
-          <Button variant="contained" onClick={asyncHandler(handleSubmit)} disabled={!content || submitting}>
-            {submitting ? (
-              <CircularProgress size={24} aria-label={m.global_submit({}, { locale })} />
-            ) : (
-              m.global_submit({}, { locale })
-            )}
-          </Button>
-        </div>
+        <>
+          <div className="flex gap-2 mt-1">
+            <TextField
+              className="flex-grow"
+              label={m.sheet_comments_inputLabel({}, { locale })}
+              placeholder={m.sheet_comments_placeholder({}, { locale })}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              minRows={1}
+              maxRows={3}
+              multiline
+              data-attr="comment-input"
+            />
+            <Button variant="contained" onClick={asyncHandler(handleSubmit)} disabled={!content || submitting}>
+              {submitting ? (
+                <CircularProgress size={24} aria-label={m.global_submit({}, { locale })} />
+              ) : (
+                m.global_submit({}, { locale })
+              )}
+            </Button>
+          </div>
+          <CommentDraftPreview draft={content} />
+        </>
       ) : (
         <Button variant="outlined" className="self-start" onClick={openLoginDialog}>
           {m.auth_form_loginOrRegisterToComment({}, { locale })}
@@ -189,11 +194,7 @@ const SheetComments: FC<{ sheet: FlattenedSheet }> = ({ sheet }) => {
 
                 <CommentCreatedAt createdAt={comment.created_at} />
               </div>
-              <div>
-                {comment.content.split('\n').map((line, i) => (
-                  <p key={line}>{line ?? ' '}</p>
-                ))}
-              </div>
+              <CommentBody content={comment.content} />
             </div>
           ))}
           {filterComments(comments ?? [], visibility).length === 0 && (
