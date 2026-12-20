@@ -5,6 +5,7 @@ import {
   buildCorpusFrequencyIndex,
   collectChartEvents,
   evaluateWindow,
+  extractRebasedExcerpt,
   maxUnfilledGapTicks,
   selectExcerptsForChart,
 } from './select'
@@ -325,7 +326,7 @@ describe('chart-puzzle excerpt selection — synthetic accept corpus (5 cases)',
     expect(evaluateAt(doc, 24).accepted).toBe(true)
   })
 
-  it('accept_multi_excerpt_spaced: selects up to 3 rebased excerpts spaced >= 8 bars apart', () => {
+  it('accept_multi_excerpt_spaced: selects up to 3 rebased excerpts spaced >= 8 bars apart and drops closer neighbors', () => {
     const s1 = makePassingSegment(12, 0)
     const s2 = makePassingSegment(26, 3)
     const s3 = makePassingSegment(40, 5)
@@ -343,6 +344,50 @@ describe('chart-puzzle excerpt selection — synthetic accept corpus (5 cases)',
       expect(excerpt.bars[4]).toBe(4 * RES)
       expect(excerpt.notes.length).toBeGreaterThanOrEqual(12)
     }
+
+    // Two qualifying segments only 4 bars apart (< minBarSeparation = 8) must yield only 1 excerpt,
+    // and tick rebasing keeps pre-window active holds (t < 0, e > 0) while dropping holds ending at e === 0.
+    const closeA = makePassingSegment(20, 1)
+    const closeB = makePassingSegment(24, 2)
+    const preEndedHold: ChartExportNote = {
+      tick: 20 * RES - 96,
+      end_tick: 20 * RES,
+      kind: 'hold',
+      place: { on: 'button', key: 7 },
+      is_break: false,
+      is_ex: false,
+    }
+    const overlappingHold: ChartExportNote = {
+      tick: 20 * RES - 48,
+      end_tick: 20 * RES + 48,
+      kind: 'hold',
+      place: { on: 'button', key: 6 },
+      is_break: false,
+      is_ex: false,
+    }
+    const closeDoc = buildSyntheticChart({
+      totalBars: 60,
+      fillerPerBar: 4,
+      clearBars: [20, 21, 22, 23, 24, 25, 26, 27],
+      notes: [preEndedHold, overlappingHold, ...closeA.notes, ...closeB.notes],
+      slides: [...closeA.slides, ...closeB.slides],
+    })
+    const closeCorpus = buildCorpusFrequencyIndex([closeDoc])
+    const closeSelected = selectExcerptsForChart(closeDoc, closeCorpus, {
+      ...DEFAULT_EXCERPT_CONFIG,
+      // Limit to one segment window pair by checking separation directly
+      minBarSeparation: 8,
+    })
+    const closeExcerpts = closeSelected.excerpts
+    expect(closeExcerpts).toHaveLength(1)
+    // Verify the kept excerpt never contains a zero-overlap pre-window hold (t < 0 && e === 0)
+    expect(closeExcerpts[0]!.notes.some((n) => n.t < 0 && n.e <= 0)).toBe(false)
+    // Verify extractRebasedExcerpt directly keeps overlapping pre-window holds (t < 0, e > 0) and drops holds ending at e === 0
+    const evalBar20 = evaluateWindow(closeDoc, collectChartEvents(closeDoc), 20, closeCorpus, DEFAULT_EXCERPT_CONFIG)
+    expect(evalBar20.accepted).toBe(true)
+    const rebased = evalBar20.accepted ? extractRebasedExcerpt(closeDoc, evalBar20.window) : null
+    expect(rebased?.notes.some((n) => n.t === -48 && n.e === 48)).toBe(true)
+    expect(rebased?.notes.some((n) => n.t === -96 && n.e === 0)).toBe(false)
   })
 })
 
@@ -532,11 +577,31 @@ describe('chart-puzzle excerpt selection — synthetic reject corpus (15 cases)'
     expectRejectedFor(doc, 10, 'too_much_of_chart')
   })
 
-  it('reject_not_unique: rejects core whose exact 2-bar signature appears in another song', () => {
+  it('reject_not_unique: rejects core whose exact 2-bar signature appears in another song, including after a 3/4 bar', () => {
     const seg = makePassingSegment(24, 1)
     const docA = buildSyntheticChart({ songId: 'dsng_synth0000a', clearBars: [24, 25, 26, 27], ...seg })
     const docB = buildSyntheticChart({ songId: 'dsng_synth0000b', clearBars: [24, 25, 26, 27], ...seg })
     expectRejectedFor(docA, 24, 'not_unique', [docB])
+
+    // Shift every bar_line from bar 2 onward by -96 ticks (a 3/4 measure at bar 1) so bar 24 is no longer a multiple of 384
+    const shiftBar = (doc: ChartExportDocument): ChartExportDocument => ({
+      ...doc,
+      timing: {
+        ...doc.timing,
+        bar_lines: doc.timing.bar_lines.map((bl, idx) =>
+          idx >= 2 ? { ...bl, tick: bl.tick - 96, seconds: (bl.tick - 96) * (240 / 150 / RES) } : bl,
+        ),
+      },
+      notes: doc.notes.map((n) => (n.tick >= 2 * RES ? { ...n, tick: n.tick - 96, end_tick: n.end_tick - 96 } : n)),
+      slides: doc.slides.map((s) => ({
+        ...s,
+        legs: s.legs.map((l) => (l.tick >= 2 * RES ? { ...l, tick: l.tick - 96, end_tick: l.end_tick - 96 } : l)),
+      })),
+    })
+    const oddA = shiftBar(docA)
+    const oddB = shiftBar(docB)
+    expect(oddA.timing.bar_lines[24]!.tick % RES).not.toBe(0)
+    expectRejectedFor(oddA, 24, 'not_unique', [oddB])
   })
 })
 
@@ -570,14 +635,23 @@ describe('chart-puzzle encrypted pool codec', () => {
     },
   }
 
-  it('parses 64-char hex and 32-byte base64 keys and rejects invalid lengths', () => {
+  it('parses 64-char hex and strict 32-byte base64 keys and rejects malformed or non-canonical keys', () => {
     const raw = randomBytes(32)
     expect(parsePoolKey(raw.toString('hex')).equals(raw)).toBe(true)
     expect(parsePoolKey(raw.toString('base64')).equals(raw)).toBe(true)
     expect(() => parsePoolKey('too-short')).toThrow()
+    // Non-base64 punctuation / whitespace that Node's permissive decoder would silently ignore
+    expect(() =>
+      parsePoolKey(`${raw.toString('base64').slice(0, 10)}!@# ${raw.toString('base64').slice(10)}`),
+    ).toThrow()
+    // Non-zero padding bits in final base64 char ('B' has bit 0 set in 2-bit padding)
+    const zeroBytesB64 = Buffer.alloc(32).toString('base64')
+    expect(parsePoolKey(zeroBytesB64).equals(Buffer.alloc(32))).toBe(true)
+    const badPadding = `${zeroBytesB64.slice(0, 42)}B=`
+    expect(() => parsePoolKey(badPadding)).toThrow()
   })
 
-  it('round-trips gzip + AES-256-GCM encryption and rejects wrong keys or tampered bytes', () => {
+  it('round-trips gzip + AES-256-GCM encryption and rejects wrong keys, bad headers, truncation, tampering, and non-monotonic bars', () => {
     const key = randomBytes(32)
     const wrongKey = randomBytes(32)
     const encrypted = encryptChartPuzzlePool(samplePool, key)
@@ -588,9 +662,41 @@ describe('chart-puzzle encrypted pool codec', () => {
     expect(computePoolHash(decrypted)).toBe(computePoolHash(samplePool))
 
     expect(() => decryptChartPuzzlePool(encrypted, wrongKey)).toThrow()
+    expect(() => encryptChartPuzzlePool(samplePool, Buffer.alloc(16))).toThrow()
+    expect(() => encryptChartPuzzlePool(samplePool, key, Buffer.alloc(8))).toThrow()
+    expect(() => decryptChartPuzzlePool(encrypted, Buffer.alloc(16))).toThrow()
+    expect(() => decryptChartPuzzlePool(encrypted.subarray(0, 10), key)).toThrow()
 
-    const tampered = Buffer.from(encrypted)
-    tampered[tampered.length - 1] = tampered[tampered.length - 1]! ^ 0xff
-    expect(() => decryptChartPuzzlePool(tampered, key)).toThrow()
+    const badMagic = Buffer.from(encrypted)
+    badMagic[0] = 0x00
+    expect(() => decryptChartPuzzlePool(badMagic, key)).toThrow(/header/i)
+
+    const badVersion = Buffer.from(encrypted)
+    badVersion[4] = 2
+    expect(() => decryptChartPuzzlePool(badVersion, key)).toThrow(/version/i)
+
+    const tamperedCiphertext = Buffer.from(encrypted)
+    tamperedCiphertext[20] = tamperedCiphertext[20]! ^ 0xff
+    expect(() => decryptChartPuzzlePool(tamperedCiphertext, key)).toThrow()
+
+    const tamperedTag = Buffer.from(encrypted)
+    tamperedTag[tamperedTag.length - 1] = tamperedTag[tamperedTag.length - 1]! ^ 0xff
+    expect(() => decryptChartPuzzlePool(tamperedTag, key)).toThrow()
+
+    const badBarsPool: ChartPuzzlePool = {
+      ...samplePool,
+      songs: {
+        dsng_synth00001: {
+          ...samplePool.songs.dsng_synth00001!,
+          excerpts: [
+            {
+              ...samplePool.songs.dsng_synth00001!.excerpts[0]!,
+              bars: [0, 384, 384, 768, 1152],
+            },
+          ],
+        },
+      },
+    }
+    expect(() => encryptChartPuzzlePool(badBarsPool, key)).toThrow(/strictly increasing/i)
   })
 })

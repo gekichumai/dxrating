@@ -44,7 +44,12 @@ const CompactSlideSchema = z.object({
 
 const ExcerptSchema = z.object({
   resolution: z.number().int().positive(),
-  bars: z.tuple([z.literal(0), z.number().int(), z.number().int(), z.number().int(), z.number().int()]),
+  bars: z
+    .tuple([z.literal(0), z.number().int(), z.number().int(), z.number().int(), z.number().int()])
+    .refine(
+      ([b0, b1, b2, b3, b4]) => b0 < b1 && b1 < b2 && b2 < b3 && b3 < b4,
+      'Bar ticks must be strictly increasing',
+    ),
   notes: z.array(CompactNoteSchema),
   slides: z.array(CompactSlideSchema),
 })
@@ -64,16 +69,18 @@ export const ChartPuzzlePoolSchema = z.object({
 })
 
 /**
- * Parses a 32-byte AES-256-GCM key from either a 64-char hex string or a base64 string.
+ * Parses a 32-byte AES-256-GCM key from either a 64-char hex string or a strict canonical 32-byte base64 string.
  */
 export function parsePoolKey(raw: string): Buffer {
   const trimmed = raw.trim()
   if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
     return Buffer.from(trimmed, 'hex')
   }
-  const decoded = Buffer.from(trimmed, 'base64')
-  if (decoded.length === KEY_BYTES) {
-    return decoded
+  if (/^[A-Za-z0-9+/]{43}=?$/.test(trimmed)) {
+    const decoded = Buffer.from(trimmed, 'base64')
+    if (decoded.length === KEY_BYTES && decoded.toString('base64').replace(/=+$/, '') === trimmed.replace(/=+$/, '')) {
+      return decoded
+    }
   }
   throw new Error(`Chart puzzle pool key must decode to ${KEY_BYTES} bytes (64 hex chars or 32-byte base64)`)
 }
@@ -81,6 +88,7 @@ export function parsePoolKey(raw: string): Buffer {
 /**
  * Compresses and encrypts an excerpt pool with AES-256-GCM.
  * Binary wire format: `['DXCP' (4B) || version=1 (1B) || iv (12B) || ciphertext || authTag (16B)]`.
+ * The 5-byte `magic || version` header is authenticated as GCM AAD.
  */
 export function encryptChartPuzzlePool(pool: ChartPuzzlePool, key: Buffer, iv: Buffer = randomBytes(IV_BYTES)): Buffer {
   if (key.length !== KEY_BYTES) {
@@ -91,10 +99,12 @@ export function encryptChartPuzzlePool(pool: ChartPuzzlePool, key: Buffer, iv: B
   }
   const validated = ChartPuzzlePoolSchema.parse(pool)
   const compressed = gzipSync(Buffer.from(JSON.stringify(validated), 'utf8'), { level: 9 })
-  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const header = Buffer.concat([MAGIC, Buffer.from([FORMAT_VERSION])])
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: AUTH_TAG_BYTES })
+  cipher.setAAD(header)
   const encrypted = Buffer.concat([cipher.update(compressed), cipher.final()])
   const authTag = cipher.getAuthTag()
-  return Buffer.concat([MAGIC, Buffer.from([FORMAT_VERSION]), iv, encrypted, authTag])
+  return Buffer.concat([header, iv, encrypted, authTag])
 }
 
 /**
@@ -114,11 +124,13 @@ export function decryptChartPuzzlePool(blob: Buffer, key: Buffer): ChartPuzzlePo
   if (version !== FORMAT_VERSION) {
     throw new Error(`Unsupported chart puzzle pool format version: ${version}`)
   }
+  const header = blob.subarray(0, MAGIC.length + 1)
   const iv = blob.subarray(MAGIC.length + 1, HEADER_BYTES)
   const authTag = blob.subarray(blob.length - AUTH_TAG_BYTES)
   const ciphertext = blob.subarray(HEADER_BYTES, blob.length - AUTH_TAG_BYTES)
 
-  const decipher = createDecipheriv('aes-256-gcm', key, iv)
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: AUTH_TAG_BYTES })
+  decipher.setAAD(header)
   decipher.setAuthTag(authTag)
   const compressed = Buffer.concat([decipher.update(ciphertext), decipher.final()])
   const json = gunzipSync(compressed).toString('utf8')

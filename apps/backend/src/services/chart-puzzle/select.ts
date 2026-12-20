@@ -164,18 +164,26 @@ export function buildCorpusFrequencyIndex(docs: readonly ChartExportDocument[]):
   for (const doc of docs) {
     const events = collectChartEvents(doc)
     const beatTicks = Math.max(1, Math.round(doc.timing.resolution / 4))
-    const barTicks = doc.timing.resolution
+    const bars = doc.timing.bar_lines
     const seenBeats = new Set<string>()
     const seenCores = new Set<string>()
 
-    for (let t = 0; t < doc.timing.end_tick; t += beatTicks) {
-      const beatEvents = sliceOnsets(events, t, t + beatTicks)
-      if (beatEvents.length > 0) seenBeats.add(eventSignature(beatEvents, t))
+    // Align beat slices to each bar's start so non-4/4 measures (3/4, 7/8, etc.) match evaluateWindow
+    for (let i = 0; i + 1 < bars.length; i++) {
+      const barStart = bars[i]!.tick
+      const barEnd = bars[i + 1]!.tick
+      for (let t = barStart; t < barEnd; t += beatTicks) {
+        const beatEvents = sliceOnsets(events, t, Math.min(barEnd, t + beatTicks))
+        if (beatEvents.length > 0) seenBeats.add(eventSignature(beatEvents, t))
+      }
     }
 
-    for (let t = 0; t < doc.timing.end_tick; t += barTicks) {
-      const coreEvents = sliceOnsets(events, t, t + barTicks * 2)
-      if (coreEvents.length > 0) seenCores.add(eventSignature(coreEvents, t))
+    // Index 2-bar cores from bar_lines so non-4/4 charts cannot bypass `not_unique`
+    for (let i = 0; i + 2 < bars.length; i++) {
+      const a = bars[i]!.tick
+      const b = bars[i + 2]!.tick
+      const coreEvents = sliceOnsets(events, a, b)
+      if (coreEvents.length > 0) seenCores.add(eventSignature(coreEvents, a))
     }
 
     for (const sig of seenBeats) {
@@ -292,12 +300,17 @@ export function evaluateWindow(
   const beatTicks = Math.max(1, Math.round(doc.timing.resolution / 4))
   let idfSum = 0
   let nonEmptyBeats = 0
-  for (let t = a; t < b; t += beatTicks) {
-    const beatEvents = sliceOnsets(events, t, t + beatTicks)
-    if (beatEvents.length > 0) {
-      const df = corpus.beatDf.get(eventSignature(beatEvents, t)) ?? 1
-      idfSum += Math.log(corpus.documentCount / Math.max(1, df))
-      nonEmptyBeats++
+  for (const [barStart, barEnd] of [
+    [a, m1],
+    [m1, b],
+  ] as const) {
+    for (let t = barStart; t < barEnd; t += beatTicks) {
+      const beatEvents = sliceOnsets(events, t, Math.min(barEnd, t + beatTicks))
+      if (beatEvents.length > 0) {
+        const df = corpus.beatDf.get(eventSignature(beatEvents, t)) ?? 1
+        idfSum += Math.log(corpus.documentCount / Math.max(1, df))
+        nonEmptyBeats++
+      }
     }
   }
 
@@ -339,7 +352,7 @@ const percentileRank = <T>(items: readonly T[], valueOf: (item: T) => number): (
 export function extractRebasedExcerpt(doc: ChartExportDocument, window: EvaluatedWindow): ChartPuzzleExcerpt {
   const { a, m1, b, m2, w1 } = window
   const notes: CompactChartNote[] = doc.notes
-    .filter((note) => note.end_tick >= a && note.tick < w1)
+    .filter((note) => (note.tick >= a || note.end_tick > a) && note.tick < w1)
     .map((note) => {
       const entry: CompactChartNote = {
         t: note.tick - a,
