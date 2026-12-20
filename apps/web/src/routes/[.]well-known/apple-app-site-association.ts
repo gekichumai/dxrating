@@ -61,6 +61,9 @@ export function buildAppleAppSiteAssociation() {
     webcredentials: {
       apps: [APP_ID],
     },
+    activitycontinuation: {
+      apps: [APP_ID],
+    },
     // Harmless before the app version with the clip is out: iOS asks only once a clip claims this domain.
     appclips: {
       apps: [APP_CLIP_ID],

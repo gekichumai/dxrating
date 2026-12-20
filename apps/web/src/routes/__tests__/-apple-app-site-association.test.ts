@@ -63,6 +63,9 @@ describe('buildAppleAppSiteAssociation', () => {
       webcredentials: {
         apps: ['F25GFFJL49.net.dxrating.ios'],
       },
+      activitycontinuation: {
+        apps: ['F25GFFJL49.net.dxrating.ios'],
+      },
       appclips: {
         apps: ['F25GFFJL49.net.dxrating.ios.Clip'],
       },
