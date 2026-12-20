@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { VERSION_SLUG_MAP } from '@gekichumai/dxdata'
 import { getCatalogDocument } from '@/catalog/catalogSource'
 import { SEARCH_QUERY_MAX_LENGTH } from '@/components/sheet/searchQuerySeed'
 import { Route, loadSearchRouteData, validateSearchParams } from '../index'
@@ -26,6 +27,52 @@ describe('home route (chart search)', () => {
     const { seedSheets } = await loadSearchRouteData({ q: '螺旋' }, { withSeeds: false })
 
     expect(seedSheets).toEqual([])
+  })
+
+  describe('the seed rows of a ?q= link', () => {
+    const seeds = async (search: Record<string, unknown>) =>
+      (await loadSearchRouteData(validateSearchParams(search), { withSeeds: true })).seedSheets
+    const difficultiesOf = (sheets: { difficulty: string }[]) => [...new Set(sheets.map((sheet) => sheet.difficulty))]
+
+    it('are Expert and above for a plain query', async () => {
+      expect(difficultiesOf(await seeds({ q: '螺旋' })).sort()).toEqual(['expert', 'master', 'remaster'])
+    })
+
+    it('include Basic and Advanced under a link preset that names no difficulty', async () => {
+      // The shape of the daily puzzle's artist link
+      expect(difficultiesOf(await seeds({ q: 'USAO', filters: 'default' }))).toEqual(
+        expect.arrayContaining(['basic', 'advanced', 'expert', 'master']),
+      )
+    })
+
+    it('are only the difficulties a link preset names', async () => {
+      expect(difficultiesOf(await seeds({ q: '螺旋', difficulties: 'basic' }))).toEqual(['basic'])
+    })
+
+    it("stay inside a link preset's level range", async () => {
+      const levels = (await seeds({ q: 'ガラテアの螺旋', constant: '10-15' })).map((sheet) => sheet.internalLevelValue)
+
+      expect(levels.length).toBeGreaterThan(0)
+      expect(levels.filter((level) => level < 10 || level > 15)).toEqual([])
+    })
+
+    it("are only charts of a link preset's versions", async () => {
+      const [{ version }] = await seeds({ q: 'USAO', filters: 'default' })
+      const versions = (await seeds({ q: 'USAO', versions: VERSION_SLUG_MAP.get(version) })).map(
+        (sheet) => sheet.version,
+      )
+
+      expect(versions.length).toBeGreaterThan(0)
+      expect(new Set(versions)).toEqual(new Set([version]))
+    })
+  })
+
+  it('gives the loader different dependencies with and without a link preset, so it runs again once the list drops the preset', () => {
+    const deps = Route.options.loaderDeps as (input: { search: ReturnType<typeof validateSearchParams> }) => unknown
+
+    expect(deps({ search: validateSearchParams({ q: '螺旋', difficulties: 'basic' }) })).not.toEqual(
+      deps({ search: validateSearchParams({ q: '螺旋' }) }),
+    )
   })
 
   it('rejects oversized queries before loading search results', async () => {

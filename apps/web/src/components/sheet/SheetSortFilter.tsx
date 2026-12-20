@@ -16,7 +16,7 @@ import clsx from 'clsx'
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import { type FC, type Ref, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from 'react'
 import { FormProvider, useForm, useFormContext } from 'react-hook-form'
-import { useEffectOnce } from 'react-use'
+import { useEffectOnce, useLatest, useUpdateEffect } from 'react-use'
 import MdiChevronDownIcon from '~icons/mdi/chevron-down'
 import MdiFilterIcon from '~icons/mdi/filter'
 import MdiInformationOutline from '~icons/mdi/information-outline'
@@ -26,7 +26,7 @@ import type { FlattenedSheet } from '../../songs'
 import { SheetSortSelect } from './SheetSortSelect'
 import { SheetCategoryFilter } from './filters/SheetCategoryFilter'
 import { SheetFavoritesFilter } from './filters/SheetFavoritesFilter'
-import { SheetDifficultyFilter } from './filters/SheetDifficultyFilter'
+import { SheetDifficultyFilter, type SheetDifficultiesSource } from './filters/SheetDifficultyFilter'
 import { SheetInternalLevelFilter } from './filters/SheetInternalLevelFilter'
 import { SheetTagFilter } from './filters/SheetTagFilter'
 import { SheetVersionFilter } from './filters/SheetVersionFilter'
@@ -34,6 +34,16 @@ import { useLocale } from '@/i18n/LocaleProvider'
 import { m } from '@/paraglide/messages'
 import { browserStorage } from '@/utils/persisted'
 import type { SheetFilterPreset } from './sheetFilterLink'
+import {
+  chooseSheetDifficulties,
+  clearChosenSheetDifficulties,
+  DEFAULT_SHEET_DIFFICULTIES,
+  inGameOrder,
+  readChosenSheetDifficulties,
+  sameDifficulties,
+  SHEET_DIFFICULTIES,
+  useChosenSheetDifficulties,
+} from './sheetDifficultyPreference'
 
 export interface SortPredicate {
   descriptor: keyof FlattenedSheet
@@ -64,7 +74,8 @@ export const getDefaultSheetSortFilterForm = (): SheetSortFilterForm => ({
     },
     tags: [],
     categories: Object.values(CategoryEnum),
-    difficulties: Object.values(DifficultyEnum),
+    // What "Auto" shows a visitor without scores: the list's own difficulties are laid over it (SheetSortFilter)
+    difficulties: [...DEFAULT_SHEET_DIFFICULTIES],
     favoritesOnly: false,
   },
   sorts: [
@@ -106,8 +117,14 @@ const clearPersistedSheetSortFilter = () => {
 const sameMembers = <T,>(a: readonly T[] | undefined, b: readonly T[]) =>
   (a ?? []).length === b.length && b.every((value) => (a ?? []).includes(value))
 
-/** How many filter groups (and the sort, as one) differ from the defaults: the number on the trigger */
-export const countActiveSortFilters = (form: SheetSortFilterForm | undefined): number => {
+/**
+ * How many filter groups (and the sort, as one) differ from the defaults: the number on the trigger. The difficulties
+ * count when they differ from what "Auto" shows this visitor.
+ */
+export const countActiveSortFilters = (
+  form: SheetSortFilterForm | undefined,
+  autoDifficulties: readonly DifficultyEnum[] = DEFAULT_SHEET_DIFFICULTIES,
+): number => {
   if (!form) return 0
   const defaults = getDefaultSheetSortFilterForm()
   const { filters } = form
@@ -118,7 +135,7 @@ export const countActiveSortFilters = (form: SheetSortFilterForm | undefined): n
     !!level && (level.min !== defaultLevel.min || level.max !== defaultLevel.max),
     (filters.tags ?? []).length > 0,
     !sameMembers(filters.categories, defaults.filters.categories),
-    !sameMembers(filters.difficulties, defaults.filters.difficulties),
+    !sameMembers(filters.difficulties, autoDifficulties),
     !!filters.favoritesOnly,
     JSON.stringify(form.sorts ?? []) !== JSON.stringify(defaults.sorts),
   ].filter(Boolean).length
@@ -202,7 +219,7 @@ export const validateAndMigrate = (alreadySaved: unknown): SheetSortFilterForm =
   }
 
   if (payload.filters.difficulties === undefined) {
-    payload.filters.difficulties = Object.values(DifficultyEnum)
+    payload.filters.difficulties = [...DEFAULT_SHEET_DIFFICULTIES]
   }
 
   // apply migrations
@@ -264,11 +281,60 @@ export const SheetSortFilter: FC<{
    * `genre` is laid over them as it is over the saved filters, and clearing it comes back to them
    */
   preset?: SheetFilterPreset | null
-}> = ({ onChange, genre, expanded, contentId, onExpandedChange, showDefaultTrigger, preset }) => {
+  /**
+   * The difficulties "Auto" shows this visitor (useAutoSheetDifficulties): the list's difficulties until the visitor
+   * picks their own. Without it, the default for a visitor without scores
+   */
+  autoDifficulties?: readonly DifficultyEnum[]
+}> = ({
+  onChange,
+  genre,
+  expanded,
+  contentId,
+  onExpandedChange,
+  showDefaultTrigger,
+  preset,
+  autoDifficulties = DEFAULT_SHEET_DIFFICULTIES,
+}) => {
   const methods = useForm<SheetSortFilterForm>({
     mode: 'onChange',
     defaultValues: withGenreFilter(getDefaultSheetSortFilterForm(), genre),
   })
+
+  // The difficulties are the one filter that outlives the tab. They are the visitor's own choice, kept in this browser
+  // (sheetDifficultyPreference.ts), or else "Auto"; the form field holds whichever applies. A link's preset is the
+  // exception: its list shows the difficulties the link names (every difficulty when it names none, as its author saw
+  // it), until the visitor changes them by hand
+  const chosenDifficulties = useChosenSheetDifficulties()
+  const [difficultiesLinked, setDifficultiesLinked] = useState(false)
+  const ownDifficulties = chosenDifficulties ?? autoDifficulties
+  const latest = useLatest({ difficultiesLinked, ownDifficulties, autoDifficulties })
+  const setDifficulties = useCallback(
+    (difficulties: readonly DifficultyEnum[]) => {
+      if (sameDifficulties(methods.getValues('filters.difficulties'), difficulties)) return
+      methods.setValue('filters.difficulties', [...difficulties], { shouldDirty: true })
+    },
+    [methods],
+  )
+  // The visitor's choice or their scores changed (here or in another tab) after the mount effect below read them
+  const ownDifficultiesKey = ownDifficulties.join(',')
+  useUpdateEffect(() => {
+    if (!latest.current.difficultiesLinked) setDifficulties(latest.current.ownDifficulties)
+  }, [ownDifficultiesKey, latest, setDifficulties])
+  const chooseDifficulties = useCallback(
+    (picked: DifficultyEnum[]) => {
+      const difficulties = inGameOrder(picked)
+      setDifficultiesLinked(false)
+      chooseSheetDifficulties(difficulties)
+      setDifficulties(difficulties)
+    },
+    [setDifficulties],
+  )
+  const followAutoDifficulties = useCallback(() => {
+    setDifficultiesLinked(false)
+    clearChosenSheetDifficulties()
+    setDifficulties(latest.current.autoDifficulties)
+  }, [latest, setDifficulties])
 
   // The URL's genre is laid over the categories the user chose, and is never saved as their choice: while the
   // categories are still that one genre, the saved form keeps the categories from underneath, so leaving the genre
@@ -293,12 +359,18 @@ export const SheetSortFilter: FC<{
     // ones (the link's list never depends on what the visitor filtered before), else the filters this tab saved
     const defaults = getDefaultSheetSortFilterForm()
     const base = preset ? { ...defaults, filters: { ...defaults.filters, ...preset } } : loadSavedSheetSortFilterForm()
+    // Read here, not at render: during hydration the render still has the server's "nothing chosen"
+    const difficulties = preset
+      ? (preset.difficulties ?? [...SHEET_DIFFICULTIES])
+      : (readChosenSheetDifficulties() ?? [...autoDifficulties])
+    if (preset) setDifficultiesLinked(true)
 
-    if (base) {
-      if (genreOverlay.current) {
+    if (base || !sameDifficulties(difficulties, defaults.filters.difficulties)) {
+      const form = base ?? defaults
+      if (base && genreOverlay.current) {
         genreOverlay.current = { ...genreOverlay.current, underneath: base.filters.categories }
       }
-      const values = withGenreFilter(base, genre)
+      const values = withGenreFilter({ ...form, filters: { ...form.filters, difficulties } }, genre)
       methods.reset(values)
       onChange?.(values)
       return
@@ -336,6 +408,10 @@ export const SheetSortFilter: FC<{
         contentId={contentId}
         onExpandedChange={onExpandedChange}
         showDefaultTrigger={showDefaultTrigger}
+        autoDifficulties={autoDifficulties}
+        difficultiesFrom={difficultiesLinked ? 'link' : chosenDifficulties === null ? 'auto' : 'choice'}
+        onChooseDifficulties={chooseDifficulties}
+        onAutoDifficulties={followAutoDifficulties}
       />
     </FormProvider>
   )
@@ -519,7 +595,20 @@ const SheetSortFilterFormContent: FC<{
   contentId?: string
   onExpandedChange?: (expanded: boolean) => void
   showDefaultTrigger?: boolean
-}> = ({ expanded: controlledExpanded, contentId, onExpandedChange, showDefaultTrigger = true }) => {
+  autoDifficulties: readonly DifficultyEnum[]
+  difficultiesFrom: SheetDifficultiesSource
+  onChooseDifficulties: (difficulties: DifficultyEnum[]) => void
+  onAutoDifficulties: () => void
+}> = ({
+  expanded: controlledExpanded,
+  contentId,
+  onExpandedChange,
+  showDefaultTrigger = true,
+  autoDifficulties,
+  difficultiesFrom,
+  onChooseDifficulties,
+  onAutoDifficulties,
+}) => {
   const locale = useLocale()
   const { queryActive } = useContext(SheetDetailsContext)
   const { control, setValue, reset } = useFormContext<SheetSortFilterForm>()
@@ -581,7 +670,10 @@ const SheetSortFilterFormContent: FC<{
           </h2>
           <SheetSortFilterFormReset
             onReset={() => {
-              reset(getDefaultSheetSortFilterForm())
+              const defaults = getDefaultSheetSortFilterForm()
+              // The difficulties go back to "Auto", which for this visitor may be more than the bare default
+              onAutoDifficulties()
+              reset({ ...defaults, filters: { ...defaults.filters, difficulties: [...autoDifficulties] } })
               clearPersistedSheetSortFilter()
             }}
           />
@@ -590,7 +682,12 @@ const SheetSortFilterFormContent: FC<{
           <SheetTagFilter control={control} reset={() => resetByFilter('tags')} />
           <SheetInternalLevelFilter control={control} reset={() => resetByFilter('internalLevelValue')} />
           <SheetCategoryFilter control={control} reset={() => resetByFilter('categories')} />
-          <SheetDifficultyFilter control={control} reset={() => resetByFilter('difficulties')} />
+          <SheetDifficultyFilter
+            control={control}
+            from={difficultiesFrom}
+            onChoose={onChooseDifficulties}
+            onAuto={onAutoDifficulties}
+          />
           <SheetVersionFilter control={control} reset={() => resetByFilter('versions')} />
           <SheetFavoritesFilter control={control} reset={() => resetByFilter('favoritesOnly')} />
         </div>
