@@ -1,6 +1,7 @@
 import { formatErrorMessage } from '../../../../utils/formatErrorMessage'
 import type { PlainMessage } from '@/i18n/message'
 import { m } from '@/paraglide/messages'
+import { CloudImportHttpError } from '@/models/scores/cloudImports'
 
 export type NetImportErrorCode =
   | 'NET_MAINTENANCE'
@@ -64,6 +65,8 @@ export const unexpectedErrorSubtitle = (error: unknown) => {
     }
   }
 
-  const detail = formatErrorMessage(error).trim()
+  const detail = (
+    error instanceof CloudImportHttpError && error.responseText ? error.responseText : formatErrorMessage(error)
+  ).trim()
   return detail.length > 0 ? detail : undefined
 }

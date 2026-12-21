@@ -2,7 +2,7 @@ import { ORPCError, createORPCErrorFromMalformedResponse } from '@orpc/client'
 import { describe, expect, it } from 'vitest'
 import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { NetImportError } from '../netImportErrorFeedback'
-import { importErrorKindOf } from '../importErrorKind'
+import { importErrorKindOf, messageFreeErrorOf } from '../importErrorKind'
 
 describe('importErrorKindOf', () => {
   it('names built-in errors by their name', () => {
@@ -61,5 +61,71 @@ describe('importErrorKindOf', () => {
     error.name = 'Failed for player-1234 at https://maimaidx.jp/'
     expect(importErrorKindOf(error)).toEqual({ error_kind: 'unnamed_error' })
     expect(JSON.stringify(importErrorKindOf(new TypeError('signed in as player-1234')))).not.toContain('player-1234')
+  })
+})
+describe('messageFreeErrorOf', () => {
+  it('keeps the frames under a header that names the kind, even for a message of several lines', () => {
+    const error = new TypeError('first line\nsecond line for player-1234')
+    error.stack =
+      'TypeError: first line\nsecond line for player-1234\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
+
+    const copy = messageFreeErrorOf(error, { error_kind: 'TypeError' })
+
+    expect(copy).toMatchObject({ name: 'TypeError', message: 'TypeError' })
+    expect(copy.stack).toBe('TypeError\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)')
+    expect(Object.keys(copy)).toEqual(['name'])
+  })
+
+  it('cuts the exact header, even when a line of the message looks like a frame', () => {
+    const error = new Error('upstream down\n    at player-1234 (https://dxrating.net/secret:1:2)')
+    error.stack =
+      'Error: upstream down\n    at player-1234 (https://dxrating.net/secret:1:2)\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
+
+    expect(messageFreeErrorOf(error, { error_kind: 'Error' }).stack).toBe(
+      'Error\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)',
+    )
+  })
+
+  it('drops the header the stack was read with, even after the message changed', () => {
+    const error = new TypeError('Failed to fetch player-1234')
+    error.stack =
+      'TypeError: Failed to fetch player-1234\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
+    error.message = 'rethrown'
+
+    expect(messageFreeErrorOf(error, { error_kind: 'TypeError' }).stack).toBe(
+      'TypeError\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)',
+    )
+  })
+
+  it('keeps the frames of a stack with no header, even when a frame contains a short message', () => {
+    const safari = new Error('a')
+    safari.stack =
+      'fetchNetRecords@https://dxrating.net/assets/a.js:1:2\nforEach@[native code]\n@https://dxrating.net/assets/a.js:3:4'
+
+    expect(messageFreeErrorOf(safari, { error_kind: 'Error' }).stack).toBe(
+      'Error\nfetchNetRecords@https://dxrating.net/assets/a.js:1:2\nforEach@[native code]\n@https://dxrating.net/assets/a.js:3:4',
+    )
+  })
+
+  it('drops a stack with no frame line', () => {
+    const error = new Error('player-1234')
+    error.stack = 'Error: player-1234'
+    expect(messageFreeErrorOf(error, { error_kind: 'Error' }).stack).toBeUndefined()
+  })
+
+  it('names the status after the kind, in the message and the header', () => {
+    const error = new CloudImportHttpError(502, undefined, null, 'bad gateway for player-1234')
+    const copy = messageFreeErrorOf(error, { error_kind: 'CloudImportHttpError', error_status: 502 })
+    expect(copy.message).toBe('CloudImportHttpError 502')
+    expect(copy.stack?.split('\n')[0]).toBe('CloudImportHttpError 502')
+    expect(copy.stack).not.toContain('player-1234')
+  })
+
+  it('has no stack for a thrown non-Error', () => {
+    expect(messageFreeErrorOf('player-1234', { error_kind: 'non_error' })).toMatchObject({
+      name: 'non_error',
+      message: 'non_error',
+      stack: undefined,
+    })
   })
 })
