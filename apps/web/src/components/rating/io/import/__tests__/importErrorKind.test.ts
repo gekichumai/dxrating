@@ -76,16 +76,31 @@ describe('messageFreeErrorOf', () => {
     expect(Object.keys(copy)).toEqual(['name'])
   })
 
-  it('drops a stack that names the message anywhere else, and keeps a stack with no header as it is', () => {
-    const elsewhere = new Error('player-1234')
-    elsewhere.stack = 'fetchNetRecords@https://dxrating.net/assets/a.js:1:2 player-1234'
-    expect(messageFreeErrorOf(elsewhere, { error_kind: 'Error' }).stack).toBeUndefined()
+  it('drops the header the stack was read with, even after the message changed', () => {
+    const error = new TypeError('Failed to fetch player-1234')
+    error.stack =
+      'TypeError: Failed to fetch player-1234\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
+    error.message = 'rethrown'
 
-    const safari = new Error('Load failed')
-    safari.stack = 'fetchNetRecords@https://dxrating.net/assets/a.js:1:2'
-    expect(messageFreeErrorOf(safari, { error_kind: 'Error' }).stack).toBe(
-      'fetchNetRecords@https://dxrating.net/assets/a.js:1:2',
+    expect(messageFreeErrorOf(error, { error_kind: 'TypeError' }).stack).toBe(
+      'TypeError\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)',
     )
+  })
+
+  it('keeps the frames of a stack with no header, even when a frame contains a short message', () => {
+    const safari = new Error('a')
+    safari.stack =
+      'fetchNetRecords@https://dxrating.net/assets/a.js:1:2\nforEach@[native code]\n@https://dxrating.net/assets/a.js:3:4'
+
+    expect(messageFreeErrorOf(safari, { error_kind: 'Error' }).stack).toBe(
+      'Error\nfetchNetRecords@https://dxrating.net/assets/a.js:1:2\nforEach@[native code]\n@https://dxrating.net/assets/a.js:3:4',
+    )
+  })
+
+  it('drops a stack with no frame line', () => {
+    const error = new Error('player-1234')
+    error.stack = 'Error: player-1234'
+    expect(messageFreeErrorOf(error, { error_kind: 'Error' }).stack).toBeUndefined()
   })
 
   it('names the status after the kind, in the message and the header', () => {

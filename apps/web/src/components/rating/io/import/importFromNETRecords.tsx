@@ -403,24 +403,29 @@ export const importFromNETRecords = async (
     // its message (see importErrorKindOf). ImportAlreadyRunningError is not: it only says the visitor started a second
     // import while one ran, which is expected and has its own toast
     if (errorKind && !(error instanceof ImportAlreadyRunningError)) {
-      Sentry.captureException(messageFreeErrorOf(error, errorKind), (scope) =>
-        scope
-          .setFingerprint(['net-import-unclassified'])
-          .setTags({
-            error_kind: errorKind.error_kind,
-            ...(errorKind.error_status !== undefined && { error_status: errorKind.error_status }),
-            trigger,
-            ...(netRegion && { region: netRegion }),
-            mode,
-            step,
-          })
-          // Console breadcrumbs can quote the records (the import's own warnings name charts and achievements); the
-          // other breadcrumbs (requests, navigation) stay
-          .addEventProcessor((event) => ({
-            ...event,
-            breadcrumbs: event.breadcrumbs?.filter((breadcrumb) => breadcrumb.category !== 'console'),
-          })),
-      )
+      // Telemetry must never keep the error toast from showing (a throwing stack getter, an SDK failure)
+      try {
+        Sentry.captureException(messageFreeErrorOf(error, errorKind), (scope) =>
+          scope
+            .setFingerprint(['net-import-unclassified'])
+            .setTags({
+              error_kind: errorKind.error_kind,
+              ...(errorKind.error_status !== undefined && { error_status: errorKind.error_status }),
+              trigger,
+              ...(netRegion && { region: netRegion }),
+              mode,
+              step,
+            })
+            // Console breadcrumbs can quote the records (the import's own warnings name charts and achievements); the
+            // other breadcrumbs (requests, navigation) stay
+            .addEventProcessor((event) => ({
+              ...event,
+              breadcrumbs: event.breadcrumbs?.filter((breadcrumb) => breadcrumb.category !== 'console'),
+            })),
+        )
+      } catch {
+        // Nothing to do: the toast below still shows
+      }
     }
 
     const title =

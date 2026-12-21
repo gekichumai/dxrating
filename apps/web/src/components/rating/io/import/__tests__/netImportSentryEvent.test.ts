@@ -126,6 +126,21 @@ describe('the Sentry event of a maimai NET import failure without a code', () =>
     expect(envelopes.join('\n')).not.toContain('player-1234')
   })
 
+  it('still shows the error when the report itself throws', async () => {
+    const failure = new TypeError('Failed to fetch')
+    Object.defineProperty(failure, 'stack', {
+      get() {
+        throw new Error('stack unavailable')
+      },
+    })
+    vi.spyOn(window, 'fetch').mockRejectedValue(failure)
+
+    await importOnce()
+
+    expect(netImportProgress.getSnapshot()?.status).toBe('error')
+    expect(events).toEqual([])
+  })
+
   it('is not sent for a failure maimai NET gave a code for', async () => {
     vi.spyOn(window, 'fetch').mockResolvedValue(
       new Response(`event: error\ndata: ${JSON.stringify({ code: 'NET_MAINTENANCE', error: 'maintenance' })}\n\n`, {
