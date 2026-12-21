@@ -42,7 +42,7 @@ export const ImportFromJSONButtonListItem: FC<{
             if (!data) return
             if (typeof data !== 'string') return
 
-            const analytics = createRatingImportTracker('json')
+            const analytics = createRatingImportTracker(repository.kind, 'json')
             const parsed = parseRatingFile(data)
             if (!parsed.success && parsed.reason === 'invalid-structure') {
               // Not a DXRating rating file: nothing of it is imported

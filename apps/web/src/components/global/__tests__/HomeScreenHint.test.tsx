@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import type { ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
-import { attachAnalyticsClient, captureRatingImportSucceeded, resetAnalyticsForTests } from '@/lib/analytics'
+import { attachAnalyticsClient, createRatingImportTracker, resetAnalyticsForTests } from '@/lib/analytics'
 import { CloudScoreRepository } from '@/models/scores/CloudScoreRepository'
+import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
 import { FakeCloudSaveServer } from '@/models/scores/__tests__/fakeCloudSaveServer'
 import { ScoreRepositoryContext } from '@/models/scores/useScoreRepository'
@@ -26,34 +26,28 @@ const stubBrowser = (userAgent: string, standalone = false) => {
   vi.stubGlobal('navigator', { ...globalThis.navigator, userAgent, maxTouchPoints: 5, standalone, storage: undefined })
 }
 
-const importSucceeded = () =>
-  act(() => {
-    captureRatingImportSucceeded({
-      source: 'maimai_net',
-      duration_ms: 2400,
-      entry_count: 312,
-      warning_count: 0,
-      mode: 'merge',
-      trigger: 'manual',
-    })
-  })
+/** The app's default save: a local one (never persisted, for tests) */
+const localSave = new LocalScoreRepository(null)
 
-/** Without a repository, the app's default: a local save */
-const renderApp = (repository?: WebScoreRepository) => {
-  const app = (
+/** A maimai NET import into `repository` starts; it reports success when its `succeeded` is called */
+const startImport = (repository: WebScoreRepository) =>
+  createRatingImportTracker(repository.kind, 'maimai_net', 'merge', 'manual')
+
+const importSucceeded = (repository: WebScoreRepository = localSave) => {
+  const tracker = startImport(repository)
+  act(() => tracker.succeeded(312))
+}
+
+const appWith = (repository: WebScoreRepository = localSave) => (
+  <ScoreRepositoryContext.Provider value={repository}>
     <LocaleProvider initialLocale="en">
       <CustomizedToaster />
       <HomeScreenHint />
     </LocaleProvider>
-  )
-  const withSave = (children: ReactNode) =>
-    repository ? (
-      <ScoreRepositoryContext.Provider value={repository}>{children}</ScoreRepositoryContext.Provider>
-    ) : (
-      children
-    )
-  return render(withSave(app))
-}
+  </ScoreRepositoryContext.Provider>
+)
+
+const renderApp = (repository?: WebScoreRepository) => render(appWith(repository))
 
 const openedRepos: CloudScoreRepository[] = []
 
@@ -103,8 +97,7 @@ describe('HomeScreenHint', () => {
     expect(hintEvents()).toEqual(['home_screen_hint_shown', 'home_screen_hint_dismissed'])
   })
 
-  it('stays hidden after an import into a cloud save, whose scores live on the server', async () => {
-    stubBrowser(IPHONE_SAFARI)
+  const openCloudSave = async () => {
     const repository = await CloudScoreRepository.open({
       userId: 'user-1',
       saveId: 'dsav_one',
@@ -116,11 +109,59 @@ describe('HomeScreenHint', () => {
       isVisible: () => true,
     })
     openedRepos.push(repository)
-    renderApp(repository)
-    importSucceeded()
+    return repository
+  }
+
+  it('stays hidden after an import into a cloud save, whose scores live on the server', async () => {
+    stubBrowser(IPHONE_SAFARI)
+    const cloudSave = await openCloudSave()
+    renderApp(cloudSave)
+    importSucceeded(cloudSave)
     expect(screen.queryByText('Keep your scores on this device')).toBeNull()
     expect(hintEvents()).toEqual([])
     expect(window.localStorage.getItem('home-screen-hint')).toBeNull()
+  })
+
+  it('goes by the save an import wrote to, not the one active when it finishes', async () => {
+    stubBrowser(IPHONE_SAFARI)
+    const cloudSave = await openCloudSave()
+    const { rerender } = renderApp(cloudSave)
+
+    // A long import into the cloud save starts; the visitor switches to the local save (or signs out) before it ends
+    const cloudImport = startImport(cloudSave)
+    rerender(appWith(localSave))
+    act(() => cloudImport.succeeded(312))
+    expect(screen.queryByText('Keep your scores on this device')).toBeNull()
+    expect(hintEvents()).toEqual([])
+    expect(window.localStorage.getItem('home-screen-hint')).toBeNull()
+
+    // An import into a local save that is still running when the visitor switches to a cloud save does show it
+    const localImport = startImport(localSave)
+    rerender(appWith(cloudSave))
+    act(() => localImport.succeeded(312))
+    expect(screen.getByText('Keep your scores on this device')).toBeTruthy()
+    expect(hintEvents()).toEqual(['home_screen_hint_shown'])
+  })
+
+  it('shows after a local import that follows a cloud import on the same page, and only once', async () => {
+    stubBrowser(IPHONE_SAFARI)
+    const cloudSave = await openCloudSave()
+    const { rerender } = renderApp(cloudSave)
+    importSucceeded(cloudSave)
+    expect(screen.queryByText('Keep your scores on this device')).toBeNull()
+    expect(hintEvents()).toEqual([])
+
+    // The visitor switches to the local save on the same page and imports there
+    rerender(appWith())
+    expect(screen.queryByText('Keep your scores on this device')).toBeNull()
+    importSucceeded()
+    expect(screen.getByText('Keep your scores on this device')).toBeTruthy()
+    expect(posthog.capture).toHaveBeenCalledWith('home_screen_hint_shown', { browser: 'safari' })
+    expect(window.localStorage.getItem('home-screen-hint')).toBe('"shown"')
+
+    // Another local import on the same page shows it no second time
+    importSucceeded()
+    expect(hintEvents()).toEqual(['home_screen_hint_shown'])
   })
 
   it('stays hidden when opened from the Home Screen', () => {

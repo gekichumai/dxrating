@@ -98,7 +98,7 @@ export async function importFromKamaitachi(
 ): Promise<KamaitachiImportOutcome> {
   const { trigger, userId, idempotencyKey } = options
   const mode = trigger === 'automatic' ? 'merge' : 'replace'
-  const analytics = createRatingImportTracker('kamaitachi', mode, trigger)
+  const analytics = createRatingImportTracker(repository.kind, 'kamaitachi', mode, trigger)
   const account = kamaitachiAccount(userId ?? null, {
     mode: options.mode,
     user: options.mode === 'public' ? options.user : undefined,

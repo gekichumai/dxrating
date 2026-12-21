@@ -248,7 +248,7 @@ const ImportFromAquaSQLiteDatabaseContent: FC<{
             color="primary"
             variant="contained"
             onClick={asyncHandler(async () => {
-              const analytics = createRatingImportTracker('aqua_sqlite')
+              const analytics = createRatingImportTracker(repository.kind, 'aqua_sqlite')
               let result: Awaited<ReturnType<typeof importFileEntries>>
               try {
                 result = await importFileEntries(

@@ -242,6 +242,7 @@ export const importFromNETRecords = async (
         mode,
         trigger,
         region,
+        destination: repository.kind,
       })
       return
     }
@@ -365,6 +366,7 @@ export const importFromNETRecords = async (
       mode,
       trigger,
       region,
+      destination: repository.kind,
     })
 
     Sentry.metrics.distribution('net_import.duration', duration, {
