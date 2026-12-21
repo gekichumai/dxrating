@@ -2,7 +2,7 @@ import { ORPCError, createORPCErrorFromMalformedResponse } from '@orpc/client'
 import { describe, expect, it } from 'vitest'
 import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { NetImportError } from '../netImportErrorFeedback'
-import { importErrorKindOf } from '../importErrorKind'
+import { importErrorKindOf, messageFreeErrorOf } from '../importErrorKind'
 
 describe('importErrorKindOf', () => {
   it('names built-in errors by their name', () => {
@@ -61,5 +61,36 @@ describe('importErrorKindOf', () => {
     error.name = 'Failed for player-1234 at https://maimaidx.jp/'
     expect(importErrorKindOf(error)).toEqual({ error_kind: 'unnamed_error' })
     expect(JSON.stringify(importErrorKindOf(new TypeError('signed in as player-1234')))).not.toContain('player-1234')
+  })
+})
+describe('messageFreeErrorOf', () => {
+  it('keeps the frames under a header that names the kind, even for a message of several lines', () => {
+    const error = new TypeError('first line\nsecond line for player-1234')
+    error.stack =
+      'TypeError: first line\nsecond line for player-1234\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
+
+    const copy = messageFreeErrorOf(error, 'TypeError')
+
+    expect(copy).toMatchObject({ name: 'TypeError', message: '' })
+    expect(copy.stack).toBe('TypeError\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)')
+    expect(Object.keys(copy)).toEqual(['name'])
+  })
+
+  it('drops a stack that names the message anywhere else, and keeps a stack with no header as it is', () => {
+    const elsewhere = new Error('player-1234')
+    elsewhere.stack = 'fetchNetRecords@https://dxrating.net/assets/a.js:1:2 player-1234'
+    expect(messageFreeErrorOf(elsewhere, 'Error').stack).toBeUndefined()
+
+    const safari = new Error('Load failed')
+    safari.stack = 'fetchNetRecords@https://dxrating.net/assets/a.js:1:2'
+    expect(messageFreeErrorOf(safari, 'Error').stack).toBe('fetchNetRecords@https://dxrating.net/assets/a.js:1:2')
+  })
+
+  it('has no stack for a thrown non-Error', () => {
+    expect(messageFreeErrorOf('player-1234', 'non_error')).toMatchObject({
+      name: 'non_error',
+      message: '',
+      stack: undefined,
+    })
   })
 })

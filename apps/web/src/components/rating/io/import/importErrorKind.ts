@@ -48,3 +48,24 @@ function withStatus(kind: string, status: unknown): ImportErrorKind {
     ? { error_kind: kind, error_status: status }
     : { error_kind: kind }
 }
+
+/**
+ * A copy of `error` to send to Sentry that keeps its stack and loses its message, which can carry user data. It is
+ * named after the error's kind, has no message, cause or other properties, and its stack is the original's with the
+ * header (`TypeError: <message>`, V8's first line, which can span several lines) replaced by the kind. A stack that
+ * still contains the message after that (an engine that puts it elsewhere) is dropped whole.
+ */
+export function messageFreeErrorOf(error: unknown, kind: string): Error {
+  const copy = new Error('')
+  copy.name = kind
+  const stack = error instanceof Error && typeof error.stack === 'string' ? error.stack : undefined
+  const message = error instanceof Error && typeof error.message === 'string' ? error.message : ''
+  if (!stack) {
+    copy.stack = undefined
+    return copy
+  }
+  const header = message ? `${error instanceof Error ? error.name : ''}: ${message}` : ''
+  const body = header && stack.startsWith(header) ? `${kind}${stack.slice(header.length)}` : stack
+  copy.stack = message && body.includes(message) ? undefined : body
+  return copy
+}

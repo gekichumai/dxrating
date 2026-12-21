@@ -8,7 +8,7 @@ import { reviewAndApplyImport } from '@/models/scores/importReview'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
 import type { MusicRecord, RecentRecord } from './ImportFromNETRecordsListItem'
 import { importResultToPlayEntries } from './importResultToPlayEntries'
-import { importErrorKindOf } from './importErrorKind'
+import { importErrorKindOf, messageFreeErrorOf } from './importErrorKind'
 import {
   NET_IMPORT_ERROR_MESSAGES,
   NetImportError,
@@ -165,6 +165,9 @@ export const importFromNETRecords = async (
   const usesSavedCredentials =
     saved !== null && (!authParams || credentialsFingerprint(authParams) === credentialsFingerprint(saved))
 
+  // The phase the import is in, for the Sentry report of a failure it has no code for
+  let step: 'start' | 'server_import' | 'fetch' | 'normalize' | 'save' | 'finish' = 'start'
+
   netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
   try {
     const params = authParams ?? netCredentials.get()
@@ -186,6 +189,7 @@ export const importFromNETRecords = async (
       // A cloud save: the server signs in to maimai NET, fetches and merges the records (verified), and this page
       // pulls them after. The same progress toast; the records never pass through the browser
       let stage: FetchNetRecordProgressState = 'ready'
+      step = 'server_import'
       const job = await runServerImportToEnd(
         repository,
         'maimai-net',
@@ -208,6 +212,7 @@ export const importFromNETRecords = async (
         if (code) throw new NetImportError(code, error instanceof Error ? error.message : undefined)
         throw error
       })
+      step = 'finish'
       haptics.trigger('success')
       netImportProgress.finish(
         'success',
@@ -235,10 +240,12 @@ export const importFromNETRecords = async (
       return
     }
 
+    step = 'fetch'
     const data = await fetchNetRecords({ region, username, password }, (state, progress) => {
       onProgress?.(state, progress)
       netImportProgress.update({ status: 'running', stage: state, progress })
     })
+    step = 'normalize'
     const importResult = normalizeMaimaiNetRecords(catalog, data.music)
     const entries = importResultToPlayEntries(importResult)
     for (const warning of importResult.warnings) {
@@ -247,6 +254,7 @@ export const importFromNETRecords = async (
 
     // The save before and after a local import, for the recap; a cloud save's fallback upload has none
     let recapInput: SessionRecapInput | null = null
+    step = 'save'
     if (path === 'client-fallback') {
       // A cloud save with server imports off (§7.4): the one case where this page uploads what it fetched. The
       // records are client_reported and never shown as verified. It only merges, so it is not previewed
@@ -280,6 +288,7 @@ export const importFromNETRecords = async (
       recapInput = { previousEntries: plan.previousEntries, nextEntries: plan.nextEntries, recent: data.recent }
     }
 
+    step = 'finish'
     // The visitor asked for a manual import and waits on it; an automatic one opens the panel only when it has news
     const recap = recapInput
     const reveal =
@@ -390,6 +399,22 @@ export const importFromNETRecords = async (
         ...(errorKind && { error_kind: errorKind.error_kind }),
       },
     })
+    // A failure without an import code is a bug to trace, so it goes to Sentry as an issue with its stack, but never
+    // its message (see importErrorKindOf). ImportAlreadyRunningError is not: it only says the visitor started a second
+    // import while one ran, which is expected and has its own toast
+    if (errorKind && !(error instanceof ImportAlreadyRunningError)) {
+      Sentry.captureException(messageFreeErrorOf(error, errorKind.error_kind), {
+        fingerprint: ['net-import-unclassified'],
+        tags: {
+          error_kind: errorKind.error_kind,
+          ...(errorKind.error_status !== undefined && { error_status: errorKind.error_status }),
+          trigger,
+          ...(netRegion && { region: netRegion }),
+          mode,
+          step,
+        },
+      })
+    }
 
     const title =
       error instanceof NetImportError
