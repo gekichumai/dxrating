@@ -175,6 +175,13 @@ export const verbatim = (text: string): string => (Object.hasOwn(CARD_STRINGS, t
 
 const quote = (text: string) => `"${text.replace(/[\\"]/g, '\\$&')}"`
 
+/** Encode a `pass.strings` file as UTF-16LE with BOM, as required by Apple Wallet for localized strings files. */
+export const encodePassStrings = (text: string): Uint8Array => {
+  const body = Buffer.from(text, 'utf16le')
+  const bom = Buffer.from([0xff, 0xfe])
+  return new Uint8Array(Buffer.concat([bom, body]))
+}
+
 /** `en.lproj/pass.strings` and one for every other language */
 export const cardStringFiles = (): Record<string, string> =>
   Object.fromEntries(

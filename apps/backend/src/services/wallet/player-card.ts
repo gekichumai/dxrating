@@ -3,7 +3,7 @@ import { strToU8 } from 'fflate'
 import { packPass, type PassFiles } from './archive'
 import { CARD_BACKGROUND, cardImages } from './artwork'
 import type { PassSigningIdentity } from './certificate'
-import { cardStringFiles, type CardText, verbatim } from './strings'
+import { cardStringFiles, type CardText, encodePassStrings, verbatim } from './strings'
 
 /** Dan names by the game's ID (`baseDaniId` of its courses, which has no 11). Shown as they are in every language. */
 const DAN_NAMES: Readonly<Record<number, string>> = {
@@ -120,7 +120,7 @@ export async function buildPlayerCard(
 ): Promise<Uint8Array> {
   const files: PassFiles = {
     'pass.json': strToU8(JSON.stringify(playerCardJson(card, identity, updatedAt))),
-    ...Object.fromEntries(Object.entries(cardStringFiles()).map(([path, text]) => [path, strToU8(text)])),
+    ...Object.fromEntries(Object.entries(cardStringFiles()).map(([path, text]) => [path, encodePassStrings(text)])),
     ...(await cardImages(card.rating)),
   }
   return packPass(files, identity, updatedAt)

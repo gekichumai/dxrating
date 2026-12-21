@@ -26,7 +26,7 @@ import { readSigningIdentity } from './certificate'
 import { WalletUnavailable } from './errors'
 import { makeWalletCards } from './index'
 import { buildPlayerCard, className, danName, playerCardJson } from './player-card'
-import { CARD_STRINGS, cardStringFiles } from './strings'
+import { CARD_STRINGS, cardStringFiles, encodePassStrings } from './strings'
 
 const card: WalletPlayerCardInput = {
   cardId: '6f9619ff-8b86-4011-b42d-00cf4fc964ff',
@@ -164,6 +164,19 @@ describe('languages', () => {
       const lines = text.trimEnd().split('\n')
       expect(lines).toHaveLength(Object.keys(CARD_STRINGS).length)
       for (const line of lines) expect(line).toMatch(/^"(?:[^"\\]|\\.)+" = "(?:[^"\\]|\\.)+";$/)
+      const bytes = encodePassStrings(text)
+      expect([bytes[0], bytes[1]]).toEqual([0xff, 0xfe])
+      expect(Buffer.from(bytes.subarray(2)).toString('utf16le')).toBe(text)
+    }
+  })
+  it('packs every pass.strings file in the archive as UTF-16LE with a BOM', async () => {
+    const zip = await buildPlayerCard(card, readSigningIdentity(certificates), new Date())
+    const entries = unzipSync(zip)
+    for (const [path, text] of Object.entries(cardStringFiles())) {
+      const bytes = entries[path]
+      expect(bytes).toBeDefined()
+      expect([bytes![0], bytes![1]]).toEqual([0xff, 0xfe])
+      expect(Buffer.from(bytes!.subarray(2)).toString('utf16le')).toBe(text)
     }
   })
 })
