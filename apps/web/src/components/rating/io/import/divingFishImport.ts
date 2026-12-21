@@ -146,7 +146,7 @@ export async function importFromDivingFish(
   { trigger, idempotencyKey, userId }: DivingFishImportOptions,
 ): Promise<DivingFishImportOutcome> {
   const mode = trigger === 'automatic' ? 'merge' : 'replace'
-  const analytics = createRatingImportTracker('diving_fish', mode, trigger)
+  const analytics = createRatingImportTracker(repository.kind, 'diving_fish', mode, trigger)
   const isOAuth = profile?.mode === 'oauth'
   const account = divingFishAccount(profile, userId)
   try {

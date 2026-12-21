@@ -1,6 +1,7 @@
 import type { BeforeSendFn, PostHog, Properties } from 'posthog-js'
 import type { DailyGuessErrorKind, DailyPuzzleEntry } from '@/components/daily/dailyPuzzleEntry'
 import type { DXVersion, Region } from '@/models/context/AppContext'
+import type { ScoreRepository } from '@/models/scores/ScoreRepository'
 import { reportRejection } from '@/lib/rejections'
 import { type PersistentStorageTrigger, requestPersistentStorage } from '@/utils/persistentStorage'
 import { type IosBrowser, offerHomeScreenHint } from '@/utils/homeScreenHint'
@@ -474,15 +475,22 @@ export const requestPersistentStorageAndReport = (trigger: PersistentStorageTrig
 /**
  * `rating_import_succeeded`. Every successful import reports through here, so it can also ask the browser to keep the
  * site's storage, which holds the scores it imported, and offer the Home Screen hint where the browser won't.
+ * `destination` is the kind of the save the import wrote to (its repository's `kind`), not the save active when it
+ * finishes: the visitor may have switched saves or signed out while it ran. It is not sent with the event.
  */
-export const captureRatingImportSucceeded = (properties: AnalyticsEventProperties['rating_import_succeeded']) => {
+export const captureRatingImportSucceeded = ({
+  destination,
+  ...properties
+}: AnalyticsEventProperties['rating_import_succeeded'] & { destination: ScoreRepository['kind'] }) => {
   captureAnalyticsEvent('rating_import_succeeded', properties)
   requestPersistentStorageAndReport('import')
   // iOS browsers refuse to keep the storage; there, the Home Screen hint (HomeScreenHint.tsx) offers the way that works
-  offerHomeScreenHint()
+  offerHomeScreenHint(destination)
 }
 
+/** `destination`: the kind of the save the import writes to, its repository's `kind` (see captureRatingImportSucceeded) */
 export const createRatingImportTracker = (
+  destination: ScoreRepository['kind'],
   source: RatingImportSource,
   mode: RatingImportMode = 'replace',
   trigger: RatingImportTrigger = 'manual',
@@ -503,6 +511,7 @@ export const createRatingImportTracker = (
         mode,
         trigger,
         region,
+        destination,
       })
     },
     failed: (errorCode: string) => {

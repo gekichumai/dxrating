@@ -85,16 +85,18 @@ describe('the offer and the stored state', () => {
     resetHomeScreenHintOfferForTests()
   })
 
-  it('tells subscribers about every offer of the page', () => {
+  it('tells subscribers about every offer from an import into a local save, and ignores cloud saves', () => {
     let calls = 0
     const unsubscribe = subscribeToHomeScreenHintOffer(() => {
       calls += 1
     })
     expect(homeScreenHintOfferCount()).toBe(0)
-    offerHomeScreenHint()
-    offerHomeScreenHint()
+    offerHomeScreenHint('cloud')
+    expect(homeScreenHintOfferCount()).toBe(0)
+    offerHomeScreenHint('local')
+    offerHomeScreenHint('local')
     unsubscribe()
-    offerHomeScreenHint()
+    offerHomeScreenHint('local')
     expect(homeScreenHintOfferCount()).toBe(3)
     expect(calls).toBe(2)
   })

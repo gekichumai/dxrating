@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import toast from 'react-hot-toast'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
-import { attachAnalyticsClient, captureRatingImportSucceeded, resetAnalyticsForTests } from '@/lib/analytics'
+import { attachAnalyticsClient, createRatingImportTracker, resetAnalyticsForTests } from '@/lib/analytics'
 import { CloudScoreRepository } from '@/models/scores/CloudScoreRepository'
 import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
@@ -26,20 +26,19 @@ const stubBrowser = (userAgent: string, standalone = false) => {
   vi.stubGlobal('navigator', { ...globalThis.navigator, userAgent, maxTouchPoints: 5, standalone, storage: undefined })
 }
 
-const importSucceeded = () =>
-  act(() => {
-    captureRatingImportSucceeded({
-      source: 'maimai_net',
-      duration_ms: 2400,
-      entry_count: 312,
-      warning_count: 0,
-      mode: 'merge',
-      trigger: 'manual',
-    })
-  })
+/** The app's default save: a local one (never persisted, for tests) */
+const localSave = new LocalScoreRepository(null)
 
-/** Without a repository, the app's default: a local save (one that is never persisted, for tests) */
-const appWith = (repository: WebScoreRepository = new LocalScoreRepository(null)) => (
+/** A maimai NET import into `repository` starts; it reports success when its `succeeded` is called */
+const startImport = (repository: WebScoreRepository) =>
+  createRatingImportTracker(repository.kind, 'maimai_net', 'merge', 'manual')
+
+const importSucceeded = (repository: WebScoreRepository = localSave) => {
+  const tracker = startImport(repository)
+  act(() => tracker.succeeded(312))
+}
+
+const appWith = (repository: WebScoreRepository = localSave) => (
   <ScoreRepositoryContext.Provider value={repository}>
     <LocaleProvider initialLocale="en">
       <CustomizedToaster />
@@ -115,17 +114,40 @@ describe('HomeScreenHint', () => {
 
   it('stays hidden after an import into a cloud save, whose scores live on the server', async () => {
     stubBrowser(IPHONE_SAFARI)
-    renderApp(await openCloudSave())
-    importSucceeded()
+    const cloudSave = await openCloudSave()
+    renderApp(cloudSave)
+    importSucceeded(cloudSave)
     expect(screen.queryByText('Keep your scores on this device')).toBeNull()
     expect(hintEvents()).toEqual([])
     expect(window.localStorage.getItem('home-screen-hint')).toBeNull()
   })
 
+  it('goes by the save an import wrote to, not the one active when it finishes', async () => {
+    stubBrowser(IPHONE_SAFARI)
+    const cloudSave = await openCloudSave()
+    const { rerender } = renderApp(cloudSave)
+
+    // A long import into the cloud save starts; the visitor switches to the local save (or signs out) before it ends
+    const cloudImport = startImport(cloudSave)
+    rerender(appWith(localSave))
+    act(() => cloudImport.succeeded(312))
+    expect(screen.queryByText('Keep your scores on this device')).toBeNull()
+    expect(hintEvents()).toEqual([])
+    expect(window.localStorage.getItem('home-screen-hint')).toBeNull()
+
+    // An import into a local save that is still running when the visitor switches to a cloud save does show it
+    const localImport = startImport(localSave)
+    rerender(appWith(cloudSave))
+    act(() => localImport.succeeded(312))
+    expect(screen.getByText('Keep your scores on this device')).toBeTruthy()
+    expect(hintEvents()).toEqual(['home_screen_hint_shown'])
+  })
+
   it('shows after a local import that follows a cloud import on the same page, and only once', async () => {
     stubBrowser(IPHONE_SAFARI)
-    const { rerender } = renderApp(await openCloudSave())
-    importSucceeded()
+    const cloudSave = await openCloudSave()
+    const { rerender } = renderApp(cloudSave)
+    importSucceeded(cloudSave)
     expect(screen.queryByText('Keep your scores on this device')).toBeNull()
     expect(hintEvents()).toEqual([])
 

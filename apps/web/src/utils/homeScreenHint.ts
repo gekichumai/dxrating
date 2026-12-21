@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ScoreRepository } from '@/models/scores/ScoreRepository'
 import { persisted } from '@/utils/persisted'
 import { isStandalone } from '@/utils/persistentStorage'
 
@@ -76,15 +77,17 @@ let offers = 0
 const listeners = new Set<() => void>()
 
 /**
- * A successful import asks for the hint. Every import counts: the hint itself decides whether the save it went to is
- * a local one, so an import into a cloud save leaves a later local import on the same page its chance.
+ * A successful import asks for the hint, naming the kind of the save it wrote to. Only an import into a local save
+ * counts: a cloud save keeps the scores on the server, so its import passes and leaves a later local import on the same
+ * page its chance, whichever save is active when it finishes.
  */
-export const offerHomeScreenHint = () => {
+export const offerHomeScreenHint = (destination: ScoreRepository['kind']) => {
+  if (destination !== 'local') return
   offers += 1
   for (const listener of listeners) listener()
 }
 
-/** How many imports have offered the hint on this page; each new one is a fresh chance to show it */
+/** How many imports into a local save have offered the hint on this page; each new one is a fresh chance to show it */
 export const homeScreenHintOfferCount = () => offers
 
 export const subscribeToHomeScreenHintOffer = (listener: () => void) => {
