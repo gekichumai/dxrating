@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ScoreRepository } from '@/models/scores/ScoreRepository'
 import { persisted } from '@/utils/persisted'
 import { isStandalone } from '@/utils/persistentStorage'
 
@@ -6,7 +7,7 @@ import { isStandalone } from '@/utils/persistentStorage'
  * The iOS browsers the Home Screen hint speaks to. Safari gets its own steps (Share, then Add to Home Screen); the
  * others share one generic line, since their Share button sits in different places
  */
-export type IosBrowser = 'safari' | 'chrome' | 'firefox' | 'edge' | 'other'
+export type IosBrowser = 'safari' | 'chrome' | 'firefox' | 'edge'
 
 export interface BrowserEnvironment {
   userAgent: string
@@ -72,17 +73,22 @@ export const currentHomeScreenHintBrowser = (): IosBrowser | null => {
   })
 }
 
-let offered = false
+let offers = 0
 const listeners = new Set<() => void>()
 
-/** A successful import asks for the hint; the first one of the page counts */
-export const offerHomeScreenHint = () => {
-  if (offered) return
-  offered = true
+/**
+ * A successful import asks for the hint, naming the kind of the save it wrote to. Only an import into a local save
+ * counts: a cloud save keeps the scores on the server, so its import passes and leaves a later local import on the same
+ * page its chance, whichever save is active when it finishes.
+ */
+export const offerHomeScreenHint = (destination: ScoreRepository['kind']) => {
+  if (destination !== 'local') return
+  offers += 1
   for (const listener of listeners) listener()
 }
 
-export const isHomeScreenHintOffered = () => offered
+/** How many imports into a local save have offered the hint on this page; each new one is a fresh chance to show it */
+export const homeScreenHintOfferCount = () => offers
 
 export const subscribeToHomeScreenHintOffer = (listener: () => void) => {
   listeners.add(listener)
@@ -91,7 +97,7 @@ export const subscribeToHomeScreenHintOffer = (listener: () => void) => {
   }
 }
 
-/** Forgets this page's offer, for tests */
+/** Forgets this page's offers, for tests */
 export const resetHomeScreenHintOfferForTests = () => {
-  offered = false
+  offers = 0
 }

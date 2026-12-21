@@ -143,7 +143,7 @@ describe('analytics', () => {
   })
 
   it('reports each rating import outcome once', () => {
-    const tracker = createRatingImportTracker('lxns', 'merge', 'automatic')
+    const tracker = createRatingImportTracker('local', 'lxns', 'merge', 'automatic')
     tracker.succeeded(42, 1, 'cn')
     tracker.failed('late_failure')
 
@@ -157,6 +157,8 @@ describe('analytics', () => {
       'rating_import_succeeded',
       expect.objectContaining({ source: 'lxns', entry_count: 42, warning_count: 1, region: 'cn' }),
     )
+    // The save the import wrote to steers the Home Screen hint only; it is not an event property
+    expect(posthog.capture.mock.calls[1][1]).not.toHaveProperty('destination')
     expect(posthog.capture).toHaveBeenCalledTimes(2)
   })
 
@@ -173,10 +175,10 @@ describe('analytics', () => {
     it('asks after the first successful import, once per page, and reports the answer', async () => {
       const persist = stubStorageManager(true)
 
-      createRatingImportTracker('json').failed('bad_file')
+      createRatingImportTracker('local', 'json').failed('bad_file')
       expect(persist).not.toHaveBeenCalled()
 
-      createRatingImportTracker('json').succeeded(3)
+      createRatingImportTracker('local', 'json').succeeded(3)
       await vi.waitFor(() =>
         expect(posthog.capture).toHaveBeenCalledWith(
           'storage_persist_requested',
@@ -184,7 +186,7 @@ describe('analytics', () => {
         ),
       )
 
-      createRatingImportTracker('json').succeeded(4)
+      createRatingImportTracker('local', 'json').succeeded(4)
       await vi.waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(7))
       expect(persist).toHaveBeenCalledOnce()
     })
@@ -192,7 +194,7 @@ describe('analytics', () => {
     it('reports nothing more where the browser has no storage manager', async () => {
       stubStorageManager(undefined)
 
-      createRatingImportTracker('json').succeeded(3)
+      createRatingImportTracker('local', 'json').succeeded(3)
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(posthog.capture).not.toHaveBeenCalledWith('storage_persist_requested', expect.anything())

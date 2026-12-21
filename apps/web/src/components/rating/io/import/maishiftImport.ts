@@ -108,7 +108,7 @@ export async function importFromMaishift(
   const { trigger, userId, region, idempotencyKey } = options
   const mode = trigger === 'automatic' ? 'merge' : 'replace'
   const importStart = performance.now()
-  const analytics = createRatingImportTracker('maishift', mode, trigger)
+  const analytics = createRatingImportTracker(repository.kind, 'maishift', mode, trigger)
   const account = maishiftAccount(userId, {
     mode: options.mode,
     ...(options.mode === 'handle' ? { handle: options.handle } : {}),

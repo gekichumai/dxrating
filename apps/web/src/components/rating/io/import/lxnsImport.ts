@@ -50,7 +50,7 @@ export async function importFromLxns(
 ): Promise<LxnsImportOutcome> {
   const mode = trigger === 'automatic' ? 'merge' : 'replace'
   const importStart = performance.now()
-  const analytics = createRatingImportTracker('lxns', mode, trigger)
+  const analytics = createRatingImportTracker(repository.kind, 'lxns', mode, trigger)
   const account = userId ? proberAccount('lxns', userId) : null
   try {
     const path = importPath(repository)

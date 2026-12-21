@@ -4,7 +4,7 @@ import {
   homeScreenHintBrowser,
   homeScreenHintState,
   iosBrowserOf,
-  isHomeScreenHintOffered,
+  homeScreenHintOfferCount,
   offerHomeScreenHint,
   resetHomeScreenHintOfferForTests,
   subscribeToHomeScreenHintOffer,
@@ -85,17 +85,20 @@ describe('the offer and the stored state', () => {
     resetHomeScreenHintOfferForTests()
   })
 
-  it('tells subscribers about the first offer of the page only', () => {
+  it('tells subscribers about every offer from an import into a local save, and ignores cloud saves', () => {
     let calls = 0
     const unsubscribe = subscribeToHomeScreenHintOffer(() => {
       calls += 1
     })
-    expect(isHomeScreenHintOffered()).toBe(false)
-    offerHomeScreenHint()
-    offerHomeScreenHint()
+    expect(homeScreenHintOfferCount()).toBe(0)
+    offerHomeScreenHint('cloud')
+    expect(homeScreenHintOfferCount()).toBe(0)
+    offerHomeScreenHint('local')
+    offerHomeScreenHint('local')
     unsubscribe()
-    expect(isHomeScreenHintOffered()).toBe(true)
-    expect(calls).toBe(1)
+    offerHomeScreenHint('local')
+    expect(homeScreenHintOfferCount()).toBe(3)
+    expect(calls).toBe(2)
   })
 
   it('reads back only the states it knows', () => {

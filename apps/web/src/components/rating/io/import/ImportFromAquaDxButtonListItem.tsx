@@ -58,7 +58,7 @@ export const ImportFromAquaDxButtonListItem: FC<{
             if (!data) return
             if (typeof data !== 'string') return
 
-            const analytics = createRatingImportTracker('aqua_dx')
+            const analytics = createRatingImportTracker(repository.kind, 'aqua_dx')
             try {
               const musicIdMapJson = await import('@/assets/music-id-map.json')
               const musicIdMap = musicIdMapJson.default as ProviderMusicIdMap

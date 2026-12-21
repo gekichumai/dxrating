@@ -60,7 +60,7 @@ export const ImportFromMuNetButtonListItem: FC<{
             if (!data) return
             if (typeof data !== 'string') return
 
-            const analytics = createRatingImportTracker('mu_net')
+            const analytics = createRatingImportTracker(repository.kind, 'mu_net')
             try {
               const json = JSON.parse(data)
               const parseResult = MuNetExportSchema.safeParse(json)
