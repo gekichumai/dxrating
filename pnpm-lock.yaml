@@ -321,6 +321,15 @@ importers:
       '@orpc/zod':
         specifier: 'catalog:'
         version: 2.0.0-beta.40(zod@4.6.7)
+      '@peculiar/asn1-cms':
+        specifier: 2.6.1
+        version: 2.6.1
+      '@peculiar/asn1-schema':
+        specifier: 2.6.0
+        version: 2.6.0
+      '@peculiar/asn1-x509':
+        specifier: 2.6.1
+        version: 2.6.1
       '@scalar/hono-api-reference':
         specifier: ^0.12.31
         version: 0.12.31(hono@4.13.26)
@@ -360,6 +369,9 @@ importers:
       evlog:
         specifier: ^2.40.1
         version: 2.40.1(@orpc/server@2.0.0-beta.40)(effect@4.2.1)(hono@4.13.26)(ofetch@1.5.1)(react@19.2.6)(vite@8.4.2(@types/node@25.9.13)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       hono:
         specifier: 'catalog:'
         version: 4.13.26

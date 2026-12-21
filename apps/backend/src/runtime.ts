@@ -17,6 +17,7 @@ import { ApplicationCacheLive, type ApplicationCache } from './services/cache'
 import { HttpClientLive, type HttpClient } from './services/http-client'
 import { FeatureFlagsLive, type FeatureFlags } from './services/feature-flags'
 import { MailerLive, type Mailer } from './services/mailer'
+import { WalletCardsLive, type WalletCards } from './services/wallet/index'
 import { EmailVerificationProtocolLive } from './services/email-verification-protocol'
 import { TracingLive, withActiveRequestSpan } from './tracing'
 
@@ -41,6 +42,7 @@ export const ApplicationLive = Layer.mergeAll(
   McpCatalogSourceLive.pipe(Layer.provide(DatabaseLive)),
   BuildInformationLive.pipe(Layer.provide(HttpClientLive)),
   FeatureFlagsLive.pipe(Layer.provide(Layer.merge(AppConfigLive, DatabaseLive))),
+  WalletCardsLive.pipe(Layer.provide(AppConfigLive)),
 ).pipe(Layer.provideMerge(TracingLive))
 export type ApplicationServices =
   | AppConfig
@@ -56,6 +58,7 @@ export type ApplicationServices =
   | McpCatalogSource
   | BuildInformation
   | FeatureFlags
+  | WalletCards
 export const appRuntime = ManagedRuntime.make(ApplicationLive)
 
 const requests = createRequestRunner(appRuntime)

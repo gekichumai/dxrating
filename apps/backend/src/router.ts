@@ -78,6 +78,9 @@ import { CloudSaveOptInError, FeatureFlags } from './services/feature-flags'
 import { dailyPuzzleToday } from './services/daily-puzzle'
 import { chartPuzzleToday } from './services/chart-puzzle/service'
 import { getChartPuzzleRuntime, getDailyPuzzle } from './services/chart-puzzle/runtime'
+import { clientKey } from './services/mcp/client-key'
+import { walletCardRateLimit } from './services/rate-limit'
+import { WalletCards } from './services/wallet/index'
 import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
@@ -1762,6 +1765,31 @@ const appUpdateHandler = {
   ),
 }
 
+const walletHandler = {
+  playerCardStatus: os.wallet.playerCardStatus.handler(
+    handlerGen(function* () {
+      return { available: yield* (yield* WalletCards).available }
+    }),
+  ),
+  signPlayerCard: os.wallet.signPlayerCard.handler(
+    handlerGen(function* ({ input, context }) {
+      const retryAfter = walletCardRateLimit.take(clientKey(context.reqHeaders ?? new Headers()))
+      if (retryAfter > 0) {
+        context.resHeaders?.set('Retry-After', String(retryAfter))
+        return yield* Effect.fail(new ORPCError('TOO_MANY_REQUESTS', { message: 'Too many cards, try again later' }))
+      }
+      const cards = yield* WalletCards
+      const pass = yield* cards
+        .signPlayerCard(input)
+        .pipe(
+          Effect.catchTag('WalletUnavailable', (cause) =>
+            Effect.fail(new ORPCError('SERVICE_UNAVAILABLE', { message: 'The Wallet card is not available', cause })),
+          ),
+        )
+      return { pass: Buffer.from(pass).toString('base64') }
+    }),
+  ),
+}
 const dailyPuzzleHandler = {
   today: os.dailyPuzzle.today.handler(
     handlerGen(function* () {
@@ -2261,6 +2289,7 @@ export const appRouter = os.router({
   appUpdate: appUpdateHandler,
   dailyPuzzle: dailyPuzzleHandler,
   chartPuzzle: chartPuzzleHandler,
+  wallet: walletHandler,
   tags: tagsHandler,
   comments: commentsHandler,
   aliases: aliasesHandler,
