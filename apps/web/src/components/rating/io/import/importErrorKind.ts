@@ -51,13 +51,16 @@ function withStatus(kind: string, status: unknown): ImportErrorKind {
 
 /**
  * A copy of `error` to send to Sentry that keeps its stack and loses its message, which can carry user data. It is
- * named after the error's kind, has no message, cause or other properties, and its stack is the original's with the
- * header (`TypeError: <message>`, V8's first line, which can span several lines) replaced by the kind. A stack that
- * still contains the message after that (an engine that puts it elsewhere) is dropped whole.
+ * named after the error's kind and has no cause or other properties. Its message is the kind and status
+ * (`CloudImportHttpError 502`, `TypeError`): Sentry's Dedupe compares the exception's value, so failures that differ
+ * only in status are not dropped as repeats of each other. Its stack is the original's with the header
+ * (`TypeError: <message>`, V8's first line, which can span several lines) replaced by that label. A stack that still
+ * contains the original message after that (an engine that puts it elsewhere) is dropped whole.
  */
-export function messageFreeErrorOf(error: unknown, kind: string): Error {
-  const copy = new Error('')
-  copy.name = kind
+export function messageFreeErrorOf(error: unknown, { error_kind, error_status }: ImportErrorKind): Error {
+  const label = error_status === undefined ? error_kind : `${error_kind} ${error_status}`
+  const copy = new Error(label)
+  copy.name = error_kind
   const stack = error instanceof Error && typeof error.stack === 'string' ? error.stack : undefined
   const message = error instanceof Error && typeof error.message === 'string' ? error.message : ''
   if (!stack) {
@@ -65,7 +68,7 @@ export function messageFreeErrorOf(error: unknown, kind: string): Error {
     return copy
   }
   const header = message ? `${error instanceof Error ? error.name : ''}: ${message}` : ''
-  const body = header && stack.startsWith(header) ? `${kind}${stack.slice(header.length)}` : stack
+  const body = header && stack.startsWith(header) ? `${label}${stack.slice(header.length)}` : stack
   copy.stack = message && body.includes(message) ? undefined : body
   return copy
 }

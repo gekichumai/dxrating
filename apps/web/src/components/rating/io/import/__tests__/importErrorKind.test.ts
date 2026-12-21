@@ -69,9 +69,9 @@ describe('messageFreeErrorOf', () => {
     error.stack =
       'TypeError: first line\nsecond line for player-1234\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
 
-    const copy = messageFreeErrorOf(error, 'TypeError')
+    const copy = messageFreeErrorOf(error, { error_kind: 'TypeError' })
 
-    expect(copy).toMatchObject({ name: 'TypeError', message: '' })
+    expect(copy).toMatchObject({ name: 'TypeError', message: 'TypeError' })
     expect(copy.stack).toBe('TypeError\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)')
     expect(Object.keys(copy)).toEqual(['name'])
   })
@@ -79,17 +79,27 @@ describe('messageFreeErrorOf', () => {
   it('drops a stack that names the message anywhere else, and keeps a stack with no header as it is', () => {
     const elsewhere = new Error('player-1234')
     elsewhere.stack = 'fetchNetRecords@https://dxrating.net/assets/a.js:1:2 player-1234'
-    expect(messageFreeErrorOf(elsewhere, 'Error').stack).toBeUndefined()
+    expect(messageFreeErrorOf(elsewhere, { error_kind: 'Error' }).stack).toBeUndefined()
 
     const safari = new Error('Load failed')
     safari.stack = 'fetchNetRecords@https://dxrating.net/assets/a.js:1:2'
-    expect(messageFreeErrorOf(safari, 'Error').stack).toBe('fetchNetRecords@https://dxrating.net/assets/a.js:1:2')
+    expect(messageFreeErrorOf(safari, { error_kind: 'Error' }).stack).toBe(
+      'fetchNetRecords@https://dxrating.net/assets/a.js:1:2',
+    )
+  })
+
+  it('names the status after the kind, in the message and the header', () => {
+    const error = new CloudImportHttpError(502, undefined, null, 'bad gateway for player-1234')
+    const copy = messageFreeErrorOf(error, { error_kind: 'CloudImportHttpError', error_status: 502 })
+    expect(copy.message).toBe('CloudImportHttpError 502')
+    expect(copy.stack?.split('\n')[0]).toBe('CloudImportHttpError 502')
+    expect(copy.stack).not.toContain('player-1234')
   })
 
   it('has no stack for a thrown non-Error', () => {
-    expect(messageFreeErrorOf('player-1234', 'non_error')).toMatchObject({
+    expect(messageFreeErrorOf('player-1234', { error_kind: 'non_error' })).toMatchObject({
       name: 'non_error',
-      message: '',
+      message: 'non_error',
       stack: undefined,
     })
   })

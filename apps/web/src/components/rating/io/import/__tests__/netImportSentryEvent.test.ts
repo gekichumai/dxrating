@@ -1,0 +1,158 @@
+// Runs a real Sentry SDK (the package's Node build, which vitest resolves; the client and the browser build share
+// @sentry/core's event pipeline) with the app's scrub options, console breadcrumbs and Dedupe, as the browser has them,
+// and checks every event it would send for a failed maimai NET import.
+import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
+import { VersionEnum } from '@gekichumai/dxdata'
+import { getSongCatalog } from '@gekichumai/maimai-domain'
+import * as Sentry from '@sentry/tanstackstart-react'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sentryScrubOptions } from '@/lib/sentryScrub'
+import { attachTelemetrySdk, resetTelemetryForTests } from '@/lib/telemetry'
+import { ImportAlreadyRunningError } from '@/models/scores/cloudImports'
+import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
+import type { ImportProgress, WebScoreRepository } from '@/models/scores/ScoreRepository'
+import { importFromNETRecords } from '../importFromNETRecords'
+import { netImportProgress } from '../netImportProgressStore'
+
+const catalog = getSongCatalog(catalogSnapshot, VersionEnum.PRiSMPLUS)
+const CREDENTIALS = { region: 'intl' as const, username: 'player-1234', password: 'synthetic-password' }
+
+interface SentEvent {
+  exception?: { values?: { type?: string; value?: string; stacktrace?: { frames?: unknown[] } }[] }
+  fingerprint?: string[]
+  tags?: Record<string, unknown>
+  breadcrumbs?: { category?: string; message?: string }[]
+}
+
+/** Every envelope the SDK hands its transport, serialized */
+const envelopes: string[] = []
+/** The events among them */
+let events: SentEvent[] = []
+
+beforeAll(() => {
+  Sentry.init({
+    dsn: 'https://public@o0.ingest.sentry.io/0',
+    defaultIntegrations: false,
+    integrations: [Sentry.consoleIntegration(), Sentry.dedupeIntegration()],
+    transport: () => ({
+      send: async (envelope: readonly [unknown, readonly (readonly [unknown, unknown])[]]) => {
+        envelopes.push(JSON.stringify(envelope))
+        for (const [header, item] of envelope[1]) {
+          if ((header as { type?: string }).type === 'event') events.push(item as SentEvent)
+        }
+        return {}
+      },
+      flush: async () => true,
+    }),
+    ...sentryScrubOptions,
+  })
+})
+
+afterAll(async () => {
+  await Sentry.close(2000)
+})
+
+beforeEach(() => {
+  envelopes.length = 0
+  events = []
+  attachTelemetrySdk({ metrics: Sentry.metrics, logger: Sentry.logger, captureException: Sentry.captureException })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+  netImportProgress.update(null)
+  resetTelemetryForTests()
+})
+
+const importOnce = async (repository: WebScoreRepository = new LocalScoreRepository(null)) => {
+  await importFromNETRecords(catalog, repository, 'merge', undefined, CREDENTIALS)
+  await Sentry.flush(2000)
+}
+
+describe('the Sentry event of a maimai NET import failure without a code', () => {
+  it('is one TypeError issue with its frames and tags, and no message, credentials or console text', async () => {
+    // Before the import, as its normalization warnings would be
+    console.warn('[importFromNETRecords] synthetic chart title 100.5000%')
+    vi.spyOn(window, 'fetch').mockRejectedValue(new TypeError('Failed to fetch player-1234'))
+
+    await importOnce()
+
+    expect(events).toHaveLength(1)
+    const [event] = events as [SentEvent]
+    expect(event.fingerprint).toEqual(['net-import-unclassified'])
+    expect(event.tags).toEqual({
+      error_kind: 'TypeError',
+      trigger: 'manual',
+      region: 'intl',
+      mode: 'merge',
+      step: 'fetch',
+    })
+    expect(event.exception?.values).toEqual([
+      expect.objectContaining({ type: 'TypeError', value: 'TypeError', stacktrace: expect.anything() }),
+    ])
+    expect(event.exception!.values![0]!.stacktrace!.frames!.length).toBeGreaterThan(0)
+    expect(event.breadcrumbs?.some((breadcrumb) => breadcrumb.category === 'console') ?? false).toBe(false)
+    const sent = envelopes.join('\n')
+    for (const secret of ['Failed to fetch', 'player-1234', 'synthetic-password', 'synthetic chart title']) {
+      expect(sent).not.toContain(secret)
+    }
+  })
+
+  it('keeps the console breadcrumbs of other events (the probe is live)', async () => {
+    console.warn('synthetic console probe')
+    Sentry.captureException(new Error('synthetic other failure'))
+    await Sentry.flush(2000)
+
+    expect(events).toHaveLength(1)
+    expect(JSON.stringify(events[0]!.breadcrumbs)).toContain('synthetic console probe')
+  })
+
+  it('names the status in the value, so a 502 after a 503 is not dropped as a repeat', async () => {
+    vi.spyOn(window, 'fetch')
+      .mockResolvedValueOnce(new Response('upstream down for player-1234', { status: 503 }))
+      .mockResolvedValueOnce(new Response('bad gateway for player-1234', { status: 502 }))
+      .mockResolvedValueOnce(new Response('bad gateway for player-1234', { status: 502 }))
+
+    await importOnce()
+    await importOnce()
+    await importOnce()
+
+    // The third is the same as the second, which Dedupe drops: it is on
+    expect(events.map((event) => [event.exception?.values?.[0]?.value, event.tags?.error_status])).toEqual([
+      ['CloudImportHttpError 503', 503],
+      ['CloudImportHttpError 502', 502],
+    ])
+    expect(envelopes.join('\n')).not.toContain('player-1234')
+  })
+
+  it('is not sent for a failure maimai NET gave a code for', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response(`event: error\ndata: ${JSON.stringify({ code: 'NET_MAINTENANCE', error: 'maintenance' })}\n\n`, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      }),
+    )
+
+    await importOnce()
+
+    expect(netImportProgress.getSnapshot()?.status).toBe('error')
+    expect(events).toEqual([])
+  })
+
+  it('is not sent for a second import started while one runs on the server', async () => {
+    const repository = {
+      kind: 'cloud',
+      serverImportsEnabled: true,
+      // oxlint-disable-next-line require-yield -- the server refuses before any progress
+      async *runServerImport(): AsyncGenerator<ImportProgress> {
+        throw new ImportAlreadyRunningError(null)
+      },
+    } as unknown as WebScoreRepository
+
+    await importOnce(repository)
+
+    expect(netImportProgress.getSnapshot()?.status).toBe('error')
+    expect(events).toEqual([])
+  })
+})
