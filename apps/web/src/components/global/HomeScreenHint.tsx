@@ -9,7 +9,7 @@ import {
   currentHomeScreenHintBrowser,
   homeScreenHintState,
   type IosBrowser,
-  isHomeScreenHintOffered,
+  homeScreenHintOfferCount,
   subscribeToHomeScreenHintOffer,
 } from '@/utils/homeScreenHint'
 import { IOS_APP_STORE_URL } from '@/utils/iosApp'
@@ -47,15 +47,16 @@ const HomeScreenHintMessage: FC<{ browser: IosBrowser }> = ({ browser }) => {
  * back on this browser. Client only: the browser is read in an effect, so nothing of it is in the server render.
  */
 export const HomeScreenHint: FC = () => {
-  const offered = useSyncExternalStore(subscribeToHomeScreenHintOffer, isHomeScreenHintOffered, () => false)
+  const offers = useSyncExternalStore(subscribeToHomeScreenHintOffer, homeScreenHintOfferCount, () => 0)
   const shownFor = useRef<IosBrowser | null>(null)
-  // The save the import went to: read when the offer comes, so switching saves later shows nothing by itself
+  // The save the import went to: read when each offer comes, so switching saves later shows nothing by itself, and an
+  // import into a cloud save passes without using up the page's chance for a later local one
   const repository = useScoreRepository()
   const repositoryRef = useRef(repository)
   repositoryRef.current = repository
 
   useEffect(() => {
-    if (!offered || shownFor.current || repositoryRef.current.kind !== 'local') return
+    if (offers === 0 || shownFor.current || repositoryRef.current.kind !== 'local') return
     const browser = currentHomeScreenHintBrowser()
     if (!browser) return
     shownFor.current = browser
@@ -66,7 +67,7 @@ export const HomeScreenHint: FC = () => {
       icon: <IconMdiCellphoneArrowDown aria-hidden="true" className="h-4 w-4 shrink-0 self-start text-fg-2" />,
       duration: Number.POSITIVE_INFINITY,
     })
-  }, [offered])
+  }, [offers])
 
   // The toaster's close button is the only way the hint leaves the screen, since it has no timeout
   const { toasts } = useToasterStore()

@@ -6,7 +6,7 @@ import { isStandalone } from '@/utils/persistentStorage'
  * The iOS browsers the Home Screen hint speaks to. Safari gets its own steps (Share, then Add to Home Screen); the
  * others share one generic line, since their Share button sits in different places
  */
-export type IosBrowser = 'safari' | 'chrome' | 'firefox' | 'edge' | 'other'
+export type IosBrowser = 'safari' | 'chrome' | 'firefox' | 'edge'
 
 export interface BrowserEnvironment {
   userAgent: string
@@ -72,17 +72,20 @@ export const currentHomeScreenHintBrowser = (): IosBrowser | null => {
   })
 }
 
-let offered = false
+let offers = 0
 const listeners = new Set<() => void>()
 
-/** A successful import asks for the hint; the first one of the page counts */
+/**
+ * A successful import asks for the hint. Every import counts: the hint itself decides whether the save it went to is
+ * a local one, so an import into a cloud save leaves a later local import on the same page its chance.
+ */
 export const offerHomeScreenHint = () => {
-  if (offered) return
-  offered = true
+  offers += 1
   for (const listener of listeners) listener()
 }
 
-export const isHomeScreenHintOffered = () => offered
+/** How many imports have offered the hint on this page; each new one is a fresh chance to show it */
+export const homeScreenHintOfferCount = () => offers
 
 export const subscribeToHomeScreenHintOffer = (listener: () => void) => {
   listeners.add(listener)
@@ -91,7 +94,7 @@ export const subscribeToHomeScreenHintOffer = (listener: () => void) => {
   }
 }
 
-/** Forgets this page's offer, for tests */
+/** Forgets this page's offers, for tests */
 export const resetHomeScreenHintOfferForTests = () => {
-  offered = false
+  offers = 0
 }
