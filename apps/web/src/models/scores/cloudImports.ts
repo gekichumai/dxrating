@@ -333,6 +333,11 @@ export class CloudImportHttpError extends Error {
     readonly code: string | undefined,
     readonly data: unknown,
     message?: string,
+    /**
+     * The answer's text, for the toast only. Kept out of the message: V8 copies the message into the stack, which
+     * goes to Sentry
+     */
+    readonly responseText?: string,
   ) {
     super(message ?? `HTTP ${status}${code ? ` ${code}` : ''}`)
     this.name = 'CloudImportHttpError'

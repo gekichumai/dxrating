@@ -5,6 +5,8 @@ import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { VersionEnum } from '@gekichumai/dxdata'
 import { getSongCatalog } from '@gekichumai/maimai-domain'
 import * as Sentry from '@sentry/tanstackstart-react'
+import { render, screen } from '@testing-library/react'
+import { createElement, Fragment } from 'react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sentryScrubOptions } from '@/lib/sentryScrub'
 import { attachTelemetrySdk, resetTelemetryForTests } from '@/lib/telemetry'
@@ -124,6 +126,20 @@ describe('the Sentry event of a maimai NET import failure without a code', () =>
       ['CloudImportHttpError 502', 502],
     ])
     expect(envelopes.join('\n')).not.toContain('player-1234')
+  })
+
+  it('sends no line of an answer body that looks like a frame, and the toast still shows the body', async () => {
+    const body = 'upstream down for player-1234\n    at player-1234 (https://dxrating.net/secret:1:2)'
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(body, { status: 503 }))
+
+    await importOnce()
+
+    expect(events).toHaveLength(1)
+    expect(envelopes.join('\n')).not.toContain('player-1234')
+    const snapshot = netImportProgress.getSnapshot()
+    expect(snapshot?.status).toBe('error')
+    render(createElement(Fragment, null, snapshot?.message))
+    expect(screen.getByText((_, element) => element?.tagName === 'DIV' && element.textContent === body)).toBeTruthy()
   })
 
   it('still shows the error when the report itself throws', async () => {

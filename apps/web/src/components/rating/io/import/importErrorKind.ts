@@ -56,17 +56,20 @@ const STACK_FRAME = /^\s+at |@.*:\d+:\d+$|@\[native code\]$/
  * A copy of `error` to send to Sentry that keeps its stack and loses its message, which can carry user data. It is
  * named after the error's kind and has no cause or other properties. Its message is the kind and status
  * (`CloudImportHttpError 502`, `TypeError`): Sentry's Dedupe compares the exception's value, so failures that differ
- * only in status are not dropped as repeats of each other. Its stack is the original's frames under that label: every
- * line before the first frame line is dropped, whatever it says (V8's header `TypeError: <message>` can span several
- * lines, and it keeps the message the error had when the stack was read, even after `message` changes). A stack with
- * no frame line is dropped whole.
+ * only in status are not dropped as repeats of each other. Its stack is the original's frames under that label. When
+ * the stack starts with V8's header `<name>: <message>` (which spans as many lines as the message), exactly that is
+ * cut, so a message line that looks like a frame goes with it. Otherwise (the message changed after the stack was
+ * read, or an engine with no header) every line before the first frame line is dropped. A stack with no frame line is
+ * dropped whole.
  */
 export function messageFreeErrorOf(error: unknown, { error_kind, error_status }: ImportErrorKind): Error {
   const label = error_status === undefined ? error_kind : `${error_kind} ${error_status}`
   const copy = new Error(label)
   copy.name = error_kind
   const stack = error instanceof Error && typeof error.stack === 'string' ? error.stack : ''
-  const lines = stack.split('\n')
+  const header = error instanceof Error ? (error.message ? `${error.name}: ${error.message}` : error.name) : undefined
+  const rest = header && stack.startsWith(`${header}\n`) ? stack.slice(header.length + 1) : stack
+  const lines = rest.split('\n')
   const firstFrame = lines.findIndex((line) => STACK_FRAME.test(line))
   copy.stack = firstFrame === -1 ? undefined : [label, ...lines.slice(firstFrame)].join('\n')
   return copy

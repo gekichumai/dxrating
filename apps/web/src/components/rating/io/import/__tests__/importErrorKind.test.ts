@@ -76,6 +76,16 @@ describe('messageFreeErrorOf', () => {
     expect(Object.keys(copy)).toEqual(['name'])
   })
 
+  it('cuts the exact header, even when a line of the message looks like a frame', () => {
+    const error = new Error('upstream down\n    at player-1234 (https://dxrating.net/secret:1:2)')
+    error.stack =
+      'Error: upstream down\n    at player-1234 (https://dxrating.net/secret:1:2)\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)'
+
+    expect(messageFreeErrorOf(error, { error_kind: 'Error' }).stack).toBe(
+      'Error\n    at fetchNetRecords (https://dxrating.net/assets/a.js:1:2)',
+    )
+  })
+
   it('drops the header the stack was read with, even after the message changed', () => {
     const error = new TypeError('Failed to fetch player-1234')
     error.stack =

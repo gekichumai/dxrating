@@ -119,8 +119,14 @@ const fetchNetRecords = async (
         }
 
         // if the server responds with an error, DO NOT retry. The status goes to the failure event; the text only to
-        // the toast
-        throw new CloudImportHttpError(response.status, undefined, null, (await response.text()) || undefined)
+        // the toast, never into the message (or with it, the stack)
+        throw new CloudImportHttpError(
+          response.status,
+          undefined,
+          null,
+          undefined,
+          (await response.text()) || undefined,
+        )
       },
     }).catch(reject)
   })
