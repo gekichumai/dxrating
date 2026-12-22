@@ -2,7 +2,7 @@ import { ORPCError, implement, type ORPCErrorConstructorMap, type ProcedureHandl
 import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 import { Database } from './db/index'
-import { reportFailure, Sentry } from './lib/functions/sentry'
+import { captureWithoutRequest, reportFailure, Sentry } from './lib/functions/sentry'
 import {
   COMMENT_DUPLICATE_WINDOW_MS,
   COMMENT_MAX_CROSS_CHART_REPEATS,
@@ -587,11 +587,12 @@ const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (userId: stri
   const config = yield* AppConfig
   const verdict = yield* Effect.promise(() => moderateCommentContent(content, config.openaiApiKey))
   if (verdict.flagged) {
-    Sentry.captureMessage('Comment rejected by moderation', {
+    // Never the draft or its author: it was not published, and nothing tells the user that it is kept (#840)
+    captureWithoutRequest('Comment rejected by moderation', {
       level: 'info',
       fingerprint: ['comment-moderation-rejected'],
       tags: { moderation_action: 'auto_reject' },
-      extra: { userId, categories: verdict.categories, content: content.slice(0, 500) },
+      extra: { categories: verdict.categories },
     })
     return yield* rejectComment('flagged', 'This comment was flagged by automated moderation.')
   }
