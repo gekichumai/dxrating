@@ -20,6 +20,8 @@ export interface WorkspacePackage {
   vitest: boolean
   /** The package's `test` script when it is a node:test run. */
   nodeTest: boolean
+  /** The package's `build` script typechecks it with `tsc`. */
+  typechecked: boolean
 }
 
 export interface Replay {
@@ -43,8 +45,15 @@ export interface Plan {
   notRun: string[]
 }
 
-/** Packages whose tests need Postgres. Their tests are named, not run. */
-const POSTGRES_PACKAGES = new Set(['@gekichumai/backend', '@gekichumai/admin-api'])
+/** Tests that need Postgres, by package. They are named, not run. */
+const POSTGRES_TESTS = new Map([
+  ['@gekichumai/backend', /^apps\/backend\/src\/test\//],
+  ['@gekichumai/admin-api', /^apps\/admin-api\//],
+])
+/** Built to `dist`, which the backend's types and tests import. */
+const RENDERER = '@gekichumai/oneshot-renderer'
+/** What `lint:types` in package.json covers. */
+const TYPE_LINTED = /^apps\/(?:web|admin)\/src\/.*\.tsx?$/
 
 const LINTED = /\.(?:[cm]?[jt]sx?)$/
 // Each `when` matches the files its script's glob in package.json runs, and the code those files test.
@@ -71,6 +80,8 @@ export function planChecks(input: {
   /** Files with uncommitted changes: the replay runner refuses to patch them. */
   uncommitted?: string[]
   relatedTests: (pkg: WorkspacePackage) => string[]
+  /** The web's generated route tree matches its route files, so the web can be typechecked. */
+  webRoutesGenerated?: boolean
   /** The merge base: the commits after it are checked for stray Sentry Fixes lines. */
   base?: string
 }): Plan {
@@ -90,6 +101,9 @@ export function planChecks(input: {
   const linted = existing.filter((file) => LINTED.test(file))
   if (linted.length > 0) {
     steps.push({ label: 'Lint (oxlint)', command: 'pnpm', args: ['exec', 'vp', 'lint', ...linted] })
+  }
+  if (existing.some((file) => TYPE_LINTED.test(file))) {
+    steps.push({ label: 'Lint (type-aware)', command: 'pnpm', args: ['lint:types'] })
   }
   if (input.base) {
     steps.push({
@@ -120,8 +134,22 @@ export function planChecks(input: {
     const own = existing.filter((file) => isUnder(file, pkg.dir))
     const reached = existing.filter((file) => [...reach].some((dir) => isUnder(file, dir)))
     if (reached.length === 0) continue
-    if (POSTGRES_PACKAGES.has(pkg.name)) {
-      const tests = relatedTests(pkg)
+    const code = reached.some((file) => LINTED.test(file) || file.endsWith('.json'))
+    if (code && pkg.workspaceDeps.includes(RENDERER)) {
+      steps.push({ label: `Build ${RENDERER}`, command: 'pnpm', args: ['--filter', RENDERER, 'build'] })
+    }
+    const postgres = POSTGRES_TESTS.get(pkg.name)
+    if (postgres) {
+      const related = relatedTests(pkg)
+      const tests = related.filter((test) => postgres.test(test))
+      const local = related.filter((test) => !postgres.test(test))
+      if (local.length > 0) {
+        steps.push({
+          label: `${pkg.name}: tests without Postgres`,
+          command: 'pnpm',
+          args: ['--filter', pkg.name, 'exec', 'vp', 'test', 'run', ...local.map((test) => relative(pkg.dir, test))],
+        })
+      }
       if (tests.length > 0) {
         notRun.push(
           `${pkg.name} tests need Postgres (pnpm --filter ${pkg.name} db:up if it has one), run them with:\n` +
@@ -146,6 +174,20 @@ export function planChecks(input: {
       })
     } else if (pkg.nodeTest && own.length > 0) {
       steps.push({ label: `${pkg.name}: node --test`, command: 'pnpm', args: ['--filter', pkg.name, 'test'] })
+    }
+    // After the tests: the web's Vitest config writes src/paraglide from the messages
+    if (code && pkg.typechecked) {
+      if (pkg.dir === 'apps/web' && !input.webRoutesGenerated) {
+        notRun.push(
+          `${pkg.name} typecheck needs a current route tree, which its build writes: pnpm --filter ${pkg.name} build`,
+        )
+      } else {
+        steps.push({
+          label: `${pkg.name}: tsc`,
+          command: 'pnpm',
+          args: ['--filter', pkg.name, 'exec', 'tsc', '--noEmit'],
+        })
+      }
     }
   }
 
@@ -204,6 +246,7 @@ export function workspacePackages(): WorkspacePackage[] {
             .map(([name]) => name),
           vitest: /^vp test\b/.test(manifest.scripts?.test ?? ''),
           nodeTest: /^node --test\b/.test(manifest.scripts?.test ?? ''),
+          typechecked: /\btsc\b/.test(manifest.scripts?.build ?? ''),
         }
       }),
   )
@@ -226,6 +269,19 @@ export function guardReplays(): Replay[] {
         check: replay.check,
       }
     })
+}
+
+/** Whether src/routeTree.gen.ts (not committed, written by the web build) names exactly today's route files. */
+function webRoutesGenerated(): boolean {
+  const src = join(root, 'apps/web/src')
+  const tree = join(src, 'routeTree.gen.ts')
+  if (!existsSync(tree)) return false
+  const named = [...readFileSync(tree, 'utf8').matchAll(/from '\.\/routes\/(.+)'/g)].map(([, route]) => route)
+  const routes = readdirSync(join(src, 'routes'), { recursive: true, encoding: 'utf8' })
+    // The router ignores names that start with `-`, as every test there does
+    .filter((file) => /\.tsx?$/.test(file) && !/(?:^|\/)-/.test(file))
+    .map((file) => file.replace(/\.tsx?$/, ''))
+  return named.toSorted().join() === routes.toSorted().join()
 }
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm
@@ -344,6 +400,7 @@ if (import.meta.main) {
     packages,
     replays: guardReplays(),
     uncommitted: lines(git('diff', '--name-only', 'HEAD')),
+    webRoutesGenerated: webRoutesGenerated(),
     base,
     relatedTests: (pkg) => testsImporting(pkg, existing, packages),
   })
