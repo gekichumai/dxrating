@@ -69,7 +69,7 @@ describe('Aliases API', () => {
         name: 'test alias',
       }),
     })
-    expect(res.status).not.toBe(200)
+    expect(res.status).toBe(401)
   })
 
   it('authenticated user can create and list aliases', async () => {

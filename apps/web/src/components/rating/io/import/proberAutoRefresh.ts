@@ -172,6 +172,8 @@ export class DivingFishRequestError extends Error {
 export function isLxnsReconnectError(error: unknown): boolean {
   if (error instanceof ServerImportFailedError)
     return error.code === 'connection_expired' || error.code === 'not_connected'
+  // The DXRating session is gone, not the LXNS connection
+  if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') return false
   const message = error instanceof Error ? error.message : String(error)
   return message.includes('expired') || message.includes('reconnect') || message.includes('authorize')
 }

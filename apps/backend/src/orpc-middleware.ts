@@ -1,6 +1,7 @@
 import { ORPCError, os, type ORPCErrorConstructorMap, type ProcedureHandlerOptions } from '@orpc/server'
 import { handlerGen } from '@orpc/experimental-effect'
 import { Effect } from 'effect'
+import type { SessionViewer } from './proofs/viewer-is'
 import type { ApiContext } from './router'
 import { FeatureFlags, type FeatureFlag } from './services/feature-flags'
 import { createConcurrencyLimiter, type ConcurrencyLimiter, type KeyedRateLimit } from './services/rate-limit'
@@ -10,11 +11,22 @@ import { getOpenAPIMeta } from '@orpc/openapi'
 export type SessionUser = NonNullable<ApiContext['user']>
 export type SessionApiContext = ApiContext & { user: SessionUser }
 
-/** Rejects requests without a session with 401 and narrows `context.user`. */
+/**
+ * Rejects requests without a session with 401 and narrows `context.user`. A route refuses a signed-out caller only with
+ * this or `requireViewer`: an error of the handler's own that oRPC does not know is answered 500 (#819).
+ */
 export const requireSession = os.$context<ApiContext>().middleware(({ context, next }) => {
   const user = context.user
   if (!user) throw new ORPCError('UNAUTHORIZED')
   return next({ context: { user } })
+})
+
+/** `requireSession` for a route that needs the proved viewer (`withViewer`): narrows `context.viewer`. */
+export const requireViewer = os.$context<ApiContext>().middleware(({ context, next }) => {
+  const viewer: SessionViewer | undefined = context.viewer
+  // Not the default "Unauthorized": webs before this change read "authorize" in an LXNS error as a lost LXNS connection
+  if (!viewer) throw new ORPCError('UNAUTHORIZED', { message: 'Not signed in' })
+  return next({ context: { viewer } })
 })
 
 // The guard runs as an Effect handler (application services, request

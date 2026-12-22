@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import {
@@ -141,6 +142,8 @@ describe('what a failure means for the next refresh', () => {
     expect(proberFailureOf('lxns', new ServerImportFailedError('not_connected', null))).toBe('invalidCredentials')
     expect(proberFailureOf('lxns', new Error('LXNS token expired, reconnect'))).toBe('invalidCredentials')
     expect(proberFailureOf('lxns', new ServerImportFailedError('upstream_error', null))).toBe('unavailable')
+    // The DXRating session ended: the default message "Unauthorized" contains "authorize"
+    expect(proberFailureOf('lxns', new ORPCError('UNAUTHORIZED'))).toBe('unavailable')
   })
 
   it('maishift: invalid handle, private/missing profile, or expired OAuth pause; rate limit or 5xx back off', () => {

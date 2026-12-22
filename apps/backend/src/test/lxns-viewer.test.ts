@@ -59,9 +59,7 @@ describe('LXNS viewer routes', () => {
     expect(rows).toEqual([{ user_id: bob.id }])
   })
 
-  // The handlers fail with UnauthorizedError, which the API answers as 500 today (not 401); this pins only that
-  // nothing succeeds without a session.
-  it('refuses every route without a session', async () => {
+  it('answers 401 on every route without a session', async () => {
     for (const [method, path] of [
       ['POST', 'authorize'],
       ['GET', 'status'],
@@ -69,7 +67,7 @@ describe('LXNS viewer routes', () => {
       ['POST', 'disconnect'],
     ] as const) {
       const res = await fetch(`${getBaseUrl()}/api/v1/io/import/lxns/${path}`, { method })
-      expect(res.ok, path).toBe(false)
+      expect(res.status, path).toBe(401)
     }
   })
 })
