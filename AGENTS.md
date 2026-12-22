@@ -103,7 +103,7 @@ The web app reads the committed `apps/web/.env`, which points at a backend on `l
 ## Code Conventions
 
 - **ESM throughout** — use extensionless relative imports in bundled TypeScript code (e.g., `import { foo } from './foo'`). Backend and renderer use TypeScript's `bundler` module resolution and esbuild for Node-compatible output. Keep extensions for assets and actual emitted file paths.
-- **Toolchain**: `vite-plus` bundles Vite, Vitest, oxlint and oxfmt at matching versions; do not add them as separate dependencies, except where a package has `vitest` or `vite` as a required peer. Import from `vite-plus` and `vite-plus/test` (lint enforces it). Run a TypeScript file with `vpx <file>`.
+- **Toolchain**: `vite-plus` bundles Vite, Vitest, oxlint and oxfmt at matching versions; do not add them as separate dependencies, except where a package has `vitest` or `vite` as a required peer. Import from `vite-plus` and `vite-plus/test` (lint enforces it). Run a TypeScript file with `pnpm exec vpx <file>`; `vp` and `vpx` are project binaries, so outside package.json scripts they need `pnpm exec`.
 - **Linter**: oxlint, configured in `lint.config.mts` — do not add ESLint.
 - **Formatter**: oxfmt, configured in `vite.config.ts` — do not add Prettier.
 - Node.js is pinned in `.node-version`, pnpm in `packageManager` of `package.json`.
