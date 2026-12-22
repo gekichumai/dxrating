@@ -306,11 +306,11 @@ export const importFromNETRecords = async (
       data = await fetchOnce()
     } catch (error) {
       // A request that got no answer is tried once more by the automatic import, after a short wait and only while the
-      // page is visible and online. Only when the route never answered (`connect`): then it almost certainly never signed in to SEGA (it answers
-      // before it signs in),
-      // so the retry is the one SEGA login this import makes and no credential was rejected, which fits the automatic
-      // import's policy (#726). After the route answered, the server has already signed in, and a second request would
-      // be a second login. A manual import shows the error and leaves the retry to the visitor
+      // page is visible and online. Only when the route never answered (`connect`): the route answers before it signs
+      // in to SEGA, so it almost certainly never signed in, the retry is the one SEGA login this import makes, and no
+      // credential was rejected, which fits the automatic import's policy (#726). After the route answered, the server
+      // has already signed in, and a second request would be a second login. A manual import shows the error and
+      // leaves the retry to the visitor. `rating_import_retried` means a second request is sent
       if (trigger !== 'automatic' || !isNetworkFailure(error) || fetchPhase !== 'connect' || !mayRetryNetworkFailure())
         throw error
       await wait(NETWORK_RETRY_DELAY_MS)
