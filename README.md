@@ -20,7 +20,7 @@ A free, open-source platform for players of [maimai DX](https://maimai.sega.jp/)
 
 ## For developers
 
-The data behind DXRating is free to use, including commercially, with no API key or sign-up.
+The song and chart data is free to use, including commercially, with no API key or sign-up. Song titles, artwork and charts belong to SEGA and their rights holders; see the [data notice](packages/dxdata/LICENSE).
 
 - **REST API**: the whole song and chart catalog, community tags and aliases, and arcades. Start with [`GET /api/v1/dxdata`](https://miruku.dxrating.net/api/v1/dxdata). The guide and the stability policy are at [dxrating.net/developers](https://dxrating.net/developers).
 - **MCP server**: `https://mcp.dxrating.net/mcp` lets AI assistants search songs, look up charts and calculate ratings. See [mcp.dxrating.net](https://mcp.dxrating.net/).
@@ -49,7 +49,7 @@ scripts/
 └── annotator/         Generates annotated song metadata from upstream sources
 ```
 
-The web app is available in 11 languages through Paraglide JS, and keeps song data in an in-browser SQLite database (sql.js).
+The web app is available in 11 languages through Paraglide JS, and loads the song catalog from the published catalog API. Server renders use the snapshot bundled from `packages/dxdata`.
 
 ### Published catalog API
 
