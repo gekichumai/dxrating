@@ -19,7 +19,7 @@
   "dependencies": {
     "@hono/node-server": "^1.19.19",
     "@orpc/contract": "catalog:",
-    "@orpc/experimental-effect": "2.0.0-beta.40",
+    "@orpc/experimental-effect": "2.0.0-beta.45",
     "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/zod": "catalog:",
