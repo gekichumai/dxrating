@@ -39,8 +39,9 @@ counters), and decoration that competes with jackets or version art.
 
 - **The selected game version sets the accent.** `apps/web/src/theme.ts` holds each version's background, logo and
   accents. Never hard-code a version colour in a component.
-- **`--accent` is decoration only**: tints, backgrounds, the browser's theme colour. Text, links and fills that carry
-  text use `--accent-strong`, which is tuned for contrast in both themes.
+- **`--accent` is decoration only**: tints, backgrounds, the browser's theme colour. Text and links on glass
+  use `text-accent-strong`. A filled control uses `bg-accent-strong text-on-accent`, never white text: in dark mode the
+  strong accent is light and its text is dark.
 - **Light and dark are equals**, and the default follows the system. Use the semantic colours (`text-fg-1`,
   `text-fg-2`, `text-accent-strong`, `bg-accent-subtle`) so both themes work. Dark values are in
   `apps/web/src/styles/dark.css`.
@@ -97,7 +98,8 @@ The target is WCAG AA.
 - Text reaches 4.5:1 on glass over every version background, in both themes. Use `text-fg-2` for secondary text, never
   lower opacity.
 - Everything works by keyboard and shows the shared focus ring from `tokens.css`.
-- Touch targets are at least 44px. `touch-hit` extends a control that is drawn smaller.
+- Touch targets are at least 44px. `touch-hit` extends a control that is drawn smaller. Keep 44px clear around it, because
+  it does not change the layout and neighbouring targets can overlap.
 - Respect the system settings for reduced transparency, more contrast and forced colours. The glass tokens already do.
 
 ## Language
