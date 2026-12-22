@@ -46,11 +46,13 @@ const maintenanceAnswer = () =>
   })
 
 /** The automatic import (saved credentials, no credentials passed), with the retry's wait run at once */
-const importAutomatically = async () => {
+const importAutomatically = async (duringWait?: () => void) => {
   netCredentials.set(CREDENTIALS)
   vi.useFakeTimers({ toFake: ['setTimeout'] })
   try {
     const run = importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge')
+    await vi.advanceTimersByTimeAsync(0)
+    duringWait?.()
     await vi.runAllTimersAsync()
     await run
   } finally {
@@ -142,5 +144,51 @@ describe('the automatic import after a request that got no answer', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(retriedEvents()).toEqual([])
     expect(failedEvents()).toEqual([expect.objectContaining({ error_code: 'unknown', error_status: 503 })])
+  })
+
+  it('does not try again when the page is hidden during the wait', async () => {
+    const fetch = vi.spyOn(window, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await importAutomatically(() => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    })
+
+    expect(retriedEvents()).toHaveLength(1)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(failedEvents()).toEqual([expect.objectContaining({ error_code: 'network_error' })])
+  })
+
+  it('does not try again when the stream broke after the route answered (the server already signed in)', async () => {
+    const fetch = vi.spyOn(window, 'fetch').mockImplementation(async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('event: progress\ndata: {"state":"auth:succeeded"}\n\n'))
+          controller.error(new TypeError('network error'))
+        },
+      })
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+    })
+
+    await importAutomatically()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(retriedEvents()).toEqual([])
+    expect(failedEvents()).toEqual([expect.objectContaining({ error_code: 'network_error' })])
+  })
+
+  it('reports a message it cannot read as unknown, not a network error, and does not try again', async () => {
+    const fetch = vi
+      .spyOn(window, 'fetch')
+      .mockResolvedValue(
+        new Response('event: error\ndata: null\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+      )
+
+    await importAutomatically()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(retriedEvents()).toEqual([])
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({ error_code: 'unknown', error_kind: 'RouteMessageError' }),
+    ])
   })
 })

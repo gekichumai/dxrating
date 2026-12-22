@@ -71,6 +71,43 @@ const fetchNetRecords = async (
   const { region, username, password } = authParams
 
   return new Promise((resolve, reject) => {
+    // A message the route sent that this page cannot read (a bug here or there, not the connection): it is reported as
+    // a RouteMessageError, so a TypeError from reading it is never taken for a network failure
+    const handleRouteMessage = (message: { event: string; data: string }) => {
+      try {
+        readRouteMessage(message)
+      } catch (error) {
+        throw error instanceof NetImportError ? error : new RouteMessageError()
+      }
+    }
+    const readRouteMessage = (message: { event: string; data: string }) => {
+      const event = message.event as 'progress' | 'data' | 'error' | ''
+      if (!event) {
+        return
+      }
+
+      if (event === 'progress') {
+        // The route may report a stage this build does not know; the next known one moves the bar
+        const { state } = JSON.parse(message.data) as { state: string }
+        if (isFetchNetRecordProgressState(state)) onProgress?.(state, FETCH_STATE_PROGRESS[state])
+      } else if (event === 'data') {
+        const data = JSON.parse(message.data) as {
+          music: MusicRecord[]
+          recent: RecentRecord[]
+        }
+        resolve(data)
+      } else if (event === 'error') {
+        const parsed = JSON.parse(message.data) as { code?: string; error?: string }
+        if (parsed.code && isNetImportErrorCode(parsed.code)) {
+          reject(new NetImportError(parsed.code, parsed.error))
+        } else {
+          reject(new Error(parsed.error ?? 'unknown error'))
+        }
+      } else {
+        console.warn('Unknown event', message)
+      }
+    }
+
     fetchEventSource(`https://miruku.dxrating.net/functions/fetch-net-records/v1/${region}`, {
       method: 'POST',
       body: JSON.stringify({ id: username, password }),
@@ -78,33 +115,7 @@ const fetchNetRecords = async (
       headers: {
         'Content-Type': 'application/json',
       },
-      onmessage: (message) => {
-        const event = message.event as 'progress' | 'data' | 'error' | ''
-        if (!event) {
-          return
-        }
-
-        if (event === 'progress') {
-          // The route may report a stage this build does not know; the next known one moves the bar
-          const { state } = JSON.parse(message.data) as { state: string }
-          if (isFetchNetRecordProgressState(state)) onProgress?.(state, FETCH_STATE_PROGRESS[state])
-        } else if (event === 'data') {
-          const data = JSON.parse(message.data) as {
-            music: MusicRecord[]
-            recent: RecentRecord[]
-          }
-          resolve(data)
-        } else if (event === 'error') {
-          const parsed = JSON.parse(message.data) as { code?: string; error?: string }
-          if (parsed.code && isNetImportErrorCode(parsed.code)) {
-            reject(new NetImportError(parsed.code, parsed.error))
-          } else {
-            reject(new Error(parsed.error ?? 'unknown error'))
-          }
-        } else {
-          console.warn('Unknown event', message)
-        }
-      },
+      onmessage: (message) => handleRouteMessage(message),
       // The error as thrown (a rejected fetch's TypeError, onopen's CloudImportHttpError…), so its kind reaches the
       // failure event; throwing it stops the retries
       onerror: (ev: unknown) => {
@@ -132,12 +143,19 @@ const fetchNetRecords = async (
   })
 }
 
+/** The import route sent a message this page could not read */
+class RouteMessageError extends Error {
+  override name = 'RouteMessageError'
+}
+
 const haptics = new WebHaptics()
 
 /**
  * A request in the fetch step that got no HTTP answer: the browser's fetch rejected (Chrome's `Failed to fetch`,
  * Safari's `Load failed`, Firefox's `NetworkError when attempting to fetch resource.`) or the stream broke while it
- * read. A non-OK answer is a `CloudImportHttpError` and a route's own error a `NetImportError`, so neither is one.
+ * read. A non-OK answer is a `CloudImportHttpError`, a route's own error a `NetImportError` and a message this page
+ * cannot read a `RouteMessageError`, so none of them is one. A TypeError thrown by an `onProgress` callback is read
+ * inside the message handler, so it becomes a `RouteMessageError` too.
  */
 export const isNetworkFailure = (error: unknown): boolean => error instanceof TypeError
 
@@ -287,9 +305,12 @@ export const importFromNETRecords = async (
       data = await fetchOnce()
     } catch (error) {
       // A request that got no answer is tried once more by the automatic import, after a short wait and only while the
-      // page is visible and online. No credential was rejected, so this fits the automatic import's policy (#726); a
-      // manual import shows the error and leaves the retry to the visitor
-      if (trigger !== 'automatic' || !isNetworkFailure(error) || !mayRetryNetworkFailure()) throw error
+      // page is visible and online. Only when the route never answered (`connect`): then it never signed in to SEGA,
+      // so the retry is the one SEGA login this import makes and no credential was rejected, which fits the automatic
+      // import's policy (#726). After the route answered, the server has already signed in, and a second request would
+      // be a second login. A manual import shows the error and leaves the retry to the visitor
+      if (trigger !== 'automatic' || !isNetworkFailure(error) || fetchPhase !== 'connect' || !mayRetryNetworkFailure())
+        throw error
       captureAnalyticsEvent('rating_import_retried', {
         source: 'maimai_net',
         reason: 'network_error',
