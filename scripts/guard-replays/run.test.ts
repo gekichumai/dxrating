@@ -76,6 +76,15 @@ test('a replay still applies after an unrelated edit next to its hunk, and the g
   assert.match(output, new RegExp(`✓ ${ID}: .* \\(merged into code that changed after the patch was recorded\\)`))
 })
 
+// #806 added a route directly beside the replayed one: the 3-way merge conflicts there
+test('a replay still applies after a line is inserted right beside the replayed one', () => {
+  commitFile(original.replace(REPLAYED, `${REPLAYED}!packages/another/\n`))
+
+  const { status, output } = replay()
+  assert.equal(status, 0, output)
+  assert.match(output, new RegExp(`✓ ${ID}: .* \\(applied without its context`))
+})
+
 test('an edit to the replayed lines themselves is reported, with what to do', () => {
   commitFile(original.replace(REPLAYED, '!packages/maimai-domain/**\n'))
 
