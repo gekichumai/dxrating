@@ -20,6 +20,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ARG USERNAME=node
 RUN echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers.d/$USERNAME
 
-RUN npm install -g pnpm@12.29.0
-
+# postCreateCommand (devcontainer.json) installs pnpm: this build does not see the root package.json
 USER $USERNAME

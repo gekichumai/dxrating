@@ -18,6 +18,10 @@ on:
       - 'apps/shishenmege/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/shishenmege.yml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
+      - 'patches/**'
   workflow_dispatch:
 
 concurrency:

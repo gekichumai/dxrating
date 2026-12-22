@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/**
     paths:
       - 'apps/backend/**'
       - 'packages/**'
@@ -30,6 +29,11 @@ on:
       - '.github/workflows/backend.yml'
       - '.github/workflows/dxdata-producer-contract.yml'
       - 'scripts/guard-replays/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
+      - 'patches/**'
   workflow_dispatch:
 
 concurrency:
