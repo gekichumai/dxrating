@@ -2,7 +2,7 @@ import { ORPCError, implement, type ORPCErrorConstructorMap, type ProcedureHandl
 import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 import { Database } from './db/index'
-import { reportFailure, Sentry } from './lib/functions/sentry'
+import { captureWithoutRequest, reportFailure, Sentry } from './lib/functions/sentry'
 import {
   COMMENT_DUPLICATE_WINDOW_MS,
   COMMENT_MAX_CROSS_CHART_REPEATS,
@@ -12,7 +12,7 @@ import {
   commentRateLimit,
   moderateCommentContent,
 } from './services/comments/spam-guard'
-import { Clock, Data, Duration, Effect, Schema, Semaphore } from 'effect'
+import { Clock, Duration, Effect, Schema, Semaphore } from 'effect'
 import { HttpBody, HttpClientResponse } from 'effect/http'
 import type { RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext } from '@orpc/server/plugins'
 import type { ApplicationServices } from './runtime'
@@ -81,7 +81,13 @@ import { getChartPuzzleRuntime, getDailyPuzzle } from './services/chart-puzzle/r
 import { clientKey } from './services/mcp/client-key'
 import { walletCardRateLimit } from './services/rate-limit'
 import { WalletCards } from './services/wallet/index'
-import { checkExpectedUserWhenSent, expectedUserFailure, requireExpectedUser, requireSession } from './orpc-middleware'
+import {
+  checkExpectedUserWhenSent,
+  expectedUserFailure,
+  requireExpectedUser,
+  requireSession,
+  requireViewer,
+} from './orpc-middleware'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
 import { dailyPuzzleNumberAt, netDailyMaintenanceWindow } from '@gekichumai/maimai-domain'
@@ -99,12 +105,6 @@ export interface ApiContext
   /** The same signed-in user, as the only value `withViewer` accepts (gdp-ts `ViewerIs`) */
   viewer?: SessionViewer
   signal?: AbortSignal
-}
-
-class UnauthorizedError extends Data.TaggedError('UnauthorizedError')<{ readonly message: string }> {
-  constructor() {
-    super({ message: 'Unauthorized' })
-  }
 }
 
 export const withCatalogIdentityErrors = <A, R>(effect: Effect.Effect<A, CatalogIdentityError, R>) =>
@@ -332,12 +332,11 @@ const tagsHandler = {
       return { ...result, tagSongs: collapsed.filter(isTagSongVisible) }
     }),
   ),
-  attach: os.tags.attach.handler(
+  attach: os.tags.attach.use(requireSession).handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
-      if (!user) return yield* new UnauthorizedError()
 
       const identity = yield* withCatalogIdentityErrors(catalogIdentities.resolveSheetInput(input))
 
@@ -588,11 +587,12 @@ const guardCommentSpam = Effect.fn('Comments.guardSpam')(function* (userId: stri
   const config = yield* AppConfig
   const verdict = yield* Effect.promise(() => moderateCommentContent(content, config.openaiApiKey))
   if (verdict.flagged) {
-    Sentry.captureMessage('Comment rejected by moderation', {
+    // Never the draft or its author: it was not published, and nothing tells the user that it is kept (#840)
+    captureWithoutRequest('Comment rejected by moderation', {
       level: 'info',
       fingerprint: ['comment-moderation-rejected'],
       tags: { moderation_action: 'auto_reject' },
-      extra: { userId, categories: verdict.categories, content: content.slice(0, 500) },
+      extra: { categories: verdict.categories },
     })
     return yield* rejectComment('flagged', 'This comment was flagged by automated moderation.')
   }
@@ -609,14 +609,11 @@ const commentsHandler = {
       return yield* moderateComment(context.user?.id, input.commentId, 'block')
     }),
   ),
-  create: os.comments.create.handler(
+  create: os.comments.create.use(requireSession).handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
-      if (!user) {
-        return yield* new UnauthorizedError()
-      }
 
       const identity = yield* withCatalogIdentityErrors(catalogIdentities.resolveSheetInput(input))
 
@@ -790,12 +787,11 @@ const aliasesHandler = {
       return result
     }),
   ),
-  create: os.aliases.create.handler(
+  create: os.aliases.create.use(requireSession).handler(
     handlerGen(function* ({ input, context }) {
       const database = yield* Database
       const catalogIdentities = yield* CatalogIdentities
       const user = context.user
-      if (!user) return yield* new UnauthorizedError()
 
       const identity = yield* withCatalogIdentityErrors(catalogIdentities.resolveSongInput(input.songId))
 
@@ -1393,10 +1389,9 @@ const maimaiNetHandler = {
 }
 
 const lxnsHandler = {
-  authorize: os.lxns.authorize.handler(
+  authorize: os.lxns.authorize.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const url = yield* withViewer(viewer, (named, proof) => lxnsService.generateAuthorizationUrl(named, proof))
       return { url }
     }),
@@ -1427,17 +1422,15 @@ const lxnsHandler = {
       return { success: true as const }
     }),
   ),
-  status: os.lxns.status.handler(
+  status: os.lxns.status.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       return yield* withViewer(viewer, (named, proof) => lxnsService.getConnectionStatus(named, proof))
     }),
   ),
-  start: os.lxns.start.handler(
+  start: os.lxns.start.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const [duration, rawScores] = yield* Effect.timed(
         withViewer(viewer, (named, proof) => lxnsService.fetchPlayerScores(named, proof)),
       )
@@ -1461,10 +1454,9 @@ const lxnsHandler = {
       return { scores, count: scores.length }
     }),
   ),
-  disconnect: os.lxns.disconnect.handler(
+  disconnect: os.lxns.disconnect.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       yield* withViewer(viewer, (named, proof) => lxnsService.disconnect(named, proof))
       return { success: true }
     }),
@@ -1527,10 +1519,9 @@ const withMaishiftErrors = <A, E extends maishiftService.MaishiftError, R>(effec
   effect.pipe(Effect.mapError(mapMaishiftError))
 
 const maishiftHandler = {
-  authorize: os.maishift.authorize.handler(
+  authorize: os.maishift.authorize.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const url = yield* withViewer(viewer, (named, proof) =>
         maishiftService.generateAuthorizationUrl(named, proof),
       ).pipe(Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))))
@@ -1562,17 +1553,15 @@ const maishiftHandler = {
       return { success: true as const }
     }),
   ),
-  status: os.maishift.status.handler(
+  status: os.maishift.status.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       return yield* withViewer(viewer, (named, proof) => maishiftService.getConnectionStatus(named, proof))
     }),
   ),
-  start: os.maishift.start.handler(
+  start: os.maishift.start.use(requireViewer).handler(
     handlerGen(function* ({ context, input }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const payload = yield* withViewer(viewer, (named, proof) =>
         maishiftService.fetchMyRecords(named, proof, input.region),
       ).pipe(Effect.catchTag('MaishiftError', (error) => Effect.fail(mapMaishiftError(error))))
@@ -1586,10 +1575,9 @@ const maishiftHandler = {
       }
     }),
   ),
-  disconnect: os.maishift.disconnect.handler(
+  disconnect: os.maishift.disconnect.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       yield* withViewer(viewer, (named, proof) => maishiftService.disconnect(named, proof))
       return { success: true }
     }),
@@ -1610,10 +1598,9 @@ const maishiftHandler = {
 }
 
 const divingFishHandler = {
-  authorize: os.divingFish.authorize.handler(
+  authorize: os.divingFish.authorize.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const url = yield* withViewer(viewer, (named, proof) =>
         divingFishService.generateAuthorizationUrl(named, proof),
       ).pipe(Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))))
@@ -1633,17 +1620,15 @@ const divingFishHandler = {
       return { success: true as const }
     }),
   ),
-  status: os.divingFish.status.handler(
+  status: os.divingFish.status.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       return yield* withViewer(viewer, (named, proof) => divingFishService.getConnectionStatus(named, proof))
     }),
   ),
-  start: os.divingFish.start.handler(
+  start: os.divingFish.start.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const payload = yield* withViewer(viewer, (named, proof) => divingFishService.fetchMyRecords(named, proof)).pipe(
         Effect.catchTag('DivingFishError', (error) => Effect.fail(mapUpstreamImportError(error))),
       )
@@ -1672,10 +1657,9 @@ const divingFishHandler = {
       }
     }),
   ),
-  disconnect: os.divingFish.disconnect.handler(
+  disconnect: os.divingFish.disconnect.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       yield* withViewer(viewer, (named, proof) => divingFishService.disconnect(named, proof))
       return { success: true }
     }),
@@ -1691,10 +1675,9 @@ const toKamaitachiResponse = (payload: kamaitachiService.KamaitachiRecordsPayloa
 })
 
 const kamaitachiHandler = {
-  authorize: os.kamaitachi.authorize.handler(
+  authorize: os.kamaitachi.authorize.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const url = yield* withViewer(viewer, (named, proof) =>
         kamaitachiService.generateAuthorizationUrl(named, proof),
       ).pipe(Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))))
@@ -1714,27 +1697,24 @@ const kamaitachiHandler = {
       return { success: true as const }
     }),
   ),
-  status: os.kamaitachi.status.handler(
+  status: os.kamaitachi.status.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       return yield* withViewer(viewer, (named, proof) => kamaitachiService.getConnectionStatus(named, proof))
     }),
   ),
-  start: os.kamaitachi.start.handler(
+  start: os.kamaitachi.start.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       const payload = yield* withViewer(viewer, (named, proof) => kamaitachiService.fetchMyRecords(named, proof)).pipe(
         Effect.catchTag('KamaitachiError', (error) => Effect.fail(mapUpstreamImportError(error))),
       )
       return toKamaitachiResponse(payload)
     }),
   ),
-  disconnect: os.kamaitachi.disconnect.handler(
+  disconnect: os.kamaitachi.disconnect.use(requireViewer).handler(
     handlerGen(function* ({ context }) {
       const viewer = context.viewer
-      if (!viewer) return yield* new UnauthorizedError()
       yield* withViewer(viewer, (named, proof) => kamaitachiService.disconnect(named, proof))
       return { success: true }
     }),

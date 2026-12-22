@@ -29,6 +29,10 @@ on:
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/admin.yml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
+      - 'patches/**'
   workflow_dispatch:
 
 concurrency:

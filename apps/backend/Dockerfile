@@ -17,13 +17,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgif-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install pnpm
-RUN npm install -g pnpm@12.29.0
-
 WORKDIR /app
 
 # Copy root workspace files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The pnpm of packageManager in package.json, the only place its version is written
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 COPY patches ./patches
 
 # Copy workspace package.json files
@@ -64,13 +63,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install pnpm
-RUN npm install -g pnpm@12.29.0
-
 WORKDIR /app
 
 # Copy root workspace files
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The pnpm of packageManager in package.json, the only place its version is written
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 COPY patches ./patches
 
 # Copy workspace package.json files

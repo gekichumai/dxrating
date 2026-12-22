@@ -1,8 +1,9 @@
 # admin-api (gekichumai/meta#50 L3). Same base image as apps/backend.
 FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS builder
-RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The pnpm of packageManager in package.json, the only place its version is written
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 COPY patches ./patches
 # Workspace packages admin-api bundles in (the backend's schema and edge-cache modules, the shared contract)
 COPY packages/tsconfig/package.json ./packages/tsconfig/
@@ -21,9 +22,10 @@ RUN pnpm build:bundle
 
 FROM node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
-RUN npm install -g pnpm@12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The pnpm of packageManager in package.json, the only place its version is written
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 COPY patches ./patches
 COPY packages/tsconfig/package.json ./packages/tsconfig/
 COPY apps/admin-api/package.json ./apps/admin-api/

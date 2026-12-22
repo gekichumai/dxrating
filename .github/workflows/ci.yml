@@ -42,28 +42,38 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
+      # Each check runs even when an earlier one failed, so one push shows everything there is to fix (#806 took three)
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm lint
 
       - name: Format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm format:check
 
       - name: Package tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:packages
 
       - name: Infra tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:infra
 
       - name: Agent docs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:docs
 
       - name: Completeness (migrations, hydration matrix, published tables)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:completeness
 
       - name: Script tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:scripts
 
       - name: Guard replays
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm guard:replays

@@ -22,9 +22,15 @@
       "matchManagers": ["github-actions"]
     },
     {
-      "description": "oRPC packages",
+      "description": "Held: every @orpc package pins its siblings, and @orpc/experimental-effect ends at beta.45. Migrate to @orpc/effect in one PR, then delete `enabled` (#816). Write a hold here, not in a PR comment: Renovate rebuilds a commented PR on every rebase",
       "groupName": "orpc",
-      "matchPackageNames": ["@orpc/**"]
+      "matchPackageNames": ["@orpc/**"],
+      "enabled": false
+    },
+    {
+      "description": "Effect packages: their diagnostics fail lint on a bump, so they must not block the other updates (#229)",
+      "groupName": "effect",
+      "matchPackageNames": ["effect", "@effect/**"]
     },
     {
       "description": "Better Auth packages",
@@ -72,9 +78,10 @@
       "matchPackageNames": ["@iconify-json/**", "unplugin-icons"]
     },
     {
-      "description": "Drizzle packages",
+      "description": "Drizzle packages; the -<commit> prereleases do not sort by age, so Renovate took an older one for an update (#810). While the pin is such a build, every rc also sorts below it: take the next rc by hand",
       "groupName": "drizzle",
-      "matchPackageNames": ["drizzle-orm", "drizzle-kit", "drizzle-zod"]
+      "matchPackageNames": ["drizzle-orm", "drizzle-kit", "drizzle-zod"],
+      "allowedVersions": "!/-[0-9a-f]{7}$/"
     },
     {
       "description": "Image engines: CI cannot see a broken image, so compare the output before a bump (packages/oneshot-renderer/README.md, Verify output)",

@@ -139,6 +139,8 @@ export function reportBackgroundFailure(error: unknown, context: Omit<ReportCont
 }
 
 const isCredentialRoute = (value: string | undefined) => isCredentialPath(pathOf(value))
+/** A comment's text may be refused by moderation, so no event or trace of the request keeps it (#840) */
+const hasPrivateBody = (url: string) => isCredentialRoute(url) || pathOf(url) === '/api/v1/comments'
 
 function withoutBody<T extends Record<string, unknown>>(data: T | undefined): T | undefined {
   if (!data) return data
@@ -210,7 +212,7 @@ export function buildSentryOptions(
     enableLogs: true,
     integrations: [
       Sentry.httpIntegration({
-        ignoreIncomingRequestBody: isCredentialRoute,
+        ignoreIncomingRequestBody: hasPrivateBody,
       }),
       // Send console.log, console.warn, and console.error calls as logs to Sentry
       Sentry.consoleLoggingIntegration({ levels: ['log', 'warn', 'error'] }),
@@ -267,3 +269,20 @@ export function initSentry() {
 
 // Export Sentry for direct access
 export { Sentry }
+
+/**
+ * Sends a message without the request it came from. Sentry attaches the request body and the sender's cookies and
+ * address to every event of a request (`sendDefaultPii`), so leaving a field out of `extra` does not keep it out.
+ */
+export const captureWithoutRequest = (
+  message: string,
+  context: Pick<Sentry.Event, 'level' | 'fingerprint' | 'tags' | 'extra'>,
+) =>
+  Sentry.withScope((scope) => {
+    scope.addEventProcessor((event) => {
+      delete event.request
+      delete event.user
+      return event
+    })
+    return Sentry.captureMessage(message, context)
+  })

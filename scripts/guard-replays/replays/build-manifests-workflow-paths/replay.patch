@@ -1,0 +1,12 @@
+diff --git a/.github/workflows/backend.yml b/.github/workflows/backend.yml
+index 59ba522f84d211603a75ac7337d57157c6ed6e31..18fd579aca19bed604f46eb6a7fa19845b6d9b36 100644
+--- a/.github/workflows/backend.yml
++++ b/.github/workflows/backend.yml
+@@ -29,7 +29,6 @@ on:
+       - '.github/workflows/backend.yml'
+       - '.github/workflows/dxdata-producer-contract.yml'
+       - 'scripts/guard-replays/**'
+-      - 'pnpm-lock.yaml'
+       - 'pnpm-workspace.yaml'
+       - 'package.json'
+       - '.node-version'

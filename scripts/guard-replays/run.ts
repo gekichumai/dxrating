@@ -142,25 +142,27 @@ const shallow = () =>
     ? ' (this clone is shallow: check out with fetch-depth: 0)'
     : ''
 
-type Applied = { ok: true; merged: boolean } | { ok: false; reason: string }
+type Applied = { ok: true; how: 'exact' | 'merged' | 'loose' } | { ok: false; reason: string }
 
 /**
  * Applies the patch to the working tree. When lines near the mistake changed after the patch was recorded, it merges the
  * patch with a 3-way apply against the recorded blobs, so an unrelated edit next to the hunk does not break the replay.
- * Only an edit to the replayed lines themselves conflicts. The 3-way apply stages its result, so it runs on a copy of
- * the index and the real index stays as found.
+ * When that conflicts too, because an edit touches the replayed lines' neighbours or git lacks the recorded blobs, it
+ * applies the changed lines without their context. That can place an insertion wrongly, which the caller sees: the check
+ * must still fail with the expected text. Only an edit to the replayed lines themselves is left to report. The 3-way
+ * apply stages its result, so it runs on a copy of the index and the real index stays as found.
  */
 function apply(patchPath: string): Applied {
   if (sh('git', ['apply', '--check', patchPath]).status === 0) {
     const plain = sh('git', ['apply', patchPath])
-    return plain.status === 0 ? { ok: true, merged: false } : { ok: false, reason: plain.output }
+    return plain.status === 0 ? { ok: true, how: 'exact' } : { ok: false, reason: plain.output }
   }
-  return scratchIndex((index): Applied => {
+  const threeWay = scratchIndex((index): Applied => {
     const realIndex = resolve(root, sh('git', ['rev-parse', '--git-path', 'index']).output.trim())
     if (existsSync(realIndex)) copyFileSync(realIndex, index)
     // rerere off: it would record the restored file as the resolution of a replay's conflict
     const merged = sh('git', ['-c', 'rerere.enabled=false', 'apply', '--3way', patchPath], { GIT_INDEX_FILE: index })
-    if (merged.status === 0) return { ok: true, merged: true }
+    if (merged.status === 0) return { ok: true, how: 'merged' }
     const conflicts = sh('git', ['diff', '--name-only', '--diff-filter=U'], { GIT_INDEX_FILE: index })
       .output.split('\n')
       .filter(Boolean)
@@ -172,6 +174,12 @@ function apply(patchPath: string): Applied {
           : `It cannot be merged either: git does not have the blobs it was recorded against${shallow()}, or the file moved.\n${merged.output}`,
     }
   })
+  if (threeWay.ok) return threeWay
+  // Takes out the conflict markers first
+  const paths = touchedPaths(patchPath)
+  const failed = restore(paths, [])
+  if (failed !== null) return { ok: false, reason: failed }
+  return sh('git', ['apply', '-C0', patchPath]).status === 0 ? { ok: true, how: 'loose' } : threeWay
 }
 
 /**
@@ -265,11 +273,11 @@ function replayTogether(entries: Entry[]) {
     }
   }
 
-  const applied: { entry: Entry; merged: boolean }[] = []
+  const applied: { entry: Entry; how: 'exact' | 'merged' | 'loose' }[] = []
   for (const entry of entries) {
     const result = apply(entry.patchPath)
     if (result.ok) {
-      applied.push({ entry, merged: result.merged })
+      applied.push({ entry, how: result.how })
       continue
     }
     // Takes out this patch's half-merged files; the batch's other patches change other files and stay in
@@ -290,21 +298,29 @@ function replayTogether(entries: Entry[]) {
         return
       }
     }
-    for (const { entry, merged } of applied) {
+    for (const { entry, how } of applied) {
       const { id, replay } = entry
       ran++
       const result = timed(replay.check)
+      const misplaced =
+        how === 'loose'
+          ? ` The patch was applied without its context, so the mistake may be in the wrong place: record it again with \`${recordCommand(entry.patchPath)}\` before you suspect the guard.`
+          : ''
       if (result.status === 0) {
         failures.push(
-          `${id}: the guard let the mistake through. \`${replay.check}\` passed with ${replay.history.join(', ')} reintroduced.`,
+          `${id}: the guard let the mistake through. \`${replay.check}\` passed with ${replay.history.join(', ')} reintroduced.${misplaced}`,
         )
       } else if (!result.output.includes(replay.expect)) {
         failures.push(
-          `${id}: \`${replay.check}\` failed, but not with "${replay.expect}". It may be failing for an unrelated reason.\n${result.output.slice(-4000)}`,
+          `${id}: \`${replay.check}\` failed, but not with "${replay.expect}". It may be failing for an unrelated reason.${misplaced}\n${result.output.slice(-4000)}`,
         )
       } else {
-        const how = merged ? ' (merged into code that changed after the patch was recorded)' : ''
-        console.log(`✓ ${id}: ${replay.guard} catches ${replay.history.join(', ')}${how} [${result.seconds}s]`)
+        const note = {
+          exact: '',
+          merged: ' (merged into code that changed after the patch was recorded)',
+          loose: ' (applied without its context, which changed after the patch was recorded)',
+        }[how]
+        console.log(`✓ ${id}: ${replay.guard} catches ${replay.history.join(', ')}${note} [${result.seconds}s]`)
       }
     }
   } finally {

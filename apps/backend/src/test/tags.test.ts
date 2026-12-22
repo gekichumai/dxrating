@@ -62,7 +62,7 @@ describe('Tags API', () => {
         tagId: 1,
       }),
     })
-    expect(res.status).not.toBe(200)
+    expect(res.status).toBe(401)
   })
 
   it('POST /api/v1/tags/attach works when authenticated', async () => {

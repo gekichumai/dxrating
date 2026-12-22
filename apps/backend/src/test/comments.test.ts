@@ -42,7 +42,7 @@ describe('Comments API', () => {
         content: 'Great chart!',
       }),
     })
-    expect(res.status).not.toBe(200)
+    expect(res.status).toBe(401)
   })
 
   it('authenticated user can create and list comments', async () => {

@@ -29,6 +29,7 @@ on:
       - 'scripts/e2e-plan.mts'
       - 'scripts/check-changed.mts'
       - '.github/workflows/web.yml'
+      - 'patches/**'
   merge_group:
   # Every spec and replay, whatever the day's merges touched
   schedule:

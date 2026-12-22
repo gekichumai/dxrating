@@ -24,6 +24,8 @@ const root = join(import.meta.dirname, '..')
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const readManifest = (dir: string): Manifest => JSON.parse(read(join(dir, 'package.json')))
 
+const INSTALL_PNPM = `RUN npm install -g "$(node -p "require('./package.json').packageManager")"`
+
 const repoFiles = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
   cwd: root,
   encoding: 'utf8',
@@ -127,8 +129,11 @@ test('.dockerignore lets in every workspace package an app image copies', () => 
 test('Node and pnpm pins follow .node-version and packageManager', () => {
   const node = read('.node-version').trim()
   const rootManifest = readManifest('.')
-  const pnpm = rootManifest.packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)/)?.[1]
-  assert.ok(pnpm, 'package.json: packageManager must be pnpm@<x.y.z>')
+  assert.match(
+    rootManifest.packageManager ?? '',
+    /^pnpm@\d+\.\d+\.\d+$/,
+    'package.json: packageManager is pnpm@<x.y.z>',
+  )
   assert.equal(rootManifest.engines?.node, node, 'package.json: engines.node must equal .node-version')
 
   const versionFiles = repoFiles.filter((file) => ['.node-version', '.nvmrc'].includes(basename(file)))
@@ -139,13 +144,16 @@ test('Node and pnpm pins follow .node-version and packageManager', () => {
     for (const [, tag] of text.matchAll(/^FROM node:(\S+)/gm)) {
       assert.match(tag, new RegExp(`^${node.replaceAll('.', '\\.')}([-@]|$)`), `${dockerfile}: use node:${node}`)
     }
-    for (const [, version] of text.matchAll(/pnpm@(\S+)/g)) {
-      assert.equal(version, pnpm, `${dockerfile}: install pnpm@${pnpm}`)
-    }
+    // Renovate bumps packageManager only: a copy of the version failed every one of its pnpm updates (#821, #828)
+    assert.doesNotMatch(
+      text,
+      /pnpm@\d/,
+      `${dockerfile}: do not write the pnpm version here; after COPY package.json, use ${INSTALL_PNPM}`,
+    )
     assert.doesNotMatch(
       text,
       /corepack/,
-      `${dockerfile}: node images do not ship corepack; use npm install -g pnpm@${pnpm}`,
+      `${dockerfile}: node images do not ship corepack; after COPY package.json, use ${INSTALL_PNPM}`,
     )
   }
 
@@ -155,6 +163,19 @@ test('Node and pnpm pins follow .node-version and packageManager', () => {
     for (const [, file] of text.matchAll(/node-version-file:\s*['"]?([^'"\s]+)/g)) {
       assert.equal(file, '.node-version', `${workflow}: use node-version-file: '.node-version'`)
     }
+  }
+})
+
+// Files at the root that change what every workspace package installs, builds or runs with
+const ROOT_INPUTS = ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', '.node-version', 'patches/**']
+
+test('a pull request that changes the lockfile or the toolchain runs the CI of every app', () => {
+  for (const app of ['admin', 'backend', 'shishenmege', 'web']) {
+    const workflow = `.github/workflows/${app}.yml`
+    // The lines indented under `pull_request:`. No YAML parser: this file also runs in a tree without node_modules
+    const pullRequest = read(workflow).match(/^  pull_request:\n((?: {3,}.*\n)+)/m)?.[1] ?? ''
+    const missing = ROOT_INPUTS.filter((path) => !pullRequest.includes(`- '${path}'`))
+    assert.deepEqual(missing, [], `${workflow}: add these to on.pull_request.paths`)
   }
 })
 

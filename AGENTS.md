@@ -116,7 +116,7 @@ The web app reads the committed `apps/web/.env`, which points at a backend on `l
 - Web tests use Vitest and do not require external services.
 - Test files: `apps/backend/src/test/`, alongside source files in `apps/web/src/`.
 - The `CI gate` workflow (`.github/workflows/ci.yml`) runs on every PR: lint, format, every package's tests, a check that every repo path, code name and `pnpm` command named in `AGENTS.md`, `CLAUDE.md`, `.agents/playbooks/` and `.claude/skills/` exists and that playbooks and skills cite the AGENTS.md section of each owner rule, the completeness tests (`pnpm test:completeness`: a down.sql for each migration, every page route in the hydration matrix, no hand copy of a table the assembly line publishes) and the guard replays.
-- Before you push, run `pnpm check:changed`: for the files that differ from main it runs most of the CI gate's checks (format, plain oxlint, agent docs, completeness, `vitest related`, Sentry `Fixes` lines, the guard replays the change touches) and names the Postgres tests to run. The prek pre-push hook runs it once `prek install` has been run in the checkout. The type-aware oxlint pass and the backend's `lint:effect` run only in `pnpm lint`.
+- Before you push, run `pnpm check:changed`: for the files that differ from main it runs most of the CI gate's checks (format, both oxlint passes, `tsc`, agent docs, completeness, `vitest related`, the backend's tests outside `apps/backend/src/test/`, Sentry `Fixes` lines, the guard replays the change touches) and names the Postgres tests to run. The prek pre-push hook runs it; `pnpm install` installs the hooks when `prek` is on the PATH. The backend's `lint:effect` runs only in `pnpm lint`, and the web is typechecked only while the route tree of its last build matches the route files.
 - A new guard (lint rule, type, test, model) ships with a replay in `scripts/guard-replays/` that reintroduces the past mistake it stops. See its README.
 
 ### Rules and their guards
@@ -129,13 +129,16 @@ Each rule names what fails when it is broken; the replays in `scripts/guard-repl
 | Rating inputs are minted by maimai-domain: `RatingEntry` by `toRatingEntries` and the import normalizers, `CollapsedPlay` by `collapsePlays`; the hint is read by `best50HintOf` | branded types; no-restricted-properties (`ratingEligibility`); `packages/maimai-domain/src/__tests__/collapse-plays.test.ts` | rating-inputs-branded-* |
 | Browser storage goes through `apps/web/src/utils/persisted.ts` | no-restricted-globals; `persisted.test.ts` | persisted-storage-owner-* |
 | The web calls the API through `apps/web/src/lib/orpc.ts`, never raw `fetch` | no-restricted-globals / no-restricted-properties for apps/web/src | raw-fetch-web-lxns-status |
-| Sentry capture and classification go through `apps/backend/src/lib/functions/sentry.ts` (`reportFailure`) | no-restricted-imports (`@sentry/node`), no-restricted-properties (`captureException`); `orpc-error-reporting.test.ts` | sentry-capture-owner-* |
+| Sentry capture and classification go through `apps/backend/src/lib/functions/sentry.ts` (`reportFailure`); a message about content nobody published goes through `captureWithoutRequest` | no-restricted-imports (`@sentry/node`), no-restricted-properties (`captureException`); `orpc-error-reporting.test.ts`; `sentry-without-request.test.ts` | sentry-capture-owner-* |
 | Backend Effects run only through the request runner | no-restricted-imports / no-restricted-properties on `run*` in apps/backend/src | effect-run-owner-* |
 | React hook rules; no component defined inside a component | react/rules-of-hooks, react/exhaustive-deps, dxrating/no-nested-component | react-hooks-lint-* |
 | Rejectable promises are handled | typescript/no-floating-promises (type-aware `pnpm lint`), dxrating/no-void | promise-lint-* |
 | Private contract inputs are storable by Postgres | no-restricted-properties (bare z primitives) in `packages/api-contract/src/private/`; `storable-inputs.test.ts` | storable-contract-inputs-* |
 | An applied migration never changes; every migration from the feature flags on ships a down.sql | `apps/backend/src/test/migration-lock.test.ts` (`apps/backend/drizzle/migrations.lock.json`); `apps/backend/src/test/migration-folders.test.mts`; migration round trip in backend CI | migration-immutability-if-exists, migration-down-sql-derived |
-| Dockerfiles, .dockerignore, Node and pnpm pins follow the workspace | `infra/build-manifests.test.mts` | build-manifests-* |
+| Dockerfiles, .dockerignore and the Node pin follow the workspace; the pnpm version is written only in `packageManager`; a lockfile or toolchain change runs every app's CI | `infra/build-manifests.test.mts` | build-manifests-* |
+| A production image starts before the change that alters it merges | `.github/workflows/images.yml` | |
+| A signed-out caller is refused by `requireSession` or `requireViewer`, never by a handler's own error, which answers 500 | `apps/backend/src/test/lxns-viewer.test.ts` and the "requires authentication" tests | |
+| A dependency hold or version cap is a rule in `renovate.json`, not a PR comment | review only | |
 | admin-api imports only `db-schema`, `edge-cache` and `http-client` from the backend | no-restricted-imports in apps/admin-api | admin-api-backend-surface |
 | Workspace imports are declared | workspace/declared-dependency; `oxlint-plugins/workspace-deps.mts` | workspace-deps-declared-* |
 | Every translation keeps the English placeholders and tags | `apps/web/src/i18n/__tests__/messages.test.ts` | i18n-placeholder-equality-clear-count |
@@ -172,7 +175,7 @@ Each rule names what fails when it is broken; the replays in `scripts/guard-repl
 
 ## Before Committing
 
-Run `pnpm check:changed` (see Testing) before you push, then `pnpm lint` (its type-aware oxlint pass and the backend's `lint:effect`, which `check:changed` does not run) and `pnpm build` to verify TypeScript.
+Run `pnpm check:changed` (see Testing) before you push, then `pnpm lint` (for the backend's `lint:effect`, which `check:changed` does not run) and `pnpm build`.
 
 ## Fixing Sentry Issues
 

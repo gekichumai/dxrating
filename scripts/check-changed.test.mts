@@ -9,6 +9,7 @@ const packages: WorkspacePackage[] = [
     workspaceDeps: [],
     vitest: true,
     nodeTest: false,
+    typechecked: true,
   },
   {
     name: '@gekichumai/dxrating-web',
@@ -16,15 +17,24 @@ const packages: WorkspacePackage[] = [
     workspaceDeps: ['@gekichumai/maimai-domain'],
     vitest: true,
     nodeTest: false,
+    typechecked: true,
   },
   {
     name: '@gekichumai/backend',
     dir: 'apps/backend',
-    workspaceDeps: ['@gekichumai/maimai-domain'],
+    workspaceDeps: ['@gekichumai/maimai-domain', '@gekichumai/oneshot-renderer'],
     vitest: true,
     nodeTest: false,
+    typechecked: true,
   },
-  { name: '@gekichumai/sentry-fixes', dir: 'scripts/sentry-fixes', workspaceDeps: [], vitest: false, nodeTest: true },
+  {
+    name: '@gekichumai/sentry-fixes',
+    dir: 'scripts/sentry-fixes',
+    workspaceDeps: [],
+    vitest: false,
+    nodeTest: true,
+    typechecked: false,
+  },
 ]
 
 const replays: Replay[] = [
@@ -64,7 +74,10 @@ test('vitest related runs in each package the change reaches, through workspace 
     'Docs paths',
     'Completeness (migrations, hydration matrix, published tables)',
     '@gekichumai/maimai-domain: vitest related',
+    '@gekichumai/maimai-domain: tsc',
     '@gekichumai/dxrating-web: vitest related',
+    'Build @gekichumai/oneshot-renderer',
+    '@gekichumai/backend: tsc',
   ])
 })
 
@@ -79,9 +92,39 @@ test('Postgres tests and replays that need a service are named, not run', () => 
     ['apps/backend/src/router.ts', 'apps/web/src/pages/PlatesPage.tsx'],
     ['apps/backend/src/test/private-route-binding.test.ts'],
   )
-  assert.ok(!steps.some((step) => step.label.startsWith('@gekichumai/backend')))
-  assert.match(notRun[0], /vp test run src\/test\/private-route-binding\.test\.ts/)
-  assert.match(notRun[1], /guard replay hydration needs e2e: pnpm guard:replays --needs e2e --only hydration/)
+  assert.ok(!steps.some((step) => step.args.join(' ').includes('vp test run')))
+  assert.match(notRun[0], /dxrating-web typecheck needs a current route tree/)
+  assert.match(notRun[1], /vp test run src\/test\/private-route-binding\.test\.ts/)
+  assert.match(notRun[2], /guard replay hydration needs e2e: pnpm guard:replays --needs e2e --only hydration/)
+})
+
+// #839 pushed a type error and a failing test that needed no database; #795 a failing OpenAPI example test
+test('a backend change is typechecked, and its related tests that need no Postgres run', () => {
+  const { steps, notRun } = plan(
+    ['apps/backend/src/services/chart-puzzle/service.ts'],
+    ['apps/backend/src/services/chart-puzzle/service.test.ts', 'apps/backend/src/test/chart-puzzle.test.ts'],
+  )
+  const commands = steps.map((step) => step.args.join(' '))
+  assert.ok(commands.includes('--filter @gekichumai/backend exec tsc --noEmit'))
+  assert.ok(
+    commands.includes('--filter @gekichumai/backend exec vp test run src/services/chart-puzzle/service.test.ts'),
+  )
+  assert.match(notRun[0], /vp test run src\/test\/chart-puzzle\.test\.ts$/)
+})
+
+test('a web change gets the type-aware lint, and a typecheck once its route tree is current', () => {
+  const changed = ['apps/web/src/pages/PlatesPage.tsx']
+  const { steps } = planChecks({
+    changed,
+    existing: changed,
+    packages,
+    replays: [],
+    webRoutesGenerated: true,
+    relatedTests: () => [],
+  })
+  const planned = steps.map((step) => step.label)
+  assert.ok(planned.includes('Lint (type-aware)'))
+  assert.ok(planned.includes('@gekichumai/dxrating-web: tsc'))
 })
 
 test('a replay whose files have uncommitted changes is named, since the runner will not patch them', () => {

@@ -16,7 +16,7 @@
     "5432": { "label": "PostgreSQL", "onAutoForward": "silent" }
   },
 
-  "postCreateCommand": "pnpm install && cp -n apps/backend/.env.example apps/backend/.env.local || true",
+  "postCreateCommand": "sudo npm install -g \"$(node -p \"require('./package.json').packageManager\")\" && pnpm install && cp -n apps/backend/.env.example apps/backend/.env.local || true",
 
   "customizations": {
     "vscode": {

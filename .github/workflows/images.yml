@@ -1,0 +1,82 @@
+name: App images
+
+# Builds each production image and starts it, before merge. The deploy was the first run of a changed Dockerfile or
+# lockfile, and #797 built an image that crashed at startup: production kept the old backend for 5 hours (#800).
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'apps/backend/Dockerfile'
+      - 'apps/backend/docker-entrypoint.sh'
+      - 'apps/admin-api/Dockerfile'
+      - 'apps/admin-api/scripts/bundle.mjs'
+      - '.dockerignore'
+      - 'apps/*/package.json'
+      - 'packages/*/package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.node-version'
+      - 'patches/**'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    name: Start ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: backend
+            port: 3000
+          - app: admin-api
+            port: 3100
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: image_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Build
+        run: docker build --file apps/${{ matrix.app }}/Dockerfile --tag app .
+
+      # Throwaway settings: each app reads the ones it knows
+      - name: Start and wait for /health
+        run: |
+          docker run --detach --name app --network host \
+            --env DATABASE_URL=postgres://postgres:postgres@localhost:5432/image_test \
+            --env BETTER_AUTH_SECRET=ci_test_secret_1234567890 \
+            --env ADMIN_ACCESS_TEAM_DOMAIN=example.cloudflareaccess.com \
+            --env ADMIN_ACCESS_AUD=ci \
+            app
+          for _ in $(seq 60); do
+            if curl --fail --silent --max-time 5 http://localhost:${{ matrix.port }}/health; then exit 0; fi
+            if [ "$(docker inspect --format '{{.State.Running}}' app)" != true ]; then break; fi
+            sleep 1
+          done
+          docker logs app
+          echo "::error::The ${{ matrix.app }} image does not start; production would keep the old one."
+          exit 1
