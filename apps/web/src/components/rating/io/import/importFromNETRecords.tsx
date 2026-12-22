@@ -154,8 +154,9 @@ const haptics = new WebHaptics()
  * A request in the fetch step that got no HTTP answer: the browser's fetch rejected (Chrome's `Failed to fetch`,
  * Safari's `Load failed`, Firefox's `NetworkError when attempting to fetch resource.`) or the stream broke while it
  * read. A non-OK answer is a `CloudImportHttpError`, a route's own error a `NetImportError` and a message this page
- * cannot read a `RouteMessageError`, so none of them is one. A TypeError thrown by an `onProgress` callback is read
- * inside the message handler, so it becomes a `RouteMessageError` too.
+ * cannot read a `RouteMessageError`, so none of them is one. A TypeError thrown by a progress callback while a message
+ * is read becomes a `RouteMessageError` too; one thrown by the `ready` callback in `onopen` is still counted here, but
+ * by then the route has answered, so it is never retried.
  */
 export const isNetworkFailure = (error: unknown): boolean => error instanceof TypeError
 
@@ -305,12 +306,15 @@ export const importFromNETRecords = async (
       data = await fetchOnce()
     } catch (error) {
       // A request that got no answer is tried once more by the automatic import, after a short wait and only while the
-      // page is visible and online. Only when the route never answered (`connect`): then it never signed in to SEGA,
+      // page is visible and online. Only when the route never answered (`connect`): then it almost certainly never signed in to SEGA (it answers
+      // before it signs in),
       // so the retry is the one SEGA login this import makes and no credential was rejected, which fits the automatic
       // import's policy (#726). After the route answered, the server has already signed in, and a second request would
       // be a second login. A manual import shows the error and leaves the retry to the visitor
       if (trigger !== 'automatic' || !isNetworkFailure(error) || fetchPhase !== 'connect' || !mayRetryNetworkFailure())
         throw error
+      await wait(NETWORK_RETRY_DELAY_MS)
+      if (!mayRetryNetworkFailure()) throw error
       captureAnalyticsEvent('rating_import_retried', {
         source: 'maimai_net',
         reason: 'network_error',
@@ -318,8 +322,6 @@ export const importFromNETRecords = async (
         trigger,
         region,
       })
-      await wait(NETWORK_RETRY_DELAY_MS)
-      if (!mayRetryNetworkFailure()) throw error
       data = await fetchOnce()
     }
     step = 'normalize'

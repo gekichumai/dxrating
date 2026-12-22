@@ -153,7 +153,7 @@ describe('the automatic import after a request that got no answer', () => {
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
     })
 
-    expect(retriedEvents()).toHaveLength(1)
+    expect(retriedEvents()).toEqual([])
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(failedEvents()).toEqual([expect.objectContaining({ error_code: 'network_error' })])
   })
