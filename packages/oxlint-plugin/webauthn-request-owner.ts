@@ -5,7 +5,7 @@
  * owner, useConditionalPasskey, which cancels the request on unmount; a direct `navigator.credentials` call must pass
  * a signal.
  */
-import type { RuleTester } from 'oxlint/plugins-dev'
+import type { RuleTester } from 'vite-plus/lint/plugins-dev'
 
 type Rule = Parameters<RuleTester['run']>[1]
 type Visitor = ReturnType<Extract<Rule, { create: unknown }>['create']>

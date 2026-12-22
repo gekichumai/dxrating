@@ -1,6 +1,6 @@
 import { DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildSongHubLinks, SONG_HUB_NEIGHBOURS_PER_SIDE } from '../songHubLinks'
 
 const songs = catalogSnapshot.songs

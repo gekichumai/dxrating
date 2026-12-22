@@ -1,6 +1,6 @@
 import { DifficultyEnum, VersionEnum } from '@gekichumai/dxdata'
 import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import { SongPage } from '../SongPage'
 

@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog, type McpCatalog } from './catalog'
 import { createMcpServer, INSTRUCTIONS, MCP_TOOL_NAMES, SERVER_NAME, serverVersion } from './server'
 import {

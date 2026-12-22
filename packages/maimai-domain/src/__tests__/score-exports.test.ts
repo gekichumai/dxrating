@@ -1,5 +1,5 @@
 import { VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import vectors from '../../test-vectors/score-exports.json'
 import { buildSongCatalog, type SongCatalogSource } from '../song-catalog'
 import { serializeKamaitachiBatchManual, serializeScoresCsv, type ScoreExportEntry } from '../score-exports'

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import pg from 'pg'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const upstream = vi.hoisted(() => {
   process.env.MAISHIFT_API_KEY = 'synthetic-maishift-api-key'

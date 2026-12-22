@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { FILTERED, SECRET_URL_PATH_GLOBS, scrubAgentTokens, scrubSecretPathSegments } from '../credentials.ts'
 
 describe('secret URL paths', () => {

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import type { SupportedLocale } from '@/setup/locale'
 import { SheetAltNames } from '../SheetAltNames'

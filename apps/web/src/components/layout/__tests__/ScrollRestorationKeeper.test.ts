@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createScrollPositions, holdScrollPosition } from '../ScrollRestorationKeeper'
 
 const entry = (key: string, hash = '') => ({ hash, state: { __TSR_key: key } })

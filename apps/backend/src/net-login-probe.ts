@@ -2,7 +2,7 @@
 // same SEGA account from two networks (gekichumai/meta#32). Run it on the production container and on another machine:
 //
 //   docker exec -it <backend container> node apps/backend/dist/net-login-probe.js intl
-//   pnpm --filter @gekichumai/backend exec tsx src/net-login-probe.ts intl      (from a checkout)
+//   pnpm --filter @gekichumai/backend exec vpx src/net-login-probe.ts intl      (from a checkout)
 //
 // The SEGA ID and password are read from the terminal with echo off. They are never written to a file, an argument,
 // an environment variable, Sentry or the output: the output shows only status codes, paths without query strings,

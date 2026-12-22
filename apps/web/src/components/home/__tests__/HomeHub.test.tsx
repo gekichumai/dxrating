@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { dailyPuzzleNumberAt } from '@gekichumai/maimai-domain'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { DAILY_PUZZLE_STORAGE_KEY } from '@/components/daily/dailyPuzzleState'
 import { HomeHub } from '../HomeHub'
 

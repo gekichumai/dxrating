@@ -1,6 +1,6 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { buildSongCatalog, toRatingEntries } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
 import { calculateWebRatingEntries } from '@/components/rating/useRatingEntries'
 import { groupUserRecords } from '@/models/userRecords'

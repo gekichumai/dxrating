@@ -1,5 +1,5 @@
 import { ImportRecordSchema } from '@gekichumai/api-contract'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { canonicalSha256 } from '../services/cloud-save/jobs'
 
 /**

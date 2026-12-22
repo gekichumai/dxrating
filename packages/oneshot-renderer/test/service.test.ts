@@ -1,5 +1,5 @@
 import { VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { createRenderService, RenderQueueFullError } from '../src/service'
 import type { RenderInput, RenderResult } from '../src/types'
 

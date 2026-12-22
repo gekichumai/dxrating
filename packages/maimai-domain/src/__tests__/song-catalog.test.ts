@@ -9,7 +9,7 @@ import {
 } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { LEGACY_SONG_IDS } from '@gekichumai/dxdata/legacy-song-ids'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildSongCatalog, getSongCatalog, sheetLevelOn, type SongCatalogSource } from '../song-catalog'
 
 const sheet = (overrides: Partial<Sheet> & Pick<Sheet, 'id'>): Sheet => ({

@@ -1,5 +1,5 @@
 diff --git a/package.json b/package.json
-index f1d48a8d0d675c8754c8762a2db86fc42f656d2d..79292fad24db6a2821523c2dcedfbcb817b9a0eb 100644
+index 531d7022d353bcd53e7a12e291704186f8834f76..52137b75ea0a307548666defa9a54e70df158af2 100644
 --- a/package.json
 +++ b/package.json
 @@ -18,7 +18,6 @@
@@ -8,5 +8,5 @@ index f1d48a8d0d675c8754c8762a2db86fc42f656d2d..79292fad24db6a2821523c2dcedfbcb8
    "devDependencies": {
 -    "@gdp-ts/core": "0.1.0",
      "js-yaml": "^4.3.3",
-     "oxfmt": "^0.49.0",
-     "oxlint": "^1.64.0",
+     "tsconfig": "workspace:*",
+     "vite-plus": "catalog:"

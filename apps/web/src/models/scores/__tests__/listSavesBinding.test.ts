@@ -1,5 +1,5 @@
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defaultActiveSaveDependencies } from '../ActiveSaveContext'
 
 afterEach(() => {

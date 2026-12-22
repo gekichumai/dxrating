@@ -164,15 +164,13 @@ export function calculateBest50({
       .map((entry) => entry.entry.sheetId),
   )
 
-  const allEntries = calculated.map(
-    (entry): CalculatedRatingEntry => ({
-      entry: entry.entry,
-      sheet: entry.sheet,
-      rating: entry.rating,
-      bucket: getSelectedBucket(b15Ids.has(entry.entry.sheetId), b35Ids.has(entry.entry.sheetId)),
-      competingBucket: getEntryBucket(entry, version, region),
-    }),
-  )
+  const allEntries = calculated.map((entry): CalculatedRatingEntry => ({
+    entry: entry.entry,
+    sheet: entry.sheet,
+    rating: entry.rating,
+    bucket: getSelectedBucket(b15Ids.has(entry.entry.sheetId), b35Ids.has(entry.entry.sheetId)),
+    competingBucket: getEntryBucket(entry, version, region),
+  }))
   const b15 = allEntries.filter((entry) => entry.bucket === 'b15').sort(byRatingDesc)
   const b35 = allEntries.filter((entry) => entry.bucket === 'b35').sort(byRatingDesc)
   return { allEntries, b15, b35, statistics: calculateStatistics(b15, b35) }

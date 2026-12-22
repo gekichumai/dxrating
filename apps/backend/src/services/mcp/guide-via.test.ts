@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { buildGuideViewEvent, createMcpAnalytics, isPrefetchOrBot, sanitizeVia } from './analytics'
 import { GUIDE_TEXTS } from './guide-text'
 import { fillSnippet, guideEndpointUrl, guideResponse, guideView, oneClickUrl, sanitizeGuideVia } from './guide'

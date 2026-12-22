@@ -1,6 +1,6 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { GuessBoard } from './DailyPuzzlePage'
 
 const guess: DailyGuessFeedbackDto = {

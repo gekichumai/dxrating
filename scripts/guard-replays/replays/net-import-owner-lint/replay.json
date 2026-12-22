@@ -5,6 +5,6 @@
     "#709 6fa34837 (playerProfile was read in the oRPC route only; the cloud save job and the SSE route never answered it)"
   ],
   "guard": "oxlint no-restricted-imports: withMaimaiNETClient, the player profile read, the NET telemetry and the playlog details only in services/functions/fetch-net-records/run.ts",
-  "check": "pnpm exec oxlint apps/backend/src/router.ts",
+  "check": "pnpm exec vp lint apps/backend/src/router.ts",
   "expect": "Run a maimai NET import with runNetImport"
 }

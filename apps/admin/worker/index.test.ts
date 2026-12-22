@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import worker from './index'
 
 const env = (origin = 'https://admin-api.example.invalid') => ({

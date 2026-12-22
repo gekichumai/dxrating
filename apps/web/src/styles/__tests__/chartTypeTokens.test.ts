@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { CHART_TYPE_COLORS, chartTypeLetteringGradient } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 const tokensCss = readFileSync(resolve(__dirname, '../tokens.css'), 'utf8')
 const darkCss = readFileSync(resolve(__dirname, '../dark.css'), 'utf8')

@@ -1,6 +1,6 @@
 import { CategoryEnum, DifficultyEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildCatalogSlice, toCatalogMeta } from '@/catalog/catalogSource'
 import { SHEET_LIST_FIRST_SCREEN_ROWS } from '@/components/sheet/SheetListContainer'
 import { getDefaultSheetSortFilterForm, withGenreFilter } from '@/components/sheet/SheetSortFilter'

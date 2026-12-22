@@ -1,7 +1,7 @@
 import { it as effectIt } from '@effect/vitest'
 import { Duration, Effect, Fiber, Layer, ManagedRuntime } from 'effect'
 import { TestClock } from 'effect/testing'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import {
   CLEANUP_INITIAL_DELAY,
   CLEANUP_INTERVAL,

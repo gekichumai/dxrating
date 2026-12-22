@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   APP_TAB_LINKS,
   CHART_DISCOVERY_NAV_LINKS,

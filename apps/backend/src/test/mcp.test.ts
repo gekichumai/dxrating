@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import pg from 'pg'
 import { publishedCatalog, UMIYURI } from '../services/mcp/test-fixture'
 import { getBaseUrl, setupTestServer, teardownTestServer } from './setup'

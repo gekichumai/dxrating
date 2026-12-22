@@ -1,5 +1,5 @@
 import type { ImportJobDTO, ImportRecord, SaveDTO } from '@gekichumai/api-contract'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import type { PlayEntry } from '../../../components/rating/RatingCalculatorAddEntryForm'
 import { decideImportMerge } from '@gekichumai/maimai-domain'
 import { NothingToImportError } from '../cloudImports'

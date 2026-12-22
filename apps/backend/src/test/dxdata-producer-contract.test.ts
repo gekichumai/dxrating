@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import pg from 'pg'
 import { PublishedDxdataCatalogSchema } from '../services/dxdata-openapi'
 import { cleanDatabase, getBaseUrl, setupTestServer, teardownTestServer } from './setup'

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { CloudSaveDemoBoundary, requestedCloudSaveDemo, requestedCloudSaveDemoFlow } from '../CloudSaveDemoBoundary'
 import { useCloudSaveStatus, useCloudSaveUi } from '../CloudSaveUiContext'
 import { useScoreRepository } from '../useScoreRepository'

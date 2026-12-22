@@ -1,5 +1,5 @@
 import { VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { LATEST_REGION_VERSIONS, resolveBest50Bucket } from '../../index.ts'
 
 describe('LATEST_REGION_VERSIONS', () => {

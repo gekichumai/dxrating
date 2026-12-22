@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 const sheet = { id: 'dsht_test', title: 'System “Z”', type: 'std', difficulty: 'master', internalLevelValue: 14.4 }
 

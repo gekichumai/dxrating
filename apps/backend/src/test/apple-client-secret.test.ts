@@ -1,5 +1,5 @@
 import { generateKeyPairSync, verify } from 'node:crypto'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { createAppleClientSecretGenerator } from '../lib/apple-client-secret'
 
 const decodePart = (part: string) =>

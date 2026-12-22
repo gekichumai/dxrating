@@ -3,7 +3,7 @@
 // `unknown_error`, and Sentry reported it. An import that maimai NET did not answer inside its server's daily window
 // is that maintenance: NET_MAINTENANCE with the window's end, counted as maintenance, never as an outage.
 import { Effect } from 'effect'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const { request, count, warn } = vi.hoisted(() => ({ request: vi.fn(), count: vi.fn(), warn: vi.fn() }))
 vi.mock('undici', async (original) => ({ ...(await original<typeof import('undici')>()), fetch: request }))

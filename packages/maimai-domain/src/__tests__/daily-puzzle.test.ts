@@ -1,5 +1,5 @@
 import type { Song } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   compareDailyGuess,
   dailyPuzzleDate,

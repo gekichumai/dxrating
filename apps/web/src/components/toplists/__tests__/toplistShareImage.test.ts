@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { toplistCardDetail } from '../toplistShareImage'
 
 const row = (difficulty: string, comboFlag: 'ap' | null) =>

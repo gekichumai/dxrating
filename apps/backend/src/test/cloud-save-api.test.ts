@@ -1,5 +1,5 @@
 import http from 'node:http'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 // config.ts reads the environment once, at import: cloud save is on only for users with a flag row.
 vi.hoisted(() => {

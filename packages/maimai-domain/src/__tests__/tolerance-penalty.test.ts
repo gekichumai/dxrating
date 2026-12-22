@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { calculateAchievement, judgementLoss, perNotePenalties } from '../tolerance'
 
 // にゃーにゃー冒険譚 DX MASTER: TAP 802, HOLD 49, SLIDE 82, TOUCH 68, BREAK 84

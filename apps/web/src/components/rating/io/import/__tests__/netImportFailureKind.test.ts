@@ -1,7 +1,7 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { VersionEnum } from '@gekichumai/dxdata'
 import { getSongCatalog } from '@gekichumai/maimai-domain'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
 import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import { importFromNETRecords } from '../importFromNETRecords'

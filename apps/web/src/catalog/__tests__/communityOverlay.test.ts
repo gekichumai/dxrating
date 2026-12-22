@@ -1,7 +1,7 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { toV2Community } from '@gekichumai/dxdata/v2'
 import { QueryClient } from '@tanstack/react-query'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { setLoadedCatalogDocumentForTests } from '../clientCatalog'
 import {
   COMMUNITY_URL,

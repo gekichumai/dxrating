@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { decodeLegacyErrorResponse } from '../error-response.ts'
 
 describe('legacy oRPC error response decoding', () => {

@@ -1,6 +1,6 @@
 import { getOpenAPIMeta } from '@orpc/openapi'
 import { ProcedureContract, type AnyContractRouter } from '@orpc/contract'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { publicAppContract, publicContractRoutes } from '../contract.ts'
 import { CloudSaveOptInInputSchema, privateContractRoutes, WalletPlayerCardInputSchema } from '../private/index.ts'
 

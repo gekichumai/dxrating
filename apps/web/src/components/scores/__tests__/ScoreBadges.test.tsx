@@ -1,6 +1,6 @@
 import { TypeEnum } from '@gekichumai/dxdata'
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { DifficultyLevelBadge, LampBadges, RankBadge, SheetTypeBadge } from '../ScoreBadges'
 
 describe('ScoreBadges', () => {

@@ -1,7 +1,7 @@
 import type { ServerEnum } from '@gekichumai/dxdata'
 import { DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import type { SongCatalog } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { PlayEntry } from '../RatingCalculatorAddEntryForm'
 import { calculateWebRatingEntries } from '../useRatingEntries'
 import { cloudRecordToPlayEntry, recordFromDTO } from '@/models/scores/cloudScoreMapping'

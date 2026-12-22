@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog, searchSongs, type PublishedCatalog } from './catalog'
 import { runSearchSongs } from './tool-search-songs'
 import { publishedCatalog } from './test-fixture'

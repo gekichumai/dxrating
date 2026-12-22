@@ -5,7 +5,7 @@
     "#712 e599db47 (the same route again: maintenance as a typed 503, not a bare 500)"
   ],
   "guard": "src/test/net-import-entry-points.test.ts runs the recorded maintenance page, a refused login and a player block through every NET import route",
-  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/net-import-entry-points.test.ts",
+  "check": "pnpm --filter @gekichumai/backend exec vp test run src/test/net-import-entry-points.test.ts",
   "expect": "(oRPC) > answers maimai NET's maintenance page with NET_MAINTENANCE",
   "needs": ["postgres"]
 }

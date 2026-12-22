@@ -14,7 +14,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { resetCommunityListsForTests } from '@/catalog/communityOverlay'
 import { attachAnalyticsClient, resetAnalyticsForTests } from '@/lib/analytics'

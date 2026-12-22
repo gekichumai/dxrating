@@ -1,5 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   backoffDelay,
   type CloudScoreRepositoryOptions,
@@ -316,13 +316,13 @@ describe('CloudScoreRepository', () => {
     // A broadcast reload reads the issue, and is held there until the dismissal
     const original = CloudScoreDatabase.prototype.read
     let release: (() => void) | null = null
-    const read = vi
-      .spyOn(CloudScoreDatabase.prototype, 'read')
-      .mockImplementationOnce(async function (this: CloudScoreDatabase) {
-        const snapshot = await original.call(this)
-        await new Promise<void>((resolve) => (release = resolve))
-        return snapshot
-      })
+    const read = vi.spyOn(CloudScoreDatabase.prototype, 'read').mockImplementationOnce(async function (
+      this: CloudScoreDatabase,
+    ) {
+      const snapshot = await original.call(this)
+      await new Promise<void>((resolve) => (release = resolve))
+      return snapshot
+    })
     const seen: string[][] = []
     repository.subscribe(() => seen.push(repository.status.issues.map((issue) => issue.id)))
     channel!.onmessage?.({ data: { type: 'changed', userId: 'user-1', saveId: 'dsav_one' } } as MessageEvent)

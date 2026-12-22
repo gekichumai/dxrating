@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { SUPPORTED_LOCALES } from '@gekichumai/api-contract'
 import { NetImportError, NetRequestError } from '../../../lib/functions/client'
 import { maintenanceOfUnreachable, netImportFailure, netImportOrpcError, netMaintenanceWindow } from './answer'

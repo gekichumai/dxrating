@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { asServedByNet, syntheticIcon } from '../../test/net-profile-fixtures'
 import { assetPath, decodeNetAssetIndex, packIndexEntries } from './asset-index'
 import { assertAssetsRemote, backfillNetAssets, promoteNetAssets, type BackfillDependencies } from './backfill'

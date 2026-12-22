@@ -1,6 +1,6 @@
 import { renderAsync } from '@resvg/resvg-js'
 import { VersionEnum } from '@gekichumai/dxdata'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { MAGICAL_BACKGROUND_SVG } from '../src/magicalBackground.generated'
 import { renderContent } from '../src/renderContent'
 

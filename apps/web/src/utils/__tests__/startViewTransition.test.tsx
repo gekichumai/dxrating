@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { startViewTransition, wipeOriginFromClick } from '../startViewTransition'
 
 const originalStart = Object.getOwnPropertyDescriptor(document, 'startViewTransition')

@@ -1,6 +1,6 @@
 import { VersionEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { VERSION_PAGE_VERSIONS, buildVersionPage, parseVersionSlug, versionPagePath } from '../versionPages'
 
 describe('version page slugs', () => {

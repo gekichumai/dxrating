@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { scrubBreadcrumb, scrubEvent, scrubSpan, scrubUrl } from './sentryScrub'
 
 const callback = 'https://dxrating.net/io/import/lxns/oauth_callback?code=synthetic-code&state=synthetic-state'

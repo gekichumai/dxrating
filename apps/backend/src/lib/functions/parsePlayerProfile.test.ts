@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DOMParser } from 'xmldom-qsa'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { netAssetFromSource, parseHomePlayerProfile } from './parsePlayerProfile'
 
 const parse = (html: string) => new DOMParser({ errorHandler: () => {} }).parseFromString(html, 'text/html')

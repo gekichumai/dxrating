@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { calculateAchievement, calculateTolerance, toToleranceNoteCounts, totalBaseScore } from '../tolerance'
 
 const counts = { tap: 500, hold: 50, slide: 50, touch: 0, break: 20 }

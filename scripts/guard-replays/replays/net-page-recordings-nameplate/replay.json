@@ -5,6 +5,6 @@
     "#705 4a06b624 → #707 5564cf6d (the same habit on the playlog detail page failed on every real page)"
   ],
   "guard": "net-pages.test.ts: only src/lib/functions/net-pages.ts imports a parser, and NET_PAGES needs a recorded real page of each kind it reads",
-  "check": "pnpm --filter @gekichumai/backend exec vitest run src/lib/functions/net-pages.test.ts",
+  "check": "pnpm --filter @gekichumai/backend exec vp test run src/lib/functions/net-pages.test.ts",
   "expect": "src/lib/functions/client.ts imports parseCurrentNameplate from src/lib/functions/parsePlayerProfile.ts"
 }

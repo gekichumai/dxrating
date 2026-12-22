@@ -1,5 +1,5 @@
 // gdp-ts `ViewerIs`: the runtime backstop for what TypeScript cannot see (see src/test/gdp-mistakes.ts for the rest).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { viewerFromSession, viewerId, withViewer, type SessionUser } from '../proofs/viewer-is'
 
 const sessionUser: SessionUser = {

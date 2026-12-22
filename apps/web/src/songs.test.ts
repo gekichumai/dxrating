@@ -1,5 +1,5 @@
 import { VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createSheetsSearchEngine, getSearchAcronymsWithServerAliases } from './songs'
 import {
   getSnapshotFlattenedSheets as getFlattenedSheetsForVersion,

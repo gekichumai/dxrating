@@ -9,12 +9,11 @@
   },
   "scripts": {
     "build": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vp test run"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "oxlint": "^1.64.0",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vite-plus": "catalog:"
   }
 }

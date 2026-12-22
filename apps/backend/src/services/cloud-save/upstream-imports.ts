@@ -131,18 +131,16 @@ export const fetchNetImport = (
           code: error instanceof NetImportFailure ? error.answer.serverImportCode : 'internal_error',
         }),
     ),
-    Effect.map(
-      ({ musicRecords, recentRecords, friendCode, playerProfile }): UpstreamFetch => ({
-        payload: recentRecords?.length ? { musicRecords, recentRecords } : musicRecords,
-        normalize: (catalog) => normalizeMaimaiNetRecords(catalog, musicRecords),
-        ...(recentRecords?.length
-          ? { normalizePlaylogs: (catalog: SongCatalog) => normalizeMaimaiNetPlaylogs(catalog, region, recentRecords) }
-          : {}),
-        sourceAccountId: friendCode ?? segaIdHash(region, auth.id),
-        sourceAccountKind: friendCode ? 'friend_code' : 'segaid_hash',
-        ...(playerProfile ? { playerProfile } : {}),
-      }),
-    ),
+    Effect.map(({ musicRecords, recentRecords, friendCode, playerProfile }): UpstreamFetch => ({
+      payload: recentRecords?.length ? { musicRecords, recentRecords } : musicRecords,
+      normalize: (catalog) => normalizeMaimaiNetRecords(catalog, musicRecords),
+      ...(recentRecords?.length
+        ? { normalizePlaylogs: (catalog: SongCatalog) => normalizeMaimaiNetPlaylogs(catalog, region, recentRecords) }
+        : {}),
+      sourceAccountId: friendCode ?? segaIdHash(region, auth.id),
+      sourceAccountKind: friendCode ? 'friend_code' : 'segaid_hash',
+      ...(playerProfile ? { playerProfile } : {}),
+    })),
   )
 
 // --- LXNS ---

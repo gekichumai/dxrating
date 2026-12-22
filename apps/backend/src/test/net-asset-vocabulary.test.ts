@@ -1,7 +1,7 @@
 // The NET asset vocabulary (meta#88) on the real database: a NET file name gets our own id, is matched with a
 // synthetic index and synthetic pictures (no game art), and is tried again at most every 6 hours.
 import { Effect } from 'effect'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { pool } from '../db/index'
 import type { NetAssetReference } from '../lib/functions/parsePlayerProfile'
 import { runApp } from '../runtime'

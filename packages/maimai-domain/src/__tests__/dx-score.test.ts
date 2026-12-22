@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { dxScoreProgress, dxScoreStarBorder, dxScoreStarCount } from '../dx-score'
 
 describe('dxScoreStarBorder', () => {

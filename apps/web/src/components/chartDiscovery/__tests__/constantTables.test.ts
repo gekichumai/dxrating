@@ -1,6 +1,6 @@
 import type { Sheet, Song, SongCatalogDocument } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   CONSTANT_TABLE_LEVELS,
   CONSTANT_TABLE_VERSION,
@@ -69,20 +69,18 @@ const sheetOf = (overrides: Partial<Sheet>): Sheet => ({
 const documentOf = (sheets: Sheet[]): SongCatalogDocument => ({
   ...catalogSnapshot,
   versions: [{ version: CONSTANT_TABLE_VERSION, releaseDate: '2026-09-17' }],
-  songs: sheets.map(
-    (sheet, index): Song => ({
-      id: `dsng_${String(index).padStart(10, 'a')}`,
-      category: 'maimai',
-      title: `Song ${index}`,
-      artist: 'Artist',
-      imageName: 'x.png',
-      version: CONSTANT_TABLE_VERSION,
-      isNew: true,
-      isLocked: false,
-      searchAcronyms: [],
-      sheets: [sheet],
-    }),
-  ),
+  songs: sheets.map((sheet, index): Song => ({
+    id: `dsng_${String(index).padStart(10, 'a')}`,
+    category: 'maimai',
+    title: `Song ${index}`,
+    artist: 'Artist',
+    imageName: 'x.png',
+    version: CONSTANT_TABLE_VERSION,
+    isNew: true,
+    isLocked: false,
+    searchAcronyms: [],
+    sheets: [sheet],
+  })),
 })
 
 describe('constant table freshness', () => {

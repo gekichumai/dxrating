@@ -4,7 +4,7 @@
  * rule. A URL written by hand around them loses the language: a raw `<a href="/…">`, a `?locale=` query (the old
  * scheme, now only a 301), or a route path compared with `window.location.pathname`, which still carries `/ja/`.
  */
-import type { RuleTester } from 'oxlint/plugins-dev'
+import type { RuleTester } from 'vite-plus/lint/plugins-dev'
 
 type Rule = Parameters<RuleTester['run']>[1]
 type Visitor = ReturnType<Extract<Rule, { create: unknown }>['create']>

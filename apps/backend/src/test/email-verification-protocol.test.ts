@@ -1,5 +1,5 @@
 import { Pool } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 // Sent mail goes to an in-memory outbox, and tokens are verified against a fixture issuer instead of real DNS and HTTPS
 vi.mock('../services/mailer', async (importOriginal) =>

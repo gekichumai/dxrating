@@ -8,7 +8,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "strict": true,
-    "types": ["vitest/globals", "node"]
+    "types": ["vite-plus/test/globals", "node"]
   },
   "include": ["index.ts", "src/**/*.ts"]
 }

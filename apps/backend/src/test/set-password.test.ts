@@ -1,6 +1,6 @@
 import { SET_PASSWORD_AUTH_PATH } from '@gekichumai/api-contract'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { PWNED_PASSWORD_PATHS } from '../auth'
 import {
   cleanDatabase,

@@ -11,7 +11,7 @@
 - **Validation**: Zod
 - **Error Tracking**: Sentry
 - **Build**: Effect diagnostics + TypeScript checking + esbuild production bundle
-- **Dev**: `tsx watch`
+- **Dev**: `vpx --watch`
 - **Test**: Vitest and @effect/vitest
 - **Lint**: oxlint + official @effect/tsgo diagnostics (errors)
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { recordPlayerProfile, recordPlaylogDetails } from './telemetry'
 
 // What the Sentry SDK receives (the SDK is faked, not our wrapper): the player profile and the playlog details of an

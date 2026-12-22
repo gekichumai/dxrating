@@ -1,7 +1,7 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import type { PlateKind } from '@gekichumai/maimai-domain'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vite-plus/test'
 import { setLoadedCatalogDocumentForTests } from '@/catalog/clientCatalog'
 import { getMigrationCatalog } from '@/catalog/savedDataMigration'
 import { practiceStore, usePractice } from '@/components/practice/usePractice'

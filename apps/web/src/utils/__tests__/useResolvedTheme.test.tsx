@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { THEME_ATTRIBUTE } from '@/setup/theme-script'
 import { useResolvedTheme } from '../useResolvedTheme'
 

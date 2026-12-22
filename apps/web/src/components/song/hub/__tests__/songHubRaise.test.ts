@@ -1,6 +1,6 @@
 import { CategoryEnum, DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { buildSongCatalog } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { computeSongHubRaises } from '../songHubRaise'
 
 const sheet = (id: string, difficulty: DifficultyEnum, level: number) => ({

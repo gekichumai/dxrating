@@ -4,7 +4,7 @@
  * so such a branch never fails the job or gives the claim back when it matters: a shutdown left NET import jobs
  * `running` this way (gekichumai/dxrating#437).
  */
-import type { RuleTester } from 'oxlint/plugins-dev'
+import type { RuleTester } from 'vite-plus/lint/plugins-dev'
 
 type Rule = Parameters<RuleTester['run']>[1]
 type Visitor = ReturnType<Extract<Rule, { create: unknown }>['create']>

@@ -1,5 +1,5 @@
 import { TypeEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   PlaylogDetailSchema,
   playlogTotalNotes,

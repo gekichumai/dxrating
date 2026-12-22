@@ -1,6 +1,6 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import type { PlayEntry } from '../../../components/rating/RatingCalculatorAddEntryForm'
 import { loadLegacySongIds } from '../../../catalog/legacySongIds'
 import { getMigrationCatalog } from '../../../catalog/savedDataMigration'

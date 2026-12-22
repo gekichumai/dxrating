@@ -10,7 +10,7 @@ raw id, another user's proof or no proof is a type error. The pattern and its li
 - One file here per fact. Inside it: a private `defineProof`, an exported `interface X<...> extends Proof<...> {}`,
   and an exported function that runs the check and hands out the proof. Never export the prover.
 - Never write `as` to get a proof or a `Named` value. The oxlint rules `gdp-ts/no-define-proof`,
-  `gdp-ts/no-proof-assertion` and `gdp-ts/no-exported-prover` (root `.oxlintrc.json`) enforce this.
+  `gdp-ts/no-proof-assertion` and `gdp-ts/no-exported-prover` (root `lint.config.mts`) enforce this.
 - Keep the SQL scoped too (`WHERE user_id = ...`). The constraint stops bad rows; the proof stops unchecked code paths.
 - Each new mistake you nearly made goes into `src/test/gdp-mistakes.ts` as one `@ts-expect-error` line.
 

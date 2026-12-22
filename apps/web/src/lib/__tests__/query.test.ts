@@ -1,5 +1,5 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { requestQuery, resetQueriesOnAccountChange } from '../query'
 
 type State = { data?: { user?: { id: string } } | null; isPending: boolean }

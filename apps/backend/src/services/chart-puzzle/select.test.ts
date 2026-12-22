@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { computePoolHash, decryptChartPuzzlePool, encryptChartPuzzlePool, parsePoolKey } from './pool'
 import {
   buildCorpusFrequencyIndex,

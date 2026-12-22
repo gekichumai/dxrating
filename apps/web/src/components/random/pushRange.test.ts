@@ -7,7 +7,7 @@ import {
   calculateBest50,
   toRatingEntries,
 } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildDemoScores } from '@/fixtures/demoScores'
 import { computePushRange } from './pushRange'
 

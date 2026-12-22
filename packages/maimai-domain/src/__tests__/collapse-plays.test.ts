@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { calculateRatingAward } from '../best50'
 import { collapsePlays, type ChartPlay } from '../collapse-plays'
 import type { Best50Bucket, ComboFlag, SyncFlag } from '../types'

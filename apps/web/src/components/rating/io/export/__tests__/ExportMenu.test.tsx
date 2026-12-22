@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import type { ReactNode } from 'react'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { setLoadedCatalogDocumentForTests } from '@/catalog/clientCatalog'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
@@ -49,11 +49,11 @@ async function captureDownload(action: () => void): Promise<CapturedDownload> {
     return 'blob:test-export'
   })
   const revokeObjectURLSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  const anchorClickSpy = vi
-    .spyOn(HTMLAnchorElement.prototype, 'click')
-    .mockImplementation(function (this: HTMLAnchorElement) {
-      downloadedFilename = this.download
-    })
+  const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloadedFilename = this.download
+  })
 
   try {
     action()

@@ -1,6 +1,6 @@
 import { Data, Effect } from 'effect'
 class QueryError extends Data.TaggedError('QueryError')<{ readonly cause: unknown }> {}
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import {
   CatalogIdentityError,
   type CatalogIdentityEffectQuery,

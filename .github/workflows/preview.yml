@@ -34,14 +34,6 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-
-
       - name: Populate Bundle Information
         shell: bash
         run: |
@@ -66,7 +58,7 @@ jobs:
           if [ "${{ github.event.pull_request.head.repo.full_name }}" = "$GITHUB_REPOSITORY" ]; then
             test -n "$SENTRY_AUTH_TOKEN"
           fi
-          pnpm turbo run build --filter=@gekichumai/dxrating-web... --force
+          pnpm exec vp run --filter '@gekichumai/dxrating-web...' build
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           VITE_BACKEND_URL: https://miruku.dxrating.net

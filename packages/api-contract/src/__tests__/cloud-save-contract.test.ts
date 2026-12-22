@@ -1,7 +1,7 @@
 import { ProcedureContract, type AnyContractRouter } from '@orpc/contract'
 import { getOpenAPIMeta, OpenAPIGenerator } from '@orpc/openapi'
 import { ZodToJsonSchemaConverter } from '@orpc/zod'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { publicAppContract, publicContractRoutes } from '../contract.ts'
 import { isPublicSpecProcedure } from '../spec-filter.ts'
 import {

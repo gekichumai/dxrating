@@ -6,7 +6,8 @@
     ":separateMajorReleases",
     "group:allNonMajor",
     ":dependencyDashboard",
-    "abandonments:recommended"
+    "abandonments:recommended",
+    "group:vitePlus"
   ],
   "baseBranchPatterns": ["main"],
   "prConcurrentLimit": 5,
@@ -63,7 +64,7 @@
     {
       "description": "Testing packages",
       "groupName": "testing",
-      "matchPackageNames": ["vitest", "@vitest/**", "@testing-library/**", "happy-dom"]
+      "matchPackageNames": ["@testing-library/**", "happy-dom"]
     },
     {
       "description": "Iconify packages",
@@ -87,9 +88,9 @@
       "automerge": true
     },
     {
-      "description": "Auto-merge lint/format tooling",
-      "groupName": "lint-format",
-      "matchPackageNames": ["oxlint", "oxfmt", "typescript"],
+      "description": "Auto-merge TypeScript",
+      "groupName": "typescript",
+      "matchPackageNames": ["typescript"],
       "automerge": true
     },
     {

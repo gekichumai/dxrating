@@ -3,7 +3,7 @@ import path from 'node:path'
 import { call, ORPCError, os } from '@orpc/server'
 import { Effect } from 'effect'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 // config.ts reads the environment once, at import.
 vi.hoisted(() => {
@@ -50,7 +50,7 @@ const optIn = (cookie: string, body: unknown) =>
   })
 
 const flagSet = (...args: string[]) =>
-  execFileSync(process.execPath, ['--import', 'tsx', 'src/flag-set.ts', ...args], {
+  execFileSync(process.execPath, ['--import', 'vite-plus/register', 'src/flag-set.ts', ...args], {
     cwd: backendDirectory,
     env: process.env,
     encoding: 'utf8',

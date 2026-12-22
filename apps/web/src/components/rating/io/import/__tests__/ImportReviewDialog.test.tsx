@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { planImport } from '@/models/scores/importPlan'
 import { ImportReviewController } from '@/models/scores/importReview'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'

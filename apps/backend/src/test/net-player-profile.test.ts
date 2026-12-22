@@ -1,7 +1,7 @@
 // The player profile of the legacy NET import (meta#88), against the real route, database and shipped index, with a
 // synthetic maimai NET: the answer carries only CDN URLs, the vocabulary records every NET file name, and nothing
 // about the profile can fail the import. The index match itself is in net-asset-vocabulary.test.ts.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { pool } from '../db/index'
 import { syntheticHomePage, syntheticIcon } from './net-profile-fixtures'
 import { createFakeNet } from './server-import-fixtures'

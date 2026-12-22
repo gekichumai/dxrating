@@ -1,6 +1,6 @@
 import { context, ROOT_CONTEXT, trace, TraceFlags } from '@opentelemetry/api'
 import { Effect, ManagedRuntime } from 'effect'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vite-plus/test'
 import { TracingLive, withActiveRequestSpan } from '../tracing'
 
 afterEach(() => vi.restoreAllMocks())

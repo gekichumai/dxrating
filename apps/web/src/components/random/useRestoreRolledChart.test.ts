@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { useRestoreRolledChart } from './useRestoreRolledChart'
 
 const A = { id: 'dsht_a' }

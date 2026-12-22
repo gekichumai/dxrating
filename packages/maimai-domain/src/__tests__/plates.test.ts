@@ -1,6 +1,6 @@
 import { CategoryEnum, DifficultyEnum, type Sheet, type Song, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { collapsePlays, type ChartPlay } from '../collapse-plays'
 import {
   buildPlateCharts,

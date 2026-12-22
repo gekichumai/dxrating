@@ -20,7 +20,7 @@ const SQLSTATE = /^(?=[A-Z]*[0-9])[0-9A-Z]{5}$/
 /** The failure and its causes, outermost first: `.cause` links and the squashed failure of an Effect `Cause` */
 const failureChain = (failure: unknown): unknown[] => {
   const chain: unknown[] = []
-  for (let link = failure; link !== null && link !== undefined && chain.length < 8; ) {
+  for (let link = failure; link !== null && link !== undefined && chain.length < 8;) {
     chain.push(link)
     link = Cause.isCause(link)
       ? Cause.squash(link)

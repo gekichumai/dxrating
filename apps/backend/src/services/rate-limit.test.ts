@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { CLOUD_SAVE_RATE_LIMITS, createKeyedRateLimit, createRateLimiter } from './rate-limit'
 
 describe('rate limits', () => {

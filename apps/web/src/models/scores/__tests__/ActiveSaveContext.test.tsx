@@ -2,7 +2,7 @@ import type { SaveDTO, UserFeatures } from '@gekichumai/api-contract'
 import { renderHook, waitFor } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { type FC, type PropsWithChildren, useLayoutEffect } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { RatingCalculatorContextProvider } from '../../context/RatingCalculatorContext'
 import {
   ACTIVE_SAVE_STORAGE_KEY,

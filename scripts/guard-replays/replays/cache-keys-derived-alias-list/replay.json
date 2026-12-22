@@ -5,7 +5,7 @@
     "ea52db70 (Better Auth's delete-user cascades to song_aliases and never deleted aliases:list)"
   ],
   "guard": "selects cache through Drizzle's .$withCache(), which every write through Drizzle and every Better Auth user deletion invalidates by table; aliases.test.ts checks an account deletion",
-  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/aliases.test.ts",
+  "check": "pnpm --filter @gekichumai/backend exec vp test run src/test/aliases.test.ts",
   "expect": "takes a deleted account's aliases off the list",
   "needs": ["postgres"]
 }

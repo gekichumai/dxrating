@@ -1,7 +1,7 @@
 // Global announcements (gekichumai/meta#49): the public list. The admin API (apps/admin, meta#50) is the only writer,
 // so these tests write rows directly.
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { cleanDatabase, getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 
 const HOUR = 60 * 60 * 1000

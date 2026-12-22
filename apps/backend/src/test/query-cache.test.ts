@@ -1,7 +1,7 @@
 import { pgTable, text } from 'drizzle-orm/pg-core'
 import { Cause, Effect, Exit, ManagedRuntime, Redacted } from 'effect'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { Database, databaseLayer } from '../db/index'
 
 const probe = pgTable('query_cache_probe', { value: text('value').notNull() })

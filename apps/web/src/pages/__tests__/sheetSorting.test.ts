@@ -1,7 +1,7 @@
 import { DifficultyEnum } from '@gekichumai/dxdata'
 import { LEGACY_SONG_IDS } from '@gekichumai/dxdata/legacy-song-ids'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { SortPredicate } from '../../components/sheet/SheetSortFilter'
 import type { FlattenedSheet } from '../../songs'
 import { compareSheetsBySorts, getSongCatalogPositions } from '../sheetSorting'

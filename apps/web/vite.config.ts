@@ -9,7 +9,7 @@ import path from 'node:path'
 import UnoCSS from 'unocss/vite'
 import Icons from 'unplugin-icons/vite'
 import { resolveSentryRelease } from './src/setup/sentry-release'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, lazyPlugins } from 'vite-plus'
 
 // Emit the song catalog in the Worker bundle as JSON.parse("...") instead of a multi-megabyte object literal. V8 parses
 // a JSON string much faster than the equivalent JS, which shortens Worker cold starts (isolate startup evaluates every
@@ -201,7 +201,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  plugins: [
+  plugins: lazyPlugins(() => [
     paraglideVitePlugin(PARAGLIDE_OPTIONS),
     dxdataJsonParse(),
     legacySongIdsJsonParse(),
@@ -223,7 +223,7 @@ export default defineConfig({
       },
       sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
     }),
-  ],
+  ]),
   build: {
     sourcemap: 'hidden',
     // Never inline font files into stylesheets as data URIs (the legacy .woff fallbacks would bloat the CSS)

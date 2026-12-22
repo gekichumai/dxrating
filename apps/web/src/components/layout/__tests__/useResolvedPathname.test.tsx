@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { act, render, screen } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { selectDisplayedPathname, useResolvedPathname } from '../useResolvedPathname'
 
 describe('selectDisplayedPathname', () => {

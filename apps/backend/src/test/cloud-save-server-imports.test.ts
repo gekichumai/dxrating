@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Effect, Exit, Option } from 'effect'
 import pg from 'pg'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 // config.ts reads the environment once, at import
 vi.hoisted(() => {

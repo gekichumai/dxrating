@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { calculateAchievement, calculateToleranceBudget, evaluateBudget, judgementLoss } from '../tolerance'
 
 // Base score 500·500 + 50·1000 + 50·1500 + 20·2500 = 425,000; one TAP GREAT loses 100 / 425,000 = 0.0235294%

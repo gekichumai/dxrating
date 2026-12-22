@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   SECURITY_REPORT_ENDPOINT_GROUP,
   SENTRY_SECURITY_REPORT_ENDPOINT,

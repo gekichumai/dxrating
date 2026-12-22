@@ -1,6 +1,6 @@
 import { CLOUD_SAVE_EXPECTED_USER_HEADER } from '@gekichumai/api-contract'
 import { ProcedureContract, type AnyContractRouter } from '@orpc/contract'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { privateAppContract } from '../privateContract'
 
 const changes = {

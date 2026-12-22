@@ -6,7 +6,7 @@ import type { OpenServerValue } from '@gekichumai/api-contract'
  * union of string values in a response may hold one this build does not know (`OpenServerValue`): look it up with
  * `knownServerValue` and say what an unknown one shows. `apiClient` and `privateApiClient` return these shapes.
  * The closed types in `@gekichumai/api-contract` are the server's; the web lint refuses them outside this file and
- * tests. It matches them by name (`*DTO` and a list in the `@gekichumai/api-contract` pattern of .oxlintrc.json):
+ * tests. It matches them by name (`*DTO` and a list in the `@gekichumai/api-contract` pattern of lint.config.mts):
  * a new response type without the DTO suffix goes into that list when its alias goes in here.
  */
 

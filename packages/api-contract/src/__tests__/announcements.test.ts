@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { AnnouncementCreateInputSchema, AnnouncementUpdateInputSchema } from '../announcements'
 
 // The admin API validates writes with these schemas

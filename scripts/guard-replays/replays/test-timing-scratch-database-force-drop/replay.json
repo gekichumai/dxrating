@@ -5,6 +5,6 @@
     "Backend CI runs 42495695036, 42501570864, 45190672397, 45190777097 and 47248075937 (#763): 'Vitest caught 1 unhandled error ... terminating connection due to administrator command', originated in cloud-save-schema.test.ts"
   ],
   "guard": "oxlint rule test-boundaries/scratch-database, with the one owner of throwaway databases in apps/backend/src/test/scratch-database.ts",
-  "check": "pnpm exec oxlint apps/backend/src/test/cloud-save-schema.test.ts",
+  "check": "pnpm exec vp lint apps/backend/src/test/cloud-save-schema.test.ts",
   "expect": "test-boundaries(scratch-database)"
 }

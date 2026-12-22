@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 import { Response } from 'undici'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { NetImportError, withMaimaiNETClient } from '../lib/functions/client'
 
 const runTest = <A, E>(effect: Effect.Effect<A, E>, options?: { signal?: AbortSignal }) =>

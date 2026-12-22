@@ -3,7 +3,7 @@ import { toV2Community } from '@gekichumai/dxdata/v2'
 import { Data, Effect, Exit } from 'effect'
 import { DXDATA_V2_COMMUNITY_PATH } from '@gekichumai/api-contract'
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   COMMUNITY_CDN_CACHE_CONTROL,
   COMMUNITY_REUSE_MS,

@@ -1,5 +1,5 @@
 import { CategoryEnum, DifficultyEnum, VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { validateSearchParams } from '@/routes/index'
 import { parseSheetFilterLink, sheetFilterLinkSearch } from '../sheetFilterLink'
 

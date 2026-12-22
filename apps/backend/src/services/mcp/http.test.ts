@@ -1,5 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog } from './catalog'
 import { clientKey, createRateLimiter, handleMcpRequest, MCP_MAX_BODY_BYTES } from './http'
 import { publishedCatalog, UMIYURI } from './test-fixture'

@@ -1,5 +1,5 @@
 import { calculateRatingAward, type Best50Bucket, type ComboFlag, type SyncFlag } from '@gekichumai/maimai-domain'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import type { PlayEntry } from '../../../components/rating/RatingCalculatorAddEntryForm'
 import { LocalScoreRepository } from '../LocalScoreRepository'
 import { collapseScoreRecordList, collapseScoreRecords } from '../collapseScoreRecords'

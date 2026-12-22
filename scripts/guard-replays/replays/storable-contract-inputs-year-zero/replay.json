@@ -4,6 +4,6 @@
     "#436 48bc1c0b (TimestampSchema was z.iso.datetime({ offset: true }): one mutation's clientEditedAt in year 0 turned a batch into a 500 and rolled back its valid siblings)"
   ],
   "guard": "storable-inputs.test.ts feeds every private route input values PostgreSQL cannot store",
-  "check": "pnpm --filter @gekichumai/api-contract exec vitest run src/__tests__/storable-inputs.test.ts",
+  "check": "pnpm --filter @gekichumai/api-contract exec vp test run src/__tests__/storable-inputs.test.ts",
   "expect": "clientEditedAt accepts"
 }

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { type CloudSaveUi, CloudSaveUiContext } from '@/models/scores/CloudSaveUiContext'
 import { CloudScoreRepository } from '@/models/scores/CloudScoreRepository'
 import { FakeCloudSaveServer, verifiedProvenance } from '@/models/scores/__tests__/fakeCloudSaveServer'

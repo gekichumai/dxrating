@@ -2,7 +2,7 @@ import { Button } from '@mui/material'
 import { ThemeProvider, createTheme } from '@mui/material/styles'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { NAVIGATION_FEEDBACK_DELAY_MS } from '@/components/layout/NavigationProgress'
 import { InternalLink, LinkBehavior, isClientRoutableHref, localizeHref, placeLinkSpinner } from '../InternalLink'
 

@@ -1,7 +1,7 @@
 import { DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { LEGACY_SONG_IDS } from '@gekichumai/dxdata/legacy-song-ids'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   isLegacySheetId,
   migrateLegacySheetIds,

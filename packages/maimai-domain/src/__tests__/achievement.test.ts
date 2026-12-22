@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import vectors from '../../test-vectors/achievement.json'
 import {
   ACHIEVEMENT_INT_MAX,

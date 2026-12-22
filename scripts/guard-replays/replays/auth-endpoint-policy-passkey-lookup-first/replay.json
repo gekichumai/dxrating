@@ -5,7 +5,7 @@
     "#681 0c9dea2b (moved the check before the lookup)"
   ],
   "guard": "AUTH_ENDPOINT_POLICY in apps/backend/src/lib/auth-endpoint-policy.ts gives every Better Auth endpoint a protection; src/test/auth-endpoint-policy.test.ts probes each `turnstile` and `turnstile-in-context` endpoint without a token for a taken and a free address and requires the same refusal",
-  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/auth-endpoint-policy.test.ts",
+  "check": "pnpm --filter @gekichumai/backend exec vp test run src/test/auth-endpoint-policy.test.ts",
   "expect": "generate-register-options without a token: a taken and a free address must get the same answer",
   "needs": ["postgres"]
 }

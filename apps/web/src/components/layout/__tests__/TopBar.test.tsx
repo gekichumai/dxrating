@@ -1,6 +1,6 @@
 import { AppContextProvider } from '@/models/context/AppContext'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { TopBar } from '../TopBar'
 import { type CloudSaveUi, CloudSaveUiContext } from '@/models/scores/CloudSaveUiContext'
 

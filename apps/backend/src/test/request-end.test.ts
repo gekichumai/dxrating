@@ -2,7 +2,7 @@
 // any other interruption still is (DXRATING-BACKEND-1X).
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from 'effect'
 import { Hono } from 'hono'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }))
 vi.mock('@sentry/node', async (importOriginal) => {

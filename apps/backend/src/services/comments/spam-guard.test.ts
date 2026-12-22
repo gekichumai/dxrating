@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { commentImageAddresses, commentLinks, moderateCommentContent, normalizeCommentForDuplicate } from './spam-guard'
 
 const reply = (body: unknown, status = 200) =>

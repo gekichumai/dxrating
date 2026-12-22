@@ -1,6 +1,6 @@
 import { DifficultyEnum } from '@gekichumai/dxdata'
 import type { VersionedSheet } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   ALL_DIFFICULTIES,
   DEFAULT_PLAY_FILTER,

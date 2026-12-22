@@ -2,7 +2,7 @@
 // Runs the worker's real Sentry SDK (withSentry, as src/server.ts does) over a synthetic OAuth callback request and
 // checks every envelope it would send.
 import * as Sentry from '@sentry/cloudflare'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { sentryScrubOptions } from './sentryScrub'
 
 const callbackUrl =

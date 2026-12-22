@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 vi.hoisted(() => {
   process.env.KAMAITACHI_CLIENT_ID = 'test-tachi-client-id'

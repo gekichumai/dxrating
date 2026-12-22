@@ -1,5 +1,5 @@
 import { CategoryEnum, DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { calculateBest50 } from '../best50'
 import { collapsePlays } from '../collapse-plays'
 import { mintRatingEntry } from '../rating-entries'

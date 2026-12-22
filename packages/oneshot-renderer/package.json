@@ -14,10 +14,10 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
-    "lint": "oxlint src test scripts",
-    "test": "vitest run && pnpm test:runtime",
+    "lint": "vp lint src test scripts",
+    "test": "vp test run && pnpm test:runtime",
     "test:runtime": "pnpm build && node --test scripts/runtime-import.test.mjs",
-    "test:visual": "node --import tsx scripts/verify-visual.ts"
+    "test:visual": "node --import vite-plus/register scripts/verify-visual.ts"
   },
   "dependencies": {
     "@gekichumai/dxdata": "workspace:*",
@@ -33,8 +33,7 @@
     "@types/react": "catalog:",
     "esbuild": "^0.28.2",
     "jsqr": "1.4.0",
-    "tsx": "^4.23.16",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vite-plus": "catalog:"
   }
 }

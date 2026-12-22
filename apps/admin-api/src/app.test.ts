@@ -1,5 +1,5 @@
 import { Effect, Layer } from 'effect'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vite-plus/test'
 import { accessVerifierTestLayer, identityFromClaims } from './access'
 import { hashToken } from './agent-tokens'
 import { HttpClientLive } from '@gekichumai/backend/http-client'

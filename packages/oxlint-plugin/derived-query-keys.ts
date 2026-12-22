@@ -2,7 +2,7 @@
  * A TanStack Query key is derived from the request it caches, never written by hand. A hand-written key leaves out an
  * input the response depends on (the account, the catalog, a count), and the stale response stays.
  */
-import type { RuleTester } from 'oxlint/plugins-dev'
+import type { RuleTester } from 'vite-plus/lint/plugins-dev'
 
 type Rule = Parameters<RuleTester['run']>[1]
 type Visitor = ReturnType<Extract<Rule, { create: unknown }>['create']>

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { claimDailyPuzzleView, resetDailyPuzzleViewsForTests } from './dailyPuzzleView'
 
 /** A sessionStorage that refuses every call, as a blocked one does */

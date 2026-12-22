@@ -8,7 +8,7 @@ import {
   type Song,
 } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { RECENT_CHART_LIMIT, buildRecentChartLinks } from '../recentCharts'
 
 const createSheet = (releaseDate: string, difficulty: DifficultyEnum = DifficultyEnum.Master): Sheet => ({

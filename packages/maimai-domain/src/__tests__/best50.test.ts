@@ -1,5 +1,5 @@
 import { CategoryEnum, DifficultyEnum, ServerEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { SCORE_COEFFICIENT_TABLE, calculateBest50, calculateRatingAward } from '../best50'
 import { mintRatingEntry } from '../rating-entries'
 import { buildSongCatalog, type SongCatalogSource } from '../song-catalog'

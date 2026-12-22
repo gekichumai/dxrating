@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { dailyPuzzleNumberAt } from '@gekichumai/maimai-domain'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { DAILY_PUZZLE_STORAGE_KEY } from './dailyPuzzleState'
 import { DailyPuzzleRatingEntry } from './DailyPuzzleRatingEntry'
 

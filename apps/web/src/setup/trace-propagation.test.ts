@@ -9,7 +9,7 @@ import {
 } from '@gekichumai/api-contract'
 import { ProcedureContract, type AnyContractRouter } from '@orpc/contract'
 import { getOpenAPIMeta } from '@orpc/openapi'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { TRACE_PROPAGATION_TARGETS } from './trace-propagation'
 
 // Sentry matches a string target as a substring and a RegExp with test()

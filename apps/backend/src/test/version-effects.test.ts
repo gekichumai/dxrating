@@ -1,6 +1,6 @@
 import { Effect, Exit, Layer, ManagedRuntime } from 'effect'
 import { FetchHttpClient } from 'effect/http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { HttpClientLive } from '../services/http-client'
 import { BuildInformationLive, getBuildInfo } from '../version'
 

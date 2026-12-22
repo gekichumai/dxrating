@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 // The setup file replaces the auth client for every other test; this one checks the real one
 vi.unmock('@/lib/auth-client')

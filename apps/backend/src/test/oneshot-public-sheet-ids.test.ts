@@ -1,7 +1,7 @@
 import { VersionEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { getSongCatalog } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { calculateEntries, enrichEntries } from '../services/functions/oneshot-renderer/index'
 
 // 君の知らない物語 DX MASTER, by public sheet ID and by the legacy sheet ID clients from before public IDs send

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { AVERAGE_LABEL_GAP, estimateLabelWidth, placeAverageLabel } from '../averageLabel'
 
 describe('placeAverageLabel', () => {

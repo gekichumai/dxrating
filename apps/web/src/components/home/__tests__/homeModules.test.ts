@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getCatalogDocument } from '@/catalog/catalogSource'
 import en from '../../../../messages/en.json'
 import { buildHomeRecentSongs, HOME_FEATURES, HOME_RECENT_SONG_LIMIT } from '../homeModules'

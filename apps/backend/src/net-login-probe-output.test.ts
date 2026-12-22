@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { NetImportError } from './lib/functions/client'
 import { describeProbeResult } from './net-login-probe-output'
 

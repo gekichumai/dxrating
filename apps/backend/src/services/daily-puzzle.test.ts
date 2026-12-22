@@ -1,7 +1,7 @@
 import { DailyPuzzleGuessOutputSchema } from '@gekichumai/api-contract'
 import type { Song } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createDailyPuzzle, dailyPuzzleKey, dailyPuzzleToday, type DailyPuzzleCatalog } from './daily-puzzle'
 
 const songsById = new Map(catalogSnapshot.songs.map((song) => [song.id, song]))

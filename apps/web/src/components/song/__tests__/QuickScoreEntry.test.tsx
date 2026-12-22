@@ -3,7 +3,7 @@ import { calculateRatingAward, type StoredPlay } from '@gekichumai/maimai-domain
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { setLoadedCatalogDocumentForTests } from '@/catalog/clientCatalog'
 import { getMigrationCatalog } from '@/catalog/savedDataMigration'
 import { practiceStore } from '@/components/practice/usePractice'

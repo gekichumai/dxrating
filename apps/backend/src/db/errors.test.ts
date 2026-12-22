@@ -2,7 +2,7 @@ import { format } from 'node:util'
 import { EffectDrizzleQueryError } from 'drizzle-orm/effect-core'
 import { Cause, Effect } from 'effect'
 import { SqlError, UniqueViolation } from 'effect/sql/SqlError'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { DatabaseError } from './errors'
 
 const ADDRESS = 'leak@example.com'

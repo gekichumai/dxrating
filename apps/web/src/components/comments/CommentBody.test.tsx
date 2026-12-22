@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { CommentBody } from './CommentBody'
 import { CommentDraftPreview } from './CommentDraftPreview'
 import { COMMENT_IMAGES_STORAGE_KEY } from './commentImages'

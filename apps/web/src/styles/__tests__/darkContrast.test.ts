@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 const darkCss = readFileSync(resolve(__dirname, '../dark.css'), 'utf8')
 // The first html[data-theme='dark'] block holds the default dark values

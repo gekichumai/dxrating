@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { Json } from './diff'
 import { annotate, type FieldRule, leaves, legacyPath, resolveSources, ruleMatches } from './provenance'
 

@@ -1,5 +1,5 @@
 import { COMMON_ERROR_STATUS_MAP, ORPCError } from '@orpc/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { NetImportError, NetRequestError } from '../../../lib/functions/client'
 import { classifyFailure } from '../../../lib/functions/sentry'
 import { netImportFailure, netImportOrpcError } from './answer'

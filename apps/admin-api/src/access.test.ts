@@ -1,6 +1,6 @@
 import { Effect, Exit } from 'effect'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { JWTVerifyGetKey } from 'jose'
 import { verifyAccessAssertion } from './access'
 
