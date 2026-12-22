@@ -75,6 +75,7 @@ The web app reads the committed `apps/web/.env`, which points at a backend on `l
 - `apps/backend/src/services/functions/` — Oneshot renderer, chart OG images, MaimaiNET record fetching
 
 ### Web Key Patterns
+- **Design**: `docs/design.md` is the guide to colour, surfaces, type, layout, motion and accessibility
 - **Styling**: UnoCSS (Tailwind-compatible utility classes) + MUI 5 + shadcn/ui via Radix primitives
 - **i18n**: Paraglide JS (inlang); locales in `apps/web/project.inlang/settings.json`, messages in `apps/web/messages/`
 - **Local DB**: sql.js (SQLite in browser) for offline song data
