@@ -1,0 +1,10 @@
+{
+  "mistake": "A change does not typecheck, and the push is the first typecheck.",
+  "history": [
+    "#839 (CI run 50590327227: tsc errors in app.ts and service.test.ts)",
+    "#778 (CI run 47314045597: TS2345 in dailyPuzzleHints.test.ts)"
+  ],
+  "guard": "pnpm check:changed (the prek pre-push hook) typechecks every package the change reaches",
+  "check": "node scripts/check-changed.mts --base HEAD",
+  "expect": "@gekichumai/admin: tsc"
+}

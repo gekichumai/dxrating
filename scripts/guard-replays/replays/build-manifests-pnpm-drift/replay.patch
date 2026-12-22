@@ -1,12 +1,13 @@
-diff --git a/.devcontainer/Dockerfile b/.devcontainer/Dockerfile
-index 0eb6f14b16cccdff5dc1647eb03dfcb3a9438e64..96940ece2fc593b6d6a60eaf08bc473d83f9ff85 100644
---- a/.devcontainer/Dockerfile
-+++ b/.devcontainer/Dockerfile
-@@ -20,6 +20,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
- ARG USERNAME=node
- RUN echo "$USERNAME ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers.d/$USERNAME
- 
--RUN npm install -g pnpm@12.29.0
+diff --git a/apps/backend/Dockerfile b/apps/backend/Dockerfile
+index 5686921424b1f2c5369c4c1a34bcb3da76b75fd3..a8f31131ba23daac7126e1380ccb9d8444225f73 100644
+--- a/apps/backend/Dockerfile
++++ b/apps/backend/Dockerfile
+@@ -22,7 +22,7 @@ WORKDIR /app
+ # Copy root workspace files
+ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+ # The pnpm of packageManager in package.json, the only place its version is written
+-RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 +RUN npm install -g pnpm@10.30.3
+ COPY patches ./patches
  
- USER $USERNAME
+ # Copy workspace package.json files

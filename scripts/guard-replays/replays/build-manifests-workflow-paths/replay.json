@@ -1,0 +1,10 @@
+{
+  "mistake": "A workflow's pull_request paths leave out the lockfile, so a dependency bump merges without that app's CI.",
+  "history": [
+    "#820 (lockfile-only change skipped Backend CI; run by hand)",
+    "#807 (Node upgrade merged without Web CI)"
+  ],
+  "guard": "infra/build-manifests.test.mts requires the root inputs in every app workflow's pull_request paths",
+  "check": "node --test infra/build-manifests.test.mts",
+  "expect": ".github/workflows/backend.yml: add these to on.pull_request.paths"
+}

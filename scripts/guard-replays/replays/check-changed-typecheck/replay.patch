@@ -1,0 +1,12 @@
+diff --git a/apps/admin/src/api.ts b/apps/admin/src/api.ts
+index b460854eba5953c461c2bf5f45e0be6112352c30..40259eea5a177134b04d3baec0a159c99f878b73 100644
+--- a/apps/admin/src/api.ts
++++ b/apps/admin/src/api.ts
+@@ -13,4 +13,5 @@ const link = new OpenAPILink(adminApiContract, {
+ })
+ 
+ export const adminClient: JsonifiedClient<RouterContractClient<typeof adminApiContract>> = createORPCClient(link)
+-export const adminOrpc = createTanstackQueryUtils(adminClient)
+\ No newline at end of file
++export const adminOrpc = createTanstackQueryUtils(adminClient)
++export const replayedTypeError: number = 'a string'

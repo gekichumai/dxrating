@@ -1,26 +1,22 @@
 diff --git a/apps/backend/Dockerfile b/apps/backend/Dockerfile
-index ba3960d509657bb0a04d8fb223d31259f63bee01..0ee2c9fbe80641e27f85e1961353ca9d4845a525 100644
+index 5686921424b1f2c5369c4c1a34bcb3da76b75fd3..ac2168ae543eac66687562c43e7bfda789701927 100644
 --- a/apps/backend/Dockerfile
 +++ b/apps/backend/Dockerfile
-@@ -17,8 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
-     libgif-dev \
-     && rm -rf /var/lib/apt/lists/*
+@@ -22,7 +22,7 @@ WORKDIR /app
+ # Copy root workspace files
+ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+ # The pnpm of packageManager in package.json, the only place its version is written
+-RUN npm install -g "$(node -p "require('./package.json').packageManager")"
++RUN corepack enable && corepack prepare --activate
+ COPY patches ./patches
  
--# Install pnpm
--RUN npm install -g pnpm@12.29.0
-+# Enable pnpm via corepack (faster than npm install -g)
-+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
+ # Copy workspace package.json files
+@@ -68,7 +68,7 @@ WORKDIR /app
+ # Copy root workspace files
+ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+ # The pnpm of packageManager in package.json, the only place its version is written
+-RUN npm install -g "$(node -p "require('./package.json').packageManager")"
++RUN corepack enable && corepack prepare --activate
+ COPY patches ./patches
  
- WORKDIR /app
- 
-@@ -64,8 +64,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
-     curl \
-     && rm -rf /var/lib/apt/lists/*
- 
--# Install pnpm
--RUN npm install -g pnpm@12.29.0
-+# Enable pnpm via corepack (faster than npm install -g)
-+RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
- 
- WORKDIR /app
- 
+ # Copy workspace package.json files
