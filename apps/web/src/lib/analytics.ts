@@ -223,6 +223,17 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     /** The region the records come from (maimai NET's), when the import has one */
     region?: AnalyticsRegion
   }
+  /**
+   * The automatic maimai NET import's request got no answer (a network failure) and is tried once more; its
+   * `rating_import_succeeded` or `rating_import_failed` follows
+   */
+  rating_import_retried: {
+    source: RatingImportSource
+    reason: 'network_error'
+    mode: 'merge' | 'replace'
+    trigger: 'automatic' | 'manual'
+    region?: AnalyticsRegion
+  }
   /** The automatic import did not start this visit, and why; no SEGA login happened */
   auto_import_skipped: {
     source: RatingImportSource

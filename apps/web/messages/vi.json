@@ -916,6 +916,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Mở maimai NET quốc tế, hoàn tất đăng ký hoặc liên kết thẻ Aime với SEGA ID này, rồi thử lại.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "Đã xảy ra lỗi không mong muốn. Hãy thử lại.",
   "ratingCalculator_io_import_netRecords_errors_internal": "Server gặp lỗi khi lấy bản ghi. Hãy thử lại sau vài phút.",
+  "ratingCalculator_io_import_netRecords_errors_network": "Mất kết nối khi đang lấy bản ghi. Hãy kiểm tra kết nối rồi thử lại.",
   "ratingCalculator_io_import_netRecords_errors_token": "Không kết nối được maimai NET. Hãy thử lại sau vài phút.",
   "ratingCalculator_io_import_netRecords_dialog_title": "Nhập từ maimai NET",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "Cần trợ giúp về SEGA ID hoặc Aime?",

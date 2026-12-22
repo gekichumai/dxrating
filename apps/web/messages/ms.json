@@ -916,6 +916,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Buka maimai NET antarabangsa, selesaikan pendaftaran atau pautkan kad Aime anda ke SEGA ID ini, kemudian cuba lagi.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "Ralat yang tidak dijangka berlaku. Cuba lagi.",
   "ratingCalculator_io_import_netRecords_errors_internal": "Ralat pelayan berlaku semasa mengambil rekod. Cuba lagi dalam beberapa minit.",
+  "ratingCalculator_io_import_netRecords_errors_network": "Sambungan terputus semasa mengambil rekod. Semak sambungan anda dan cuba lagi.",
   "ratingCalculator_io_import_netRecords_errors_token": "Tidak dapat menyambung ke maimai NET. Cuba lagi dalam beberapa minit.",
   "ratingCalculator_io_import_netRecords_dialog_title": "Import daripada maimai NET",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "Perlukan bantuan dengan SEGA ID atau Aime?",

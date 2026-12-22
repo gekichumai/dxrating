@@ -918,6 +918,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Open international maimai NET, finish registering or linking your Aime card to this SEGA ID, then try again.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "An unexpected error occurred. Try again.",
   "ratingCalculator_io_import_netRecords_errors_internal": "A server error occurred while fetching records. Try again in a few minutes.",
+  "ratingCalculator_io_import_netRecords_errors_network": "The connection dropped while fetching records. Check your connection and try again.",
   "ratingCalculator_io_import_netRecords_errors_token": "Unable to connect to maimai NET. Try again in a few minutes.",
   "ratingCalculator_io_import_netRecords_dialog_title": "Import from maimai NET",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "Need help with SEGA ID or Aime?",

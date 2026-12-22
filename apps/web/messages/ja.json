@@ -918,6 +918,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "インターナショナル版のmaimai NETを開き、このSEGA IDでAimeカードの登録・連携を完了してから、もう一度お試しください。",
   "ratingCalculator_io_import_netRecords_errors_unknown": "予期しないエラーが発生しました。もう一度お試しください。",
   "ratingCalculator_io_import_netRecords_errors_internal": "レコードの取得中にサーバーエラーが発生しました。もう一度お試しください。",
+  "ratingCalculator_io_import_netRecords_errors_network": "レコードの取得中に接続が切れました。通信環境を確認して、もう一度お試しください。",
   "ratingCalculator_io_import_netRecords_errors_token": "maimai NETへの接続に失敗しました。しばらくしてからもう一度お試しください。",
   "ratingCalculator_io_import_netRecords_dialog_title": "maimai NET から読み込み",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "SEGA IDやAimeについてお困りですか？",

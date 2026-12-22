@@ -916,6 +916,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Buka maimai NET internasional, selesaikan pendaftaran atau penautan kartu Aime ke SEGA ID ini, lalu coba lagi.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "Terjadi error tak terduga. Coba lagi.",
   "ratingCalculator_io_import_netRecords_errors_internal": "Terjadi error server saat mengambil skor. Coba lagi dalam beberapa menit.",
+  "ratingCalculator_io_import_netRecords_errors_network": "Koneksi terputus saat mengambil skor. Periksa koneksi Anda, lalu coba lagi.",
   "ratingCalculator_io_import_netRecords_errors_token": "Gagal terhubung ke maimai NET. Coba lagi dalam beberapa menit.",
   "ratingCalculator_io_import_netRecords_dialog_title": "Impor dari maimai NET",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "Butuh bantuan soal SEGA ID atau Aime?",

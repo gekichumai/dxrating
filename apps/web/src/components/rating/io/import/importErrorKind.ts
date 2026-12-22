@@ -59,8 +59,12 @@ const STACK_FRAME = /^\s+at |@.*:\d+:\d+$|@\[native code\]$/
  * only in status are not dropped as repeats of each other. Its stack is the original's frames under that label. When
  * the stack starts with V8's header `<name>: <message>` (which spans as many lines as the message), exactly that is
  * cut, so a message line that looks like a frame goes with it. Otherwise (the message changed after the stack was
- * read, or an engine with no header) every line before the first frame line is dropped. A stack with no frame line is
- * dropped whole.
+ * read, or an engine with no header) every line before the first frame line is dropped.
+ *
+ * An `Error` whose stack has no frame line (Chrome's `TypeError: Failed to fetch` is created inside the browser and has
+ * none, so its Sentry events came with `stacktrace: null`) gets the frames of the place this copy is made instead: the
+ * catch that reports it, which names the call that failed. Those frames are this app's code and carry no message. A
+ * thrown non-Error has no stack.
  */
 export function messageFreeErrorOf(error: unknown, { error_kind, error_status }: ImportErrorKind): Error {
   const label = error_status === undefined ? error_kind : `${error_kind} ${error_status}`
@@ -71,6 +75,20 @@ export function messageFreeErrorOf(error: unknown, { error_kind, error_status }:
   const rest = header && stack.startsWith(`${header}\n`) ? stack.slice(header.length + 1) : stack
   const lines = rest.split('\n')
   const firstFrame = lines.findIndex((line) => STACK_FRAME.test(line))
-  copy.stack = firstFrame === -1 ? undefined : [label, ...lines.slice(firstFrame)].join('\n')
+  if (firstFrame !== -1) {
+    copy.stack = [label, ...lines.slice(firstFrame)].join('\n')
+  } else if (error instanceof Error) {
+    const own = (copy.stack ?? '').split('\n')
+    const ownFirstFrame = own.findIndex((line) => STACK_FRAME.test(line))
+    copy.stack = ownFirstFrame === -1 ? undefined : [label, ...own.slice(ownFirstFrame)].join('\n')
+  } else {
+    copy.stack = undefined
+  }
   return copy
+}
+
+/** Whether `error`'s own stack has a frame line, so its Sentry event shows where it was thrown */
+export function hasStackFrames(error: unknown): boolean {
+  if (!(error instanceof Error) || typeof error.stack !== 'string') return false
+  return error.stack.split('\n').some((line) => STACK_FRAME.test(line))
 }
