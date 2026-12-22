@@ -10,47 +10,46 @@
 
 # DXRating
 
-A web application for [maimai DX](https://maimai.sega.jp/) (music arcade game) providing rating calculators, song data, and community features such as tags, comments, and aliases.
+A free, open-source platform for players of [maimai DX](https://maimai.sega.jp/), SEGA's arcade rhythm game: rating calculators, song and chart data, score import, and community tags, comments and aliases. It is community-run and not affiliated with SEGA.
 
 ## Usage
 
 [![App Store](https://img.shields.io/badge/Download%20on%20the%20App%20Store-0D96F6?logo=appstore&logoColor=FFFFFF&label=iOS)](https://apps.apple.com/app/id6797069834)
 
-[![Cloudflare Pages](https://img.shields.io/badge/Visit%20Production%20Site-F38020?logo=cloudflare-pages&logoColor=FFFFFF&label=Web)](https://dxrating.net)
+[![Cloudflare Workers](https://img.shields.io/badge/Visit%20Production%20Site-F38020?logo=cloudflareworkers&logoColor=FFFFFF&label=Web)](https://dxrating.net)
+
+## For developers
+
+The song and chart data is free to use, including commercially, with no API key or sign-up. Song titles, artwork and charts belong to SEGA and their rights holders; see the [data notice](packages/dxdata/LICENSE).
+
+- **REST API**: the whole song and chart catalog, community tags and aliases, and arcades. Start with [`GET /api/v1/dxdata`](https://miruku.dxrating.net/api/v1/dxdata). The guide and the stability policy are at [dxrating.net/developers](https://dxrating.net/developers).
+- **MCP server**: `https://mcp.dxrating.net/mcp` lets AI assistants search songs, look up charts and calculate ratings. See [mcp.dxrating.net](https://mcp.dxrating.net/).
 
 ## Architecture
 
-This is a [Turborepo](https://turbo.build/repo) monorepo using **pnpm** as the package manager.
+This is a [Turborepo](https://turborepo.com) monorepo using **pnpm** as the package manager.
 
 ```
 apps/
-├── web/          React 19 + Vite SPA (UnoCSS, MUI, wouter, TanStack Query)
-├── backend/      Hono API server (oRPC, Drizzle ORM, PostgreSQL, Better Auth)
-└── functions/    Cloudflare Workers (edge endpoints)
+├── web/               React 19 app, server-rendered with TanStack Start on Cloudflare Workers
+├── backend/           Hono API and MCP server (oRPC, Effect, Drizzle ORM, PostgreSQL, Better Auth)
+├── admin/             Admin console
+├── admin-api/         API of the admin console
+└── shishenmege/       The 是什么歌.com redirect Worker
 
 packages/
-├── dxdata/       Pre-annotated maimai DX song & sheet metadata
-└── tsconfig/     Shared TypeScript base configuration
+├── api-contract/      oRPC contracts shared by the backend and the web app
+├── maimai-domain/     Song catalog, sheet identity, Best 50 and import rules
+├── dxdata/            maimai DX song and sheet metadata
+├── oneshot-renderer/  Best 50 share image renderer
+├── oxlint-plugin/     Lint rules of this repository
+└── tsconfig/          Shared TypeScript base configuration
 
 scripts/
-└── annotator/    Generates annotated song metadata from various sources
+└── annotator/         Generates annotated song metadata from upstream sources
 ```
 
-### Apps
-
-- **`apps/web`** — The main frontend, serving both web and iOS (via WKWebView) variants. Built with React 19, Vite, UnoCSS, Material-UI 5, and shadcn/ui. Supports 4 languages (en, ja, zh-Hans, zh-Hant) via i18next, with an in-browser SQLite database (sql.js) for offline song data.
-
-- **`apps/backend`** — The API server built on Hono. Uses oRPC for type-safe API contracts (defined with Zod), Drizzle ORM with PostgreSQL 16 for persistence, and Better Auth for authentication (email/password, Google/GitHub OAuth, passkeys).
-
-- **`apps/functions`** — Cloudflare Workers edge functions built on Hono, mirroring select backend endpoints for lower latency.
-
-### Packages
-
-- **`packages/dxdata`** — The legacy compatibility snapshot and TypeScript
-  helpers. New native clients read the published catalog API; this package
-  remains while existing web and renderer consumers migrate.
-
-- **`packages/tsconfig`** — Shared TypeScript configuration used across all apps and packages.
+The web app is available in 11 languages through Paraglide JS, and loads the song catalog from the published catalog API. Server renders use the snapshot bundled from `packages/dxdata`.
 
 ### Published catalog API
 
@@ -75,19 +74,19 @@ a single deployment authority.
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React 19, Vite, UnoCSS, MUI 5, wouter, TanStack Query |
-| Backend | Hono, oRPC, Drizzle ORM, PostgreSQL 16, Better Auth |
-| Edge | Cloudflare Workers, Hono |
-| Language | TypeScript 5.9, ESM throughout |
-| Monorepo | Turborepo, pnpm 10 |
+| Frontend | React 19, TanStack Start, Router and Query, Vite, UnoCSS, MUI 5 |
+| Backend | Hono, oRPC, Effect, Drizzle ORM, PostgreSQL 18, Better Auth |
+| Edge | Cloudflare Workers, CDN, R2, Turnstile |
+| Language | TypeScript, ESM throughout |
+| Monorepo | Turborepo, pnpm |
 | Linting | oxlint + oxfmt |
-| Testing | Vitest |
+| Testing | Vitest, Playwright |
 | Observability | PostHog, Sentry |
 
 ## Prerequisites
 
-- **Node.js** 26.15.1
-- **pnpm** 10.30.3+
+- **Node.js**, at the version in [`.node-version`](.node-version)
+- **pnpm**, at the version in `packageManager` of [`package.json`](package.json)
 - **Docker** (for running PostgreSQL locally)
 
 ## Getting Started
@@ -150,13 +149,13 @@ pnpm --filter @gekichumai/dxrating-web test   # Web unit tests
 
 ## Deployment
 
-- **Web** — Cloudflare Pages
+- **Web** — Cloudflare Workers
 - **Backend** — Docker container deployed via Coolify
 - **CI/CD** — GitHub Actions auto-tags versions on push to `main` and triggers deployments
 
 ## Useful Links
 
-- [Turborepo Documentation](https://turbo.build/repo/docs)
+- [Turborepo Documentation](https://turborepo.com/docs)
 - [Hono Documentation](https://hono.dev)
 - [oRPC Documentation](https://orpc.unnoq.com)
 - [Drizzle ORM Documentation](https://orm.drizzle.team)
