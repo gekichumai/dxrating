@@ -2,7 +2,7 @@ import { createORPCClient } from '@orpc/client'
 import type { RouterContractClient } from '@orpc/contract'
 import type { JsonifiedClient } from '@orpc/openapi'
 import { OpenAPILink } from '@orpc/openapi/fetch'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { decodeLegacyErrorResponse, publicAppContract } from '@gekichumai/api-contract'
 import { getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 

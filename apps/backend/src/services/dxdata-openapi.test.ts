@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type * as OpenAPI from '@openapi-spec/types/v3.1'
 import { PublishedDxdataCatalogSchema, addPublishedDxdataToOpenApi } from './dxdata-openapi'
 

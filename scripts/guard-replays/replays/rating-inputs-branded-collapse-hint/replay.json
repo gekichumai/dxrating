@@ -5,6 +5,6 @@
     "#416 519a22d3, 6bb965c7 (record grouping kept a hint calculateBest50 would not)"
   ],
   "guard": "collapsePlays in maimai-domain is the one collapse; its property test checks every field and the hint against every input order",
-  "check": "pnpm --filter @gekichumai/maimai-domain exec vitest run src/__tests__/collapse-plays.test.ts",
+  "check": "pnpm --filter @gekichumai/maimai-domain exec vp test run src/__tests__/collapse-plays.test.ts",
   "expect": "keeps each field at its best over every play and the hint calculateBest50 keeps, in any order"
 }

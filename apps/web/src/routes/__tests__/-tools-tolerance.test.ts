@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { getCatalogDocument } from '@/catalog/catalogSource'
 import { buildSheetTolerancePath } from '@/components/sheet/sheetLinks'
 import { Route, loadToleranceSheet, toToleranceSheet, validateToleranceSearch } from '../tools/tolerance'

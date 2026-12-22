@@ -1,6 +1,6 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { buildConstantTable, type ConstantTable } from '@/components/chartDiscovery/constantTables'
 import { getSheetTitleLabel } from '@/components/song/sheetDisplay'

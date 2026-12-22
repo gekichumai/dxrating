@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { NetImportError } from '../../../lib/functions/client'
 import { NO_SUCCESS_WINDOW_MS, netOutcome, recordNetFailure, recordNetSuccess } from './telemetry'
 

@@ -4,7 +4,7 @@ import { it as effectIt } from '@effect/vitest'
 import { Data, Duration, Effect, Fiber } from 'effect'
 import { TestClock } from 'effect/testing'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }))
 vi.mock('@sentry/node', async (importOriginal) => {

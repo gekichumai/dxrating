@@ -16,6 +16,7 @@ export interface WorkspacePackage {
   dir: string
   /** Workspace packages it depends on, by name. */
   workspaceDeps: string[]
+  /** The package's `test` script runs Vitest (`vp test`). */
   vitest: boolean
   /** The package's `test` script when it is a node:test run. */
   nodeTest: boolean
@@ -78,17 +79,17 @@ export function planChecks(input: {
   const steps: Step[] = []
   const notRun: string[] = []
 
-  // oxfmt picks the files it formats (.oxfmtrc.json ignores some types and paths) and skips the rest.
+  // oxfmt picks the files it formats (vite.config.ts ignores some types and paths) and skips the rest.
   if (existing.length > 0) {
     steps.push({
       label: 'Format (oxfmt)',
       command: 'pnpm',
-      args: ['exec', 'oxfmt', '--check', '--no-error-on-unmatched-pattern', ...existing],
+      args: ['exec', 'vp', 'fmt', '--check', '--no-error-on-unmatched-pattern', ...existing],
     })
   }
   const linted = existing.filter((file) => LINTED.test(file))
   if (linted.length > 0) {
-    steps.push({ label: 'Lint (oxlint)', command: 'pnpm', args: ['exec', 'oxlint', ...linted] })
+    steps.push({ label: 'Lint (oxlint)', command: 'pnpm', args: ['exec', 'vp', 'lint', ...linted] })
   }
   if (input.base) {
     steps.push({
@@ -124,7 +125,7 @@ export function planChecks(input: {
       if (tests.length > 0) {
         notRun.push(
           `${pkg.name} tests need Postgres (pnpm --filter ${pkg.name} db:up if it has one), run them with:\n` +
-            `    pnpm --filter ${pkg.name} exec vitest run ${tests.map((test) => relative(pkg.dir, test)).join(' ')}`,
+            `    pnpm --filter ${pkg.name} exec vp test run ${tests.map((test) => relative(pkg.dir, test)).join(' ')}`,
         )
       }
     } else if (pkg.vitest) {
@@ -135,7 +136,8 @@ export function planChecks(input: {
           '--filter',
           pkg.name,
           'exec',
-          'vitest',
+          'vp',
+          'test',
           'related',
           '--run',
           '--passWithNoTests',
@@ -200,7 +202,7 @@ export function workspacePackages(): WorkspacePackage[] {
           workspaceDeps: Object.entries(deps)
             .filter(([, version]) => version.startsWith('workspace:'))
             .map(([name]) => name),
-          vitest: 'vitest' in deps,
+          vitest: /^vp test\b/.test(manifest.scripts?.test ?? ''),
           nodeTest: /^node --test\b/.test(manifest.scripts?.test ?? ''),
         }
       }),

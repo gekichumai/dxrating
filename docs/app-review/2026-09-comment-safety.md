@@ -22,9 +22,9 @@ Each comment from another user has a menu with **Report comment** and **Block au
 Use the backend's normal trusted database environment; these commands are for an authorized operator, not a public API. From `apps/backend`:
 
 ```sh
-pnpm exec tsx src/moderate-comments.ts list
-pnpm exec tsx src/moderate-comments.ts remove <report-id>
-pnpm exec tsx src/moderate-comments.ts dismiss <report-id>
+pnpm exec vpx src/moderate-comments.ts list
+pnpm exec vpx src/moderate-comments.ts remove <report-id>
+pnpm exec vpx src/moderate-comments.ts dismiss <report-id>
 ```
 
 `remove` soft-removes the comment globally and resolves all reports for it. `dismiss` resolves only the chosen report. Neither restores a reporter's hidden comment or changes their block preference. Queue records follow account/comment deletion through database foreign keys.

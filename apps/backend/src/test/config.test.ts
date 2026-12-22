@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const COMMAND_LINE_DATABASE_URL = 'postgres://postgres:postgres@localhost:5432/dxrating_test'
 const ENV_LOCAL_DATABASE_URL = 'postgres://postgres:postgres@localhost:5432/dxrating'

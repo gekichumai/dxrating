@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { CATALOG_UNVERIFIED_HINT_SHOWN_KEY, CatalogUnverifiedHint } from '../CatalogUnverifiedHint'
 
 const toastMock = vi.hoisted(() => vi.fn())

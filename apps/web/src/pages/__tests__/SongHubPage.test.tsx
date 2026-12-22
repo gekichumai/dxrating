@@ -1,7 +1,7 @@
 import { VersionEnum } from '@gekichumai/dxdata'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { buildSongHubLinks } from '@/components/song/hub/songHubLinks'
 import { SongHubPage } from '../SongHubPage'
 

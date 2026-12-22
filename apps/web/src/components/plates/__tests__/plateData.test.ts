@@ -1,6 +1,6 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { collapsePlays, getSongCatalog, LATEST_REGION_VERSIONS, listPlates } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   buildPlateIndex,
   buildPlatePageData,

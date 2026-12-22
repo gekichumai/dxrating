@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import { SongBackLink, canReturnWithinSite } from '../SongBackLink'
 

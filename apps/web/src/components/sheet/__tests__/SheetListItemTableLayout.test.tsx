@@ -1,7 +1,7 @@
 import type { ServerEnum } from '@gekichumai/dxdata'
 import { CategoryEnum, DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import type { FlattenedSheet } from '@/songs'
 import { SheetListItemContent } from '../SheetListItem'
 import { SheetRowLayoutContext } from '../sheetRowLayout'

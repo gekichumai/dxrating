@@ -1,5 +1,5 @@
 import { DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { SUPPORTED_LOCALES } from '@/setup/locale'
 import {
   buildChartOgImageAlt,

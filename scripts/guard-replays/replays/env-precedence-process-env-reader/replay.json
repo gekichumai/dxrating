@@ -5,6 +5,6 @@
     "gekichumai/meta#79 round 2 review: assetFetcher.ts, services/mcp/analytics.ts, lib/functions/sentry.ts and app.ts still read process.env after that change, so the ASSETS_* and MCP_* lines of .env.example did nothing"
   ],
   "guard": "the oxlint rule dxrating/settings-from-config",
-  "check": "pnpm exec oxlint apps/backend/src/services/functions/oneshot-renderer/assetFetcher.ts",
+  "check": "pnpm exec vp lint apps/backend/src/services/functions/oneshot-renderer/assetFetcher.ts",
   "expect": "Read settings through apps/backend/src/config.ts, not process.env"
 }

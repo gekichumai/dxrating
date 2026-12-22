@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { VERSION_SLUG_MAP } from '@gekichumai/dxdata'
 import { getCatalogDocument } from '@/catalog/catalogSource'
 import { SEARCH_QUERY_MAX_LENGTH } from '@/components/sheet/searchQuerySeed'

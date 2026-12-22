@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog } from './catalog'
 import { handleMcpRequest, NOT_ACCEPTABLE } from './http'
 import { publishedCatalog } from './test-fixture'

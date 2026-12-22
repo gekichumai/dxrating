@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/server'
 import { Cause } from 'effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { ClientClosedRequestError, RequestRunnerClosedError } from '../../request-runner'
 import { NetImportError } from './client'
 import { classifyFailure } from './sentry'

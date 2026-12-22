@@ -1,7 +1,6 @@
 import { AppContextProvider } from '@/models/context/AppContext'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { VersionRegionSwitcher } from '../VersionRegionSwitcher'
 
 vi.mock('~icons/mdi/information', () => ({

@@ -1,7 +1,7 @@
 import { VersionEnum } from '@gekichumai/dxdata'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { CombinedTags } from '../models/useCombinedTags'
 import { useSheets, useSongs, type ServerAlias } from '../songs'
 import { getSnapshotFlattenedSheets as getFlattenedSheetsForVersion } from '../test-utils/catalog'

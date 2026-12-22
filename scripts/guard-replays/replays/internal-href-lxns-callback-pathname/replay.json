@@ -5,6 +5,6 @@
     "#685 3fcea0f1 (fixed by comparing splitLocalePath(window.location.pathname).pathname)"
   ],
   "guard": "dxrating/internal-href (packages/oxlint-plugin) at error for apps/web/src",
-  "check": "pnpm exec oxlint apps/web/src/routes/__root.tsx",
+  "check": "pnpm exec vp lint apps/web/src/routes/__root.tsx",
   "expect": "dxrating(internal-href): window.location.pathname carries the language prefix"
 }

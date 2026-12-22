@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { RANK_COEFFICIENT_ROWS } from '../RatingExplainer'
 
 describe('RANK_COEFFICIENT_ROWS', () => {

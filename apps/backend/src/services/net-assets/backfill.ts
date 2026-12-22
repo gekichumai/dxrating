@@ -120,11 +120,10 @@ export const backfillNetAsset = (
     ).pipe(Effect.orElseSucceed(() => undefined))
     const record = (cdnPath: string, resolvedBy: 'operator_match' | 'operator_upload') =>
       attempt(() => dependencies.recordResolution(row.id, cdnPath, resolvedBy)).pipe(
-        Effect.map(
-          (recorded): BackfillOutcome =>
-            recorded
-              ? { id: row.id, outcome: resolvedBy === 'operator_match' ? 'matched' : 'uploaded', cdnPath }
-              : { id: row.id, outcome: 'raced' },
+        Effect.map((recorded): BackfillOutcome =>
+          recorded
+            ? { id: row.id, outcome: resolvedBy === 'operator_match' ? 'matched' : 'uploaded', cdnPath }
+            : { id: row.id, outcome: 'raced' },
         ),
         Effect.catch((error) =>
           Effect.succeed<BackfillOutcome>({ id: row.id, outcome: 'failed', reason: `record: ${reasonOf(error)}` }),

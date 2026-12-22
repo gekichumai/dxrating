@@ -1,7 +1,7 @@
 import { Experimental_CssVarsProvider as CssVarsProvider } from '@mui/material/styles'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import { THEME_ATTRIBUTE, THEME_MODE_STORAGE_KEY } from '@/setup/theme-script'
 import { DisplayPreferencesMenu, ThemeSelector } from '../ThemeSelector'

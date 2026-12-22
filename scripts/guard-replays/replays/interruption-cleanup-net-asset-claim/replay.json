@@ -5,7 +5,7 @@
     "the release it added sat one yield after the claim query, so an interruption at that yield still kept the claim (fixed with Effect.acquireUseRelease)"
   ],
   "guard": "apps/backend/src/test/net-asset-vocabulary.test.ts interrupts resolveNetAssetOutcome after each database step (interrupt-each-step.ts) and checks that no claim is left",
-  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/net-asset-vocabulary.test.ts",
+  "check": "pnpm --filter @gekichumai/backend exec vp test run src/test/net-asset-vocabulary.test.ts",
   "expect": "claim still held after interruption at step",
   "needs": ["postgres"]
 }

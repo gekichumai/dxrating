@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { VERSION_THEME } from '@/theme'
 
 // --on-accent in dark mode: the text that dark-mode accent fills carry

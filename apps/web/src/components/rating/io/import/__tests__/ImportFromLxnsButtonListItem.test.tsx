@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Dialog, Menu, MenuList, TextField } from '@mui/material'
 import { type ReactElement, useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ImportFromLxnsButtonListItem } from '../ImportFromLxnsButtonListItem'
 
 // A sign-in dialog shaped like useAuth's: an MUI Dialog (portalled) with a focusable field

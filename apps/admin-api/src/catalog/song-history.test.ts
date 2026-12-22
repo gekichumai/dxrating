@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { clearSongHistoryCache, fillSongHistoryCache } from './song-history'
 import { clearCatalogFixture, createCatalogFixtureSchema, publishFixture } from './test-fixture'
 import { ANNOUNCEMENT_READER, CATALOG_READER, makeCatalogTestApp } from './test-harness'

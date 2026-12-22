@@ -1,6 +1,6 @@
 // LXNS OAuth completion is bound to the DXRating user who started the authorization: the callback only forwards
 // code and state, and lxns.complete exchanges them for that user's session alone.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 vi.hoisted(() => {
   process.env.LXNS_CLIENT_ID = 'synthetic-client'

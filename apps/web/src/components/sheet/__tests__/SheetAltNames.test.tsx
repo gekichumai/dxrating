@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { SheetAltNames } from '../SheetAltNames'
 
 // happy-dom has no layout: the list is 300px tall, and 112px (7rem) while its collapsed max-height applies

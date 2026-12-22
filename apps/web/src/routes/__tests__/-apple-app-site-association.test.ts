@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildAppleAppSiteAssociation } from '../[.]well-known/apple-app-site-association'
 
 const LOCALE_PREFIXES = ['ja', 'ko', 'zh-hans', 'zh-hant', 'ms', 'id', 'fil', 'vi', 'th', 'my']

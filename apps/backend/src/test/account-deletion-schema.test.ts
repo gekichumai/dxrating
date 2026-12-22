@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { cleanDatabase, setupTestServer, signUp, teardownTestServer } from './setup'
 
 const CLOUD_SAVE_TABLES = [

@@ -1,6 +1,6 @@
 // The app update operator CLI and the read-side guard rails (gekichumai/dxrating-ios#244), without a database.
 import { compareAppVersions, isAppVersion } from '@gekichumai/api-contract'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { toPublicAppUpdatePolicy, type AppUpdatePolicyRow } from '../services/app-update'
 import { forcingNotice, nextAppUpdatePolicy, parseAppUpdateArgs, type StoredAppUpdatePolicy } from './app-update-cli'
 

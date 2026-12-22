@@ -1,7 +1,7 @@
 import { VersionEnum } from '@gekichumai/dxdata'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { VersionMultiSelect, VersionPicker } from '../VersionPicker'
 import { parseSheetFilterLink, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 

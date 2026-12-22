@@ -10,7 +10,7 @@
  *                            .env.local, which beats .env)
  *
  * Usage:
- *   SUPABASE_DATABASE_URL=postgres://... pnpm exec tsx scripts/migrate-from-supabase.ts
+ *   SUPABASE_DATABASE_URL=postgres://... pnpm exec vpx scripts/migrate-from-supabase.ts
  */
 
 import { Pool, type PoolClient, type QueryResultRow } from 'pg'

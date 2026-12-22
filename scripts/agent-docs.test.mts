@@ -273,7 +273,7 @@ test('a missing path is reported, while package specifiers, URL paths and code b
     'Import `hono/cors`, `@orpc/server` and `effect/unstable/sql/SqlError`; call `/api/v1/tags`.',
     'Local settings go in `apps/backend/.env.local`.',
     '```bash',
-    'cd apps/backend && pnpm vitest run src/test/missing.test.ts `apps/also-missing/`',
+    'cd apps/backend && pnpm exec vp test run src/test/missing.test.ts `apps/also-missing/`',
     '```',
   ].join('\n')
   assert.deepEqual(missingPaths(doc, root), [
@@ -302,7 +302,7 @@ test('a pnpm command is checked against the scripts and binaries of the package 
   const doc = [
     'Run `pnpm guard:replays --only <id>` and `pnpm --filter @gekichumai/dxrating-web search:eval`.',
     'Not `pnpm verify:perf`, nor `pnpm --filter @gekichumai/backend search:eval`.',
-    '`cd apps/backend && pnpm vitest run src/test/auth.test.ts` and `pnpm exec playwright test` are fine.',
+    '`cd apps/backend && pnpm exec vp test run src/test/auth.test.ts` and `pnpm exec playwright test` are fine.',
     '```bash',
     'pnpm install              # Install dependencies',
     'pnpm --filter @gekichumai/backend db:up',

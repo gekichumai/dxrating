@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { publishedCatalog, UMIYURI } from '../services/mcp/test-fixture'
 import {
   renderChartOgImageEffect,

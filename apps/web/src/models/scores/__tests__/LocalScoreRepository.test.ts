@@ -1,5 +1,5 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { PlayEntry } from '../../../components/rating/RatingCalculatorAddEntryForm'
 import { getMigrationCatalog } from '../../../catalog/savedDataMigration'
 import { LocalScoreRepository, mergeImportedEntries, readStoredEntries } from '../LocalScoreRepository'

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { apiClient } from '@/lib/orpc'
 import { Route, loadTrendingRouteData } from '../charts/trending'
 

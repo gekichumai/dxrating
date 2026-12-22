@@ -6,14 +6,14 @@
   "scripts": {
     "dev": "wrangler dev",
     "build": "tsc --noEmit && wrangler deploy --dry-run --outdir dist",
-    "lint": "oxlint .",
-    "test": "vitest run",
+    "lint": "vp lint .",
+    "test": "vp test run",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "7.0.2",
-    "vitest": "catalog:",
+    "vite-plus": "catalog:",
     "wrangler": "^4.173.1"
   }
 }

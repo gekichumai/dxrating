@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import {
   FIXTURE_EMAIL_DOMAIN,
   FIXTURE_ISSUER,

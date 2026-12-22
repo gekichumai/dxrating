@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import toast from 'react-hot-toast'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import { attachAnalyticsClient, createRatingImportTracker, resetAnalyticsForTests } from '@/lib/analytics'
 import { CloudScoreRepository } from '@/models/scores/CloudScoreRepository'

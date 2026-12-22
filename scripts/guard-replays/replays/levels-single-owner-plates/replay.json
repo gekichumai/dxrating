@@ -4,6 +4,6 @@
     "#418 397ed1dc (plateData levelOn: serverOverrides[region] ?? base, ignoring the version's value: 回レ！雪月花 on intl showed 12.0 where the catalog and ratings use 12.5)"
   ],
   "guard": "no-restricted-properties on serverOverrides in apps/** (use sheetLevelOn from maimai-domain)",
-  "check": "pnpm exec oxlint apps/web/src/components/plates/plateData.ts",
+  "check": "pnpm exec vp lint apps/web/src/components/plates/plateData.ts",
   "expect": "sheetLevelOn(sheet, { version, region })"
 }

@@ -1,7 +1,7 @@
 import { getSongCatalog, LATEST_REGION_VERSIONS, type SongCatalogSource } from '@gekichumai/maimai-domain'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog } from './catalog'
 import { minAchievementFor, RANK_THRESHOLDS, ratingOf } from './rating'
 import { createMcpServer } from './server'

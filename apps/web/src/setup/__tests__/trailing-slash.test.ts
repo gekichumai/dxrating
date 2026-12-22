@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { trailingSlashRedirect } from '../trailing-slash'
 
 const redirectOf = (url: string, method = 'GET') => trailingSlashRedirect(new Request(url, { method }))

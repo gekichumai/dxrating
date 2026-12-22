@@ -5,6 +5,6 @@
     "#697 337b46db (rewrote it through maimai NET with no maximum of its own after review)"
   ],
   "guard": "packages/maimai-domain/src/import-normalizers.ts: every normalizer returns a NormalizedImport whose checks[] report each validated row's dxRules ({ kind: 'skipped', reason } from scoreValidationChartOf), and score-validation.test.ts asserts reason 'ambiguous-id' on the normalizer result",
-  "check": "pnpm --filter @gekichumai/maimai-domain exec vitest run src/__tests__/score-validation.test.ts -t 'skips the DX rules on dxdata 360'",
+  "check": "pnpm --filter @gekichumai/maimai-domain exec vp test run src/__tests__/score-validation.test.ts -t 'skips the DX rules on dxdata 360'",
   "expect": "+       \"reason\": \"provider\","
 }

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { ActiveSaveContext, type ActiveSave } from '@/models/scores/ActiveSaveContext'
 import { UserProfileModal } from '../UserProfileModal'
 import { VersionEnum } from '@gekichumai/dxdata'

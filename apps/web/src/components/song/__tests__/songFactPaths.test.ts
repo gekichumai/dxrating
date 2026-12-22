@@ -1,5 +1,5 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildSearchQuerySeedSheets, SEARCH_QUERY_MAX_LENGTH } from '@/components/sheet/searchQuerySeed'
 import { validateSearchParams } from '@/routes/index'
 import { linkableDesigner, nameSearchPath, nameSearchQuery } from '../songFactPaths'

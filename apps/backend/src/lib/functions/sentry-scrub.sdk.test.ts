@@ -3,7 +3,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import * as Sentry from '@sentry/node'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { CREDENTIAL_ROUTES } from '../credential-hygiene'
 import { sentryOptions } from './sentry'
 

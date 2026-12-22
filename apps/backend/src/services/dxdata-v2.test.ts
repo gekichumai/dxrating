@@ -5,7 +5,7 @@ import { fromV2Catalog, fromV2Community, toV2Catalog, toV2Community, type Catalo
 import { Effect, Fiber } from 'effect'
 import { DXDATA_V2_PATH } from '@gekichumai/api-contract'
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { cors } from '../cors'
 import { createDxdataEffect } from './dxdata'
 import { createDxdataV2Store, DXDATA_V2_CACHE_TAG } from './dxdata-v2'

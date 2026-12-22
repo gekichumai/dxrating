@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { SUPPORTED_LOCALES } from '../locale'
 
 // Adding a language takes the shared list (packages/api-contract/src/locales.ts), Paraglide's settings and a

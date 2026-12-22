@@ -1,5 +1,5 @@
 import { Effect, Fiber } from 'effect'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { audited } from './audit'
 import type { Principal } from './require-admin'
 

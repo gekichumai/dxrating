@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 vi.hoisted(() => {
   process.env.DIVING_FISH_CLIENT_ID = 'test-df-client-id'

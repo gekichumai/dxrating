@@ -6,7 +6,7 @@ import {
 } from '@gekichumai/api-contract'
 import type { Provenance } from '@gekichumai/maimai-domain'
 import { IDBFactory } from 'fake-indexeddb'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import type { PlayEntry } from '../../../components/rating/RatingCalculatorAddEntryForm'
 import {
   autoNetImportKey,

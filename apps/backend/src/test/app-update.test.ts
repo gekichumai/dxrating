@@ -1,7 +1,7 @@
 // The app update policy (gekichumai/dxrating-ios#244): the public read. The operator CLI is the only writer, so these
 // tests write rows directly, including ones the CLI would refuse.
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { cleanDatabase, getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 
 describe('App update policy', () => {

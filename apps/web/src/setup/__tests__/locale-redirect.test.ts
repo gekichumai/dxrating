@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { localeRedirect, sameOriginLocation } from '../locale-redirect'
 
 const get = (path: string, headers: Record<string, string> = {}, method = 'GET') =>

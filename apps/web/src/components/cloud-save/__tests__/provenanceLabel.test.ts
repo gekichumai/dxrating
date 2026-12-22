@@ -1,5 +1,5 @@
 import type { Provenance } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { describeProvenance, labelSeparator, shortAccountId } from '../provenanceLabel'
 
 const base: Provenance = {

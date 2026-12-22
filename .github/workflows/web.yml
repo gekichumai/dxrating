@@ -67,7 +67,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run web tests
-        run: pnpm --filter @gekichumai/dxrating-web exec vitest run
+        run: pnpm --filter @gekichumai/dxrating-web exec vp test run
 
   # What the e2e jobs run: on a pull request, what the change can reach; everything on any other event, and whenever the
   # planner cannot tell
@@ -126,7 +126,7 @@ jobs:
       # A build time 12 hours back puts the header's "built N hr. ago" on every page, as in deployed builds, with a
       # midnight of the matrix's time zones between it and the render most hours of the day (gekichumai/meta#99)
       - name: Build
-        run: VITE_BUILD_TIME="$(date --utc --date='12 hours ago' +%FT%TZ)" pnpm --filter @gekichumai/dxrating-web exec vite build
+        run: VITE_BUILD_TIME="$(date --utc --date='12 hours ago' +%FT%TZ)" pnpm --filter @gekichumai/dxrating-web exec vp build
         timeout-minutes: 10
         env:
           SENTRY_RELEASE: dxrating@pr-0+0000000

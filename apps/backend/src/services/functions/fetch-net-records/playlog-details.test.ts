@@ -1,6 +1,6 @@
 import { Effect, Fiber, ManagedRuntime } from 'effect'
 import { TestClock } from 'effect/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { NetImportError } from '../../../lib/functions/client'
 import type { PlaylogDetail, RecentPlay, RecentRecord } from '../../../lib/functions/record'
 import { NO_NOTES, type NoNotes } from '../../../lib/functions/parsePlaylogDetail'

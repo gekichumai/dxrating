@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 // config.ts reads the environment once, at import: every private route is reachable (the opt-in phase is open and
 // server imports are on), so the account binding is what answers.

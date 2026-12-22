@@ -4,6 +4,6 @@
     "#509 00d5c1a (fix(web): recreate memoized callbacks when the locale switches: SecuritySection's useAsyncFn password change and passkey add omitted locale)"
   ],
   "guard": "react/exhaustive-deps at error, with useAsync and useAsyncFn as additional hooks",
-  "check": "pnpm exec oxlint apps/web/src/components/global/preferences/SecuritySection.tsx",
+  "check": "pnpm exec vp lint apps/web/src/components/global/preferences/SecuritySection.tsx",
   "expect": "React Hook useAsyncFn has a missing dependency: 'locale'"
 }

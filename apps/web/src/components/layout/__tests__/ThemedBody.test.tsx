@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { VERSION_THEME } from '@/theme'
 import { VersionEnum } from '@gekichumai/dxdata'
 import { useVersionTheme } from '@/utils/useVersionTheme'

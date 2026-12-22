@@ -1,0 +1,7 @@
+{
+  "mistake": "admin-api imports a backend module outside db-schema, edge-cache and http-client. The rule against it used a regex look-ahead, which oxlint 1.64 ignored without an error, so nothing enforced it.",
+  "history": ["#579 4ed751cb (added the rule with the look-ahead)"],
+  "guard": "the apps/admin-api no-restricted-imports group in lint.config.mts",
+  "check": "pnpm exec vp lint apps/admin-api",
+  "expect": "admin-api may import only @gekichumai/backend/db-schema"
+}

@@ -1,6 +1,6 @@
 import { SUPPORTED_LOCALES } from '@gekichumai/api-contract'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { localizeAuthError } from '../lib/auth-error-localization'
 import { AUTH_ERROR_CODES, AUTH_ERROR_TRANSLATIONS } from '../lib/auth-error-translations'
 import { cleanDatabase, extractSessionCookie, getBaseUrl, setupTestServer, signUp, teardownTestServer } from './setup'

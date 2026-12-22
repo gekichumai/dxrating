@@ -64,7 +64,7 @@ cd apps/web && E2E_BASE_URL="$WEB_URL" E2E_CHROMIUM_PATH=/usr/bin/google-chrome 
   pnpm exec playwright test e2e/layout-overflow.spec.ts
 ```
 
-The specs expect a production build (`pnpm --filter @gekichumai/dxrating-web build`, then `vite preview`; the config does this itself when `E2E_BASE_URL` is unset, on `E2E_PREVIEW_PORT`, default 4318, so set that to a free port if another checkout holds it). Against the dev server one spec that seeds a local save (`/songs/dsng_mrw93jj9sk`) timed out on a cold start; judge hydration specs (`hydration-matrix`) on a production build, as AGENTS.md requires after SSR-visible changes.
+The specs expect a production build (`pnpm --filter @gekichumai/dxrating-web build`, then `pnpm exec vp preview`; the config does this itself when `E2E_BASE_URL` is unset, on `E2E_PREVIEW_PORT`, default 4318, so set that to a free port if another checkout holds it). Against the dev server one spec that seeds a local save (`/songs/dsng_mrw93jj9sk`) timed out on a cold start; judge hydration specs (`hydration-matrix`) on a production build, as AGENTS.md requires after SSR-visible changes.
 
 ## Evidence
 
@@ -85,7 +85,7 @@ agent-browser close
 $S down
 ```
 
-`down` ends exactly the processes in the sessions `up` created (pnpm wrapper, Vite, workerd, tsx), removes the Docker container it started, deletes state and pid files, and keeps `$EVIDENCE_DIR`. It never matches by name. After a failed attempt, run `down` too, then check `ss -ltnp | grep <your WEB_PORT>` is empty.
+`down` ends exactly the processes in the sessions `up` created (pnpm wrapper, Vite, workerd, vpx), removes the Docker container it started, deletes state and pid files, and keeps `$EVIDENCE_DIR`. It never matches by name. After a failed attempt, run `down` too, then check `ss -ltnp | grep <your WEB_PORT>` is empty.
 
 ## Isolation limits
 

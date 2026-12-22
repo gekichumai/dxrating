@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { dirname, join, relative } from 'node:path'
+import { lint } from '../lint.config.mts'
 
 interface Manifest {
   name: string
@@ -53,11 +54,10 @@ function packageName(specifier: string): string | undefined {
 }
 
 const root = manifestFor(dirname(import.meta.dirname))
-const oxlintConfig = JSON.parse(readFileSync(join(import.meta.dirname, '../.oxlintrc.json'), 'utf8'))
-for (const plugin of oxlintConfig.jsPlugins ?? []) {
+for (const plugin of lint.jsPlugins) {
   const name = packageName(typeof plugin === 'string' ? plugin : plugin.specifier)
   if (name && !root?.declared.has(name)) {
-    throw new Error(`Add ${name} to package.json devDependencies: .oxlintrc.json loads it as a jsPlugin.`)
+    throw new Error(`Add ${name} to package.json devDependencies: lint.config.mts loads it as a jsPlugin.`)
   }
 }
 

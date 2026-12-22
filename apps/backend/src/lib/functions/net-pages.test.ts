@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { DOMParser } from 'xmldom-qsa'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { NET_PAGES, readNetPage, type NetPage, type NetPageKind, type NetRegion } from './net-pages'
 
 // gekichumai/meta#79: every maimai NET parser is held to recorded real pages. Parsers written against invented markup

@@ -6,7 +6,7 @@
     "gekichumai/meta#102"
   ],
   "guard": "apps/backend/src/services/cloud-save/merge.ts mergeOrShortCircuit derives its key from the records it merges; cloud-save-merge.test.ts asserts the merge path ('records-changed')",
-  "check": "pnpm --filter @gekichumai/backend exec vitest run src/test/cloud-save-merge.test.ts -t 'keys the short-circuit on the records it merges'",
+  "check": "pnpm --filter @gekichumai/backend exec vp test run src/test/cloud-save-merge.test.ts -t 'keys the short-circuit on the records it merges'",
   "expect": "-   \"reason\": \"records-changed\",",
   "needs": ["postgres"]
 }

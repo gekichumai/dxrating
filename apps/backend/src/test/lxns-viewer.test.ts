@@ -1,7 +1,7 @@
 // The LXNS routes act on the signed-in viewer's credential only (gdp-ts `ViewerIs`); see src/test/gdp-mistakes.ts
 // for the calls that must not compile.
 import { pool } from '../db/index'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import {
   authenticatedFetch,
   cleanDatabase,

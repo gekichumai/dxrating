@@ -80,7 +80,7 @@ test('Postgres tests and replays that need a service are named, not run', () => 
     ['apps/backend/src/test/private-route-binding.test.ts'],
   )
   assert.ok(!steps.some((step) => step.label.startsWith('@gekichumai/backend')))
-  assert.match(notRun[0], /vitest run src\/test\/private-route-binding\.test\.ts/)
+  assert.match(notRun[0], /vp test run src\/test\/private-route-binding\.test\.ts/)
   assert.match(notRun[1], /guard replay hydration needs e2e: pnpm guard:replays --needs e2e --only hydration/)
 })
 

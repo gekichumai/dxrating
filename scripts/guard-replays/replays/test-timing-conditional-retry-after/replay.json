@@ -4,6 +4,6 @@
     "#712 b1211cb4 (net-import-errors-http.test.ts; review comment https://github.com/gekichumai/dxrating/pull/712#issuecomment-7264148230)"
   ],
   "guard": "oxlint rule test-boundaries/no-conditional-expect",
-  "check": "pnpm exec oxlint apps/backend/src/test/net-import-errors-http.test.ts",
+  "check": "pnpm exec vp lint apps/backend/src/test/net-import-errors-http.test.ts",
   "expect": "test-boundaries(no-conditional-expect)"
 }

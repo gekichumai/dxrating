@@ -4,6 +4,6 @@
     "https://github.com/gekichumai/dxrating/pull/690 (6ae02f24: ConditionalPasskey only ignored its autofill request on unmount; owner report of a passkey dialog over the sign-up error)"
   ],
   "guard": "dxrating/webauthn-request-owner (packages/oxlint-plugin/webauthn-request-owner.ts): passkey autofill starts only in useConditionalPasskey, which cancels it on unmount",
-  "check": "pnpm exec oxlint apps/web/src/components/auth/LoginForm.tsx",
+  "check": "pnpm exec vp lint apps/web/src/components/auth/LoginForm.tsx",
   "expect": "dxrating(webauthn-request-owner): Start passkey autofill with useConditionalPasskey"
 }

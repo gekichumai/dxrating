@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { CONTENT_SIGNAL_DIRECTIVE, buildRobotsTxt } from '../robots[.]txt'
 
 describe('buildRobotsTxt', () => {

@@ -4,16 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev",
-    "build": "vite build && tsc --noEmit",
-    "preview": "vite preview",
+    "dev": "vp dev",
+    "build": "vp build && tsc --noEmit",
+    "preview": "vp preview",
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types",
-    "test": "vitest",
-    "search:eval": "SEARCH_EVAL=1 SEARCH_EVAL_REPORT=search-eval.txt vitest run src/search-eval",
-    "search:eval:update": "SEARCH_EVAL=1 SEARCH_EVAL_UPDATE=1 SEARCH_EVAL_REPORT=search-eval.txt vitest run src/search-eval",
-    "test:ui": "vitest --ui",
-    "test:coverage": "vitest run --coverage"
+    "test": "vp test",
+    "search:eval": "SEARCH_EVAL=1 SEARCH_EVAL_REPORT=search-eval.txt vp test run src/search-eval",
+    "search:eval:update": "SEARCH_EVAL=1 SEARCH_EVAL_UPDATE=1 SEARCH_EVAL_REPORT=search-eval.txt vp test run src/search-eval",
+    "test:ui": "vp test --ui",
+    "test:coverage": "vp test run --coverage"
   },
   "dependencies": {
     "@better-auth/passkey": "catalog:",
@@ -96,7 +96,7 @@
     "@types/sql.js": "^1.16.1",
     "@unocss/preset-typography": "^66.6.8",
     "@vitejs/plugin-react": "^6.3.1",
-    "@vitest/ui": "5.0.2",
+    "@vitest/ui": "catalog:",
     "esno": "catalog:",
     "fake-indexeddb": "^6.2.9",
     "jsqr": "1.4.0",
@@ -105,7 +105,8 @@
     "unocss": "^66.6.8",
     "unocss-preset-animations": "^1.3.0",
     "unplugin-icons": "^23.0.1",
-    "vite": "^8.4.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
     "vitest": "catalog:",
     "wrangler": "^4.173.1"
   }

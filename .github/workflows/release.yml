@@ -55,14 +55,6 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
 
-      - name: Cache Turbo
-        uses: actions/cache@v4
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-
-
       - name: Get Metadata
         id: git-meta
         shell: bash
@@ -96,7 +88,7 @@ jobs:
         shell: bash
         run: |
           test -n "$SENTRY_AUTH_TOKEN"
-          pnpm turbo run build --filter=@gekichumai/dxrating-web... --force
+          pnpm exec vp run --filter '@gekichumai/dxrating-web...' build
         env:
           # `true` once the backend has RESEND_API_KEY (apps/web/src/setup/auth-mail.ts); unset hides mail controls
           VITE_AUTH_MAIL_ENABLED: ${{ vars.AUTH_MAIL_ENABLED }}

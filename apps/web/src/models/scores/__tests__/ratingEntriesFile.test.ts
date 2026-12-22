@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { parseRatingFile } from '../ratingEntriesFile'
 import { entriesToImportRecords } from '../cloudImports'
 import { cloudRecordToPlayEntry, recordFromDTO } from '../cloudScoreMapping'

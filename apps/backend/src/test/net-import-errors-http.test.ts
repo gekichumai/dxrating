@@ -3,7 +3,7 @@
 // synthetic maimai NET (no SEGA request, no real account).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { URLS } from '../lib/functions/URLS'
 import { createFakeNet } from './server-import-fixtures'
 import { getBaseUrl, setupTestServer, teardownTestServer } from './setup'

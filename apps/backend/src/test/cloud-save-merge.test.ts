@@ -1,6 +1,6 @@
 import vectors from '@gekichumai/maimai-domain/test-vectors/score-merge.json' with { type: 'json' }
 import { Effect, Result } from 'effect'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { pullChanges } from '../services/cloud-save/changes'
 import { runCloudSaveCleanup } from '../services/cloud-save/cleanup'
 import { ImportInProgress } from '../services/cloud-save/errors'

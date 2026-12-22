@@ -31,7 +31,10 @@ yarn-error.log*
 # typescript incremental
 *.tsbuildinfo
 
-# turbo
+# vitest
+.vitest
+
+# Left behind by Turborepo, which `vp run` replaced
 .turbo
 
 # vercel

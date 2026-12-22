@@ -1,5 +1,5 @@
 import { collapsePlays, type ChartPlay, type VersionedSheet } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { groupUserRecords } from '@/models/userRecords'
 import { validateToplistSearch } from '@/routes/me/records'
 import { buildToplist, HIGHEST_LIMIT, isAllPerfect, levelsOf, toToplistRow } from './toplistData'

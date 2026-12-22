@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { reversibleMigrations } from './migration-folders'
 import { runMigrationRoundTrip } from './migration-roundtrip'
 

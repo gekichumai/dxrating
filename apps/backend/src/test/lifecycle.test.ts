@@ -1,7 +1,7 @@
 import { Cause, Deferred, Effect, Exit, Fiber, Option } from 'effect'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { serve, ServerError } from '../lifecycle'
 
 describe('Effect HTTP server lifetime', () => {

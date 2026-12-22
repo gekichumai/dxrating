@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 // The real auth client, on the stubbed network: the session checks around the request read it
 vi.unmock('@/lib/auth-client')

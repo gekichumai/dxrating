@@ -52,7 +52,7 @@ const program = Effect.gen(function* () {
   } else {
     return yield* Effect.fail(
       new ModerationError({
-        message: 'Usage: pnpm exec tsx src/moderate-comments.ts list|remove <report-id>|dismiss <report-id>',
+        message: 'Usage: pnpm exec vpx src/moderate-comments.ts list|remove <report-id>|dismiss <report-id>',
       }),
     )
   }

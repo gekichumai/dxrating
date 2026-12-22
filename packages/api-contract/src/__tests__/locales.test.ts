@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { BASE_LOCALE, isSupportedLocale, localeChain, resolveLocalized, SUPPORTED_LOCALES } from '../locales'
 
 describe('locales', () => {

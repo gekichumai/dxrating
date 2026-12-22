@@ -33,7 +33,7 @@ const EXPECTED_MESSAGES = [
 /** An error and its causes, outermost first: `.cause` links and the squashed failure of an Effect `Cause`. */
 const causeChain = (error: unknown): unknown[] => {
   const chain: unknown[] = []
-  for (let link = error; link !== null && link !== undefined && chain.length < 8; ) {
+  for (let link = error; link !== null && link !== undefined && chain.length < 8;) {
     chain.push(link)
     link = Cause.isCause(link)
       ? Cause.squash(link)

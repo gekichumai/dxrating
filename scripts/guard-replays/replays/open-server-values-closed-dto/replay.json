@@ -4,7 +4,7 @@
     "#692 2908b042 (ImportHistoryList and cloudImport typed jobs with the closed ImportJobDTO of @gekichumai/api-contract and indexed TRIGGER_MESSAGES and IMPOSSIBLE_RULE_MESSAGES with their values)",
     "#699 c49537c3 (the rule map fixed by hand; the trigger map kept the same bug)"
   ],
-  "guard": "The apps/web/src no-restricted-imports pattern in .oxlintrc.json refuses the closed response types of @gekichumai/api-contract and names apps/web/src/lib/serverTypes.ts",
-  "check": "pnpm exec oxlint apps/web/src/components/cloud-save/ImportHistoryList.tsx",
+  "guard": "The apps/web/src no-restricted-imports pattern in lint.config.mts refuses the closed response types of @gekichumai/api-contract and names apps/web/src/lib/serverTypes.ts",
+  "check": "pnpm exec vp lint apps/web/src/components/cloud-save/ImportHistoryList.tsx",
   "expect": "Read API responses with the types of @/lib/serverTypes"
 }

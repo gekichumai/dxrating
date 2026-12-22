@@ -2,10 +2,9 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { request } from 'node:http'
 import * as path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 const backendRoot = path.resolve(__dirname, '../..')
-const tsx = path.resolve(backendRoot, '../../node_modules/.bin/tsx')
 
 let child: ChildProcess | undefined
 
@@ -14,7 +13,7 @@ afterEach(() => {
 })
 
 function start() {
-  child = spawn(tsx, ['src/test/fixtures/drain-server.ts'], {
+  child = spawn(process.execPath, ['--import', 'vite-plus/register', 'src/test/fixtures/drain-server.ts'], {
     cwd: backendRoot,
     env: { ...process.env, SLOW_MS: '1500' },
     stdio: ['ignore', 'pipe', 'pipe'],

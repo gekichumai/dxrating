@@ -2,7 +2,7 @@ import type { SongCatalogDocument } from '@gekichumai/dxdata'
 import snapshotAssetUrl from '@gekichumai/dxdata/snapshot.json?url'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { toV2Catalog } from '@gekichumai/dxdata/v2'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   CATALOG_REQUEST_URL,
   CATALOG_URL,

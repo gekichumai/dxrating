@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { AgentTokensSchema, findAgentToken, generateAgentToken, hashToken } from './agent-tokens'
 
 const entry = (sha256: string, extra: Record<string, unknown> = {}) => ({

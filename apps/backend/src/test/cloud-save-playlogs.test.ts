@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { CLOUD_SAVE_EXPECTED_USER_HEADER, type PlaylogDetailDTO } from '@gekichumai/api-contract'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 vi.hoisted(() => {
   process.env.CLOUD_SAVE_MODE = 'allowlist'

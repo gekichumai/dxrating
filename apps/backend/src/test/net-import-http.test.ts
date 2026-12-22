@@ -1,6 +1,6 @@
 import { Effect, Layer, ManagedRuntime } from 'effect'
 import { Hono } from 'hono'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { NetImportError, NetRequestError } from '../lib/functions/client'
 import { createRequestRunner } from '../request-runner'
 import { v0Handler, v1Handler } from '../services/functions/fetch-net-records/index'

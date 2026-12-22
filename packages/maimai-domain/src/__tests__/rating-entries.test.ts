@@ -1,5 +1,5 @@
 import { DifficultyEnum, TypeEnum } from '@gekichumai/dxdata'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { best50HintOf, toRatingEntries } from '../rating-entries'
 import type { SongCatalog } from '../song-catalog'
 import type { SheetIdentity, StoredPlay } from '../types'

@@ -1,6 +1,6 @@
 import vectors from '@gekichumai/maimai-domain/test-vectors/manual-mutation.json' with { type: 'json' }
 import type { MutationItemInput } from '@gekichumai/api-contract'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { applyMutations } from '../services/cloud-save/mutations'
 import { runDatabase, sheetId, testPool, uuidv7 } from './cloud-save-helpers'
 import { cleanDatabase, setupTestServer, teardownTestServer } from './setup'

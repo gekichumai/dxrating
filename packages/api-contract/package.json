@@ -7,7 +7,7 @@
   "main": "index.ts",
   "scripts": {
     "build": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vp test run --passWithNoTests"
   },
   "dependencies": {
     "@gekichumai/maimai-domain": "workspace:*",
@@ -20,6 +20,6 @@
     "@orpc/zod": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vite-plus": "catalog:"
   }
 }

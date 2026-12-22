@@ -2,7 +2,7 @@ import { DXDATA_PATH } from '@gekichumai/api-contract'
 import { Hono } from 'hono'
 import { Data, Effect } from 'effect'
 import { brotliDecompressSync } from 'node:zlib'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import {
   acceptsBrotli,
   compressCatalogBody,

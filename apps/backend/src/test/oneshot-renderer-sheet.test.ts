@@ -1,7 +1,7 @@
 import { DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { getSongCatalog } from '@gekichumai/maimai-domain'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { isRenderableRatingSheet } from '../services/functions/oneshot-renderer/index'
 
 describe('oneshot renderer sheet guard', () => {

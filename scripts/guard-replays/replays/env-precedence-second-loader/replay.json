@@ -5,6 +5,6 @@
     "gekichumai/dxrating#713 (the incident it shares a root cause with)"
   ],
   "guard": "the oxlint rule dxrating/single-env-loader",
-  "check": "pnpm exec oxlint apps/backend/scripts/migrate-from-supabase.ts",
+  "check": "pnpm exec vp lint apps/backend/scripts/migrate-from-supabase.ts",
   "expect": "Settings load only in apps/backend/src/config.ts"
 }

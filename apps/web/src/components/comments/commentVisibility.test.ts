@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { act, renderHook } from '@testing-library/react'
 import { filterComments, hideComment, useCommentVisibility } from './commentVisibility'
 

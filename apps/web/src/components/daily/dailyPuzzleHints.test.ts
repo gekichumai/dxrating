@@ -11,7 +11,7 @@ import {
   type SheetIdentity,
   type SongCatalog,
 } from '@gekichumai/maimai-domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { parseSheetFilterLink, sheetFilterLinkSearch } from '@/components/sheet/sheetFilterLink'
 import { DXVersionToDXDataVersionEnumMap } from '@/models/context/AppContext'
 import { sheetMatchesDifficultyFilter } from '@/pages/sheetDifficultyFilter'

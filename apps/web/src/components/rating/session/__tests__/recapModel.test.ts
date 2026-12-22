@@ -1,6 +1,6 @@
 import { DifficultyEnum, type ServerEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import type { RatingRecommendation, SongCatalog, VersionedSheet } from '@gekichumai/maimai-domain'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
 import {
   buildSessionRecap,

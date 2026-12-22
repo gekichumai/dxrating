@@ -1,5 +1,5 @@
 import { isRedirect } from '@tanstack/react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { Route } from '../account/index'
 
 const redirectFromAccount = (searchStr = '', hash = '', publicPath = '/account', publicHash = '') => {

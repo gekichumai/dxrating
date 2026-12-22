@@ -1,4 +1,4 @@
-import type { RuleTester } from 'oxlint/plugins-dev'
+import type { RuleTester } from 'vite-plus/lint/plugins-dev'
 import { cleanupInFinalizer } from './cleanup-in-finalizer.ts'
 import { derivedQueryKeys } from './derived-query-keys.ts'
 import { internalHref } from './internal-href.ts'

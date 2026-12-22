@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   DAILY_PUZZLE_SHARE_URL,
   DAILY_PUZZLE_X_SHARE_URL,

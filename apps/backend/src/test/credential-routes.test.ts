@@ -1,7 +1,7 @@
 import { format } from 'node:util'
 import { SECRET_URL_PATHS } from '@gekichumai/api-contract'
 import { Effect } from 'effect'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { app } from '../app'
 import { createAuth } from '../auth'
 import { AppConfig } from '../config'

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defaultActiveSaveDependencies } from '../ActiveSaveContext'
 import { clearUserFeaturesCache, getUserFeatures } from '../userFeatures'
 

@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import net from 'node:net'
 import * as Sentry from '@sentry/node'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 /**
  * Design §7.2, through Sentry's real outgoing HTTP instrumentation: the maimai NET client's undici requests are not

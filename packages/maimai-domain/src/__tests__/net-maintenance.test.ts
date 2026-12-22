@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { NET_DAILY_MAINTENANCE, netDailyMaintenanceWindow, nextNetDailyMaintenanceChange } from '../net-maintenance'
 
 /** An instant given as a wall-clock time in Japan */

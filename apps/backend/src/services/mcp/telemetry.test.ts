@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog } from './catalog'
 import { handleMcpRequest } from './http'
 import {

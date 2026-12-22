@@ -3,7 +3,7 @@ import { format } from 'node:util'
 import * as Sentry from '@sentry/node'
 import { Effect } from 'effect'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 
 /**
  * Design §7.2: a failing maimai NET import (a login error that echoes the credentials, and a difficulty page that

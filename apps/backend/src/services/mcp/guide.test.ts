@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { buildMcpCatalog } from './catalog'
 import { APP_DOCS, CHAT_APPS, CODING_TOOLS, GUIDE_TEXTS } from './guide-text'
 import { GUIDE_CSP, GUIDE_TOOLS, guideLanguage, guideResponse, isMcpHost, renderGuide } from './guide'

@@ -6,19 +6,19 @@ default_stages = ["pre-commit"]
 [[repos]]
 repo = "local"
 
-# oxfmt decides which files it formats (.oxfmtrc.json); the flag lets a commit that has only other files through.
+# oxfmt decides which files it formats (vite.config.ts); the flag lets a commit that has only other files through.
 [[repos.hooks]]
 id = "oxfmt"
 name = "oxfmt"
 language = "system"
-entry = "pnpm oxfmt --check --no-error-on-unmatched-pattern"
+entry = "pnpm exec vp fmt --check --no-error-on-unmatched-pattern"
 types = ["file"]
 
 [[repos.hooks]]
 id = "oxlint"
 name = "oxlint"
 language = "system"
-entry = "pnpm oxlint"
+entry = "pnpm exec vp lint"
 files = "\\.(js|jsx|ts|tsx|mts|cts|mjs|cjs)$"
 
 # A commit message must not make Sentry resolve an issue it does not fix (scripts/sentry-fixes/check.ts).

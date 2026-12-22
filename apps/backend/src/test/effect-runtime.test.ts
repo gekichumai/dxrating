@@ -4,7 +4,7 @@ import { Cause, Data, Deferred, Effect, Exit, Layer, ManagedRuntime, Option, Red
 import { FetchHttpClient, HttpBody } from 'effect/http'
 import { TestClock } from 'effect/testing'
 import { Pool } from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { Database, DatabaseError, databaseLayer } from '../db/index'
 import { ApplicationCache, ApplicationCacheLive } from '../services/cache'
 import { HttpClient, HttpClientLive } from '../services/http-client'

@@ -4,7 +4,7 @@ Agent guidance for the DXRating monorepo. Read this before making changes.
 
 ## Project
 
-DXRating is a Turborepo monorepo for a maimai DX rating calculator and community platform (rating calculators, song data, tags, comments, aliases).
+DXRating is a pnpm monorepo, built with Vite+ (`vp`), for a maimai DX rating calculator and community platform (rating calculators, song data, tags, comments, aliases).
 
 - `apps/web/` — React 19 app server-rendered with TanStack Start on a Cloudflare Worker (UnoCSS, MUI, TanStack Router and Query)
 - `apps/backend/` — Hono API server (oRPC, Effect, Drizzle ORM, PostgreSQL, Better Auth); see `apps/backend/CLAUDE.md`
@@ -26,11 +26,11 @@ DXRating is a Turborepo monorepo for a maimai DX rating calculator and community
 ### Root
 ```bash
 pnpm install              # Install dependencies
-pnpm build                # Build all apps/packages (via Turbo)
+pnpm build                # Build all apps/packages (via `vp run`)
 pnpm dev                  # Start all dev servers
-pnpm lint                 # Lint with oxlint
+pnpm lint                 # Lint with oxlint (vp lint)
 pnpm lint:fix             # Auto-fix lint issues
-pnpm format               # Format with oxfmt
+pnpm format               # Format with oxfmt (vp fmt)
 pnpm format:check         # Check formatting
 ```
 
@@ -52,8 +52,8 @@ pnpm --filter @gekichumai/dxrating-web test    # Vitest
 
 ### Single test file
 ```bash
-cd apps/backend && pnpm vitest run src/test/auth.test.ts
-cd apps/web && pnpm vitest run path/to/test.ts
+cd apps/backend && pnpm exec vp test run src/test/auth.test.ts
+cd apps/web && pnpm exec vp test run path/to/test.ts
 ```
 
 ## Environment Setup
@@ -104,8 +104,9 @@ The web app reads the committed `apps/web/.env`, which points at a backend on `l
 ## Code Conventions
 
 - **ESM throughout** — use extensionless relative imports in bundled TypeScript code (e.g., `import { foo } from './foo'`). Backend and renderer use TypeScript's `bundler` module resolution and esbuild for Node-compatible output. Keep extensions for assets and actual emitted file paths.
-- **Linter**: oxlint — do not add ESLint.
-- **Formatter**: oxfmt — do not add Prettier.
+- **Toolchain**: `vite-plus` bundles Vite, Vitest, oxlint and oxfmt at matching versions; do not add them as separate dependencies, except where a package has `vitest` or `vite` as a required peer. Import from `vite-plus` and `vite-plus/test` (lint enforces it). Run a TypeScript file with `pnpm exec vpx <file>`; `vp` and `vpx` are project binaries, so outside package.json scripts they need `pnpm exec`.
+- **Linter**: oxlint, configured in `lint.config.mts` — do not add ESLint.
+- **Formatter**: oxfmt, configured in `vite.config.ts` — do not add Prettier.
 - Node.js is pinned in `.node-version`, pnpm in `packageManager` of `package.json`.
 - TypeScript strict mode is enabled across all packages.
 
@@ -135,6 +136,7 @@ Each rule names what fails when it is broken; the replays in `scripts/guard-repl
 | Private contract inputs are storable by Postgres | no-restricted-properties (bare z primitives) in `packages/api-contract/src/private/`; `storable-inputs.test.ts` | storable-contract-inputs-* |
 | An applied migration never changes; every migration from the feature flags on ships a down.sql | `apps/backend/src/test/migration-lock.test.ts` (`apps/backend/drizzle/migrations.lock.json`); `apps/backend/src/test/migration-folders.test.mts`; migration round trip in backend CI | migration-immutability-if-exists, migration-down-sql-derived |
 | Dockerfiles, .dockerignore, Node and pnpm pins follow the workspace | `infra/build-manifests.test.mts` | build-manifests-* |
+| admin-api imports only `db-schema`, `edge-cache` and `http-client` from the backend | no-restricted-imports in apps/admin-api | admin-api-backend-surface |
 | Workspace imports are declared | workspace/declared-dependency; `oxlint-plugins/workspace-deps.mts` | workspace-deps-declared-* |
 | Every translation keeps the English placeholders and tags | `apps/web/src/i18n/__tests__/messages.test.ts` | i18n-placeholder-equality-clear-count |
 | CORS and trace propagation come from one HTTP surface; only exact local dev origins | `hono/cors` only in `apps/backend/src/cors.ts`; `http-surface.test.ts`; `apps/web/src/setup/trace-propagation.test.ts` | http-surface-*, cors-local-origin |

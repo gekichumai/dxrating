@@ -1,6 +1,6 @@
 import { Data, Duration, Effect, Exit, Fiber, Layer, ManagedRuntime } from 'effect'
 import { FetchHttpClient } from 'effect/http'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test'
 import { EDGE_CACHE_TAGS, requestEdgeCache, watchEdgeCache, type EdgeCacheAction } from './edge-cache'
 import { HttpClientLive } from './http-client'
 

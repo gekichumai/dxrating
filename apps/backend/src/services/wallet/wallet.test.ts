@@ -11,7 +11,7 @@ import { ORPCError } from '@orpc/server'
 import { Effect } from 'effect'
 import { strFromU8, unzipSync } from 'fflate'
 import sharp from 'sharp'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
   createTestPassCertificates,
   inTemporaryDirectory,

@@ -2,7 +2,7 @@ import { X509Certificate } from 'node:crypto'
 import tls from 'node:tls'
 import { Effect } from 'effect'
 import type { RequestInit } from 'undici'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import {
   MAIMAI_NET_INTERMEDIATE_CERTIFICATES,
   MaimaiNETIntlClient,

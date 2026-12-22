@@ -1,5 +1,5 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   currentStreak,
   DAILY_PUZZLE_STORAGE_KEY,

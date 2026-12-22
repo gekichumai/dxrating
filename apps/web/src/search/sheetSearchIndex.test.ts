@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createEvalSearch } from '../search-eval/evaluate'
 
 describe('sheet search ranking on the catalog snapshot', () => {

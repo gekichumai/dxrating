@@ -54,14 +54,6 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
 
-      - name: Cache Turbo
-        uses: actions/cache@v4
-        with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-${{ runner.os }}-
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -69,7 +61,7 @@ jobs:
         run: pnpm --filter @gekichumai/backend lint
 
       - name: Build backend
-        run: pnpm turbo run build --filter=@gekichumai/backend
+        run: pnpm exec vp run --filter '@gekichumai/backend...' build
 
       - name: Test Sentry source context
         run: pnpm --filter @gekichumai/backend test:source-context

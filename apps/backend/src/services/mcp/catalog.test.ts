@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { PublishedDxdataCatalogSchema } from '../dxdata-openapi'
 import { buildMcpCatalog, resolveSongReference, searchKey, searchSongs } from './catalog'
 import {

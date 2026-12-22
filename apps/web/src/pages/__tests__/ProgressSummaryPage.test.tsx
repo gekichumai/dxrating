@@ -1,6 +1,6 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import { act, render, screen } from '@testing-library/react'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test'
 import { CatalogSliceProvider } from '@/catalog/CatalogContext'
 import { setLoadedCatalogDocumentForTests } from '@/catalog/clientCatalog'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'

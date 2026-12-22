@@ -3,7 +3,7 @@
   "history": [
     "#558 88854502 (its review fix restored the .ts extensions in packages/api-contract after extensionless imports stopped the backend from starting)"
   ],
-  "guard": "the packages/** no-restricted-imports rule in .oxlintrc.json",
-  "check": "pnpm exec oxlint packages/api-contract",
+  "guard": "the packages/** no-restricted-imports rule in lint.config.mts",
+  "check": "pnpm exec vp lint packages/api-contract",
   "expect": "Node loads this package from source: write the .ts extension."
 }

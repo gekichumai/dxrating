@@ -4,6 +4,6 @@
     "Owner report after meta#81/meta#80 shipped: a sign-up with an existing address showed the passkey dialog over the error"
   ],
   "guard": "apps/web/src/components/auth/__tests__/LoginForm.test.tsx checks the autofill request is cancelled when the form switches to sign-up",
-  "check": "pnpm --filter @gekichumai/dxrating-web exec vitest run src/components/auth/__tests__/LoginForm.test.tsx",
+  "check": "pnpm --filter @gekichumai/dxrating-web exec vp test run src/components/auth/__tests__/LoginForm.test.tsx",
   "expect": "cancels the pending autofill request when the form switches to sign-up"
 }

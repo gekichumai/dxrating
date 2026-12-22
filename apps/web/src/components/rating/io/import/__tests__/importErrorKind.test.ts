@@ -1,5 +1,5 @@
 import { ORPCError, createORPCErrorFromMalformedResponse } from '@orpc/client'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { NetImportError } from '../netImportErrorFeedback'
 import { importErrorKindOf, messageFreeErrorOf } from '../importErrorKind'

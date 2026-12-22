@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { NetImportProgress } from './NetImportProgress'
 import { NetImportSettingsProvider } from './NetImportSettingsContext'
 import { NetImportSettingsButton } from './NetImportSettingsButton'

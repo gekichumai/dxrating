@@ -1,7 +1,7 @@
 beforeAll(setupTestServer)
 afterAll(teardownTestServer)
 import { pool } from '../db/index'
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vite-plus/test'
 
 const { captureMessage } = vi.hoisted(() => ({ captureMessage: vi.fn() }))
 vi.mock('@sentry/node', async (importOriginal) => {

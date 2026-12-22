@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Menu, MenuList } from '@mui/material'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { authClient } from '@/lib/auth-client'
 import { ImportFromDivingFishButtonListItem } from '../ImportFromDivingFishButtonListItem'
 

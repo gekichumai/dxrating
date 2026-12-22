@@ -1,7 +1,7 @@
 import { SUPPORTED_LOCALES } from '@gekichumai/api-contract'
 import { Effect, Exit, Layer, ManagedRuntime } from 'effect'
 import { FetchHttpClient } from 'effect/http'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test'
 import { resolveEmailSettings } from '../config'
 import { createMailThrottle, webPageUrl, withCallbackUrl } from '../lib/auth-mail'
 import { renderAuthMail } from '../lib/auth-mail-templates'

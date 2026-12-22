@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DifficultyEnum, TypeEnum, VersionEnum } from '@gekichumai/dxdata'
 import { calculateRatingAward, getSongCatalog, type VersionedSheet } from '@gekichumai/maimai-domain'
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { app } from '../app'
 import {
   calculateEntries,

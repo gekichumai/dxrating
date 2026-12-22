@@ -1,7 +1,7 @@
 import type { ImportJobDTO, SaveDTO, UserFeatures } from '@gekichumai/api-contract'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { type ReactNode, StrictMode, useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
 import { type ActiveSave, ActiveSaveContext } from '@/models/scores/ActiveSaveContext'
 import { CloudMigrationContext } from '@/models/scores/CloudMigrationContext'

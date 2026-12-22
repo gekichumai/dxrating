@@ -3,7 +3,7 @@
 // scopes. This drives the real SDK with the production options and reads the envelope it would send.
 import * as Sentry from '@sentry/node'
 import { Effect } from 'effect'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { buildSentryOptions } from '../lib/functions/sentry'
 import { catalogFreshness, reportCatalogStale } from '../services/catalog-freshness'
 

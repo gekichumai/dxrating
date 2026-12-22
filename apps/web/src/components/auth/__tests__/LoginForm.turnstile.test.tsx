@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { holdTurnstileCheck, passTurnstileCheck, turnstileWidget } from '@/test-utils/turnstile'
 
 // The site key is read when LoginForm's module loads, so stub it before importing the form

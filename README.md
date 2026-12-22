@@ -27,7 +27,7 @@ The song and chart data is free to use, including commercially, with no API key 
 
 ## Architecture
 
-This is a [Turborepo](https://turborepo.com) monorepo using **pnpm** as the package manager.
+This is a monorepo built with [Vite+](https://viteplus.dev), using **pnpm** as the package manager.
 
 ```
 apps/
@@ -79,7 +79,7 @@ a single deployment authority.
 | Edge | Cloudflare Workers, CDN, R2, Turnstile |
 | Language | TypeScript, ESM throughout |
 | Monorepo | Turborepo, pnpm |
-| Linting | oxlint + oxfmt |
+| Linting | oxlint + oxfmt, through Vite+ |
 | Testing | Vitest, Playwright |
 | Observability | PostHog, Sentry |
 
@@ -155,7 +155,7 @@ pnpm --filter @gekichumai/dxrating-web test   # Web unit tests
 
 ## Useful Links
 
-- [Turborepo Documentation](https://turborepo.com/docs)
+- [Vite+ Documentation](https://viteplus.dev/guide/)
 - [Hono Documentation](https://hono.dev)
 - [oRPC Documentation](https://orpc.unnoq.com)
 - [Drizzle ORM Documentation](https://orm.drizzle.team)

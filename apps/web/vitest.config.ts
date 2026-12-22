@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from 'vite-plus'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import Icons from 'unplugin-icons/vite'

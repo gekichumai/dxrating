@@ -7,7 +7,7 @@
 import { catalogSnapshot } from '@gekichumai/dxdata/snapshot'
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import baseline from './baseline.json'
 import evalSet from './eval-set.json'
 import { evaluate, formatReport, type EvalSet, type Metrics } from './evaluate'

@@ -1,5 +1,5 @@
 import jsQR from 'jsqr'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { localeRedirect } from '@/setup/locale-redirect'
 import { QR_MAX, QR_QUIET_ZONE, shareLink, shareQrModules, shareQrModuleSize } from './shareFooter'
 

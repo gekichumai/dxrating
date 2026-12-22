@@ -1,7 +1,7 @@
 import { credentials } from '@gekichumai/api-contract'
 import { oc } from '@orpc/contract'
 import { openapi } from '@orpc/openapi'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { z } from 'zod'
 import {
   credentialRoutesOf,

@@ -3,7 +3,7 @@ import { buildSongCatalog, calculateBest50, recommendRatingRaises, toRatingEntri
 import { act } from '@testing-library/react'
 import { hydrateRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import type { PlayEntry } from '@/components/rating/RatingCalculatorAddEntryForm'
 import { RatingCalculatorContext } from '../context/RatingCalculatorContext'
 import { useUserRecords } from '../useUserRecords'

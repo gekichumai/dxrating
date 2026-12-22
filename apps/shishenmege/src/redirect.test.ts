@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import worker from './index'
 import { queryFromHost, queryFromPath, targetUrl } from './redirect'
 

@@ -1,7 +1,7 @@
 import { Effect } from 'effect'
 import pg from 'pg'
 import { Agent } from 'undici'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 const { upstream } = vi.hoisted(() => ({
   upstream: {

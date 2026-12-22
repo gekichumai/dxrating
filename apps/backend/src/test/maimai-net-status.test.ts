@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { getBaseUrl, setupTestServer, teardownTestServer } from './setup'
 
 // SEGA is never contacted: the probe is replaced; this checks the route, its anonymous access and the 5-minute cache

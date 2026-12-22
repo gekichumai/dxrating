@@ -1,5 +1,5 @@
 import type { Client } from '@orpc/client'
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 import {
   isKnownServerValue,
   knownServerValue,

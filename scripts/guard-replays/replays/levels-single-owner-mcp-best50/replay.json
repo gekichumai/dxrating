@@ -5,6 +5,6 @@
     "#647 aeb39bae (fixed CN's precedence in the catalog only; MCP kept its own rule and rated CN charts at the JP value)"
   ],
   "guard": "no-restricted-properties on multiverInternalLevelValue in apps/** (use sheetLevelOn from maimai-domain)",
-  "check": "pnpm exec oxlint apps/backend/src/services/mcp/tool-calculate-best50.ts",
+  "check": "pnpm exec vp lint apps/backend/src/services/mcp/tool-calculate-best50.ts",
   "expect": "sheetLevelOn(sheet, { version, region })"
 }

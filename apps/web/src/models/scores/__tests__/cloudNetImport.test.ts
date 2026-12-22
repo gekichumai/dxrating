@@ -1,5 +1,5 @@
 import { CLOUD_SAVE_NET_IMPORT_ROUTE, type ImportResultDTO } from '@gekichumai/api-contract'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { CloudImportHttpError, importInProgressJobId, isRetryableImportError } from '../cloudImports'
 import { type NetImportRequest, type NetImportStreamEvent, netImportUrl, streamNetImport } from '../cloudNetImport'
 

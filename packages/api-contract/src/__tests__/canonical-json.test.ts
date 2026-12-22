@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { CANONICAL_MAX_DEPTH, canonicalJson } from '../canonical-json.ts'
 
 describe('canonicalJson', () => {

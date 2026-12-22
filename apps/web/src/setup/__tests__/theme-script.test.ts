@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { THEME_ATTRIBUTE, THEME_INLINE_SCRIPT, THEME_MODE_STORAGE_KEY } from '../theme-script'
 
 function runScript() {

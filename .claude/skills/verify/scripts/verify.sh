@@ -74,14 +74,14 @@ cmd_up() {
     wait_for 60 docker exec "$container" psql -h 127.0.0.1 -U postgres dxrating -Atc 'select 1' \
       || { echo "postgres did not become ready" >&2; cmd_down; exit 1; }
     local db="postgres://postgres:postgres@127.0.0.1:$pg_port/dxrating"
-    (cd "$REPO/apps/backend" && DATABASE_URL="$db" BETTER_AUTH_SECRET=verify-only-secret-0123456789abcdef pnpm exec tsx src/migrate.ts) \
+    (cd "$REPO/apps/backend" && DATABASE_URL="$db" BETTER_AUTH_SECRET=verify-only-secret-0123456789abcdef pnpm exec vpx src/migrate.ts) \
       > "$RUN_DIR/logs/migrate.log" 2>&1 || { echo "migrations failed, see $RUN_DIR/logs/migrate.log" >&2; cmd_down; exit 1; }
     # The backend imports the built oneshot-renderer package (pnpm dev builds it first).
     (cd "$REPO" && pnpm --filter @gekichumai/oneshot-renderer build) > "$RUN_DIR/logs/oneshot-build.log" 2>&1 \
       || { echo "oneshot-renderer build failed" >&2; cmd_down; exit 1; }
     spawn "$REPO/apps/backend" "$RUN_DIR/logs/backend.log" "$RUN_DIR/be.pid" env DATABASE_URL="$db" \
       BETTER_AUTH_SECRET=verify-only-secret-0123456789abcdef PORT="$be_port" BETTER_AUTH_URL="http://127.0.0.1:$be_port" \
-      FRONTEND_URL="http://127.0.0.1:$web_port" pnpm exec tsx src/index.ts
+      FRONTEND_URL="http://127.0.0.1:$web_port" pnpm exec vpx src/index.ts
     {
       echo "BACKEND_PORT=$be_port"
       echo "BACKEND_URL=http://127.0.0.1:$be_port"
@@ -96,7 +96,7 @@ cmd_up() {
   local be_url; be_url=$(sed -n 's/^BACKEND_URL=//p' "$STATE")
   local web_env=(env); [ -n "$be_url" ] && web_env+=(VITE_BACKEND_URL="$be_url" VITE_BETTER_AUTH_URL="$be_url")
   spawn "$REPO/apps/web" "$RUN_DIR/logs/web.log" "$RUN_DIR/web.pid" "${web_env[@]}" \
-    pnpm exec vite dev --port "$web_port" --strictPort --host 127.0.0.1
+    pnpm exec vp dev --port "$web_port" --strictPort --host 127.0.0.1
   echo "WEB_SID=$(cat "$RUN_DIR/web.pid")" >> "$STATE"
   # Ready means a server-rendered page with the app's content, not just an open port.
   wait_for 120 sh -c "curl -sf -m 10 http://127.0.0.1:$web_port/ | grep -q 'Search charts'" \

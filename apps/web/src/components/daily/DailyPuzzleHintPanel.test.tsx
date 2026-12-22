@@ -1,6 +1,6 @@
 import type { DailyGuessFeedbackDto } from '@gekichumai/api-contract'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { attachAnalyticsClient, resetAnalyticsForTests } from '@/lib/analytics'
 import { DailyPuzzleHintPanel } from './DailyPuzzleHintPanel'
 
