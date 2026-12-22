@@ -222,8 +222,10 @@ describe('chart OG image endpoint', () => {
     )
     try {
       // Only refused requests answer while the renders are held
-      await vi.waitFor(() => expect(settled).toHaveLength(3))
-      expect(nativeRenderer.started).toBe(OG_RENDER_CONCURRENCY)
+      await vi.waitFor(() => {
+        expect(settled).toHaveLength(3)
+        expect(nativeRenderer.started).toBe(OG_RENDER_CONCURRENCY)
+      })
       for (const refused of settled) {
         expect(refused.status).toBe(429)
         expect(refused.headers.get('retry-after')).toBe(String(OG_RENDER_BUSY_RETRY_AFTER_SECONDS))

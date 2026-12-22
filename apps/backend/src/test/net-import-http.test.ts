@@ -60,8 +60,14 @@ beforeEach(() => {
   login.mockReset().mockReturnValue(Effect.void)
   requests = createRequestRunner(ManagedRuntime.make(Layer.empty))
   runApp.mockReset().mockImplementation(requests.run)
+  // Noon JST is outside both daily windows. Otherwise the same failed connection can mean maintenance.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-30T03:00:00.000Z'))
 })
-afterEach(() => requests.shutdown())
+afterEach(async () => {
+  vi.useRealTimers()
+  await requests.shutdown()
+})
 
 const readEvents = async (response: Response) =>
   (await response.text())
