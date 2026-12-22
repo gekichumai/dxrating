@@ -22,7 +22,7 @@ import { getLocale } from '@/paraglide/runtime'
 import { captureAnalyticsEvent, captureRatingImportSucceeded } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
 import { netImportProgress } from './netImportProgressStore'
-import { netCredentials, netImportLastSuccess } from './netImportStorage'
+import { netAutoImport, netCredentials, netImportLastSuccess } from './netImportStorage'
 import {
   FETCH_STATE_PROGRESS,
   type FetchNetRecordProgressState,
@@ -136,10 +136,13 @@ const fetchNetRecords = async (
           undefined,
           null,
           undefined,
-          (await response.text()) || undefined,
+          // A body that cannot be read keeps the status: the route answered, so this is never a network failure
+          (await response.text().catch(() => undefined)) || undefined,
         )
       },
-    }).catch(reject)
+    })
+      // A stream that ended without `data` or `error` would leave the import waiting forever (a promise settles once)
+      .then(() => reject(new RouteMessageError()), reject)
   })
 }
 
@@ -314,7 +317,15 @@ export const importFromNETRecords = async (
       if (trigger !== 'automatic' || !isNetworkFailure(error) || fetchPhase !== 'connect' || !mayRetryNetworkFailure())
         throw error
       await wait(NETWORK_RETRY_DELAY_MS)
-      if (!mayRetryNetworkFailure()) throw error
+      // The visitor may have cleared or changed the saved credentials, or turned the automatic import off, meanwhile
+      const current = netCredentials.get()
+      if (
+        !mayRetryNetworkFailure() ||
+        netAutoImport.get() === false ||
+        !current ||
+        credentialsFingerprint(current) !== credentialsFingerprint(params)
+      )
+        throw error
       captureAnalyticsEvent('rating_import_retried', {
         source: 'maimai_net',
         reason: 'network_error',

@@ -6,7 +6,7 @@ import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } f
 import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
 import { importFromNETRecords } from '../importFromNETRecords'
 import { netImportProgress } from '../netImportProgressStore'
-import { netCredentials } from '../netImportStorage'
+import { netAutoImport, netCredentials } from '../netImportStorage'
 
 // The real fetch-event-source runs: only the browser's fetch answers
 const catalog = getSongCatalog(catalogSnapshot, VersionEnum.PRiSMPLUS)
@@ -48,6 +48,7 @@ const maintenanceAnswer = () =>
 /** The automatic import (saved credentials, no credentials passed), with the retry's wait run at once */
 const importAutomatically = async (duringWait?: () => void) => {
   netCredentials.set(CREDENTIALS)
+  netAutoImport.set('merge')
   vi.useFakeTimers({ toFake: ['setTimeout'] })
   try {
     const run = importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge')
@@ -160,10 +161,16 @@ describe('the automatic import after a request that got no answer', () => {
 
   it('does not try again when the stream broke after the route answered (the server already signed in)', async () => {
     const fetch = vi.spyOn(window, 'fetch').mockImplementation(async () => {
+      // The first read delivers the progress event; the next one fails
+      let reads = 0
       const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('event: progress\ndata: {"state":"auth:succeeded"}\n\n'))
-          controller.error(new TypeError('network error'))
+        pull(controller) {
+          reads += 1
+          if (reads === 1) {
+            controller.enqueue(new TextEncoder().encode('event: progress\ndata: {"state":"auth:succeeded"}\n\n'))
+          } else {
+            controller.error(new TypeError('network error'))
+          }
         },
       })
       return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
@@ -190,5 +197,50 @@ describe('the automatic import after a request that got no answer', () => {
     expect(failedEvents()).toEqual([
       expect.objectContaining({ error_code: 'unknown', error_kind: 'RouteMessageError' }),
     ])
+  })
+
+  it('does not try again when the saved credentials were cleared during the wait', async () => {
+    const fetch = vi.spyOn(window, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await importAutomatically(() => netCredentials.remove())
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(retriedEvents()).toEqual([])
+  })
+
+  it("keeps the status and does not try again when a non-OK answer's body cannot be read", async () => {
+    const response = new Response('down', { status: 503 })
+    vi.spyOn(response, 'text').mockRejectedValue(new TypeError('network error'))
+    const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(response)
+
+    await importAutomatically()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(retriedEvents()).toEqual([])
+    expect(failedEvents()).toEqual([expect.objectContaining({ error_kind: 'CloudImportHttpError', error_status: 503 })])
+  })
+
+  it('fails instead of waiting forever when the stream ends without a result', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response('event: progress\ndata: {"state":"auth:succeeded"}\n\n', {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      }),
+    )
+
+    await importAutomatically()
+
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({ error_code: 'unknown', error_kind: 'RouteMessageError' }),
+    ])
+  })
+
+  it('does not try again when the automatic import was turned off during the wait', async () => {
+    const fetch = vi.spyOn(window, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await importAutomatically(() => netAutoImport.set(false))
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(retriedEvents()).toEqual([])
   })
 })
