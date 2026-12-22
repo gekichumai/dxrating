@@ -918,6 +918,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "請開啟國際服 maimai NET，用這個 SEGA ID 完成 Aime 卡的註冊或綁定後再試一次。",
   "ratingCalculator_io_import_netRecords_errors_unknown": "發生了意外錯誤，請重試。",
   "ratingCalculator_io_import_netRecords_errors_internal": "取得記錄時發生伺服器錯誤，請重試。",
+  "ratingCalculator_io_import_netRecords_errors_network": "取得記錄時連線中斷，請檢查網路連線後重試。",
   "ratingCalculator_io_import_netRecords_errors_token": "無法連線至 maimai NET，請稍後再試。",
   "ratingCalculator_io_import_netRecords_dialog_title": "從 maimai NET 匯入",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "需要 SEGA ID 或 Aime 的協助嗎？",

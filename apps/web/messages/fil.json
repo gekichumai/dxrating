@@ -918,6 +918,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Buksan ang international maimai NET, tapusin ang pag-register o pag-link ng iyong Aime card sa SEGA ID na ito, pagkatapos ay subukang muli.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "May hindi inaasahang error. Subukang muli.",
   "ratingCalculator_io_import_netRecords_errors_internal": "Nagkaroon ng server error habang kinukuha ang mga record. Subukang muli pagkalipas ng ilang minuto.",
+  "ratingCalculator_io_import_netRecords_errors_network": "Naputol ang koneksyon habang kinukuha ang mga record. Tingnan ang iyong koneksyon at subukang muli.",
   "ratingCalculator_io_import_netRecords_errors_token": "Hindi makakonekta sa maimai NET. Subukang muli pagkalipas ng ilang minuto.",
   "ratingCalculator_io_import_netRecords_dialog_title": "Mag-import mula sa maimai NET",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "Kailangan ng tulong sa SEGA ID o Aime?",

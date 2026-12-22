@@ -2,7 +2,7 @@ import { ORPCError, createORPCErrorFromMalformedResponse } from '@orpc/client'
 import { describe, expect, it } from 'vite-plus/test'
 import { CloudImportHttpError, ImportAlreadyRunningError, ServerImportFailedError } from '@/models/scores/cloudImports'
 import { NetImportError } from '../netImportErrorFeedback'
-import { importErrorKindOf, messageFreeErrorOf } from '../importErrorKind'
+import { importErrorKindOf, messageFreeErrorOf, hasStackFrames } from '../importErrorKind'
 
 describe('importErrorKindOf', () => {
   it('names built-in errors by their name', () => {
@@ -107,10 +107,24 @@ describe('messageFreeErrorOf', () => {
     )
   })
 
-  it('drops a stack with no frame line', () => {
-    const error = new Error('player-1234')
-    error.stack = 'Error: player-1234'
-    expect(messageFreeErrorOf(error, { error_kind: 'Error' }).stack).toBeUndefined()
+  it('gives an error whose stack has no frame line a stack of its own under the kind, without its message', () => {
+    // Chrome's rejected fetch: the stack is the header alone
+    const error = new TypeError('Failed to fetch player-1234')
+    error.stack = 'TypeError: Failed to fetch player-1234'
+
+    const stack = messageFreeErrorOf(error, { error_kind: 'TypeError' }).stack ?? ''
+
+    expect(stack.split('\n')[0]).toBe('TypeError')
+    expect(stack.split('\n').slice(1).length).toBeGreaterThan(0)
+    expect(
+      stack
+        .split('\n')
+        .slice(1)
+        .every((line) => /^\s+at |@.*:\d+:\d+$/.test(line)),
+    ).toBe(true)
+    expect(stack).not.toContain('player-1234')
+    expect(stack).not.toContain('Failed to fetch')
+    expect(hasStackFrames(error)).toBe(false)
   })
 
   it('names the status after the kind, in the message and the header', () => {

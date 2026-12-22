@@ -916,6 +916,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "International maimai NET ကို ဖွင့်ပြီး သင့် Aime card ကို ဤ SEGA ID နှင့် မှတ်ပုံတင်ခြင်း သို့မဟုတ် ချိတ်ဆက်ခြင်း ပြီးဆုံးအောင် လုပ်ပြီးနောက် ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_errors_unknown": "မမျှော်လင့်သော error ဖြစ်ပွားခဲ့သည်။ ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_errors_internal": "မှတ်တမ်းများ ရယူစဉ် server error ဖြစ်ပွားခဲ့သည်။ မိနစ်အနည်းငယ်အကြာတွင် ထပ်စမ်းကြည့်ပါ။",
+  "ratingCalculator_io_import_netRecords_errors_network": "မှတ်တမ်းများ ရယူစဉ် ချိတ်ဆက်မှု ပြတ်တောက်သွားသည်။ ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_errors_token": "maimai NET သို့ ချိတ်ဆက်၍ မရပါ။ မိနစ်အနည်းငယ်အကြာတွင် ထပ်စမ်းကြည့်ပါ။",
   "ratingCalculator_io_import_netRecords_dialog_title": "maimai NET မှ တင်သွင်းရန်",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "SEGA ID သို့မဟုတ် Aime အတွက် အကူအညီ လိုပါသလား?",

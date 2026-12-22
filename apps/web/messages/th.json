@@ -916,6 +916,7 @@
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "เปิด maimai NET เวอร์ชัน International ลงทะเบียนหรือผูกบัตร Aime กับ SEGA ID นี้ให้เสร็จ แล้วลองอีกครั้ง",
   "ratingCalculator_io_import_netRecords_errors_unknown": "เกิดข้อผิดพลาดที่ไม่คาดคิด ลองอีกครั้ง",
   "ratingCalculator_io_import_netRecords_errors_internal": "เกิดข้อผิดพลาดของเซิร์ฟเวอร์ขณะดึงบันทึก ลองอีกครั้งในอีกไม่กี่นาที",
+  "ratingCalculator_io_import_netRecords_errors_network": "การเชื่อมต่อขาดหายขณะดึงบันทึก ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "ratingCalculator_io_import_netRecords_errors_token": "เชื่อมต่อ maimai NET ไม่ได้ ลองอีกครั้งในอีกไม่กี่นาที",
   "ratingCalculator_io_import_netRecords_dialog_title": "นำเข้าจาก maimai NET",
   "ratingCalculator_io_import_netRecords_dialog_help_title": "ต้องการความช่วยเหลือเรื่อง SEGA ID หรือ Aime?",

@@ -8,7 +8,7 @@ import { reviewAndApplyImport } from '@/models/scores/importReview'
 import type { WebScoreRepository } from '@/models/scores/ScoreRepository'
 import type { MusicRecord, RecentRecord } from './ImportFromNETRecordsListItem'
 import { importResultToPlayEntries } from './importResultToPlayEntries'
-import { importErrorKindOf, messageFreeErrorOf } from './importErrorKind'
+import { hasStackFrames, importErrorKindOf, messageFreeErrorOf } from './importErrorKind'
 import {
   NET_IMPORT_ERROR_MESSAGES,
   NetImportError,
@@ -22,7 +22,7 @@ import { getLocale } from '@/paraglide/runtime'
 import { captureAnalyticsEvent, captureRatingImportSucceeded } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
 import { netImportProgress } from './netImportProgressStore'
-import { netCredentials, netImportLastSuccess } from './netImportStorage'
+import { netAutoImport, netCredentials, netImportLastSuccess } from './netImportStorage'
 import {
   FETCH_STATE_PROGRESS,
   type FetchNetRecordProgressState,
@@ -71,6 +71,43 @@ const fetchNetRecords = async (
   const { region, username, password } = authParams
 
   return new Promise((resolve, reject) => {
+    // A message the route sent that this page cannot read (a bug here or there, not the connection): it is reported as
+    // a RouteMessageError, so a TypeError from reading it is never taken for a network failure
+    const handleRouteMessage = (message: { event: string; data: string }) => {
+      try {
+        readRouteMessage(message)
+      } catch (error) {
+        throw error instanceof NetImportError ? error : new RouteMessageError()
+      }
+    }
+    const readRouteMessage = (message: { event: string; data: string }) => {
+      const event = message.event as 'progress' | 'data' | 'error' | ''
+      if (!event) {
+        return
+      }
+
+      if (event === 'progress') {
+        // The route may report a stage this build does not know; the next known one moves the bar
+        const { state } = JSON.parse(message.data) as { state: string }
+        if (isFetchNetRecordProgressState(state)) onProgress?.(state, FETCH_STATE_PROGRESS[state])
+      } else if (event === 'data') {
+        const data = JSON.parse(message.data) as {
+          music: MusicRecord[]
+          recent: RecentRecord[]
+        }
+        resolve(data)
+      } else if (event === 'error') {
+        const parsed = JSON.parse(message.data) as { code?: string; error?: string }
+        if (parsed.code && isNetImportErrorCode(parsed.code)) {
+          reject(new NetImportError(parsed.code, parsed.error))
+        } else {
+          reject(new Error(parsed.error ?? 'unknown error'))
+        }
+      } else {
+        console.warn('Unknown event', message)
+      }
+    }
+
     fetchEventSource(`https://miruku.dxrating.net/functions/fetch-net-records/v1/${region}`, {
       method: 'POST',
       body: JSON.stringify({ id: username, password }),
@@ -78,33 +115,7 @@ const fetchNetRecords = async (
       headers: {
         'Content-Type': 'application/json',
       },
-      onmessage: (message) => {
-        const event = message.event as 'progress' | 'data' | 'error' | ''
-        if (!event) {
-          return
-        }
-
-        if (event === 'progress') {
-          // The route may report a stage this build does not know; the next known one moves the bar
-          const { state } = JSON.parse(message.data) as { state: string }
-          if (isFetchNetRecordProgressState(state)) onProgress?.(state, FETCH_STATE_PROGRESS[state])
-        } else if (event === 'data') {
-          const data = JSON.parse(message.data) as {
-            music: MusicRecord[]
-            recent: RecentRecord[]
-          }
-          resolve(data)
-        } else if (event === 'error') {
-          const parsed = JSON.parse(message.data) as { code?: string; error?: string }
-          if (parsed.code && isNetImportErrorCode(parsed.code)) {
-            reject(new NetImportError(parsed.code, parsed.error))
-          } else {
-            reject(new Error(parsed.error ?? 'unknown error'))
-          }
-        } else {
-          console.warn('Unknown event', message)
-        }
-      },
+      onmessage: (message) => handleRouteMessage(message),
       // The error as thrown (a rejected fetch's TypeError, onopen's CloudImportHttpError…), so its kind reaches the
       // failure event; throwing it stops the retries
       onerror: (ev: unknown) => {
@@ -125,14 +136,49 @@ const fetchNetRecords = async (
           undefined,
           null,
           undefined,
-          (await response.text()) || undefined,
+          // A body that cannot be read keeps the status: the route answered, so this is never a network failure
+          (await response.text().catch(() => undefined)) || undefined,
         )
       },
-    }).catch(reject)
+    })
+      // A stream that ended without `data` or `error` would leave the import waiting forever (a promise settles once)
+      .then(() => reject(new RouteMessageError()), reject)
   })
 }
 
+/** The import route sent a message this page could not read */
+class RouteMessageError extends Error {
+  override name = 'RouteMessageError'
+}
+
 const haptics = new WebHaptics()
+
+/**
+ * A request in the fetch step that got no HTTP answer: the browser's fetch rejected (Chrome's `Failed to fetch`,
+ * Safari's `Load failed`, Firefox's `NetworkError when attempting to fetch resource.`) or the stream broke while it
+ * read. A non-OK answer is a `CloudImportHttpError`, a route's own error a `NetImportError` and a message this page
+ * cannot read a `RouteMessageError`, so none of them is one. A TypeError thrown by a progress callback while a message
+ * is read becomes a `RouteMessageError` too; one thrown by the `ready` callback in `onopen` is still counted here, but
+ * by then the route has answered, so it is never retried.
+ */
+export const isNetworkFailure = (error: unknown): boolean => error instanceof TypeError
+
+/** How long the automatic import waits before it tries a request that got no answer once more */
+export const NETWORK_RETRY_DELAY_MS = 3000
+
+/** The automatic import tries a failed request again only where the visitor can see the page and the browser is online */
+const mayRetryNetworkFailure = () =>
+  typeof document !== 'undefined' &&
+  document.visibilityState === 'visible' &&
+  (typeof navigator === 'undefined' || navigator.onLine !== false)
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** The route each step calls, for the Sentry report (a name, never a URL, query or body) */
+const FETCH_TARGETS: Partial<Record<string, string>> = {
+  server_import: 'cloud-import',
+  fetch: 'fetch-net-records',
+}
 
 let importInFlight = false
 
@@ -173,6 +219,8 @@ export const importFromNETRecords = async (
 
   // The phase the import is in, for the Sentry report of a failure it has no code for
   let step: 'start' | 'server_import' | 'fetch' | 'normalize' | 'save' | 'finish' = 'start'
+  // In the fetch step: whether the route answered (`stream`: it failed while the records streamed) or not (`connect`)
+  let fetchPhase: 'connect' | 'stream' = 'connect'
 
   netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
   try {
@@ -248,10 +296,45 @@ export const importFromNETRecords = async (
     }
 
     step = 'fetch'
-    const data = await fetchNetRecords({ region, username, password }, (state, progress) => {
-      onProgress?.(state, progress)
-      netImportProgress.update({ status: 'running', stage: state, progress })
-    })
+    const fetchOnce = () => {
+      fetchPhase = 'connect'
+      return fetchNetRecords({ region, username, password }, (state, progress) => {
+        fetchPhase = 'stream'
+        onProgress?.(state, progress)
+        netImportProgress.update({ status: 'running', stage: state, progress })
+      })
+    }
+    let data: Awaited<ReturnType<typeof fetchNetRecords>>
+    try {
+      data = await fetchOnce()
+    } catch (error) {
+      // A request that got no answer is tried once more by the automatic import, after a short wait and only while the
+      // page is visible and online. Only when the route never answered (`connect`): the route answers before it signs
+      // in to SEGA, so it almost certainly never signed in, the retry is the one SEGA login this import makes, and no
+      // credential was rejected, which fits the automatic import's policy (#726). After the route answered, the server
+      // has already signed in, and a second request would be a second login. A manual import shows the error and
+      // leaves the retry to the visitor. `rating_import_retried` means a second request is sent
+      if (trigger !== 'automatic' || !isNetworkFailure(error) || fetchPhase !== 'connect' || !mayRetryNetworkFailure())
+        throw error
+      await wait(NETWORK_RETRY_DELAY_MS)
+      // The visitor may have cleared or changed the saved credentials, or turned the automatic import off, meanwhile
+      const current = netCredentials.get()
+      if (
+        !mayRetryNetworkFailure() ||
+        netAutoImport.get() === false ||
+        !current ||
+        credentialsFingerprint(current) !== credentialsFingerprint(params)
+      )
+        throw error
+      captureAnalyticsEvent('rating_import_retried', {
+        source: 'maimai_net',
+        reason: 'network_error',
+        mode,
+        trigger,
+        region,
+      })
+      data = await fetchOnce()
+    }
     step = 'normalize'
     const importResult = normalizeMaimaiNetRecords(catalog, data.music)
     const entries = importResultToPlayEntries(importResult)
@@ -380,10 +463,13 @@ export const importFromNETRecords = async (
   } catch (error) {
     // An error without an import code says what kind it was (its class and HTTP status, never its message)
     const errorKind = error instanceof NetImportError ? undefined : importErrorKindOf(error)
+    // The fetch step's request got no answer: the connection, not the import, failed
+    const networkFailure = step === 'fetch' && isNetworkFailure(error)
     captureAnalyticsEvent('rating_import_failed', {
       source: 'maimai_net',
       duration_ms: performance.now() - importStart,
-      error_code: error instanceof NetImportError ? error.code.toLowerCase() : 'unknown',
+      error_code:
+        error instanceof NetImportError ? error.code.toLowerCase() : networkFailure ? 'network_error' : 'unknown',
       mode,
       trigger,
       region: netRegion,
@@ -403,7 +489,7 @@ export const importFromNETRecords = async (
     }
     Sentry.metrics.count('net_import.failure', 1, {
       attributes: {
-        error_code: error instanceof NetImportError ? error.code : 'unknown',
+        error_code: error instanceof NetImportError ? error.code : networkFailure ? 'NETWORK_ERROR' : 'unknown',
         ...(errorKind && { error_kind: errorKind.error_kind }),
       },
     })
@@ -413,6 +499,9 @@ export const importFromNETRecords = async (
     if (errorKind && !(error instanceof ImportAlreadyRunningError)) {
       // Telemetry must never keep the error toast from showing (a throwing stack getter, an SDK failure)
       try {
+        const fetchTarget = FETCH_TARGETS[step]
+        // `catch_site`: the error had no frames of its own (a rejected fetch), so the event shows where it was caught
+        const stackOrigin = hasStackFrames(error) ? 'thrown' : 'catch_site'
         Sentry.captureException(messageFreeErrorOf(error, errorKind), (scope) =>
           scope
             .setFingerprint(['net-import-unclassified'])
@@ -423,6 +512,10 @@ export const importFromNETRecords = async (
               ...(netRegion && { region: netRegion }),
               mode,
               step,
+              ...(fetchTarget && { fetch_target: fetchTarget }),
+              ...(step === 'fetch' && { fetch_phase: fetchPhase }),
+              ...(networkFailure && { error_code: 'network_error' }),
+              stack_origin: stackOrigin,
             })
             // Console breadcrumbs can quote the records (the import's own warnings name charts and achievements); the
             // other breadcrumbs (requests, navigation) stay
@@ -441,11 +534,13 @@ export const importFromNETRecords = async (
         ? ERROR_CODE_MESSAGES[error.code]()
         : error instanceof ImportAlreadyRunningError
           ? m.ratingCalculator_cloudSave_import_errors_alreadyRunning()
-          : m.ratingCalculator_io_import_netRecords_errors_unknown()
+          : networkFailure
+            ? m.ratingCalculator_io_import_netRecords_errors_network()
+            : m.ratingCalculator_io_import_netRecords_errors_unknown()
     const translatedDetail = error instanceof NetImportError ? ERROR_CODE_DETAIL_MESSAGES[error.code] : undefined
     const subtitle = translatedDetail
       ? translatedDetail()
-      : error instanceof ImportAlreadyRunningError
+      : error instanceof ImportAlreadyRunningError || networkFailure
         ? null
         : unexpectedErrorSubtitle(error)
 

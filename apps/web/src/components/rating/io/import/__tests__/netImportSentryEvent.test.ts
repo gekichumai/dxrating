@@ -89,6 +89,10 @@ describe('the Sentry event of a maimai NET import failure without a code', () =>
       region: 'intl',
       mode: 'merge',
       step: 'fetch',
+      fetch_target: 'fetch-net-records',
+      fetch_phase: 'connect',
+      error_code: 'network_error',
+      stack_origin: 'thrown',
     })
     expect(event.exception?.values).toEqual([
       expect.objectContaining({ type: 'TypeError', value: 'TypeError', stacktrace: expect.anything() }),
@@ -99,6 +103,37 @@ describe('the Sentry event of a maimai NET import failure without a code', () =>
     for (const secret of ['Failed to fetch', 'player-1234', 'synthetic-password', 'synthetic chart title']) {
       expect(sent).not.toContain(secret)
     }
+  })
+
+  it("keeps frames for a rejected fetch whose stack has none, as Chrome's has, and says they are the catch site", async () => {
+    const failure = new TypeError('Failed to fetch player-1234')
+    failure.stack = 'TypeError: Failed to fetch player-1234'
+    vi.spyOn(window, 'fetch').mockRejectedValue(failure)
+
+    await importOnce()
+
+    expect(events).toHaveLength(1)
+    const [event] = events as [SentEvent]
+    expect(event.tags).toMatchObject({ stack_origin: 'catch_site', fetch_target: 'fetch-net-records' })
+    expect(event.exception!.values![0]!.stacktrace!.frames!.length).toBeGreaterThan(0)
+    expect(envelopes.join('\n')).not.toContain('player-1234')
+  })
+
+  it('names the stream phase when the route answered and the stream then broke', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('event: progress\ndata: {"state":"ready"}\n\n'))
+        controller.error(new TypeError('network error'))
+      },
+    })
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+    )
+
+    await importOnce()
+
+    expect(events).toHaveLength(1)
+    expect(events[0]!.tags).toMatchObject({ fetch_phase: 'stream', error_code: 'network_error' })
   })
 
   it('keeps the console breadcrumbs of other events (the probe is live)', async () => {
