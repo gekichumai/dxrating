@@ -22,7 +22,6 @@ export default defineConfig({
       'apps/web/src/search-eval/*.json',
       'apps/backend/drizzle',
       '.github',
-      '.superset',
       '*.md',
       '*.yaml',
       '*.yml',
