@@ -4,6 +4,7 @@ import { getSongCatalog } from '@gekichumai/maimai-domain'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
 import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
+import type { ImportProgress, ServerImportArgs, WebScoreRepository } from '@/models/scores/ScoreRepository'
 import { importFromNETRecords } from '../importFromNETRecords'
 import { netImportProgress } from '../netImportProgressStore'
 import { netAutoImport, netCredentials } from '../netImportStorage'
@@ -242,5 +243,163 @@ describe('the automatic import after a request that got no answer', () => {
 
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(retriedEvents()).toEqual([])
+  })
+})
+/**
+ * A cloud save whose server import fails as the NET transport does: the route sends `frames` (told to the caller's
+ * `onStreamEvent`, as `streamNetImport` tells them), then a TypeError. Its own `waiting` stage is no frame
+ */
+const cloudSaveFailingAfter = (frames: string[], runs: { count: number } = { count: 0 }) =>
+  ({
+    kind: 'cloud',
+    serverImportsEnabled: true,
+    async *runServerImport(_kind: 'maimai-net', args: ServerImportArgs['maimai-net']): AsyncGenerator<ImportProgress> {
+      runs.count += 1
+      for (const frame of frames) {
+        args.onStreamEvent?.(frame)
+        if (frame !== 'ready') yield { stage: frame, progress: 0.2 }
+      }
+      yield { stage: 'waiting', progress: 0.5 }
+      throw new TypeError('The import stream closed early')
+    },
+  }) as unknown as WebScoreRepository
+
+describe('the progress and phase a failed maimai NET request reports', () => {
+  it('reports a cloud import that never got an answer as a connect-phase network error', async () => {
+    await importFromNETRecords(catalog, cloudSaveFailingAfter([]), 'merge', undefined, CREDENTIALS)
+
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'network_error',
+        error_kind: 'TypeError',
+        fetch_phase: 'connect',
+        stream_events_received: 0,
+        stream_last_step: 'none',
+        elapsed_ms: expect.any(Number),
+      }),
+    ])
+  })
+
+  it('reports a cloud stream that opened and dropped before any progress as the stream phase', async () => {
+    await importFromNETRecords(catalog, cloudSaveFailingAfter(['ready']), 'merge', undefined, CREDENTIALS)
+
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'network_error',
+        fetch_phase: 'stream',
+        stream_events_received: 1,
+        stream_last_step: 'ready',
+      }),
+    ])
+  })
+
+  it('does not send the automatic cloud import again: the repository already retries it with the same key', async () => {
+    const runs = { count: 0 }
+    netCredentials.set(CREDENTIALS)
+    await importFromNETRecords(catalog, cloudSaveFailingAfter([], runs), 'merge')
+
+    expect(runs.count).toBe(1)
+    expect(retriedEvents()).toEqual([])
+    expect(failedEvents()).toEqual([expect.objectContaining({ error_code: 'network_error', fetch_phase: 'connect' })])
+  })
+
+  it('reports how far a cloud import stream got before it broke', async () => {
+    await importFromNETRecords(
+      catalog,
+      cloudSaveFailingAfter(['ready', 'auth:in-progress', 'auth:succeeded', 'fetch:recent:in-progress']),
+      'merge',
+      undefined,
+      CREDENTIALS,
+    )
+
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'network_error',
+        fetch_phase: 'stream',
+        // The opening and three progress frames; the repository's `waiting` is not one
+        stream_events_received: 4,
+        stream_last_step: 'fetch:recent:in-progress',
+      }),
+    ])
+  })
+
+  it('reports how far a fetch-net-records stream got before it broke, and no upstream text', async () => {
+    let reads = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        reads += 1
+        if (reads === 1) {
+          controller.enqueue(new TextEncoder().encode('event: progress\ndata: {"state":"auth:succeeded"}\n\n'))
+        } else if (reads === 2) {
+          controller.enqueue(new TextEncoder().encode('event: progress\ndata: {"state":"player-1234 says hi"}\n\n'))
+        } else {
+          controller.error(new TypeError('network error'))
+        }
+      },
+    })
+    vi.spyOn(window, 'fetch').mockResolvedValue(
+      new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+    )
+
+    await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge', undefined, CREDENTIALS)
+
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'network_error',
+        fetch_phase: 'stream',
+        // `ready` when the stream opened, then the two progress events
+        stream_events_received: 3,
+        stream_last_step: 'unknown_state',
+        elapsed_ms: expect.any(Number),
+      }),
+    ])
+    expect(JSON.stringify(failedEvents())).not.toContain('player-1234')
+  })
+
+  it('reports an error status as the response phase, and the automatic import does not try again', async () => {
+    const fetch = vi.spyOn(window, 'fetch').mockResolvedValue(new Response('Invalid parameters', { status: 400 }))
+
+    await importAutomatically()
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(retriedEvents()).toEqual([])
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'unknown',
+        error_kind: 'CloudImportHttpError',
+        error_status: 400,
+        fetch_phase: 'response',
+        stream_events_received: 0,
+        stream_last_step: 'none',
+      }),
+    ])
+  })
+
+  it("reports the retry's own progress and elapsed time after a connect failure", async () => {
+    // A clock only the requests move: the first takes 5 s to fail, the retry 100 ms
+    let clock = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    vi.spyOn(window, 'fetch')
+      .mockImplementationOnce(async () => {
+        clock += 5000
+        throw new TypeError('Failed to fetch')
+      })
+      .mockImplementationOnce(async () => {
+        clock += 100
+        throw new TypeError('Failed to fetch')
+      })
+
+    await importAutomatically()
+
+    expect(retriedEvents()).toHaveLength(1)
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'network_error',
+        fetch_phase: 'connect',
+        stream_events_received: 0,
+        elapsed_ms: 100,
+        duration_ms: 5100,
+      }),
+    ])
   })
 })

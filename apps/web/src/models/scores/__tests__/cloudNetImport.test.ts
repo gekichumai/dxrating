@@ -199,4 +199,49 @@ describe('streamNetImport', () => {
     expect(error).toBeInstanceOf(CloudImportHttpError)
     expect(error).toMatchObject({ status: 200 })
   })
+
+  describe('onStreamEvent, for failure telemetry', () => {
+    const observe = async (response: Response) => {
+      fetchMock.mockResolvedValue(response)
+      const names: string[] = []
+      const error = await (async () => {
+        for await (const _ of streamNetImport({ ...REQUEST, onStreamEvent: (name) => names.push(name) })) {
+          // Only the frames matter here
+        }
+      })().catch((caught: unknown) => caught)
+      return { names, error }
+    }
+
+    it('is told of the opening, each progress state and a terminal error frame', async () => {
+      const { names } = await observe(
+        streamResponse([
+          sse('progress', { state: 'auth:in-progress' }),
+          sse('error', { code: 'INVALID_CREDENTIALS', message: 'no', jobId: null }),
+        ]),
+      )
+
+      expect(names).toEqual(['ready', 'auth:in-progress', 'error'])
+    })
+
+    it('is told of the opening when the stream then drops before any frame', async () => {
+      const { names, error } = await observe(streamResponse([]))
+
+      expect(names).toEqual(['ready'])
+      expect(error).toBeInstanceOf(TypeError)
+    })
+
+    it('is told nothing when the route answers with an error status', async () => {
+      const { names, error } = await observe(new Response('{}', { status: 429 }))
+
+      expect(names).toEqual([])
+      expect(error).toBeInstanceOf(CloudImportHttpError)
+    })
+
+    it('is not sent to the server', async () => {
+      await observe(streamResponse([sse('done', RESULT)]))
+
+      const [, init] = fetchMock.mock.calls[0]!
+      expect(init?.body).toBe(JSON.stringify(REQUEST.body))
+    })
+  })
 })

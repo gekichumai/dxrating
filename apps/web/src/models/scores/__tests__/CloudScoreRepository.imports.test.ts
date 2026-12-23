@@ -957,6 +957,26 @@ describe('CloudScoreRepository server imports', () => {
     expect(repository.entries()).toHaveLength(1)
   })
 
+  it("hands the transport the caller's stream observer, and never tells it of its own stages", async () => {
+    const net = imports.netTransport((request) => [
+      { type: 'progress', state: 'auth:in-progress' },
+      { type: 'done', result: { job: imports.runNetJob(request.body.idempotencyKey, 'jp'), revision: 1 } },
+    ])
+    const repository = await openRepository({ netImport: net.transport })
+    const names: string[] = []
+    const onStreamEvent = (name: string) => names.push(name)
+
+    const progress = await collect(
+      repository.runServerImport('maimai-net', { region: 'jp', id: 'a', password: 'b', onStreamEvent }),
+    )
+
+    expect(net.requests[0]!.onStreamEvent).toBe(onStreamEvent)
+    expect(net.requests[0]!.body).not.toHaveProperty('onStreamEvent')
+    expect(progress.map((item) => item.stage)).toContain('pulling')
+    // The fake transport sends no frames itself: the repository's stages never reach the observer
+    expect(names).toEqual([])
+  })
+
   it('sends the NET import again with the same key when the stream drops', async () => {
     const net = imports.netTransport((request, attempt) =>
       attempt === 1
