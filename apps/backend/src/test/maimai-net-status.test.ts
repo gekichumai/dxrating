@@ -65,6 +65,8 @@ describe('GET /api/v1/io/import/maimai-net/status', () => {
     ['04:00 JST, the Japanese window starts', '2026-12-05T19:00:00Z', 'ok', 'maintenance'],
     ['06:59:59 JST', '2026-12-05T21:59:59Z', 'ok', 'maintenance'],
     ['07:00 JST, the Japanese window ends', '2026-12-05T22:00:00Z', 'ok', 'ok'],
+    ['03:30 JST on a Wednesday, the international window runs longer', '2026-12-22T18:30:00Z', 'maintenance', 'ok'],
+    ['04:00 JST on a Wednesday, both windows change', '2026-12-22T19:00:00Z', 'ok', 'maintenance'],
   ])('at %s, reports the daily window as maintenance while the probe says ok', async (_, iso, intl, jp) => {
     probe.mockReturnValue('ok')
     vi.setSystemTime(new Date(iso))

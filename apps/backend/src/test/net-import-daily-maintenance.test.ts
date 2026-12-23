@@ -1,4 +1,4 @@
-// The international maimai NET (maimaidx-eng.com) refuses every connection from 1:00 to 2:00 JST each day
+// The international maimai NET (maimaidx-eng.com) refuses every connection from 1:00 to 2:00 JST each day, and until 4:00 JST on Wednesdays
 // (DXRATING-BACKEND-27, meta#99). Every route answered that hour "maimai NET could not be read", the web counted it as
 // `unknown_error`, and Sentry reported it. An import that maimai NET did not answer inside its server's daily window
 // is that maintenance: NET_MAINTENANCE with the window's end, counted as maintenance, never as an outage.
@@ -59,10 +59,25 @@ describe('an international import during the daily 1:00 to 2:00 JST maintenance'
     expect(failureOutcomes()).toEqual(['maintenance'])
   })
 
+  it('answers NET_MAINTENANCE until 4:00 JST on a Wednesday, when the international window runs longer', async () => {
+    request.mockImplementation(refused)
+    // 03:34 JST on Wednesday 2026-12-23, inside the weekly overrun seen in production (meta#99)
+    const failure = await importAt('2026-12-22T18:34:00Z')
+    expect(failure).toBeInstanceOf(NetImportFailure)
+    expect(failure).toMatchObject({
+      answer: {
+        status: 503,
+        data: { code: 'NET_MAINTENANCE', retryAfter: '2026-12-22T19:00:00.000Z', retryAfterSeconds: 26 * 60 },
+        serverImportCode: 'net_maintenance',
+      },
+    })
+    expect(failureOutcomes()).toEqual(['maintenance'])
+  })
+
   it('stays NET_UNREACHABLE outside the window', async () => {
     request.mockImplementation(refused)
-    // 03:34 JST, a refused connection in production outside the window
-    const failure = await importAt('2026-12-01T18:34:00Z')
+    // 03:34 JST on a Saturday, a refused connection outside the window
+    const failure = await importAt('2026-12-04T18:34:00Z')
     expect(failure).toBeInstanceOf(NetImportFailure)
     expect(failure).toMatchObject({ answer: { status: 502, data: { code: 'NET_UNREACHABLE' } } })
     expect(failureOutcomes()).toEqual(['unexpected'])

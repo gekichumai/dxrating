@@ -56,10 +56,27 @@ describe('maintenanceOfUnreachable', () => {
     })
   })
 
+  it('reads a refused connection on a Wednesday until 4:00 JST as maintenance, with that end', () => {
+    // 03:34 JST on Wednesday 2026-12-02, a refused connection in production
+    const now = new Date('2026-12-01T18:34:00Z')
+    const failure = maintenanceOfUnreachable(refused(), 'intl', now)
+    expect(failure).toMatchObject({ code: 'NET_MAINTENANCE' })
+    expect(netImportFailure(failure, { region: 'intl', now, locale: 'en' })).toMatchObject({
+      answer: {
+        status: 503,
+        message: 'maimai NET is under maintenance until 4:00 (Japan time). Try again after that.',
+        data: { retryAfter: '2026-12-01T19:00:00.000Z', retryAfterSeconds: 26 * 60 },
+      },
+    })
+  })
+
   it('leaves it unreachable outside the window, and leaves every other failure alone', () => {
-    const outside = new Date('2026-12-01T18:34:00Z')
+    // 03:34 JST on a Saturday
+    const outside = new Date('2026-12-04T18:34:00Z')
     const error = refused()
     expect(maintenanceOfUnreachable(error, 'intl', outside)).toBe(error)
+    // 04:00 JST on a Wednesday, the end of the longer window
+    expect(maintenanceOfUnreachable(error, 'intl', jst('2026-12-23T04:00:00'))).toBe(error)
     // the Japanese window says nothing about the international server
     expect(maintenanceOfUnreachable(error, 'intl', jst('2026-12-05T05:30:00'))).toBe(error)
     const inside = new Date('2026-12-05T16:30:00Z')

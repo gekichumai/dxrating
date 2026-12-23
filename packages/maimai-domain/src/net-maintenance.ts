@@ -13,11 +13,27 @@ export type NetServer = 'jp' | 'intl'
  *   refuses the connection (`connect ECONNREFUSED`, DXRATING-BACKEND-27). The SEGA ID gateway stays up through it, so
  *   a probe of the login page cannot see this window.
  *
- * Japan has no daylight saving time, so a window is the same instant every day in every time zone.
+ * Japan has no daylight saving time, so a window is the same instant every day in every time zone. On some weekdays
+ * a server's window runs longer: {@link NET_WEEKLY_OVERRUN}.
  */
 export const NET_DAILY_MAINTENANCE: Readonly<Record<NetServer, { readonly start: number; readonly end: number }>> = {
   jp: { start: 4, end: 7 },
   intl: { start: 1, end: 2 },
+}
+
+/**
+ * Weekdays (in Japan, 0 = Sunday) on which a server's daily window ends later, with that later end in Japan time.
+ *
+ * - International, Wednesday until 4:00 JST. Read from production (meta#99): on 2026-12-09, 12-16 and 12-23 (all
+ *   Wednesdays in Japan) maimaidx-eng.com went on refusing connections after the daily hour (`connect ECONNREFUSED`,
+ *   DXRATING-BACKEND-27 and -35): failures from 2:15 to 3:48 JST and no international import succeeded from 2:00
+ *   until 4:00 JST, against successes in the same hours on every other day. The last failure was at 3:48 JST, so the end
+ *   is 4:00. Not published by SEGA; Japan's server shows no such overrun.
+ */
+export const NET_WEEKLY_OVERRUN: Readonly<
+  Partial<Record<NetServer, { readonly weekday: number; readonly end: number }>>
+> = {
+  intl: { weekday: 3, end: 4 },
 }
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000
@@ -30,14 +46,22 @@ const japanMidnight = (now: number): number => {
   return Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate()) - JST_OFFSET_MS
 }
 
+/** A server's maintenance window on the Japanese day that starts at `midnight`: the daily hours, longer on its overrun weekday */
+const windowOfDay = (server: NetServer, midnight: number): { start: number; end: number } => {
+  const { start, end } = NET_DAILY_MAINTENANCE[server]
+  const overrun = NET_WEEKLY_OVERRUN[server]
+  const weekday = new Date(midnight + JST_OFFSET_MS).getUTCDay()
+  const hours = overrun && overrun.weekday === weekday ? Math.max(end, overrun.end) : end
+  return { start: midnight + start * HOUR_MS, end: midnight + hours * HOUR_MS }
+}
+
 /**
- * The daily maintenance window of a maimai NET server that contains `now` (epoch milliseconds), as epoch milliseconds,
- * or null. The start is inside the window, the end is not.
+ * The maintenance window of a maimai NET server that contains `now` (epoch milliseconds), as epoch milliseconds, or
+ * null: the daily hours ({@link NET_DAILY_MAINTENANCE}), which run until the later end on the server's overrun weekday
+ * ({@link NET_WEEKLY_OVERRUN}). The start is inside the window, the end is not.
  */
 export const netDailyMaintenanceWindow = (server: NetServer, now: number): { start: number; end: number } | null => {
-  const { start, end } = NET_DAILY_MAINTENANCE[server]
-  const midnight = japanMidnight(now)
-  const window = { start: midnight + start * HOUR_MS, end: midnight + end * HOUR_MS }
+  const window = windowOfDay(server, japanMidnight(now))
   return now >= window.start && now < window.end ? window : null
 }
 

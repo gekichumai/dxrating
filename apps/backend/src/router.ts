@@ -1331,7 +1331,7 @@ const netStatusProbeLocks = { intl: Semaphore.makeUnsafe(1), jp: Semaphore.makeU
 const maimaiNetHandler = {
   // The import UI warns before people try while SEGA's maintenance is on. Checked at most every 5 minutes per region,
   // with one anonymous request to the login page. Inside a server's daily window it is in maintenance whatever the probe
-  // saw: the SEGA ID gateway stays up while maimaidx-eng.com refuses connections from 1:00 to 2:00 JST (meta#99).
+  // saw: the SEGA ID gateway stays up while maimaidx-eng.com refuses connections from 1:00 to 2:00 JST, until 4:00 on Wednesdays (meta#99).
   status: os.maimaiNet.status.handler(
     handlerGen(function* () {
       const cache = yield* ApplicationCache
