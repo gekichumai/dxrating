@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { NET_DAILY_MAINTENANCE, netDailyMaintenanceWindow, nextNetDailyMaintenanceChange } from '../net-maintenance'
+import {
+  NET_DAILY_MAINTENANCE,
+  NET_WEEKLY_OVERRUN,
+  netDailyMaintenanceWindow,
+  nextNetDailyMaintenanceChange,
+} from '../net-maintenance'
 
 /** An instant given as a wall-clock time in Japan */
 const jst = (local: string) => Date.parse(`${local}+09:00`)
@@ -10,7 +15,41 @@ describe('NET_DAILY_MAINTENANCE', () => {
   })
 })
 
+describe('NET_WEEKLY_OVERRUN', () => {
+  it('runs the international window until 4:00 JST on Wednesdays, and Japan’s never longer', () => {
+    expect(NET_WEEKLY_OVERRUN).toEqual({ intl: { weekday: 3, end: 4 } })
+  })
+})
+
 describe('netDailyMaintenanceWindow', () => {
+  it('runs the international window from 1:00 to 4:00 JST on a Wednesday in Japan', () => {
+    // 2026-12-23 is a Wednesday in Japan
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-23T01:00:00'))).toEqual({
+      start: jst('2026-12-23T01:00:00'),
+      end: jst('2026-12-23T04:00:00'),
+    })
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-23T03:48:04'))?.end).toBe(jst('2026-12-23T04:00:00'))
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-23T03:59:59.999'))).not.toBeNull()
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-23T04:00:00'))).toBeNull()
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-23T00:59:59.999'))).toBeNull()
+  })
+
+  it('reads the Wednesday in Japan, not in UTC', () => {
+    // 17:30 UTC on Tuesday 12-22 is 02:30 JST on Wednesday 12-23
+    expect(netDailyMaintenanceWindow('intl', Date.parse('2026-12-22T17:30:00Z'))?.end).toBe(
+      Date.parse('2026-12-22T19:00:00Z'),
+    )
+    // 17:30 UTC on Wednesday 12-23 is 02:30 JST on Thursday 12-24
+    expect(netDailyMaintenanceWindow('intl', Date.parse('2026-12-23T17:30:00Z'))).toBeNull()
+  })
+
+  it('keeps the other days and the Japanese server as they are', () => {
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-22T02:30:00'))).toBeNull() // Tuesday
+    expect(netDailyMaintenanceWindow('intl', jst('2026-12-24T02:30:00'))).toBeNull() // Thursday
+    expect(netDailyMaintenanceWindow('jp', jst('2026-12-23T02:30:00'))).toBeNull()
+    expect(netDailyMaintenanceWindow('jp', jst('2026-12-23T04:00:00'))?.end).toBe(jst('2026-12-23T07:00:00'))
+  })
+
   it('includes the start of the international 1:00 to 2:00 JST window and not its end', () => {
     expect(netDailyMaintenanceWindow('intl', jst('2026-12-05T00:59:59.999'))).toBeNull()
     expect(netDailyMaintenanceWindow('intl', jst('2026-12-05T01:00:00'))).toEqual({
@@ -72,6 +111,11 @@ describe('nextNetDailyMaintenanceChange', () => {
   it('is the end of the window `now` is in', () => {
     expect(nextNetDailyMaintenanceChange('intl', jst('2026-12-05T01:00:00'))).toBe(jst('2026-12-05T02:00:00'))
     expect(nextNetDailyMaintenanceChange('jp', jst('2026-12-05T06:59:59'))).toBe(jst('2026-12-05T07:00:00'))
+  })
+
+  it('is 4:00 JST inside the longer Wednesday window', () => {
+    expect(nextNetDailyMaintenanceChange('intl', jst('2026-12-23T01:30:00'))).toBe(jst('2026-12-23T04:00:00'))
+    expect(nextNetDailyMaintenanceChange('intl', jst('2026-12-23T04:00:00'))).toBe(jst('2026-12-24T01:00:00'))
   })
 
   it('is the start of the next window outside one', () => {
