@@ -286,7 +286,15 @@ describe('importFromNETRecords on a cloud save', () => {
     expect(serverImports).toEqual([
       {
         kind: 'maimai-net',
-        args: { region: 'jp', id: 'sega', password: 'pw', trigger: 'auto', idempotencyKey: key },
+        args: {
+          region: 'jp',
+          id: 'sega',
+          password: 'pw',
+          trigger: 'auto',
+          idempotencyKey: key,
+          // Told of the route's frames, for failure telemetry; the repository never sends it
+          onStreamEvent: expect.any(Function),
+        },
       },
     ])
     expect(repository.applyImport).not.toHaveBeenCalled()

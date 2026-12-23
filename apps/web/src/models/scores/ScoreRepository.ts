@@ -90,7 +90,16 @@ interface ServerImportCommonArgs {
 }
 
 export interface ServerImportArgs {
-  'maimai-net': ServerImportCommonArgs & { region: 'jp' | 'intl'; id: string; password: string }
+  'maimai-net': ServerImportCommonArgs & {
+    region: 'jp' | 'intl'
+    id: string
+    password: string
+    /**
+     * Told of each frame the NET route sent (`ready` when it opened the stream, a progress state, `done`, `error`), for
+     * failure telemetry; the repository's own stages (`waiting`, `pulling`) are not frames. Never sent to the server
+     */
+    onStreamEvent?: (name: string) => void
+  }
   lxns: ServerImportCommonArgs
   'diving-fish': ServerImportCommonArgs &
     (

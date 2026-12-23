@@ -18,7 +18,7 @@ export interface NetRegionMaintenance {
 }
 
 /**
- * Re-renders at the next edge of either server's daily window, so a notice that stays open across 1:00 or 2:00 JST
+ * Re-renders at the next edge of either server's daily window, so a notice that stays open across 1:00 or 2:00 JST (4:00 on Wednesdays)
  * appears or goes away by itself
  */
 const subscribeToWindowEdges = (onChange: () => void) => {
@@ -69,7 +69,7 @@ const regionMaintenance = (reported: boolean, windowEnd: string | undefined): Ne
  * Whether each maimai NET region is in maintenance: inside its server's daily window (`NET_DAILY_MAINTENANCE` in
  * `@gekichumai/maimai-domain`), which needs no request and gives the end, or when SEGA's login page says so, as the
  * backend last saw it (checked at most every 5 minutes). That probe cannot see the international window (1:00 to 2:00
- * JST): the SEGA ID gateway stays up while maimaidx-eng.com refuses connections. The status is only fetched while an
+ * JST, until 4:00 on Wednesdays): the SEGA ID gateway stays up while maimaidx-eng.com refuses connections. The status is only fetched while an
  * import entry point is open; any failure reads as "not known to be in maintenance".
  */
 export const useMaimaiNetStatus = (enabled: boolean): Record<NetServer, NetRegionMaintenance> => {

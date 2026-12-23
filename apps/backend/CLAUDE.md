@@ -77,7 +77,7 @@ what it returns (#706 and #709 were one route doing what the others did not). Li
 telemetry pieces from being imported anywhere else; `src/test/net-import-entry-points.test.ts` checks every route.
 The failures are typed (#706, gekichumai/dxrating-ios#242, declared with `.errors` on the contract): maintenance is 503
 `data.code: NET_MAINTENANCE` (with `retryAfter`, `retryAfterSeconds` and `Retry-After` inside the server's daily
-window: Japan 4:00–7:00 JST, International 1:00–2:00 JST, one table for the backend and the web, `NET_DAILY_MAINTENANCE`
+window: Japan 4:00–7:00 JST, International 1:00–2:00 JST and until 4:00 on Wednesdays (`NET_WEEKLY_OVERRUN`), one table for the backend and the web, `NET_DAILY_MAINTENANCE`
 in `@gekichumai/maimai-domain`; inside it, a request maimai NET did not answer at all is that maintenance too,
 `maintenanceOfUnreachable`, and `GET /io/import/maimai-net/status` reports the region as `maintenance` whatever its
 probe of the SEGA ID gateway saw), a refused login 400 `INVALID_CREDENTIALS` (or `LOGIN_RESTRICTED` when the international SEGA ID login says the ID is "subject to login restrictions"), no usable Aime 422 `AIME_CARD_UNAVAILABLE`,

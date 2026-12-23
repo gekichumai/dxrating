@@ -602,13 +602,16 @@ export class CloudScoreRepository implements WebScoreRepository {
     const start = (): Promise<StartedImport> | AsyncGenerator<ImportProgress, StartedImport> => {
       if (kind === 'maimai-net') {
         const netArgs = args as ServerImportArgs['maimai-net']
-        return this.runNetImport({
-          idempotencyKey,
-          trigger,
-          region: netArgs.region,
-          id: netArgs.id,
-          password: netArgs.password,
-        })
+        return this.runNetImport(
+          {
+            idempotencyKey,
+            trigger,
+            region: netArgs.region,
+            id: netArgs.id,
+            password: netArgs.password,
+          },
+          netArgs.onStreamEvent,
+        )
       }
       return this.withImportRetries(() => {
         if (kind === 'lxns') return imports.lxns({ id: this.saveId, idempotencyKey, trigger })
@@ -697,13 +700,16 @@ export class CloudScoreRepository implements WebScoreRepository {
   }
 
   /** The NET stream, sent again with the same key when it drops; a 409 names the running job */
-  private async *runNetImport(body: {
-    idempotencyKey: string
-    trigger: 'user' | 'auto'
-    region: 'jp' | 'intl'
-    id: string
-    password: string
-  }): AsyncGenerator<ImportProgress, StartedImport> {
+  private async *runNetImport(
+    body: {
+      idempotencyKey: string
+      trigger: 'user' | 'auto'
+      region: 'jp' | 'intl'
+      id: string
+      password: string
+    },
+    onStreamEvent?: (name: string) => void,
+  ): AsyncGenerator<ImportProgress, StartedImport> {
     const transport = this.options.netImport
     if (!transport) throw new UnsupportedScoreOperationError('maimai NET import', this.kind)
     for (let attempt = 1; ; attempt++) {
@@ -712,6 +718,7 @@ export class CloudScoreRepository implements WebScoreRepository {
           saveId: this.saveId,
           body,
           expectedUserId: this.userId,
+          onStreamEvent,
         }) as AsyncIterable<NetImportStreamEvent>) {
           if (event.type === 'progress') {
             yield {
