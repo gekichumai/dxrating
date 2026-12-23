@@ -25,26 +25,19 @@ const FETCH_TARGETS: Partial<Record<NetImportStep, NetImportFetchTarget>> = {
 
 /**
  * The last stream step a request saw, from a fixed list (never upstream text): a progress state of the NET fetch
- * (`FetchNetRecordProgressState`, `ready` when the route opened the stream), the cloud import's own stages
- * (`waiting`, `pulling`, `done`), the final `data` or `error` message, `unknown_state` for a progress state this build
- * does not know, and `none` before the first one.
+ * (`FetchNetRecordProgressState`, `ready` when the route opened the stream), the final frame (`data` for
+ * fetch-net-records, `done` for the cloud import, `error` for both), `unknown_state` for a progress state this build
+ * does not know, and `none` before the first one. Only frames the route sent count, never the cloud repository's own
+ * stages (`waiting`, `pulling`).
  */
-export type NetImportStreamStep =
-  | FetchNetRecordProgressState
-  | 'waiting'
-  | 'pulling'
-  | 'done'
-  | 'data'
-  | 'error'
-  | 'unknown_state'
-  | 'none'
+export type NetImportStreamStep = FetchNetRecordProgressState | 'done' | 'data' | 'error' | 'unknown_state' | 'none'
 
-const CLOUD_IMPORT_STAGES = new Set<string>(['waiting', 'pulling', 'done', 'data', 'error'])
+const FINAL_FRAMES = new Set<string>(['done', 'data', 'error'])
 
 /** A stream step name as received, mapped to the fixed list */
 export function streamStepOf(name: string): NetImportStreamStep {
   if (isFetchNetRecordProgressState(name)) return name
-  if (CLOUD_IMPORT_STAGES.has(name)) return name as NetImportStreamStep
+  if (FINAL_FRAMES.has(name)) return name as NetImportStreamStep
   return 'unknown_state'
 }
 

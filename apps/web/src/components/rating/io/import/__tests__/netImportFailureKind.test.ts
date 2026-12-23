@@ -4,7 +4,7 @@ import { getSongCatalog } from '@gekichumai/maimai-domain'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
 import { LocalScoreRepository } from '@/models/scores/LocalScoreRepository'
-import type { ImportProgress, WebScoreRepository } from '@/models/scores/ScoreRepository'
+import type { ImportProgress, ServerImportArgs, WebScoreRepository } from '@/models/scores/ScoreRepository'
 import { importFromNETRecords } from '../importFromNETRecords'
 import { netImportProgress } from '../netImportProgressStore'
 import { netAutoImport, netCredentials } from '../netImportStorage'
@@ -245,14 +245,21 @@ describe('the automatic import after a request that got no answer', () => {
     expect(retriedEvents()).toEqual([])
   })
 })
-/** A cloud save whose server import fails as the NET transport does: after `stages` progress events, a TypeError */
-const cloudSaveFailingAfter = (stages: string[], runs: { count: number } = { count: 0 }) =>
+/**
+ * A cloud save whose server import fails as the NET transport does: the route sends `frames` (told to the caller's
+ * `onStreamEvent`, as `streamNetImport` tells them), then a TypeError. Its own `waiting` stage is no frame
+ */
+const cloudSaveFailingAfter = (frames: string[], runs: { count: number } = { count: 0 }) =>
   ({
     kind: 'cloud',
     serverImportsEnabled: true,
-    async *runServerImport(): AsyncGenerator<ImportProgress> {
+    async *runServerImport(_kind: 'maimai-net', args: ServerImportArgs['maimai-net']): AsyncGenerator<ImportProgress> {
       runs.count += 1
-      for (const stage of stages) yield { stage, progress: 0.2 }
+      for (const frame of frames) {
+        args.onStreamEvent?.(frame)
+        if (frame !== 'ready') yield { stage: frame, progress: 0.2 }
+      }
+      yield { stage: 'waiting', progress: 0.5 }
       throw new TypeError('The import stream closed early')
     },
   }) as unknown as WebScoreRepository
@@ -273,6 +280,19 @@ describe('the progress and phase a failed maimai NET request reports', () => {
     ])
   })
 
+  it('reports a cloud stream that opened and dropped before any progress as the stream phase', async () => {
+    await importFromNETRecords(catalog, cloudSaveFailingAfter(['ready']), 'merge', undefined, CREDENTIALS)
+
+    expect(failedEvents()).toEqual([
+      expect.objectContaining({
+        error_code: 'network_error',
+        fetch_phase: 'stream',
+        stream_events_received: 1,
+        stream_last_step: 'ready',
+      }),
+    ])
+  })
+
   it('does not send the automatic cloud import again: the repository already retries it with the same key', async () => {
     const runs = { count: 0 }
     netCredentials.set(CREDENTIALS)
@@ -286,7 +306,7 @@ describe('the progress and phase a failed maimai NET request reports', () => {
   it('reports how far a cloud import stream got before it broke', async () => {
     await importFromNETRecords(
       catalog,
-      cloudSaveFailingAfter(['auth:in-progress', 'auth:succeeded', 'fetch:recent:in-progress']),
+      cloudSaveFailingAfter(['ready', 'auth:in-progress', 'auth:succeeded', 'fetch:recent:in-progress']),
       'merge',
       undefined,
       CREDENTIALS,
@@ -296,7 +316,8 @@ describe('the progress and phase a failed maimai NET request reports', () => {
       expect.objectContaining({
         error_code: 'network_error',
         fetch_phase: 'stream',
-        stream_events_received: 3,
+        // The opening and three progress frames; the repository's `waiting` is not one
+        stream_events_received: 4,
         stream_last_step: 'fetch:recent:in-progress',
       }),
     ])
@@ -354,16 +375,31 @@ describe('the progress and phase a failed maimai NET request reports', () => {
     ])
   })
 
-  it("reports the retry's own progress after a connect failure", async () => {
+  it("reports the retry's own progress and elapsed time after a connect failure", async () => {
+    // A clock only the requests move: the first takes 5 s to fail, the retry 100 ms
+    let clock = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
     vi.spyOn(window, 'fetch')
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementationOnce(async () => {
+        clock += 5000
+        throw new TypeError('Failed to fetch')
+      })
+      .mockImplementationOnce(async () => {
+        clock += 100
+        throw new TypeError('Failed to fetch')
+      })
 
     await importAutomatically()
 
     expect(retriedEvents()).toHaveLength(1)
     expect(failedEvents()).toEqual([
-      expect.objectContaining({ error_code: 'network_error', fetch_phase: 'connect', stream_events_received: 0 }),
+      expect.objectContaining({
+        error_code: 'network_error',
+        fetch_phase: 'connect',
+        stream_events_received: 0,
+        elapsed_ms: 100,
+        duration_ms: 5100,
+      }),
     ])
   })
 })

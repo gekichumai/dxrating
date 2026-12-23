@@ -95,7 +95,8 @@ describe('NetImportStreamProgress', () => {
 
   it('names a step it does not know unknown_state, never the text it received', () => {
     expect(streamStepOf('fetch:music:in-progress:player-1234')).toBe('unknown_state')
-    expect(streamStepOf('waiting')).toBe('waiting')
+    expect(streamStepOf('waiting')).toBe('unknown_state')
+    expect(streamStepOf('done')).toBe('done')
     expect(streamStepOf('fetch:music:completed')).toBe('fetch:music:completed')
   })
 })

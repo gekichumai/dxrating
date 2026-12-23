@@ -24,6 +24,11 @@ export interface NetImportRequest {
   body: NetImportInput
   /** The account the import is for (`X-DXRating-Expected-User`): the server refuses it for another one (§10) */
   expectedUserId: string
+  /**
+   * Told of each frame the route sent, for failure telemetry only: `ready` when it opened the event stream, a
+   * progress frame's state, `done` or `error`. Never sent to the server
+   */
+  onStreamEvent?: (name: string) => void
 }
 
 /** Opens the stream; throws {@link CloudImportHttpError} when the route answers without one (409, 404, 429…) */
@@ -86,7 +91,10 @@ export const streamNetImport: NetImportTransport = (request, signal) => ({
       openWhenHidden: true,
       signal: controller.signal,
       async onopen(response) {
-        if (response.ok && response.headers.get('content-type')?.includes('text/event-stream')) return
+        if (response.ok && response.headers.get('content-type')?.includes('text/event-stream')) {
+          request.onStreamEvent?.('ready')
+          return
+        }
         failure = response.ok
           ? new CloudImportHttpError(response.status, undefined, null)
           : await readErrorResponse(response)
@@ -96,11 +104,15 @@ export const streamNetImport: NetImportTransport = (request, signal) => ({
         try {
           const data: unknown = JSON.parse(message.data)
           if (message.event === 'progress') {
-            push({ type: 'progress', state: NET_IMPORT_SSE_EVENTS.progress.parse(data).state })
+            const { state } = NET_IMPORT_SSE_EVENTS.progress.parse(data)
+            request.onStreamEvent?.(state)
+            push({ type: 'progress', state })
           } else if (message.event === 'done') {
+            request.onStreamEvent?.('done')
             push({ type: 'done', result: NET_IMPORT_SSE_EVENTS.done.parse(data) })
             controller.abort()
           } else if (message.event === 'error') {
+            request.onStreamEvent?.('error')
             const parsed = NET_IMPORT_SSE_EVENTS.error.parse(data)
             push({ type: 'error', code: parsed.code, message: parsed.message, jobId: parsed.jobId })
             controller.abort()

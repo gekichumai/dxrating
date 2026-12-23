@@ -74,6 +74,22 @@ const importOnce = async (repository: WebScoreRepository = new LocalScoreReposit
   await Sentry.flush(2000)
 }
 
+/** A PostHog client that records what it is sent; `resetAnalyticsForTests` detaches it */
+const captureAnalytics = () => {
+  const capture = vi.fn()
+  attachAnalyticsClient({
+    capture,
+    get_property: () => undefined,
+    identify: vi.fn(),
+    register: vi.fn(),
+    reset: vi.fn(),
+  } as unknown as AnalyticsClient)
+  return capture
+}
+
+const failedProperties = (capture: ReturnType<typeof vi.fn>) =>
+  capture.mock.calls.find(([name]) => name === 'rating_import_failed')?.[1] as Record<string, unknown>
+
 describe('the Sentry event of a maimai NET import failure without a code', () => {
   it('is one TypeError issue with its frames and tags, and no message, credentials or console text', async () => {
     // Before the import, as its normalization warnings would be
@@ -151,14 +167,7 @@ describe('the Sentry event of a maimai NET import failure without a code', () =>
   })
 
   it('tags a cloud import that never got an answer network_error, as PostHog reports it', async () => {
-    const capture = vi.fn()
-    attachAnalyticsClient({
-      capture,
-      get_property: () => undefined,
-      identify: vi.fn(),
-      register: vi.fn(),
-      reset: vi.fn(),
-    } as unknown as AnalyticsClient)
+    const capture = captureAnalytics()
     const repository = {
       kind: 'cloud',
       serverImportsEnabled: true,
@@ -182,23 +191,33 @@ describe('the Sentry event of a maimai NET import failure without a code', () =>
       error_code: 'network_error',
       error_kind: 'TypeError',
     })
-    const failed = capture.mock.calls.find(([name]) => name === 'rating_import_failed')?.[1] as Record<string, unknown>
-    expect(failed).toMatchObject({ error_code: 'network_error', error_kind: 'TypeError', fetch_phase: 'connect' })
+    expect(failedProperties(capture)).toMatchObject({
+      error_code: 'network_error',
+      error_kind: 'TypeError',
+      fetch_phase: 'connect',
+    })
     expect(envelopes.join('\n')).not.toContain('player-1234')
   })
 
   it("tags an error status the response phase with the same error_code as PostHog's", async () => {
+    const capture = captureAnalytics()
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response('Invalid parameters', { status: 400 }))
 
-    await importOnce()
+    try {
+      await importOnce()
+    } finally {
+      resetAnalyticsForTests()
+    }
 
     expect(events).toHaveLength(1)
-    expect(events[0]!.tags).toMatchObject({
+    const shared = {
       error_kind: 'CloudImportHttpError',
       error_status: 400,
       fetch_phase: 'response',
       error_code: 'unknown',
-    })
+    }
+    expect(events[0]!.tags).toMatchObject(shared)
+    expect(failedProperties(capture)).toMatchObject(shared)
   })
 
   it('keeps the console breadcrumbs of other events (the probe is live)', async () => {

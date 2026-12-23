@@ -236,8 +236,9 @@ export const importFromNETRecords = async (
       // pulls them after. The same progress toast; the records never pass through the browser
       let stage: FetchNetRecordProgressState = 'ready'
       step = 'server_import'
-      // The repository sends the request again with the same key on a dropped connection, so this counts every event
-      // since the first request: `stream` means the route answered at least once
+      // The frames the route sent (the transport reports them, not the repository's own stages). The repository sends
+      // the request again with the same key on a dropped connection, so this counts every frame since the first
+      // request: `stream` means the route answered at least once
       const serverStream = new NetImportStreamProgress()
       stream = serverStream
       const job = await runServerImportToEnd(
@@ -249,9 +250,9 @@ export const importFromNETRecords = async (
           password,
           trigger: cloud?.trigger ?? (authParams ? 'user' : 'auto'),
           idempotencyKey: cloud?.idempotencyKey,
+          onStreamEvent: (name) => serverStream.record(streamStepOf(name)),
         },
         (progress) => {
-          serverStream.record(streamStepOf(progress.stage))
           if (isFetchNetRecordProgressState(progress.stage)) stage = progress.stage
           onProgress?.(stage, progress.progress)
           netImportProgress.update({ status: 'running', stage, progress: progress.progress })
