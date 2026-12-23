@@ -11,7 +11,14 @@ import { importFromNETRecords } from '../importFromNETRecords'
 import { showNetAutoImportPausedNotice } from '../NetAutoImportPausedNotice'
 import { netImportProgress } from '../netImportProgressStore'
 import { netAutoImportFailures, netCredentials, netLoginHolds } from '../netImportStorage'
-import { holdNetLogin, NET_LOGIN_RESTRICTED_HOLD_MS, netLoginHoldUntil, useNetLoginHold } from '../netLoginHold'
+import {
+  holdNetLogin,
+  NET_LOGIN_RESTRICTED_HOLD_MS,
+  netLoginHoldUntil,
+  resetTabNetLoginHoldsForTests,
+  savedNetLoginHoldUntil,
+  useNetLoginHold,
+} from '../netLoginHold'
 
 vi.mock('@microsoft/fetch-event-source', () => ({ fetchEventSource: vi.fn() }))
 
@@ -57,6 +64,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.mocked(fetchEventSource).mockReset()
   localStorage.clear()
+  resetTabNetLoginHoldsForTests()
   netImportProgress.update(null)
   toast.remove()
   resetAnalyticsForTests()
@@ -86,17 +94,13 @@ describe('netLoginHoldUntil', () => {
     expect(netLoginHoldUntil({ holds: null, credentials: SAVED, now: NOW })).toBeNull()
   })
 
-  it('keeps each SEGA ID’s hold and drops the ones that ended', () => {
-    const other = { ...SAVED, username: 'other-player' }
+  it('drops a stored hold once it has ended, when it is next read', () => {
     holdNetLogin(SAVED, NOW)
-    holdNetLogin(other, NOW + 10 * 60 * 1000)
-    const holds = netLoginHolds.get()
-    expect(netLoginHoldUntil({ holds, credentials: SAVED, now: NOW + 20 * 60 * 1000 })).toBe(
-      NOW + NET_LOGIN_RESTRICTED_HOLD_MS,
-    )
+    expect(savedNetLoginHoldUntil(NOW + 1000)).toBe(NOW + NET_LOGIN_RESTRICTED_HOLD_MS)
+    expect(localStorage.getItem('net-login-holds')).not.toBeNull()
 
-    holdNetLogin(other, NOW + NET_LOGIN_RESTRICTED_HOLD_MS + 1)
-    expect(Object.keys(netLoginHolds.get() ?? {})).toHaveLength(1)
+    expect(savedNetLoginHoldUntil(NOW + NET_LOGIN_RESTRICTED_HOLD_MS)).toBeNull()
+    expect(localStorage.getItem('net-login-holds')).toBeNull()
   })
 })
 
@@ -124,7 +128,7 @@ describe('an import after SEGA’s lockout', () => {
     expect(screen.getByText(/You can import with this SEGA ID again after/)).toBeTruthy()
   })
 
-  it('holds typed credentials that are not saved', async () => {
+  it('holds typed credentials that are not saved in this tab only, storing nothing derived from them', async () => {
     netCredentials.remove()
     const typed = { ...SAVED, username: 'typed-player' }
     routeAnswersLockout()
@@ -133,6 +137,15 @@ describe('an import after SEGA’s lockout', () => {
     await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge', undefined, typed)
 
     expect(fetchEventSource).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem('net-login-holds')).toBeNull()
+    expect(Object.keys(localStorage)).toEqual([])
+    expect(renderHook(() => useNetLoginHold(typed)).result.current).not.toBeNull()
+
+    // A new tab knows nothing of it
+    resetTabNetLoginHoldsForTests()
+    routeAnswersLockout()
+    await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge', undefined, typed)
+    expect(fetchEventSource).toHaveBeenCalledTimes(2)
   })
 
   it('holds nothing after a rejected password', async () => {
@@ -187,6 +200,7 @@ describe('useNetLoginHold', () => {
       vi.advanceTimersByTime(NET_LOGIN_RESTRICTED_HOLD_MS - 60_000)
     })
     expect(result.current).toBeNull()
+    expect(localStorage.getItem('net-login-holds')).toBeNull()
   })
 
   it('lifts the hold when the saved credentials change', () => {
