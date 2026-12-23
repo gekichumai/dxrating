@@ -55,8 +55,8 @@ describe('GET /api/v1/io/import/maimai-net/status', () => {
     expect(probe).toHaveBeenCalledTimes(2)
   })
 
-  // The SEGA ID gateway the probe reads stays up while maimaidx-eng.com refuses connections from 1:00 to 2:00 JST
-  // (meta#99), and the probe's answer is cached across a window's edges
+  // The SEGA ID gateway the probe reads stays up while maimaidx-eng.com refuses connections from 1:00 to 2:00 JST (4:00 on
+  // Wednesdays, meta#99), and the probe's answer is cached across a window's edges. The clock only moves forward here.
   it.each([
     ['00:59:59 JST, before the international window', '2026-12-05T15:59:59Z', 'ok', 'ok'],
     ['01:00 JST, the international window starts', '2026-12-05T16:00:00Z', 'maintenance', 'ok'],
@@ -77,9 +77,9 @@ describe('GET /api/v1/io/import/maimai-net/status', () => {
 
   it('reads the window at each request, not at the cached probe', async () => {
     probe.mockReturnValue('ok')
-    vi.setSystemTime(new Date('2026-12-06T15:58:00Z')) // 00:58 JST the next day: probed and cached as ok
+    vi.setSystemTime(new Date('2026-12-23T15:58:00Z')) // 00:58 JST on a Thursday, after the cases above: probed and cached as ok
     expect((await read()).intl.status).toBe('ok')
-    vi.setSystemTime(new Date('2026-12-06T16:01:00Z')) // 01:01 JST: the cached probe is still fresh
+    vi.setSystemTime(new Date('2026-12-23T16:01:00Z')) // 01:01 JST: the cached probe is still fresh
     const inside = await read()
     expect(inside.intl.status).toBe('maintenance')
     expect(probe).toHaveBeenCalledTimes(2)

@@ -28,7 +28,9 @@ export const NET_DAILY_MAINTENANCE: Readonly<Record<NetServer, { readonly start:
  *   Wednesdays in Japan) maimaidx-eng.com went on refusing connections after the daily hour (`connect ECONNREFUSED`,
  *   DXRATING-BACKEND-27 and -35): failures from 2:15 to 3:48 JST and no international import succeeded from 2:00
  *   until 4:00 JST, against successes in the same hours on every other day. The last failure was at 3:48 JST, so the end
- *   is 4:00. Not published by SEGA; Japan's server shows no such overrun.
+ *   is 4:00. Not published by SEGA; Japan's server shows no such overrun. A refused connection after 4:00 on a
+ *   Wednesday is reported again (DXRATING-BACKEND-27): read it as SEGA running later, and move the end with the data.
+ *   An early finish still holds the web's automatic import until 4:05; a manual import is answered by maimai NET.
  */
 export const NET_WEEKLY_OVERRUN: Readonly<
   Partial<Record<NetServer, { readonly weekday: number; readonly end: number }>>
