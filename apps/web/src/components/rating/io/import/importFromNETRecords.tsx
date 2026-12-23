@@ -45,6 +45,7 @@ import { recapHasNews, recapRevealsItself, type SessionRecapInput } from '@/comp
 import { DXVersionToDXDataVersionEnumMap, readStoredAppContext } from '@/models/context/AppContext'
 import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
 import { netAutoImportFailures } from './netImportStorage'
+import { holdNetLogin, stopImportOnNetLoginHold } from './netLoginHold'
 
 const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
 
@@ -192,6 +193,8 @@ export const importFromNETRecords = async (
     console.warn('[importFromNETRecords] Import already in progress, skipping duplicate call')
     return
   }
+  // SEGA locked these credentials a moment ago: no login until the hold ends (netLoginHold)
+  if (stopImportOnNetLoginHold(authParams)) return
   importInFlight = true
   const importStart = performance.now()
   const trigger = authParams ? 'manual' : 'automatic'
@@ -485,6 +488,11 @@ export const importFromNETRecords = async (
       ...(failure.fetch_phase && { fetch_phase: failure.fetch_phase }),
       ...streamFields,
     })
+    // SEGA's lockout holds these credentials, saved or typed, for every import (netLoginHold)
+    const lockedOut = authParams ?? saved
+    if (error instanceof NetImportError && error.code === 'LOGIN_RESTRICTED' && lockedOut) {
+      holdNetLogin(lockedOut, Date.now())
+    }
     // An import that reached SEGA with the saved credentials and failed moves the next automatic one (or pauses it)
     if (usesSavedCredentials && netRegion && !(error instanceof ImportAlreadyRunningError)) {
       netAutoImportFailures.set(

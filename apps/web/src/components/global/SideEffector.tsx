@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { importFromNETRecords } from '../rating/io/import/importFromNETRecords'
 import { credentialsFingerprint, decideNetAutoImport } from '../rating/io/import/netAutoImportPolicy'
 import { showNetAutoImportPausedNotice } from '../rating/io/import/NetAutoImportPausedNotice'
+import { savedNetLoginHoldUntil } from '../rating/io/import/netLoginHold'
 import {
   netAutoImport,
   netAutoImportFailures,
@@ -97,8 +98,25 @@ export const SideEffectorAutoImportRating: FC = () => {
         ? { trigger: 'auto' as const, idempotencyKey: autoNetImportKey(activeSave.saveId) }
         : undefined
 
-    // When the last import failed, the policy paces the next one or waits for the player (meta#99)
     const saved = netCredentials.get()
+    const retry = () => {
+      importFromNETRecords(catalog, repository, mode, undefined, netCredentials.get() ?? undefined).catch(
+        reportRejection,
+      )
+    }
+    // SEGA locked the saved credentials out a moment ago: no login before the hold ends (netLoginHold). The notice's
+    // "Retry now" stays disabled until then
+    if (saved && savedNetLoginHoldUntil(Date.now()) !== null) {
+      captureAnalyticsEvent('auto_import_skipped', {
+        source: 'maimai_net',
+        reason: 'login_restricted_cooldown',
+        region: saved.region,
+      })
+      showNetAutoImportPausedNotice({ failure: 'loginRestricted', locale: localeRef.current, onRetry: retry })
+      return
+    }
+
+    // When the last import failed, the policy paces the next one or waits for the player (meta#99)
     const failures = netAutoImportFailures.get()
     const decision = decideNetAutoImport({
       state: failures,
@@ -137,11 +155,7 @@ export const SideEffectorAutoImportRating: FC = () => {
         showNetAutoImportPausedNotice({
           failure: decision.failure,
           locale: localeRef.current,
-          onRetry: () => {
-            importFromNETRecords(catalog, repository, mode, undefined, netCredentials.get() ?? undefined).catch(
-              reportRejection,
-            )
-          },
+          onRetry: retry,
         })
       }
       // A backoff stays quiet: it clears up by itself and only moves the next attempt

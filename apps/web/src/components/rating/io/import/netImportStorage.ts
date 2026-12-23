@@ -21,3 +21,16 @@ export const netImportLastSuccess = persisted('net-import-last-success', z.numbe
 
 /** The automatic import's failures since the last success, which pace or pause it (`netAutoImportPolicy`) */
 export const netAutoImportFailures = persisted('net-auto-import-failures', netSyncStateSchema, null)
+
+/**
+ * The saved credentials SEGA locked out a moment ago: `credentialsFingerprint` → when imports with them may sign in
+ * again (epoch milliseconds). See `netLoginHold.tsx`
+ */
+export const netLoginHolds = persisted('net-login-holds', z.record(z.string(), z.number()), null)
+
+/** The same for credentials typed without "Remember credentials": in the tab's sessionStorage only */
+export const netLoginSessionHolds = persisted('net-login-holds', z.record(z.string(), z.number()), null, {
+  area: 'session',
+})
+
+export type NetLoginHolds = Record<string, number>

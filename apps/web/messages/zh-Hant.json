@@ -914,6 +914,7 @@
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "登錄失敗，請檢查您的 SEGA ID 和密碼。",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA 暫時限制了這個 SEGA ID 的登入。",
   "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "請稍等一段時間再匯入，反覆嘗試可能會讓限制持續。如果忘記了密碼，請先在 SEGA ID 網站重設。",
+  "ratingCalculator_io_import_netRecords_loginHold_until": "{time} 之後可以用這個 SEGA ID 再次匯入。",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "SEGA ID 登入成功，但找不到可用的 Aime 卡。",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "請開啟國際服 maimai NET，用這個 SEGA ID 完成 Aime 卡的註冊或綁定後再試一次。",
   "ratingCalculator_io_import_netRecords_errors_unknown": "發生了意外錯誤，請重試。",
