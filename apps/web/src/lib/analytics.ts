@@ -215,6 +215,18 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     error_kind?: string
     /** With `error_kind`: the HTTP status of an `ORPCError` or a `CloudImportHttpError` */
     error_status?: number
+    /**
+     * A maimai NET import that failed in its request step: `connect` (no answer), `response` (an error status) or
+     * `stream` (the route sent stream events, then the import failed). The same value as the Sentry tag
+     * (`classifyNetImportFailure`)
+     */
+    fetch_phase?: 'connect' | 'response' | 'stream'
+    /** With `fetch_phase`: stream events received before the failure, the stream's opening (`ready`) included */
+    stream_events_received?: number
+    /** With `fetch_phase`: the last stream step received, a fixed name (`NetImportStreamStep`), `none` before any */
+    stream_last_step?: string
+    /** With `fetch_phase`: milliseconds from sending the (last) request to the failure */
+    elapsed_ms?: number
   }
   rating_import_started: {
     source: RatingImportSource
