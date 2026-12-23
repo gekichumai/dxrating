@@ -912,6 +912,7 @@
   "ratingCalculator_io_import_netRecords_errors_invalidCredentials": "Gagal masuk. Periksa SEGA ID dan kata sandimu.",
   "ratingCalculator_io_import_netRecords_errors_loginRestricted": "SEGA membatasi login untuk SEGA ID ini untuk sementara.",
   "ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail": "Tunggu sebentar sebelum mengimpor lagi; percobaan berulang bisa membuat pembatasan berlanjut. Kalau kamu lupa kata sandi, atur ulang dulu di situs SEGA ID.",
+  "ratingCalculator_io_import_netRecords_loginHold_until": "Kamu bisa mengimpor dengan SEGA ID ini lagi setelah {time}.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailable": "Login SEGA ID berhasil, tapi tidak ada kartu Aime yang bisa dipakai.",
   "ratingCalculator_io_import_netRecords_errors_aimeCardUnavailableDetail": "Buka maimai NET internasional, selesaikan pendaftaran atau penautan kartu Aime ke SEGA ID ini, lalu coba lagi.",
   "ratingCalculator_io_import_netRecords_errors_unknown": "Terjadi error tak terduga. Coba lagi.",

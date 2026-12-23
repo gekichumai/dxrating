@@ -44,6 +44,7 @@ import { recapHasNews, recapRevealsItself, type SessionRecapInput } from '@/comp
 import { DXVersionToDXDataVersionEnumMap, readStoredAppContext } from '@/models/context/AppContext'
 import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
 import { netAutoImportFailures } from './netImportStorage'
+import { stopImportOnNetLoginHold } from './netLoginHold'
 
 const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
 
@@ -201,6 +202,8 @@ export const importFromNETRecords = async (
     console.warn('[importFromNETRecords] Import already in progress, skipping duplicate call')
     return
   }
+  // SEGA locked these credentials a moment ago: no login until the hold ends (netLoginHold)
+  if (stopImportOnNetLoginHold(authParams)) return
   importInFlight = true
   const importStart = performance.now()
   const trigger = authParams ? 'manual' : 'automatic'

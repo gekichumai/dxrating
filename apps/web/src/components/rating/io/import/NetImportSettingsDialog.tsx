@@ -1,6 +1,8 @@
 import { ParaglideMessage } from '@inlang/paraglide-js-react'
 import { useSongCatalogLoader } from '@/catalog/CatalogContext'
 import {
+  Alert,
+  AlertTitle,
   Button,
   Checkbox,
   Dialog,
@@ -25,6 +27,7 @@ import { importFromNETRecords } from './importFromNETRecords'
 import { NetImportAutoImportOptions } from './NetImportAutoImportOptions'
 import { NetMaintenanceNotice } from './NetMaintenanceNotice'
 import { useMaimaiNetStatus } from './useMaimaiNetStatus'
+import { NetLoginHoldUntil, useNetLoginHold } from './netLoginHold'
 
 import type { Region } from '@/models/context/AppContext'
 import { useAppContext } from '@/models/context/useAppContext'
@@ -87,6 +90,8 @@ const NetImportSettingsContent: FC<{ onClose: () => void }> = ({ onClose }) => {
   const mappedAutoImport = autoImport === true ? 'replace' : autoImport
   const loadCatalog = useSongCatalogLoader()
   const maintenance = useMaimaiNetStatus(true)
+  // SEGA locked these credentials a moment ago: importing again now would only keep them locked
+  const heldUntil = useNetLoginHold({ region, username, password })
 
   const updateForm = (patch: Partial<typeof form>) => {
     const next = { ...form, ...patch }
@@ -125,6 +130,17 @@ const NetImportSettingsContent: FC<{ onClose: () => void }> = ({ onClose }) => {
             maintenance={maintenance[region].maintenance}
             until={maintenance[region].until}
           />
+          {heldUntil !== null && (
+            <Alert severity="warning" data-testid="net-login-hold">
+              <AlertTitle>{m.ratingCalculator_io_import_netRecords_errors_loginRestricted({}, { locale })}</AlertTitle>
+              <p className="m-0">
+                {m.ratingCalculator_io_import_netRecords_errors_loginRestrictedDetail({}, { locale })}
+              </p>
+              <p className="m-0 mt-1 font-semibold">
+                <NetLoginHoldUntil until={heldUntil} locale={locale} />
+              </p>
+            </Alert>
+          )}
           <FormControl>
             <TextField
               label={m.ratingCalculator_io_import_netRecords_dialog_region_label({}, { locale })}
@@ -251,7 +267,11 @@ const NetImportSettingsContent: FC<{ onClose: () => void }> = ({ onClose }) => {
         <Button onClick={onClose}>
           {m.ratingCalculator_io_import_netRecords_dialog_actions_close({}, { locale })}
         </Button>
-        <Button onClick={handleImport} disabled={!username || !password || busy} variant="contained">
+        <Button
+          onClick={handleImport}
+          disabled={!username || !password || busy || heldUntil !== null}
+          variant="contained"
+        >
           {busy ? (
             m.ratingCalculator_io_import_netRecords_dialog_actions_importing({}, { locale })
           ) : mappedAutoImport ? (

@@ -243,6 +243,15 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
     last_failure?: string
     consecutive_failures?: number
   }
+  /**
+   * An import did not start because SEGA locked the credentials it would sign in with a moment ago
+   * (`netLoginHold.tsx`); no SEGA login happened
+   */
+  rating_import_blocked: {
+    source: RatingImportSource
+    reason: 'login_restricted_cooldown'
+    trigger: 'automatic' | 'manual'
+  }
   /** The recap after an import was shown (meta#99): once per import, when it first appears */
   session_recap_viewed: {
     source: RatingImportSource
