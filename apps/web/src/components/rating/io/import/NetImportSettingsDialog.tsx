@@ -27,7 +27,7 @@ import { importFromNETRecords } from './importFromNETRecords'
 import { NetImportAutoImportOptions } from './NetImportAutoImportOptions'
 import { NetMaintenanceNotice } from './NetMaintenanceNotice'
 import { useMaimaiNetStatus } from './useMaimaiNetStatus'
-import { NetLoginHoldUntil, useNetLoginHold } from './netLoginHold'
+import { keepNetLoginHoldForSaved, NetLoginHoldUntil, useNetLoginHold } from './netLoginHold'
 
 import type { Region } from '@/models/context/AppContext'
 import { useAppContext } from '@/models/context/useAppContext'
@@ -97,7 +97,10 @@ const NetImportSettingsContent: FC<{ onClose: () => void }> = ({ onClose }) => {
     const next = { ...form, ...patch }
     setForm(next)
     if (next.remember) {
-      netCredentials.set({ region: next.region, username: next.username, password: next.password })
+      const credentials = { region: next.region, username: next.username, password: next.password }
+      netCredentials.set(credentials)
+      // A lockout of these credentials before they were saved holds them for the automatic import too
+      keepNetLoginHoldForSaved(credentials, Date.now())
     } else {
       netCredentials.remove()
       setAutoImport(false)

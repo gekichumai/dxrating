@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { captureAnalyticsEvent } from '@/lib/analytics'
 import { m } from '@/paraglide/messages'
 import { getLocale, type Locale } from '@/paraglide/runtime'
@@ -6,14 +6,14 @@ import { formatLocalTime } from '@/utils/dateFormatting'
 import { usePersisted } from '@/utils/persisted'
 import { credentialsFingerprint } from './netAutoImportPolicy'
 import { netImportProgress } from './netImportProgressStore'
-import { type NetLoginHolds, netCredentials, netLoginHolds } from './netImportStorage'
+import { type NetLoginHolds, netCredentials, netLoginHolds, netLoginSessionHolds } from './netImportStorage'
 
 // After SEGA's lockout (`LOGIN_RESTRICTED`), no import signs in with the same credentials for a fixed while, manual or
 // automatic (gekichumai/meta#99). Every attempt is another login from DXRating's shared server IP, and a player who
 // keeps pressing "Import" keeps the SEGA ID locked (one person made 11 attempts in a day). Each hold is kept by the
 // fingerprint of the refused credentials (`credentialsFingerprint`), never the credentials, in its own record: an
 // import with another SEGA ID meanwhile, which rewrites or clears the automatic import's failure record, leaves it be.
-// Only the saved credentials' hold is stored; typed ones are held in the tab. New credentials are not held, and every
+// Only the saved credentials' hold is in localStorage; typed ones are held in the tab's sessionStorage. New credentials are not held, and every
 // hold ends by itself and is dropped when it has.
 
 /** How long credentials wait after SEGA's lockout */
@@ -41,64 +41,56 @@ export function netLoginHoldUntil({
   return until !== null && now < until ? until : null
 }
 
-// Holds on credentials the player did not ask to remember live in this tab only: nothing derived from them is stored
-let tabHolds: NetLoginHolds = {}
-const tabListeners = new Set<() => void>()
-const EMPTY_HOLDS: NetLoginHolds = {}
-
-const setTabHolds = (next: NetLoginHolds) => {
-  tabHolds = next
-  tabListeners.forEach((listener) => listener())
-}
-
-const subscribeTabHolds = (listener: () => void) => {
-  tabListeners.add(listener)
-  return () => {
-    tabListeners.delete(listener)
-  }
-}
-
 const unexpired = (holds: NetLoginHolds, now: number): NetLoginHolds =>
   Object.fromEntries(Object.entries(holds).filter(([, until]) => now < until))
 
-/** Drops the holds that have ended, from storage and from this tab */
-export function pruneNetLoginHolds(now: number) {
-  const stored = netLoginHolds.get()
-  if (stored) {
-    const kept = unexpired(stored, now)
-    const count = Object.keys(kept).length
-    if (count === 0) netLoginHolds.remove()
-    else if (count !== Object.keys(stored).length) netLoginHolds.set(kept)
-  }
-  const keptInTab = unexpired(tabHolds, now)
-  if (Object.keys(keptInTab).length !== Object.keys(tabHolds).length) setTabHolds(keptInTab)
+const prune = (store: typeof netLoginHolds, now: number) => {
+  const stored = store.get()
+  if (!stored) return
+  const kept = unexpired(stored, now)
+  const count = Object.keys(kept).length
+  if (count === 0) store.remove()
+  else if (count !== Object.keys(stored).length) store.set(kept)
 }
 
-/** Every hold that has not ended: the stored ones and this tab's */
+/** Drops the holds that have ended, from both stores */
+export function pruneNetLoginHolds(now: number) {
+  prune(netLoginHolds, now)
+  prune(netLoginSessionHolds, now)
+}
+
+/** Every hold that has not ended: the saved credentials' and this tab's */
 function currentHolds(now: number): NetLoginHolds {
   pruneNetLoginHolds(now)
-  return { ...netLoginHolds.get(), ...tabHolds }
+  return { ...netLoginSessionHolds.get(), ...netLoginHolds.get() }
+}
+
+const isSaved = (fingerprint: string) => {
+  const saved = netCredentials.get()
+  return saved !== null && credentialsFingerprint(saved) === fingerprint
 }
 
 /**
- * Holds these credentials after SEGA's lockout. Only the saved credentials' hold is stored (it outlives the tab, as
- * they do); credentials typed without "Remember credentials" are held in this tab only
+ * Holds these credentials after SEGA's lockout. Only the saved credentials' hold goes to localStorage (it outlives the
+ * tab, as they do); credentials typed without "Remember credentials" are held in the tab's sessionStorage only
  */
 export function holdNetLogin(credentials: Credentials, now: number) {
   pruneNetLoginHolds(now)
   const fingerprint = credentialsFingerprint(credentials)
-  const until = now + NET_LOGIN_RESTRICTED_HOLD_MS
-  const saved = netCredentials.get()
-  if (saved && credentialsFingerprint(saved) === fingerprint) {
-    netLoginHolds.set({ ...netLoginHolds.get(), [fingerprint]: until })
-  } else {
-    setTabHolds({ ...tabHolds, [fingerprint]: until })
-  }
+  const store = isSaved(fingerprint) ? netLoginHolds : netLoginSessionHolds
+  store.set({ ...store.get(), [fingerprint]: now + NET_LOGIN_RESTRICTED_HOLD_MS })
 }
 
-/** @internal Forgets this tab's holds, as a new tab would */
-export function resetTabNetLoginHoldsForTests() {
-  setTabHolds({})
+/**
+ * Call after saving credentials: a hold this tab keeps on them moves to localStorage with them, so the automatic import
+ * of the next visit or another tab waits too
+ */
+export function keepNetLoginHoldForSaved(credentials: Credentials, now: number) {
+  pruneNetLoginHolds(now)
+  const fingerprint = credentialsFingerprint(credentials)
+  const inTab = netLoginSessionHolds.get()
+  if (!inTab || !Object.hasOwn(inTab, fingerprint) || !isSaved(fingerprint)) return
+  netLoginHolds.set({ ...netLoginHolds.get(), [fingerprint]: inTab[fingerprint]! })
 }
 
 /** The end of the hold on the saved credentials now, or null */
@@ -112,11 +104,7 @@ export function savedNetLoginHoldUntil(now: number): number | null {
  */
 export function useNetLoginHold(credentials: Credentials | null): number | null {
   const [stored] = usePersisted(netLoginHolds)
-  const inTab = useSyncExternalStore(
-    subscribeTabHolds,
-    () => tabHolds,
-    () => EMPTY_HOLDS,
-  )
+  const [inTab] = usePersisted(netLoginSessionHolds)
   const [now, setNow] = useState<number | null>(null)
   const fingerprint = credentials ? credentialsFingerprint(credentials) : null
 
@@ -126,7 +114,7 @@ export function useNetLoginHold(credentials: Credentials | null): number | null 
     setNow(current)
   }, [stored, inTab, fingerprint])
 
-  const until = now === null ? null : netLoginHoldUntil({ holds: { ...stored, ...inTab }, credentials, now })
+  const until = now === null ? null : netLoginHoldUntil({ holds: { ...inTab, ...stored }, credentials, now })
 
   useEffect(() => {
     if (until === null) return

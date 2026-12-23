@@ -24,8 +24,13 @@ export const netAutoImportFailures = persisted('net-auto-import-failures', netSy
 
 /**
  * The saved credentials SEGA locked out a moment ago: `credentialsFingerprint` → when imports with them may sign in
- * again (epoch milliseconds). Typed credentials that are not saved are held in the tab only. See `netLoginHold.tsx`
+ * again (epoch milliseconds). See `netLoginHold.tsx`
  */
 export const netLoginHolds = persisted('net-login-holds', z.record(z.string(), z.number()), null)
+
+/** The same for credentials typed without "Remember credentials": in the tab's sessionStorage only */
+export const netLoginSessionHolds = persisted('net-login-holds', z.record(z.string(), z.number()), null, {
+  area: 'session',
+})
 
 export type NetLoginHolds = Record<string, number>

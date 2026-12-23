@@ -15,7 +15,7 @@ import {
   holdNetLogin,
   NET_LOGIN_RESTRICTED_HOLD_MS,
   netLoginHoldUntil,
-  resetTabNetLoginHoldsForTests,
+  keepNetLoginHoldForSaved,
   savedNetLoginHoldUntil,
   useNetLoginHold,
 } from '../netLoginHold'
@@ -64,7 +64,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.mocked(fetchEventSource).mockReset()
   localStorage.clear()
-  resetTabNetLoginHoldsForTests()
+  sessionStorage.clear()
   netImportProgress.update(null)
   toast.remove()
   resetAnalyticsForTests()
@@ -128,7 +128,7 @@ describe('an import after SEGA’s lockout', () => {
     expect(screen.getByText(/You can import with this SEGA ID again after/)).toBeTruthy()
   })
 
-  it('holds typed credentials that are not saved in this tab only, storing nothing derived from them', async () => {
+  it('holds typed credentials that are not saved in this tab only, storing nothing in localStorage', async () => {
     netCredentials.remove()
     const typed = { ...SAVED, username: 'typed-player' }
     routeAnswersLockout()
@@ -137,15 +137,32 @@ describe('an import after SEGA’s lockout', () => {
     await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge', undefined, typed)
 
     expect(fetchEventSource).toHaveBeenCalledTimes(1)
-    expect(localStorage.getItem('net-login-holds')).toBeNull()
     expect(Object.keys(localStorage)).toEqual([])
+    expect(sessionStorage.getItem('net-login-holds')).not.toBeNull()
     expect(renderHook(() => useNetLoginHold(typed)).result.current).not.toBeNull()
 
     // A new tab knows nothing of it
-    resetTabNetLoginHoldsForTests()
+    sessionStorage.clear()
     routeAnswersLockout()
     await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge', undefined, typed)
     expect(fetchEventSource).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the hold for the automatic import when the locked credentials are saved afterwards', async () => {
+    netCredentials.remove()
+    const typed = { ...SAVED, username: 'typed-player' }
+    routeAnswersLockout()
+    await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge', undefined, typed)
+
+    // The player ticks "Remember credentials" (the dialog saves them), then opens DXRating in a new tab
+    netCredentials.set(typed)
+    keepNetLoginHoldForSaved(typed, Date.now())
+    sessionStorage.clear()
+
+    expect(savedNetLoginHoldUntil(Date.now())).not.toBeNull()
+    await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge')
+    expect(fetchEventSource).toHaveBeenCalledTimes(1)
+    expect(eventsNamed('rating_import_blocked')).toEqual([expect.objectContaining({ trigger: 'automatic' })])
   })
 
   it('holds nothing after a rejected password', async () => {
