@@ -4,17 +4,18 @@ import { m } from '@/paraglide/messages'
 import { getLocale, type Locale } from '@/paraglide/runtime'
 import { formatLocalTime } from '@/utils/dateFormatting'
 import { usePersisted } from '@/utils/persisted'
-import { credentialsFingerprint, type NetSyncState } from './netAutoImportPolicy'
+import { credentialsFingerprint } from './netAutoImportPolicy'
 import { netImportProgress } from './netImportProgressStore'
-import { netAutoImportFailures, netCredentials } from './netImportStorage'
+import { type NetLoginHolds, netCredentials, netLoginHolds } from './netImportStorage'
 
-// After SEGA's lockout (`LOGIN_RESTRICTED`) for the saved SEGA ID, no import signs in with those credentials for a fixed
-// while, manual or automatic (gekichumai/meta#99). Every attempt is another login from DXRating's shared server IP, and
-// a player who keeps pressing "Import" keeps the SEGA ID locked (one person made 11 attempts in a day). The hold is read
-// from the failure record the automatic import already keeps (`netAutoImportFailures`): it holds the time and the
-// fingerprint of the credentials SEGA refused, never the credentials. New credentials lift it, and so does the time.
+// After SEGA's lockout (`LOGIN_RESTRICTED`), no import signs in with the same credentials for a fixed while, manual or
+// automatic (gekichumai/meta#99). Every attempt is another login from DXRating's shared server IP, and a player who
+// keeps pressing "Import" keeps the SEGA ID locked (one person made 11 attempts in a day). Each hold is kept by the
+// fingerprint of the refused credentials (`credentialsFingerprint`), never the credentials, in its own record: an
+// import with another SEGA ID meanwhile, which rewrites or clears the automatic import's failure record, leaves it be.
+// New credentials are not held, and every hold ends by itself.
 
-/** How long the saved credentials wait after SEGA's lockout */
+/** How long credentials wait after SEGA's lockout */
 export const NET_LOGIN_RESTRICTED_HOLD_MS = 30 * 60 * 1000
 
 interface Credentials {
@@ -25,18 +26,32 @@ interface Credentials {
 
 /** When imports with these credentials may sign in to SEGA again, or null when they may now */
 export function netLoginHoldUntil({
-  state,
+  holds,
   credentials,
   now,
 }: {
-  state: NetSyncState | null
+  holds: NetLoginHolds | null
   credentials: Credentials | null
   now: number
 }): number | null {
-  if (!state || !credentials || state.lastFailure !== 'loginRestricted') return null
-  if (state.credentials !== credentialsFingerprint(credentials)) return null
-  const until = state.lastFailureAt + NET_LOGIN_RESTRICTED_HOLD_MS
-  return now < until ? until : null
+  if (!holds || !credentials) return null
+  const fingerprint = credentialsFingerprint(credentials)
+  const until = Object.hasOwn(holds, fingerprint) ? holds[fingerprint]! : null
+  return until !== null && now < until ? until : null
+}
+
+/** Holds these credentials after SEGA's lockout; holds that have ended are dropped */
+export function holdNetLogin(credentials: Credentials, now: number) {
+  const kept = Object.entries(netLoginHolds.get() ?? {}).filter(([, until]) => now < until)
+  netLoginHolds.set({
+    ...Object.fromEntries(kept),
+    [credentialsFingerprint(credentials)]: now + NET_LOGIN_RESTRICTED_HOLD_MS,
+  })
+}
+
+/** The end of the hold on the saved credentials now, or null */
+export function savedNetLoginHoldUntil(now: number): number | null {
+  return netLoginHoldUntil({ holds: netLoginHolds.get(), credentials: netCredentials.get(), now })
 }
 
 /**
@@ -44,15 +59,15 @@ export function netLoginHoldUntil({
  * stored record and the clock are the browser's); it ends by itself when the time comes.
  */
 export function useNetLoginHold(credentials: Credentials | null): number | null {
-  const [state] = usePersisted(netAutoImportFailures)
+  const [holds] = usePersisted(netLoginHolds)
   const [now, setNow] = useState<number | null>(null)
   const fingerprint = credentials ? credentialsFingerprint(credentials) : null
 
   useEffect(() => {
     setNow(Date.now())
-  }, [state, fingerprint])
+  }, [holds, fingerprint])
 
-  const until = now === null ? null : netLoginHoldUntil({ state, credentials, now })
+  const until = now === null ? null : netLoginHoldUntil({ holds, credentials, now })
 
   useEffect(() => {
     if (until === null) return
@@ -73,11 +88,13 @@ export function NetLoginHoldUntil({ until, locale }: { until: number; locale: Lo
 
 /**
  * Stops an import that would sign in with credentials on hold, before any request: it shows the lockout copy with the
- * time and reports `rating_import_blocked`. Returns whether it stopped the import.
+ * time and reports `rating_import_blocked`. Returns whether it stopped the import. The buttons are disabled and the
+ * automatic import skips during a hold (`auto_import_skipped`, `login_restricted_cooldown`), so this counts only the
+ * calls that got past them: another tab, or a retry pressed as the hold began.
  */
 export function stopImportOnNetLoginHold(authParams: Credentials | undefined): boolean {
   const until = netLoginHoldUntil({
-    state: netAutoImportFailures.get(),
+    holds: netLoginHolds.get(),
     credentials: authParams ?? netCredentials.get(),
     now: Date.now(),
   })

@@ -44,7 +44,7 @@ import { recapHasNews, recapRevealsItself, type SessionRecapInput } from '@/comp
 import { DXVersionToDXDataVersionEnumMap, readStoredAppContext } from '@/models/context/AppContext'
 import { credentialsFingerprint, netSyncFailureOf, recordNetSyncFailure } from './netAutoImportPolicy'
 import { netAutoImportFailures } from './netImportStorage'
-import { stopImportOnNetLoginHold } from './netLoginHold'
+import { holdNetLogin, stopImportOnNetLoginHold } from './netLoginHold'
 
 const ERROR_CODE_MESSAGES = NET_IMPORT_ERROR_MESSAGES
 
@@ -478,6 +478,11 @@ export const importFromNETRecords = async (
       region: netRegion,
       ...errorKind,
     })
+    // SEGA's lockout holds these credentials, saved or typed, for every import (netLoginHold)
+    const lockedOut = authParams ?? saved
+    if (error instanceof NetImportError && error.code === 'LOGIN_RESTRICTED' && lockedOut) {
+      holdNetLogin(lockedOut, Date.now())
+    }
     // An import that reached SEGA with the saved credentials and failed moves the next automatic one (or pauses it)
     if (usesSavedCredentials && netRegion && !(error instanceof ImportAlreadyRunningError)) {
       netAutoImportFailures.set(

@@ -8,6 +8,7 @@ import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } f
 import { orpc } from '@/lib/orpc'
 import { credentialsFingerprint, recordNetSyncFailure } from '@/components/rating/io/import/netAutoImportPolicy'
 import { netAutoImportFailures, netCredentials } from '@/components/rating/io/import/netImportStorage'
+import { holdNetLogin, NET_LOGIN_RESTRICTED_HOLD_MS } from '@/components/rating/io/import/netLoginHold'
 import { type ActiveSave, ActiveSaveContext } from '@/models/scores/ActiveSaveContext'
 import { autoNetImportKey } from '@/models/scores/cloudImports'
 import type { ScoreRepository } from '@/models/scores/ScoreRepository'
@@ -228,6 +229,30 @@ describe('SideEffectorAutoImportRating', () => {
       render(<>{vi.mocked(toast).mock.calls[0]![0] as ReactNode}</>)
       expect(screen.getByText(/temporarily restricting sign-in for the saved SEGA ID/)).toBeTruthy()
       expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+    })
+
+    it('skips as login_restricted_cooldown during the 30-minute hold after a lockout, with "Retry now" disabled', async () => {
+      failed('loginRestricted')
+      holdNetLogin(SAVED, Date.now())
+      renderWith(activeSave({}))
+      await settled()
+
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+      expect(skipped()).toEqual([{ source: 'maimai_net', reason: 'login_restricted_cooldown', region: 'jp' }])
+      render(<>{vi.mocked(toast).mock.calls[0]![0] as ReactNode}</>)
+      expect(screen.getByText(/You can import with this SEGA ID again after/)).toBeTruthy()
+      await act(async () => {})
+      expect((screen.getByRole('button', { name: 'Retry now' }) as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('skips as paused, not as the hold, once the 30 minutes are up', async () => {
+      failed('loginRestricted')
+      holdNetLogin(SAVED, Date.now() - NET_LOGIN_RESTRICTED_HOLD_MS)
+      renderWith(activeSave({}))
+      await settled()
+
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+      expect(skipped()).toEqual([expect.objectContaining({ reason: 'paused', last_failure: 'loginRestricted' })])
     })
 
     it('imports again once the password is re-entered', async () => {
