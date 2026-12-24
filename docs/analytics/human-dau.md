@@ -29,7 +29,7 @@ All three count person-days in the project time zone (Asia/Singapore), PostHog p
 
 | Surface | Events | A person-day counts when |
 |---|---|---|
-| Web | `$lib = 'web'` and `$host = 'dxrating.net'` | the web rule below holds (v2 for the headline; v1 reported beside it until 2026-12-25), and the person-day matches no fleet exclusion clause |
+| Web | `$lib = 'web'` and `$host = 'dxrating.net'` | the web rule below holds (v2 for the headline; from the review of 12-25, posted 12-26, only `web_v1_nofleet` as a one-line check), and the person-day matches no fleet exclusion clause |
 | iOS | `$lib = 'posthog-ios'` and `deployment = 'production'` | any event. TestFlight (`deployment = 'preview'`) is reported beside it, not added. Simulator and debug builds send `development` and are left out. |
 | MCP | `event = 'mcp_tool_called'` | the caller called a tool that day. The MCP server's other events are mostly probes from directories and crawlers. |
 
@@ -42,7 +42,7 @@ identify their users.
 
 | Rule | A web person-day counts when | Status |
 |---|---|---|
-| v1 | 2 or more `$pageview`s, or any event whose name does not start with `$`, or any event from a `Mobile` or `Tablet` `$device_type` | The headline until 2026-12-18; reported beside v2 until 2026-12-25 |
+| v1 | 2 or more `$pageview`s, or any event whose name does not start with `$`, or any event from a `Mobile` or `Tablet` `$device_type` | The headline until 2026-12-18; reported beside v2 up to the review of 12-24; from the review of 12-25 (posted 12-26), only `web_v1_nofleet` as a one-line check |
 | v2 | `engaged`, or 2 or more `$pageview`s, or a custom event outside the [short exclusion list](#events-that-fire-with-no-input). No `Mobile` or `Tablet` clause. | The headline from 2026-12-19 |
 
 Both rules then drop the person-days that match a fleet exclusion clause in [Known fleets](#known-fleets).
@@ -53,7 +53,8 @@ v2 became the headline on 2026-12-19, by the decision rule set before `engaged` 
 375 × 812 single-page visits without a fingerprint or screen-size rule. v2 reads 13-23% below v1, so the switch moved the
 reported number down by about 100 a day without any change in people; compare each rule only with itself, and compare
 the headline only with the v2 baseline (see [Baseline](#v2-headline-baseline-2026-12-04-to-2026-12-10)). The v1 columns
-stay in the queries beside it until 2026-12-25, then only as a check.
+stay in the queries so the daily review's Q1 matches this file; from the review of 12-25 (posted 12-26) the review
+reports only `web_v1_nofleet`, as a one-line check below its table.
 
 ### The `engaged` event
 
@@ -151,8 +152,8 @@ single `$pageview`, and an average time on site under 10 seconds. Real devices a
 When a new fleet persists for 3 days, add its exclusion to [Known fleets](#known-fleets) and to the queries here and in
 the growth daily review, by PR.
 
-Every day, also read `android_cn_passing` from the human DAU query. It is outside the v2 headline; when it is above 15,
-report it beside the v1 columns, so a move in v1 can be read without the Android CN fingerprint. When
+Every day, also read `android_cn_passing` from the human DAU query. It is outside the v2 headline; report its size in the
+fleet row of the growth daily review (up to the review of 12-24, posted 12-25, also beside the v1 columns). When
 the fingerprint check shows its row changing (a new screen size, another country, `engaged` events, more than one
 `$pageview`), update the clause here and in the growth daily review.
 
@@ -165,9 +166,10 @@ The Android CN check dates from 2026-12-06 and the 375 × 812 sensitivity check 
 ### Human DAU per surface
 
 - `web_v1`: the v1 rule.
-- `web_v1_nofleet`: v1 without the Linux fleet. It was the headline web count until 2026-12-18; reported beside the
-  headline until 2026-12-25.
-- `web_v1_nofleets`: v1 without both fleets, Linux and Android CN. Reported beside the headline.
+- `web_v1_nofleet`: v1 without the Linux fleet. It was the headline web count until 2026-12-18 and reported beside the
+  headline up to the review of 12-24. From the review of 12-25 (posted 12-26) it is a one-line check.
+- `web_v1_nofleets`: v1 without both fleets, Linux and Android CN. Reported beside the headline up to the review of
+  12-24; kept in the query only.
 - `web_v2`: the v2 rule, Linux fleet excluded. **The headline is `web_v2 + ios_prod + mcp`** from 2026-12-19.
 - `linux_fleet_passing`: the Linux fleet's person-days that pass v1.
 - `android_cn_passing`: the Android CN fingerprint's person-days that pass v1. They are inside `web_v1_nofleet`.
@@ -175,8 +177,9 @@ The Android CN check dates from 2026-12-06 and the 375 × 812 sensitivity check 
   `web_v1_sensitivity` drops those person-days from `web_v1_nofleets` only for the sensitivity check.
 - The `*_cut` columns count only events before minute 1270 (21:10). Use them only to compare a partial day with the same
   time on earlier days, and change 1270 to the current minute minus 10. The partial-day headline is
-  `web_v2_cut + ios_cut + mcp_cut`; `web_v1_nofleet_cut` stays for the v1 column until 2026-12-25. A full day ends 16-20%
-  above its 21:00 count on v1, and 13-23% above its 21:10 count on the v2 headline (2026-12-13 to 12-19).
+  `web_v2_cut + ios_cut + mcp_cut`; `web_v1_nofleet_cut` stays in the query so it matches the daily review, which no
+  longer reports it from the review of 12-25 (posted 12-26). A full day ends 16-20% above its 21:00 count on v1, and
+  13-23% above its 21:10 count on the v2 headline (2026-12-13 to 12-19).
 
 ```sql
 SELECT d,
@@ -320,7 +323,7 @@ project 65078 on 2026-12-19 with the human DAU query above.
 | 12-10 | 456 | 26 | 10 | 492 |
 
 The baseline is 476.0 a day (442-512, SD 27.4); web v2 alone averaged 443.7, iOS production 23.3 and MCP 9.0. The v1
-headline's baseline (540, above) stays only for the v1 columns.
+headline's baseline (540, above) is kept for reference; the review does not report it from the review of 12-25.
 
 ## Notes
 
