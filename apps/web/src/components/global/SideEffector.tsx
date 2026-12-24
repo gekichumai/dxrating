@@ -99,6 +99,16 @@ export const SideEffectorAutoImportRating: FC = () => {
         : undefined
 
     const saved = netCredentials.get()
+    // Saved with the SEGA ID or password left empty (the dialog saves as the player types): the route would answer 400
+    // without asking SEGA, so send nothing. No saved credentials at all still reach the import, which says so
+    if (saved && (saved.username.trim() === '' || saved.password === '')) {
+      captureAnalyticsEvent('auto_import_skipped', {
+        source: 'maimai_net',
+        reason: 'missing_credentials',
+        region: saved.region,
+      })
+      return
+    }
     const retry = () => {
       importFromNETRecords(catalog, repository, mode, undefined, netCredentials.get() ?? undefined).catch(
         reportRejection,
