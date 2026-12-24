@@ -323,7 +323,7 @@ project 65078 on 2026-12-19 with the human DAU query above.
 | 12-10 | 456 | 26 | 10 | 492 |
 
 The baseline is 476.0 a day (442-512, SD 27.4); web v2 alone averaged 443.7, iOS production 23.3 and MCP 9.0. The v1
-headline's baseline (540, above) stays only for the v1 columns.
+headline's baseline (540, above) is kept for reference; the review does not report it from the review of 12-25.
 
 ## Notes
 
