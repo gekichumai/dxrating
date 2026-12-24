@@ -56,7 +56,7 @@
     "lucide-react": "^0.577.0",
     "marked": "^14.1.4",
     "motion": "^12.43.0",
-    "posthog-js": "^1.465.0",
+    "posthog-js": "^1.467.2",
     "react": "catalog:",
     "react-dom": "^19.2.6",
     "react-geiger": "^1.2.3",

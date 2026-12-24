@@ -582,8 +582,8 @@ importers:
         specifier: ^12.43.0
         version: 12.43.0(@emotion/is-prop-valid@1.4.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       posthog-js:
-        specifier: ^1.465.0
-        version: 1.465.0(@types/react@19.2.14)(react@19.2.6)
+        specifier: ^1.467.2
+        version: 1.467.2(@types/react@19.2.14)(react@19.2.6)
       react:
         specifier: 'catalog:'
         version: 19.2.6
@@ -3066,14 +3066,14 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@posthog/browser-common@0.16.10':
-    resolution: {integrity: sha512-axn9eqNZOd8aZ+rj9Pmv5lpgxArydKkM9sghw2iH/pYnanJETBMwR9cCaHX9Yl1UPcQi97WZdHbAHoQm425hCg==}
+  '@posthog/browser-common@0.16.15':
+    resolution: {integrity: sha512-9YrdLom/iJe2Ly/HUYnHUwXp9PX2hISZym31PoscXAqrqDWgyTJi7tqH1Ghisq9E0oH3j3/STtx934JLhiLy6A==}
 
-  '@posthog/core@1.73.6':
-    resolution: {integrity: sha512-GFyJdVwoit9nQ++AAejDMfYBn8bBP3ad1rOtsIGZCFwJaAZeJ1ZF19LOALkTd1W9etytlu5UT9NvT/5gvWW9vw==}
+  '@posthog/core@1.74.0':
+    resolution: {integrity: sha512-QQpSwEfm7rV/ZLx+/u73T42FBfzGsbqH6A5KixApnWm6qFvfssSSTHq9kCM87s5FsYUw0R02NllrWsCrSqPLcQ==}
 
-  '@posthog/types@1.430.0':
-    resolution: {integrity: sha512-qnEzeKaUSdwsgobeEjyJM9GAQJfSWodzpA8B4aQj8ND39yoyAS2l2ciSp2GLIecuz4P92OUM+4l8XQQAxglt2g==}
+  '@posthog/types@1.430.2':
+    resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
 
   '@quansync/fs@1.0.0':
     resolution: {integrity: sha512-4TJ3DFtlf1L5LDMaM6CanJ/0lckGNtJcMjQ1NAV6zDmA0tEHKZtxNKin8EgPaVX1YzljbxckyT2tJrpQKAtngQ==}
@@ -6209,8 +6209,8 @@ packages:
     resolution: {integrity: sha512-Nq+91BoO4YpEuINyPO+Vq61gyZSqLnhYxxlmTM4yFnJNljC8awbwLlIfUyWlLFLb05Vkx3pPfv6FSvCu/CA2CA==}
     engines: {node: '>=12'}
 
-  posthog-js@1.465.0:
-    resolution: {integrity: sha512-nhHIP1NNvpe9Vb6pZ1PKJzkKiUpMsdjERDN6EAy567QbrUX3HJkAEZs+/WFuXkYBW/01D+YSBYCg9ZWTDKU9mw==}
+  posthog-js@1.467.2:
+    resolution: {integrity: sha512-Tj+dR9aSLTrCDpSsyIUCRz7u1F3N2BudjrfmVepWhaooyjbwLfjoVNFUkOdEUNWyPNP98X99/fKpC3hOFn5W5g==}
     peerDependencies:
       '@types/react': '>=16.8.0'
       react: '>=16.8.0'
@@ -8900,21 +8900,21 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@posthog/browser-common@0.16.10':
+  '@posthog/browser-common@0.16.15':
     dependencies:
-      '@posthog/core': 1.73.6
-      '@posthog/types': 1.430.0
+      '@posthog/core': 1.74.0
+      '@posthog/types': 1.430.2
       dompurify: 3.5.1
       fflate: 0.4.8
       preact: 10.29.8
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@posthog/core@1.73.6':
+  '@posthog/core@1.74.0':
     dependencies:
-      '@posthog/types': 1.430.0
+      '@posthog/types': 1.430.2
 
-  '@posthog/types@1.430.0': {}
+  '@posthog/types@1.430.2': {}
 
   '@quansync/fs@1.0.0':
     dependencies:
@@ -12060,11 +12060,11 @@ snapshots:
 
   postgres@3.4.11: {}
 
-  posthog-js@1.465.0(@types/react@19.2.14)(react@19.2.6):
+  posthog-js@1.467.2(@types/react@19.2.14)(react@19.2.6):
     dependencies:
-      '@posthog/browser-common': 0.16.10
-      '@posthog/core': 1.73.6
-      '@posthog/types': 1.430.0
+      '@posthog/browser-common': 0.16.15
+      '@posthog/core': 1.74.0
+      '@posthog/types': 1.430.2
       core-js: 3.51.0
       dompurify: 3.5.1
       fflate: 0.4.8
