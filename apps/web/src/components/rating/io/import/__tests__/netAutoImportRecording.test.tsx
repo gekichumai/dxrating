@@ -63,6 +63,19 @@ describe('what an import tells the automatic import policy', () => {
     ])
   })
 
+  it('sends no request when the saved password was cleared before the import read it', async () => {
+    vi.mocked(fetchEventSource).mockClear()
+    netCredentials.set({ ...SAVED, password: '' })
+
+    await importFromNETRecords(catalog, new LocalScoreRepository(null), 'merge')
+
+    expect(fetchEventSource).not.toHaveBeenCalled()
+    expect(eventsNamed('rating_import_failed')).toEqual([
+      expect.objectContaining({ error_code: 'missing_credentials', trigger: 'automatic' }),
+    ])
+    expect(netAutoImportFailures.get()).toBeNull()
+  })
+
   it('backs off after an unknown failure of the saved credentials, even from a manual import', async () => {
     netAnswers('error', { code: 'UNKNOWN_ERROR', error: 'maimai NET error page' })
 

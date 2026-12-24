@@ -220,7 +220,9 @@ export const importFromNETRecords = async (
   netImportProgress.update({ status: 'running', stage: 'ready', progress: 0 })
   try {
     const params = authParams ?? netCredentials.get()
-    if (!params) {
+    // An empty SEGA ID or password is no credentials: the route would answer 400 (the automatic import skips these at
+    // page open, but the player can clear a field while it waits for the maintenance check)
+    if (!params || params.username.trim() === '' || params.password === '') {
       captureAnalyticsEvent('rating_import_failed', {
         source: 'maimai_net',
         duration_ms: performance.now() - importStart,

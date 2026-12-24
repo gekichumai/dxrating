@@ -163,9 +163,11 @@ describe('SideEffectorAutoImportRating', () => {
   ])('sends no request when the saved %s is empty, and reports missing_credentials', async (_field, credentials) => {
     netCredentials.set(credentials)
     mocks.repository = cloudRepository
+    const statusLookup = vi.spyOn(queryClient, 'fetchQuery')
     renderWith(activeSave({ kind: 'cloud', saveId: 'dsav_one' }))
     await settled()
 
+    expect(statusLookup).not.toHaveBeenCalled()
     expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
     expect(skipped()).toEqual([{ source: 'maimai_net', reason: 'missing_credentials', region: 'jp' }])
     expect(toast).not.toHaveBeenCalled()
