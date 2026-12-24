@@ -100,7 +100,8 @@ export const SideEffectorAutoImportRating: FC = () => {
 
     const saved = netCredentials.get()
     // Saved with the SEGA ID or password left empty (the dialog saves as the player types): the route would answer 400
-    // without asking SEGA, so send nothing. No saved credentials at all still reach the import, which says so
+    // without asking SEGA, so send nothing. A SEGA ID of spaces only passes the route but SEGA rejects it, a login that
+    // counts toward a lockout, so it is skipped too. No saved credentials at all still reach the import, which says so
     if (saved && (saved.username.trim() === '' || saved.password === '')) {
       captureAnalyticsEvent('auto_import_skipped', {
         source: 'maimai_net',

@@ -249,7 +249,7 @@ export type AnalyticsEventProperties = CloudSaveEventProperties & {
   /**
    * The automatic import did not start this visit, and why; no SEGA login happened. `login_restricted_cooldown`: SEGA
    * locked the saved credentials out less than 30 minutes ago (`netLoginHold.tsx`); `paused` after that.
-   * `missing_credentials`: the saved SEGA ID or password is empty, which the route refuses with 400 before any login
+   * `missing_credentials`: the saved SEGA ID (or one of spaces only) or password is empty; nothing was sent
    */
   auto_import_skipped: {
     source: RatingImportSource
