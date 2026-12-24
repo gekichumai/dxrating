@@ -160,7 +160,7 @@ describe('SideEffectorAutoImportRating', () => {
     ['SEGA ID', { ...SAVED, username: '' }],
     ['SEGA ID (spaces only)', { ...SAVED, username: '   ' }],
     ['password', { ...SAVED, password: '' }],
-  ])('sends no request when the saved %s is empty, and reports missing_credentials', async (_field, credentials) => {
+  ])('sends no request when the saved %s is empty or blank, and reports missing_credentials', async (_field, credentials) => {
     netCredentials.set(credentials)
     mocks.repository = cloudRepository
     const statusLookup = vi.spyOn(queryClient, 'fetchQuery')
