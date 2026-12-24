@@ -156,6 +156,35 @@ describe('SideEffectorAutoImportRating', () => {
     })
   })
 
+  it.each([
+    ['SEGA ID', { ...SAVED, username: '' }],
+    ['SEGA ID (spaces only)', { ...SAVED, username: '   ' }],
+    ['password', { ...SAVED, password: '' }],
+  ])(
+    'sends no request when the saved %s is empty or blank, and reports missing_credentials',
+    async (_field, credentials) => {
+      netCredentials.set(credentials)
+      mocks.repository = cloudRepository
+      const statusLookup = vi.spyOn(queryClient, 'fetchQuery')
+      renderWith(activeSave({ kind: 'cloud', saveId: 'dsav_one' }))
+      await settled()
+
+      expect(statusLookup).not.toHaveBeenCalled()
+      expect(mocks.importFromNETRecords).not.toHaveBeenCalled()
+      expect(skipped()).toEqual([{ source: 'maimai_net', reason: 'missing_credentials', region: 'jp' }])
+      expect(toast).not.toHaveBeenCalled()
+    },
+  )
+
+  it('still imports with complete saved credentials', async () => {
+    netCredentials.set(SAVED)
+    renderWith(activeSave({}))
+    await settled()
+
+    expect(mocks.importFromNETRecords).toHaveBeenCalledTimes(1)
+    expect(skipped()).toEqual([])
+  })
+
   it('does nothing without the catalog, with auto import off, or within the cooldown', async () => {
     mocks.catalog = null
     renderWith(activeSave({})).unmount()
