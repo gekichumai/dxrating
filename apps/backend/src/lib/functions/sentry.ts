@@ -245,7 +245,6 @@ export function buildSentryOptions(
   }
 }
 
-// Initialize Sentry configuration
 /** Host names that only resolve on a private network or the machine itself. */
 const PRIVATE_HOST_SUFFIXES = [
   '.localhost',
@@ -277,7 +276,12 @@ export const isPublicHttpsOrigin = (url: string): boolean => {
 
 export type SentrySetup =
   | { readonly enabled: false; readonly reason: string }
-  | { readonly enabled: true; readonly environment: 'production' | 'local'; readonly dsn: string }
+  | {
+      readonly enabled: true
+      readonly environment: 'production' | 'local'
+      readonly dsn: string
+      readonly release: string | undefined
+    }
 
 const DEFAULT_DSN = 'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
 
@@ -292,14 +296,20 @@ export const sentrySetupOf = (settings: {
   readonly nodeEnv: string
   readonly authUrl: string
   readonly sentryDsn: string | undefined
+  readonly sentryRelease: string | undefined
+  readonly gitCommit: string | undefined
 }): SentrySetup => {
   if (settings.nodeEnv !== 'production') {
     return { enabled: false, reason: `Sentry disabled in ${settings.nodeEnv} environment` }
   }
   if (isPublicHttpsOrigin(settings.authUrl)) {
-    return { enabled: true, environment: 'production', dsn: settings.sentryDsn || DEFAULT_DSN }
+    const release =
+      settings.sentryRelease ||
+      (settings.gitCommit && settings.gitCommit !== 'unknown' ? `dxrating-backend@${settings.gitCommit}` : undefined)
+    return { enabled: true, environment: 'production', dsn: settings.sentryDsn || DEFAULT_DSN, release }
   }
-  if (settings.sentryDsn) return { enabled: true, environment: 'local', dsn: settings.sentryDsn }
+  // A local run never reports under the production release, so it can't reopen issues that release resolved
+  if (settings.sentryDsn) return { enabled: true, environment: 'local', dsn: settings.sentryDsn, release: undefined }
   return {
     enabled: false,
     reason:
@@ -307,12 +317,15 @@ export const sentrySetupOf = (settings: {
   }
 }
 
+// Initialize Sentry configuration
 export function initSentry() {
   const settings = currentEnvironment()
   const setup = sentrySetupOf({
     nodeEnv: config.nodeEnv,
     authUrl: config.auth.url,
     sentryDsn: settings.SENTRY_DSN,
+    sentryRelease: settings.SENTRY_RELEASE,
+    gitCommit: settings.GIT_COMMIT,
   })
 
   if (!setup.enabled) {
@@ -320,13 +333,9 @@ export function initSentry() {
     return
   }
 
-  const release =
-    settings.SENTRY_RELEASE ||
-    (settings.GIT_COMMIT && settings.GIT_COMMIT !== 'unknown' ? `dxrating-backend@${settings.GIT_COMMIT}` : undefined)
+  Sentry.init(buildSentryOptions(setup.environment, { dsn: setup.dsn, release: setup.release }))
 
-  Sentry.init(buildSentryOptions(setup.environment, { dsn: setup.dsn, release }))
-
-  console.log(`Sentry initialized with environment: ${setup.environment}, release: ${release}`)
+  console.log(`Sentry initialized with environment: ${setup.environment}, release: ${setup.release}`)
 }
 
 // Export Sentry for direct access
