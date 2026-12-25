@@ -39,11 +39,12 @@ import { type SheetListLayout, useSheetListLayout } from '../components/sheet/sh
 import { SheetRowLayoutContext } from '../components/sheet/sheetRowLayout'
 import { parseSheetFilterLink, SHEET_FILTER_LINK_KEYS } from '../components/sheet/sheetFilterLink'
 import {
+  type AutoSheetFilters,
+  EVERY_LEVEL,
   sameDifficulties,
-  SHEET_DIFFICULTIES,
-  SHEET_DIFFICULTY_NAMES,
+  sameLevelRange,
 } from '../components/sheet/sheetDifficultyPreference'
-import { useAutoSheetDifficulties } from '../components/sheet/useAutoSheetDifficulties'
+import { useAutoSheetFilters } from '../components/sheet/useAutoSheetFilters'
 import {
   getDefaultSheetSortFilterForm,
   SheetSortFilter,
@@ -120,15 +121,15 @@ type SheetListProps = {
   hub?: ReactNode
 }
 
-const summarizeSortFilter = (form: SheetSortFilterForm, autoDifficulties: readonly DifficultyEnum[]) => {
+const summarizeSortFilter = (form: SheetSortFilterForm, auto: AutoSheetFilters) => {
   const { filters, sorts } = form
   const activeFilterCount = [
     filters.versions.length !== Object.values(VersionEnum).length,
-    filters.internalLevelValue?.min !== 1 || filters.internalLevelValue?.max !== 15,
+    // Neither is a filter while it is what "Auto" shows this visitor, the list's default
+    !filters.levelFromAuto && !sameLevelRange(filters.internalLevelValue, EVERY_LEVEL),
     filters.tags.length > 0,
     filters.categories.length !== Object.values(CategoryEnum).length,
-    // Not a filter while it is what "Auto" shows this visitor, the list's default
-    !sameDifficulties(filters.difficulties, autoDifficulties),
+    !sameDifficulties(filters.difficulties, auto.difficulties),
     filters.favoritesOnly,
   ].filter(Boolean).length
 
@@ -148,10 +149,10 @@ const SheetSearchAnalytics: FC<{
   resultCount: number
   durationMs: number
   sortFilter: SheetSortFilterForm
-  autoDifficulties: readonly DifficultyEnum[]
-}> = ({ query, resultCount, durationMs, sortFilter, autoDifficulties }) => {
+  autoFilters: AutoSheetFilters
+}> = ({ query, resultCount, durationMs, sortFilter, autoFilters }) => {
   useEffectOnce(() => {
-    const filterSummary = summarizeSortFilter(sortFilter, autoDifficulties)
+    const filterSummary = summarizeSortFilter(sortFilter, autoFilters)
     if (!query && filterSummary.active_filter_count === 0) return
 
     const timeout = window.setTimeout(() => {
@@ -233,6 +234,13 @@ export const getSheetListFirstScreenSongs = (document: SongCatalogDocument, genr
   )
   return document.songs.filter((song) => songIds.has(song.id))
 }
+
+/**
+ * The filters a search runs with. The level range Auto chose narrows the list to browse, not a search: someone
+ * looking a song up wants to find it whatever its level. A range set by hand applies to both, as every other filter.
+ */
+export const searchSortFilter = (form: SheetSortFilterForm): SheetSortFilterForm =>
+  form.filters.levelFromAuto ? { ...form, filters: { ...form.filters, internalLevelValue: undefined } } : form
 
 const computeSortFilteredSheets = (
   results: FlattenedSheet[],
@@ -378,8 +386,8 @@ const SheetListInnerContent: FC<{
   const [sortFilterOptions, setSortFilterOptions] = useState<SheetSortFilterForm>(() =>
     withGenreFilter(getDefaultSheetSortFilterForm(), search.genre),
   )
-  // What "Auto" shows this visitor: Expert and above, more for a player whose rating still comes from lower charts
-  const autoDifficulties = useAutoSheetDifficulties()
+  // What "Auto" shows this visitor: Expert and above, or for a player with scores the charts around their Best 50
+  const autoFilters = useAutoSheetFilters()
   const [sortFilterExpanded, setSortFilterExpanded] = useState(false)
   const [sortFilterPending, startSortFilterTransition] = useTransition()
   const [hydrated, setHydrated] = useState(false)
@@ -519,17 +527,6 @@ const SheetListInnerContent: FC<{
     })
   }, [])
 
-  // The difficulties the list leaves out are named above it, with the way to the filter that decides them: charts
-  // are never hidden without a word. Focus goes to the trigger, which scrolls the panel that opens under it into view
-  const hiddenDifficulties = useMemo(
-    () => SHEET_DIFFICULTIES.filter((difficulty) => !sortFilterOptions.filters.difficulties.includes(difficulty)),
-    [sortFilterOptions.filters.difficulties],
-  )
-  const openSortFilter = useCallback(() => {
-    startSortFilterTransition(() => setSortFilterExpanded(true))
-    sortFilterTriggerRef.current?.focus()
-  }, [])
-
   const catalog = useSongCatalog()
   const catalogDocument = useCatalogDocument()
   const songCatalogPositions = getSongCatalogPositions(catalogDocument)
@@ -593,11 +590,15 @@ const SheetListInnerContent: FC<{
     [navigateSheetDialog],
   )
 
+  const appliedSortFilter = useMemo(
+    () => (resultsQuery ? searchSortFilter(sortFilterOptions) : sortFilterOptions),
+    [resultsQuery, sortFilterOptions],
+  )
   const { filteredResults, elapsed: filteringElapsed } = useMemo(() => {
     const startTime = performance.now()
     const sortFilteredResults = getSortFilteredSheets(
       results,
-      sortFilterOptions,
+      appliedSortFilter,
       resultsQuery,
       version,
       songCatalogPositions,
@@ -605,14 +606,14 @@ const SheetListInnerContent: FC<{
     const elapsed = performance.now() - startTime
     Sentry.metrics.distribution('sheet_filter.duration', elapsed, {
       unit: 'millisecond',
-      attributes: { has_query: String(!!resultsQuery), has_filters: String(!!sortFilterOptions) },
+      attributes: { has_query: String(!!resultsQuery), has_filters: String(!!appliedSortFilter) },
     })
 
     return {
       filteredResults: sortFilteredResults,
       elapsed,
     }
-  }, [results, sortFilterOptions, resultsQuery, version, songCatalogPositions])
+  }, [results, appliedSortFilter, resultsQuery, version, songCatalogPositions])
   const showSeedResults = isLoading && resultsQuery && seedSheets.length > 0
   // Until the complete catalog loads (and during SSR), the default list shows its first rows from the page's slice
   const firstScreenSheets = useMemo(
@@ -624,7 +625,6 @@ const SheetListInnerContent: FC<{
   const summaryProgress = summaryTotal > 0 ? filteredResults.length / summaryTotal : 0
   // The locale comes from the request (cookie or header), so server and client format counts identically
   const numberFormat = useMemo(() => new Intl.NumberFormat(locale), [locale])
-  const listFormat = useMemo(() => new Intl.ListFormat(locale, { type: 'conjunction' }), [locale])
   const summaryFound = isLoading ? '…' : numberFormat.format(filteredResults.length)
   const summaryCount = isLoading ? '…' : numberFormat.format(sheets?.length ?? 0)
 
@@ -637,7 +637,7 @@ const SheetListInnerContent: FC<{
           resultCount={filteredResults.length}
           durationMs={searchElapsed + filteringElapsed}
           sortFilter={sortFilterOptions}
-          autoDifficulties={autoDifficulties}
+          autoFilters={autoFilters}
         />
       )}
       <div className="flex-container pb-global">
@@ -662,7 +662,7 @@ const SheetListInnerContent: FC<{
             expanded={sortFilterExpanded}
             contentId={sortFilterContentId}
             pending={sortFilterPending}
-            activeCount={countActiveSortFilters(sortFilterOptions, autoDifficulties)}
+            activeCount={countActiveSortFilters(sortFilterOptions, autoFilters)}
             onToggle={toggleSortFilter}
             className="self-stretch"
           />
@@ -681,7 +681,7 @@ const SheetListInnerContent: FC<{
           contentId={sortFilterContentId}
           showDefaultTrigger={false}
           preset={linkedFilters}
-          autoDifficulties={autoDifficulties}
+          autoFilters={autoFilters}
           onChange={(v) => {
             // A filter chip or sort change re-filters and re-renders the whole list (~150-250ms at 4x CPU): in a
             // transition, the control paints its new state first, and a newer change interrupts a stale render
@@ -740,28 +740,6 @@ const SheetListInnerContent: FC<{
 
           <SheetListLayoutToggle layout={layout} onChange={changeLayout} />
         </div>
-
-        {hiddenDifficulties.length > 0 && (
-          <p className="m-0 -mt-2 flex flex-wrap items-baseline gap-x-2 self-start px-1 text-sm text-fg-2">
-            <span>
-              {m.sheet_hiddenDifficulties_label(
-                {
-                  difficulties: listFormat.format(
-                    hiddenDifficulties.map((difficulty) => SHEET_DIFFICULTY_NAMES[difficulty]),
-                  ),
-                },
-                { locale },
-              )}
-            </span>
-            <button
-              type="button"
-              className="m-0 cursor-pointer border-0 bg-transparent p-0 font-inherit text-sm font-semibold text-accent-strong underline underline-offset-2"
-              onClick={openSortFilter}
-            >
-              {m.sheet_hiddenDifficulties_change({}, { locale })}
-            </button>
-          </p>
-        )}
 
         {!listSheets ? (
           showSeedResults ? (

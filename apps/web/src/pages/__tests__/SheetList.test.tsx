@@ -183,7 +183,7 @@ describe('SheetList', () => {
     expect(screen.getByTestId('sheet-list').textContent).toBe('newer,older')
   })
 
-  it('lists Expert and above by default and names the difficulties it leaves out, from the server render on', async () => {
+  it('lists Expert and above by default, from the server render on, with no line about the other difficulties', async () => {
     const { getFlattenedSheets } = await vi.importActual<typeof import('@/songs')>('@/songs')
     const { catalogSnapshot } = await import('@gekichumai/dxdata/snapshot')
     const { getSongCatalog } = await import('@gekichumai/maimai-domain')
@@ -198,20 +198,10 @@ describe('SheetList', () => {
 
     const html = renderPage()
     expect(html).toContain('expert,master')
-    expect(html).toContain(m.sheet_hiddenDifficulties_label({ difficulties: 'BASIC and ADVANCED' }, { locale: 'en' }))
+    expect(html).not.toContain('BASIC')
 
     render(<SheetList />, { wrapper: Providers })
     expect(screen.getByTestId('sheet-list').textContent).toBe('expert,master')
-  })
-
-  it('moves focus to the filter trigger from the hidden difficulties line, where the filter panel opens', () => {
-    render(<SheetList />, { wrapper: Providers })
-
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: m.sheet_hiddenDifficulties_change({}, { locale: 'en' }) }))
-    })
-
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filter Sort' }))
   })
 
   it('introduces the page in the server render when there is no query, and drops it for a query', () => {

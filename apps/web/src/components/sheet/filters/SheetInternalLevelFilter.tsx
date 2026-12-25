@@ -1,6 +1,6 @@
 import type { TextFieldProps } from '@mui/material'
 import { type FC, useMemo } from 'react'
-import { type Control, type FieldPath, useController, type UseControllerProps } from 'react-hook-form'
+import { type Control, type FieldPath, useController, type UseControllerProps, useWatch } from 'react-hook-form'
 import { useControllerRulePresets } from '../../global/form/useControllerRulePresets'
 import { TouchDeviceGuard } from '../../global/TouchDeviceGuard'
 import type { SheetSortFilterForm } from '../SheetSortFilter'
@@ -14,12 +14,15 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
   label,
   name,
   control,
+  onEdit,
   TextFieldProps,
   controllerProps,
 }: {
   label: string
   name: FieldPath<T>
   control: Control<T>
+  /** Called before a value the visitor changed is applied */
+  onEdit?: () => void
   TextFieldProps?: TextFieldProps
   controllerProps?: Omit<UseControllerProps<T>, 'control' | 'name'>
 }) => {
@@ -31,11 +34,16 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
     name,
     ...controllerProps,
   })
+  const edit = (next: number) => {
+    // The field commits its number on every blur: only a different one is the visitor's doing
+    if (next !== value) onEdit?.()
+    onChange(next)
+  }
 
   return (
     <div className="flex items-center gap-2 w-full md:w-auto">
       <FloatValueInputField
-        onChange={(v) => onChange(v)}
+        onChange={edit}
         value={value as number}
         // rest props
         ref={ref}
@@ -55,17 +63,24 @@ const SheetFilterInternalLevelValueInput = <T extends SheetSortFilterForm>({
       </TouchDeviceGuard>
 
       <TouchDeviceGuard renderOnlyOn="touch">
-        <SheetFilterInternalLevelInputLongPressSlider value={value as number} onChange={onChange} min={9} max={15} />
+        <SheetFilterInternalLevelInputLongPressSlider value={value as number} onChange={edit} min={9} max={15} />
       </TouchDeviceGuard>
     </div>
   )
 }
 
+/**
+ * The level range of the list. For a player with scores "Auto" sets it (autoSheetFilters): the section says so
+ * while the range is Auto's, a value changed by hand replaces it, and the section's reset goes back to it.
+ */
 export const SheetInternalLevelFilter: FC<{
   control: Control<SheetSortFilterForm>
   reset: () => void
-}> = ({ control, reset }) => {
+  /** Called before a value the visitor changed is applied */
+  onEdit?: () => void
+}> = ({ control, reset, onEdit }) => {
   const locale = useLocale()
+  const fromAuto = useWatch({ control, name: 'filters.levelFromAuto' })
   const rulePresets = useControllerRulePresets()
   const internalLevelValueBoundRules = useMemo(
     () => ({
@@ -81,6 +96,7 @@ export const SheetInternalLevelFilter: FC<{
         label={m.sheet_filter_internalLevelValue_min({}, { locale })}
         name="filters.internalLevelValue.min"
         control={control}
+        onEdit={onEdit}
         controllerProps={{
           rules: internalLevelValueBoundRules,
         }}
@@ -92,6 +108,7 @@ export const SheetInternalLevelFilter: FC<{
         label={m.sheet_filter_internalLevelValue_max({}, { locale })}
         name="filters.internalLevelValue.max"
         control={control}
+        onEdit={onEdit}
         controllerProps={{
           rules: internalLevelValueBoundRules,
         }}
@@ -99,6 +116,11 @@ export const SheetInternalLevelFilter: FC<{
           className: 'md:max-w-36',
         }}
       />
+      {fromAuto && (
+        <p className="m-0 w-full text-xs text-fg-2 text-pretty md:w-auto md:self-center">
+          {m.sheet_filter_internalLevelValue_autoDescription({}, { locale })}
+        </p>
+      )}
     </SheetFilterSection>
   )
 }
