@@ -270636,7 +270636,7 @@
             "artist": "STEAKA feat.山田じぇみ子",
             "bpm": null,
             "imageName": "92fddc2979a4b08c4219105e451f41a019c594f91f26a3c33a5ba50209313106",
-            "isNew": true,
+            "isNew": false,
             "isLocked": false,
             "sheets": [
                 {
@@ -270759,7 +270759,7 @@
             "artist": "K-forest vs. Reku Mochizuki",
             "bpm": null,
             "imageName": "423e04e239e7fa710dc2c8b1c9f7db5c408c1da560e074156ce2802cd4a39d93",
-            "isNew": true,
+            "isNew": false,
             "isLocked": true,
             "sheets": [
                 {
@@ -270880,7 +270880,7 @@
             "artist": "DJ Raisei vs. Setca. feat.nayuta",
             "bpm": null,
             "imageName": "00fd52899999dae0f43d1ee90d76fd17e4b35186bb7c3ba2cf4337bf71696e5a",
-            "isNew": true,
+            "isNew": false,
             "isLocked": true,
             "sheets": [
                 {
@@ -271003,7 +271003,7 @@
             "artist": "森羅万象",
             "bpm": null,
             "imageName": "e267eb44c5fc9df0aa0c0fa644688839ae6fedd01e80485879ce8b3033eea8f3",
-            "isNew": true,
+            "isNew": false,
             "isLocked": true,
             "sheets": [
                 {
@@ -271118,6 +271118,478 @@
             "searchAcronyms": [
                 "Gachi Koi Labyrinth"
             ]
+        },
+        {
+            "songId": "Lunatic Vibes (Reku Mochizuki Remix)",
+            "category": "maimai",
+            "title": "Lunatic Vibes (Reku Mochizuki Remix)",
+            "artist": "K-forest remixed by Reku Mochizuki",
+            "bpm": null,
+            "imageName": "5307fc8f5ba1d954df38ec36789188e4084a3699b036cb434c4c54dc3220c935",
+            "isNew": false,
+            "isLocked": true,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "4",
+                    "internalLevelValue": 4.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "8",
+                    "internalLevelValue": 8.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "12",
+                    "internalLevelValue": 12.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "14",
+                    "internalLevelValue": 14.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                }
+            ],
+            "searchAcronyms": []
+        },
+        {
+            "songId": "Colorfull:Encounter (K-forest Remix)",
+            "category": "maimai",
+            "title": "Colorfull:Encounter (K-forest Remix)",
+            "artist": "Reku Mochizuki remixed by K-forest",
+            "bpm": null,
+            "imageName": "004184f9dbfffe69c9c3b47a649ac58dc0f88033565654c303138a7fdf3857f6",
+            "isNew": false,
+            "isLocked": true,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "4",
+                    "internalLevelValue": 4.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "8",
+                    "internalLevelValue": 8.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "11+",
+                    "internalLevelValue": 11.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "14",
+                    "internalLevelValue": 14.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-10"
+                }
+            ],
+            "searchAcronyms": []
+        },
+        {
+            "songId": "What's up? Pop!",
+            "category": "niconico＆ボーカロイド",
+            "title": "What's up? Pop!",
+            "artist": "Capchii",
+            "bpm": null,
+            "imageName": "51607bd35b4b5e571310ce1c432e75fb7267bc0bb628296bb0c868072b6097cc",
+            "isNew": true,
+            "isLocked": false,
+            "sheets": [
+                {
+                    "type": "dx",
+                    "difficulty": "basic",
+                    "level": "6",
+                    "internalLevelValue": 6.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "advanced",
+                    "level": "8",
+                    "internalLevelValue": 8.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "expert",
+                    "level": "12",
+                    "internalLevelValue": 12.0,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "master",
+                    "level": "13+",
+                    "internalLevelValue": 13.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25"
+                },
+                {
+                    "type": "dx",
+                    "difficulty": "remaster",
+                    "level": "14+",
+                    "internalLevelValue": 14.6,
+                    "noteDesigner": "-",
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": false,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25"
+                }
+            ],
+            "searchAcronyms": []
+        },
+        {
+            "songId": "[蛸]ジングルベル",
+            "category": "宴会場",
+            "title": "[蛸]ジングルベル",
+            "artist": "SEGA Sound Unit [H.]",
+            "bpm": null,
+            "imageName": "671128a0c103a5de70afc3d6a4eeb123d3afb4d79ef092de0022bba4543efd68",
+            "isNew": false,
+            "isLocked": false,
+            "sheets": [
+                {
+                    "type": "utage",
+                    "difficulty": "【蛸】",
+                    "level": "13?",
+                    "internalLevelValue": 13.0,
+                    "noteDesigner": null,
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": true,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25",
+                    "comment": "シングル（でも楽しく遊べる）ヘル"
+                }
+            ],
+            "searchAcronyms": []
+        },
+        {
+            "songId": "[蔵]BATTLE NO.1",
+            "category": "宴会場",
+            "title": "[蔵]BATTLE NO.1",
+            "artist": "TANO*C Sound Team",
+            "bpm": null,
+            "imageName": "a413d7183f0df7df05c23d504baf27adf67fc0f4b53620093d1ef0973f9738f9",
+            "isNew": false,
+            "isLocked": false,
+            "sheets": [
+                {
+                    "type": "utage",
+                    "difficulty": "【蔵】",
+                    "level": "14?",
+                    "internalLevelValue": 14.0,
+                    "noteDesigner": null,
+                    "noteCounts": {
+                        "tap": null,
+                        "hold": null,
+                        "slide": null,
+                        "touch": null,
+                        "break": null,
+                        "total": null
+                    },
+                    "regions": {
+                        "jp": true,
+                        "intl": false,
+                        "usa": false,
+                        "cn": false
+                    },
+                    "regionOverrides": {
+                        "intl": {}
+                    },
+                    "isSpecial": true,
+                    "version": "MAGiCAL",
+                    "releaseDate": "2026-12-25",
+                    "comment": "DRAFT NO.1"
+                }
+            ],
+            "searchAcronyms": []
         }
     ],
     "categories": [
@@ -271351,5 +271823,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2026-12-21T20:00:59.334344745+00:00"
+    "updateTime": "2026-12-25T01:00:47.205689944+00:00"
 }
