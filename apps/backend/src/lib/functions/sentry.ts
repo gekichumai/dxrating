@@ -246,25 +246,87 @@ export function buildSentryOptions(
 }
 
 // Initialize Sentry configuration
-export function initSentry() {
-  const environment = config.nodeEnv
+/** Host names that only resolve on a private network or the machine itself. */
+const PRIVATE_HOST_SUFFIXES = [
+  '.localhost',
+  '.local',
+  '.internal',
+  '.lan',
+  '.home.arpa',
+  '.test',
+  '.example',
+  '.invalid',
+]
 
-  if (environment !== 'production') {
-    console.log(`Sentry disabled in ${environment} environment`)
+/**
+ * Whether `url` is a public HTTPS origin: a host name with a dot, not an IP literal, not `localhost` and not a
+ * private-network name.
+ */
+export const isPublicHttpsOrigin = (url: string): boolean => {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (parsed.protocol !== 'https:') return false
+  if (!host.includes('.') || host.startsWith('[') || /^[\d.]+$/.test(host)) return false
+  return !PRIVATE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
+}
+
+export type SentrySetup =
+  | { readonly enabled: false; readonly reason: string }
+  | { readonly enabled: true; readonly environment: 'production' | 'local'; readonly dsn: string }
+
+const DEFAULT_DSN = 'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
+
+/**
+ * Where the backend reports. Only the deployed service reports as `production`: `NODE_ENV=production` alone is not
+ * enough, because the production image also runs on other machines (gekichumai/meta#148), and their errors (a
+ * database without the catalog tables, a stale catalog) would read as production outages. The deployed service is
+ * the one whose public origin, `BETTER_AUTH_URL`, is a public HTTPS host. Any other production build stays silent
+ * unless `SENTRY_DSN` is set, and then reports as `local`.
+ */
+export const sentrySetupOf = (settings: {
+  readonly nodeEnv: string
+  readonly authUrl: string
+  readonly sentryDsn: string | undefined
+}): SentrySetup => {
+  if (settings.nodeEnv !== 'production') {
+    return { enabled: false, reason: `Sentry disabled in ${settings.nodeEnv} environment` }
+  }
+  if (isPublicHttpsOrigin(settings.authUrl)) {
+    return { enabled: true, environment: 'production', dsn: settings.sentryDsn || DEFAULT_DSN }
+  }
+  if (settings.sentryDsn) return { enabled: true, environment: 'local', dsn: settings.sentryDsn }
+  return {
+    enabled: false,
+    reason:
+      'Sentry disabled: BETTER_AUTH_URL is not a public HTTPS origin, so this is not the deployed service (set SENTRY_DSN to report as local)',
+  }
+}
+
+export function initSentry() {
+  const settings = currentEnvironment()
+  const setup = sentrySetupOf({
+    nodeEnv: config.nodeEnv,
+    authUrl: config.auth.url,
+    sentryDsn: settings.SENTRY_DSN,
+  })
+
+  if (!setup.enabled) {
+    console.log(setup.reason)
     return
   }
 
-  const settings = currentEnvironment()
-  const dsn =
-    settings.SENTRY_DSN ||
-    'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
   const release =
     settings.SENTRY_RELEASE ||
     (settings.GIT_COMMIT && settings.GIT_COMMIT !== 'unknown' ? `dxrating-backend@${settings.GIT_COMMIT}` : undefined)
 
-  Sentry.init(buildSentryOptions(environment, { dsn, release }))
+  Sentry.init(buildSentryOptions(setup.environment, { dsn: setup.dsn, release }))
 
-  console.log(`Sentry initialized with environment: ${environment}, release: ${release}`)
+  console.log(`Sentry initialized with environment: ${setup.environment}, release: ${release}`)
 }
 
 // Export Sentry for direct access
