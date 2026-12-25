@@ -245,33 +245,22 @@ export function buildSentryOptions(
   }
 }
 
-/** Host names that only resolve on a private network or the machine itself. */
-const PRIVATE_HOST_SUFFIXES = [
-  '.localhost',
-  '.local',
-  '.internal',
-  '.lan',
-  '.home.arpa',
-  '.test',
-  '.example',
-  '.invalid',
-]
-
 /**
- * Whether `url` is a public HTTPS origin: a host name with a dot, not an IP literal, not `localhost` and not a
- * private-network name.
+ * The deployed service's public origin, the API host the web's release build signs in against (`VITE_BETTER_AUTH_URL`
+ * in `.github/workflows/release.yml`). Production OAuth callbacks, passkeys and the cross-subdomain cookie need the
+ * deployed `BETTER_AUTH_URL` to be exactly this origin.
  */
-export const isPublicHttpsOrigin = (url: string): boolean => {
-  let parsed: URL
+export const DEPLOYED_ORIGIN = 'https://miruku.dxrating.net'
+
+/** Whether `url` names the deployed service's origin (any path; host case and a trailing dot aside). */
+export const isDeployedOrigin = (url: string): boolean => {
   try {
-    parsed = new URL(url)
+    const parsed = new URL(url)
+    parsed.hostname = parsed.hostname.replace(/\.$/, '')
+    return parsed.origin === DEPLOYED_ORIGIN
   } catch {
     return false
   }
-  const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
-  if (parsed.protocol !== 'https:') return false
-  if (!host.includes('.') || host.startsWith('[') || /^[\d.]+$/.test(host)) return false
-  return !PRIVATE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
 }
 
 export type SentrySetup =
@@ -283,14 +272,19 @@ export type SentrySetup =
       readonly release: string | undefined
     }
 
+/** The release of every `local` report. */
+export const LOCAL_RELEASE = 'dxrating-backend@local'
+
 const DEFAULT_DSN = 'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
 
 /**
  * Where the backend reports. Only the deployed service reports as `production`: `NODE_ENV=production` alone is not
  * enough, because the production image also runs on other machines (gekichumai/meta#148), and their errors (a
  * database without the catalog tables, a stale catalog) would read as production outages. The deployed service is
- * the one whose public origin, `BETTER_AUTH_URL`, is a public HTTPS host. Any other production build stays silent
- * unless `SENTRY_DSN` is set, and then reports as `local`.
+ * the one whose `BETTER_AUTH_URL` is `DEPLOYED_ORIGIN`. Any other production build (a workstation, a staging host)
+ * stays silent unless `SENTRY_DSN` is set, and then reports as `local`. A copy run with the production settings
+ * themselves, or on a machine whose hosts file points the deployed host at itself, can't be told apart this way;
+ * that needs a variable only the deployment sets (meta#148).
  */
 export const sentrySetupOf = (settings: {
   readonly nodeEnv: string
@@ -302,18 +296,19 @@ export const sentrySetupOf = (settings: {
   if (settings.nodeEnv !== 'production') {
     return { enabled: false, reason: `Sentry disabled in ${settings.nodeEnv} environment` }
   }
-  if (isPublicHttpsOrigin(settings.authUrl)) {
+  if (isDeployedOrigin(settings.authUrl)) {
     const release =
       settings.sentryRelease ||
       (settings.gitCommit && settings.gitCommit !== 'unknown' ? `dxrating-backend@${settings.gitCommit}` : undefined)
     return { enabled: true, environment: 'production', dsn: settings.sentryDsn || DEFAULT_DSN, release }
   }
-  // A local run never reports under the production release, so it can't reopen issues that release resolved
-  if (settings.sentryDsn) return { enabled: true, environment: 'local', dsn: settings.sentryDsn, release: undefined }
+  // A local run reports under its own release, never the image's: an unset release would fall back to the
+  // SENTRY_RELEASE the Dockerfile sets, and reopen as regressions the issues the production release resolved
+  if (settings.sentryDsn)
+    return { enabled: true, environment: 'local', dsn: settings.sentryDsn, release: LOCAL_RELEASE }
   return {
     enabled: false,
-    reason:
-      'Sentry disabled: BETTER_AUTH_URL is not a public HTTPS origin, so this is not the deployed service (set SENTRY_DSN to report as local)',
+    reason: `Sentry disabled: BETTER_AUTH_URL is not ${DEPLOYED_ORIGIN}, so this is not the deployed service (set SENTRY_DSN to report as local)`,
   }
 }
 

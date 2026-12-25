@@ -110,7 +110,7 @@ Optional:
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — Google OAuth
 - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` — GitHub OAuth
 - `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_B64`, `APPLE_APP_BUNDLE_IDENTIFIER` — Sign in with Apple; the backend derives short-lived client-secret JWTs from the base64-encoded `.p8` key
-- `SENTRY_DSN`, `SENTRY_RELEASE` — Sentry config. Only the deployed service reports as `production`: `NODE_ENV=production` and a `BETTER_AUTH_URL` on a public HTTPS host (`sentrySetupOf` in `src/lib/functions/sentry.ts`, gekichumai/meta#148). The production image run anywhere else (a `localhost` or `.local` origin) sends nothing, or reports as `local`, without a release, when `SENTRY_DSN` is set
+- `SENTRY_DSN`, `SENTRY_RELEASE` — Sentry config. Only the deployed service reports as `production`: `NODE_ENV=production` and `BETTER_AUTH_URL` at `https://miruku.dxrating.net` (`DEPLOYED_ORIGIN` and `sentrySetupOf` in `src/lib/functions/sentry.ts`, gekichumai/meta#148). The production image run anywhere else (a workstation, a staging host) sends nothing, or reports as `local` under the release `dxrating-backend@local` when `SENTRY_DSN` is set
 - `ASSETS_LOCAL_CACHE_DIR` — Local disk cache directory for oneshot renderer assets
 - `ASSETS_REMOTE_URL` — Remote asset server URL (default: `https://shama.dxrating.net`)
 - `VAULT_SECRET_PATH` — Optional secrets file; the one file that beats the process environment
