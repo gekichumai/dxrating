@@ -245,26 +245,92 @@ export function buildSentryOptions(
   }
 }
 
+/**
+ * The deployed service's public origin, the API host the web's release build signs in against (`VITE_BETTER_AUTH_URL`
+ * in `.github/workflows/release.yml`). Production OAuth callbacks, passkeys and the cross-subdomain cookie need the
+ * deployed `BETTER_AUTH_URL` to be exactly this origin.
+ */
+export const DEPLOYED_ORIGIN = 'https://miruku.dxrating.net'
+
+/** Whether `url` names the deployed service's origin (any path; host case and a trailing dot aside). */
+export const isDeployedOrigin = (url: string): boolean => {
+  try {
+    const parsed = new URL(url)
+    parsed.hostname = parsed.hostname.replace(/\.$/, '')
+    return parsed.origin === DEPLOYED_ORIGIN
+  } catch {
+    return false
+  }
+}
+
+export type SentrySetup =
+  | { readonly enabled: false; readonly reason: string }
+  | {
+      readonly enabled: true
+      readonly environment: 'production' | 'local'
+      readonly dsn: string
+      readonly release: string | undefined
+    }
+
+/** The release of every `local` report. */
+export const LOCAL_RELEASE = 'dxrating-backend@local'
+
+const DEFAULT_DSN = 'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
+
+/**
+ * Where the backend reports. Only the deployed service reports as `production`: `NODE_ENV=production` alone is not
+ * enough, because the production image also runs on other machines (gekichumai/meta#148), and their errors (a
+ * database without the catalog tables, a stale catalog) would read as production outages. The deployed service is
+ * the one whose `BETTER_AUTH_URL` is `DEPLOYED_ORIGIN`. Any other production build (a workstation, a staging host)
+ * stays silent unless `SENTRY_DSN` is set, and then reports as `local`. A copy run with the production settings
+ * themselves, or on a machine whose hosts file points the deployed host at itself, can't be told apart this way;
+ * that needs a variable only the deployment sets (meta#148).
+ */
+export const sentrySetupOf = (settings: {
+  readonly nodeEnv: string
+  readonly authUrl: string
+  readonly sentryDsn: string | undefined
+  readonly sentryRelease: string | undefined
+  readonly gitCommit: string | undefined
+}): SentrySetup => {
+  if (settings.nodeEnv !== 'production') {
+    return { enabled: false, reason: `Sentry disabled in ${settings.nodeEnv} environment` }
+  }
+  if (isDeployedOrigin(settings.authUrl)) {
+    const release =
+      settings.sentryRelease ||
+      (settings.gitCommit && settings.gitCommit !== 'unknown' ? `dxrating-backend@${settings.gitCommit}` : undefined)
+    return { enabled: true, environment: 'production', dsn: settings.sentryDsn || DEFAULT_DSN, release }
+  }
+  // A local run reports under its own release, never the image's: an unset release would fall back to the
+  // SENTRY_RELEASE the Dockerfile sets, and reopen as regressions the issues the production release resolved
+  if (settings.sentryDsn)
+    return { enabled: true, environment: 'local', dsn: settings.sentryDsn, release: LOCAL_RELEASE }
+  return {
+    enabled: false,
+    reason: `Sentry disabled: BETTER_AUTH_URL is not ${DEPLOYED_ORIGIN}, so this is not the deployed service (set SENTRY_DSN to report as local)`,
+  }
+}
+
 // Initialize Sentry configuration
 export function initSentry() {
-  const environment = config.nodeEnv
+  const settings = currentEnvironment()
+  const setup = sentrySetupOf({
+    nodeEnv: config.nodeEnv,
+    authUrl: config.auth.url,
+    sentryDsn: settings.SENTRY_DSN,
+    sentryRelease: settings.SENTRY_RELEASE,
+    gitCommit: settings.GIT_COMMIT,
+  })
 
-  if (environment !== 'production') {
-    console.log(`Sentry disabled in ${environment} environment`)
+  if (!setup.enabled) {
+    console.log(setup.reason)
     return
   }
 
-  const settings = currentEnvironment()
-  const dsn =
-    settings.SENTRY_DSN ||
-    'https://e5561152e48961e6e43918588a750ebb@o4506648698683392.ingest.us.sentry.io/4511009913765888'
-  const release =
-    settings.SENTRY_RELEASE ||
-    (settings.GIT_COMMIT && settings.GIT_COMMIT !== 'unknown' ? `dxrating-backend@${settings.GIT_COMMIT}` : undefined)
+  Sentry.init(buildSentryOptions(setup.environment, { dsn: setup.dsn, release: setup.release }))
 
-  Sentry.init(buildSentryOptions(environment, { dsn, release }))
-
-  console.log(`Sentry initialized with environment: ${environment}, release: ${release}`)
+  console.log(`Sentry initialized with environment: ${setup.environment}, release: ${setup.release}`)
 }
 
 // Export Sentry for direct access
