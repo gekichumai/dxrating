@@ -10,6 +10,7 @@ import { ImportFromJSONButtonListItem } from './import/ImportFromJSONButtonListI
 import { ImportFromKamaitachiButtonListItem } from './import/ImportFromKamaitachiButtonListItem'
 import { ImportFromLxnsButtonListItem } from './import/ImportFromLxnsButtonListItem'
 import { ImportFromMaishiftButtonListItem } from './import/ImportFromMaishiftButtonListItem'
+import { type MaishiftNotConfigured, NOTHING_LEARNED } from './import/maishiftImport'
 import { ImportFromMuNetButtonListItem } from './import/ImportFromMuNetButtonListItem'
 import { ImportFromNETRecordsListItem } from './import/ImportFromNETRecordsListItem'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -22,6 +23,8 @@ export const ImportMenu: FC<{
   const { isOpen: settingsOpen, openSettings } = useNetImportSettings()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+  // What maishift's not_configured answers showed; the maishift item unmounts with the menu
+  const [maishiftNotConfigured, setMaishiftNotConfigured] = useState<MaishiftNotConfigured>(NOTHING_LEARNED)
   const open = Boolean(anchorEl)
   const locale = useLocale()
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -74,7 +77,11 @@ export const ImportMenu: FC<{
         />
         <ImportFromDivingFishButtonListItem onClose={handleClose} />
         <ImportFromLxnsButtonListItem onClose={handleClose} />
-        <ImportFromMaishiftButtonListItem onClose={handleClose} />
+        <ImportFromMaishiftButtonListItem
+          onClose={handleClose}
+          notConfigured={maishiftNotConfigured}
+          onNotConfigured={setMaishiftNotConfigured}
+        />
         <ImportFromKamaitachiButtonListItem onClose={handleClose} />
         <Divider />
 
