@@ -39,6 +39,8 @@ import {
 import {
   importFromMaishift,
   isMaishiftNotConfiguredError,
+  type MaishiftNotConfigured,
+  NOTHING_LEARNED,
   maishiftErrorMessage,
   normalizeMaishiftHandleInput,
   storedMaishiftProfile,
@@ -62,18 +64,10 @@ type StatusState =
   | { kind: 'unknown' }
   | { kind: 'ready'; status: OAuthStatus }
 
-/**
- * What the server's `not_configured` answers showed. A signed-out visitor can't read `maishift.status`, so the first
- * import try is the only way to learn that this server has no maishift key (DXRATING-BACKEND-3B).
- */
-type NotConfigured = { server: boolean; oauth: boolean }
-
-const NOTHING_LEARNED: NotConfigured = { server: false, oauth: false }
-
 /** The setup the dialog acts on: the status when it was read, and anything a `not_configured` answer showed. */
 function maishiftAvailability(
   statusState: StatusState,
-  notConfigured: NotConfigured,
+  notConfigured: MaishiftNotConfigured,
 ): { serverConfigured: boolean; oauthConfigured: boolean } {
   const status = statusState.kind === 'ready' ? statusState.status : null
   // Without a status, an import may be tried: the server's answer says whether it is set up.
@@ -89,8 +83,8 @@ const MaishiftImportDialogContent: FC<{
   openLoginDialog: () => void
   statusState: StatusState
   onStatusChange: (next: StatusState) => void
-  notConfigured: NotConfigured
-  onNotConfigured: (next: NotConfigured) => void
+  notConfigured: MaishiftNotConfigured
+  onNotConfigured: (next: MaishiftNotConfigured) => void
 }> = ({
   onClose,
   userId,
@@ -389,12 +383,14 @@ const MaishiftImportDialogContent: FC<{
 
 export const ImportFromMaishiftButtonListItem: FC<{
   onClose: () => void
-}> = ({ onClose }) => {
+  /** Kept by the import menu, which outlives this item */
+  notConfigured: MaishiftNotConfigured
+  onNotConfigured: (next: MaishiftNotConfigured) => void
+}> = ({ onClose, notConfigured, onNotConfigured: setNotConfigured }) => {
   const locale = useLocale()
   const { isAuthenticated, user, openLoginDialog, loginDialog } = useAuth()
   const [open, setOpen] = useState(false)
   const [statusState, setStatusState] = useState<StatusState>({ kind: 'signed-out' })
-  const [notConfigured, setNotConfigured] = useState<NotConfigured>(NOTHING_LEARNED)
 
   const loadStatus = async () => {
     if (!isAuthenticated) {

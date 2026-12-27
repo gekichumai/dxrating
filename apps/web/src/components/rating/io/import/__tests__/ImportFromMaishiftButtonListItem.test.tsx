@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MenuList } from '@mui/material'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { attachAnalyticsClient, resetAnalyticsForTests, type AnalyticsClient } from '@/lib/analytics'
 import { authClient } from '@/lib/auth-client'
+import { type FC, useState } from 'react'
 import { ImportFromMaishiftButtonListItem } from '../ImportFromMaishiftButtonListItem'
+import { type MaishiftNotConfigured, NOTHING_LEARNED } from '../maishiftImport'
 
 const sessionPayload = {
   session: {
@@ -69,14 +72,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   localStorage.clear()
+  resetAnalyticsForTests()
 })
 
-const renderItem = () =>
-  render(
+/** The item as ImportMenu holds it: the menu keeps what not_configured answers showed and unmounts the item on close */
+const MenuHost: FC = () => {
+  const [notConfigured, setNotConfigured] = useState<MaishiftNotConfigured>(NOTHING_LEARNED)
+  const [menuOpen, setMenuOpen] = useState(true)
+  return menuOpen ? (
     <MenuList>
-      <ImportFromMaishiftButtonListItem onClose={() => {}} />
-    </MenuList>,
+      <ImportFromMaishiftButtonListItem
+        onClose={() => setMenuOpen(false)}
+        notConfigured={notConfigured}
+        onNotConfigured={setNotConfigured}
+      />
+    </MenuList>
+  ) : (
+    <button type="button" onClick={() => setMenuOpen(true)}>
+      Reopen menu
+    </button>
   )
+}
+
+const renderItem = () => render(<MenuHost />)
 
 describe('maishift import menu item', () => {
   it('opens the dialog even when signed out so public @handle import stays available', async () => {
@@ -127,7 +145,15 @@ describe('maishift import menu item', () => {
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy()
   })
 
-  it('disables the @handle import once the server answers that maishift is not configured', async () => {
+  it('disables the @handle import once the server answers that maishift is not configured, and reports not_configured', async () => {
+    const capture = vi.fn()
+    attachAnalyticsClient({
+      capture,
+      get_property: () => undefined,
+      identify: vi.fn(),
+      register: vi.fn(),
+      reset: vi.fn(),
+    } as unknown as AnalyticsClient)
     stubSessionAndNetwork({ signedIn: false, publicRecordsResponse: notConfiguredAnswer })
     renderItem()
     fireEvent.click(screen.getByRole('menuitem', { name: /maishift/ }))
@@ -142,6 +168,26 @@ describe('maishift import menu item', () => {
     })
     expect((screen.getByLabelText('maishift @handle') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Import from @handle' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(capture).toHaveBeenCalledWith(
+      'rating_import_failed',
+      expect.objectContaining({ source: 'maishift', error_code: 'not_configured' }),
+    )
+  })
+
+  it('keeps the @handle import disabled after the menu closes and opens again', async () => {
+    stubSessionAndNetwork({ signedIn: false, publicRecordsResponse: notConfiguredAnswer })
+    renderItem()
+    fireEvent.click(screen.getByRole('menuitem', { name: /maishift/ }))
+    fireEvent.change(screen.getByLabelText('maishift @handle'), { target: { value: 'alice' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Import from @handle' }))
+    await screen.findByText('maishift integration is not configured on this server.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reopen menu' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /maishift/ }))
+
+    expect(screen.getByText('maishift integration is not configured on this server.')).toBeTruthy()
+    expect((screen.getByLabelText('maishift @handle') as HTMLInputElement).disabled).toBe(true)
   })
 
   it('treats a failed status read as unknown until an import answers not_configured', async () => {

@@ -25,6 +25,15 @@ import {
 
 export type MaishiftRegion = 'jp' | 'intl'
 
+/**
+ * What the server's `not_configured` answers showed. A signed-out visitor can't read `maishift.status`, so the first
+ * import try is the only way to learn that this server has no maishift key (DXRATING-BACKEND-3B). The import menu
+ * keeps it, because closing the menu unmounts the maishift item.
+ */
+export type MaishiftNotConfigured = { server: boolean; oauth: boolean }
+
+export const NOTHING_LEARNED: MaishiftNotConfigured = { server: false, oauth: false }
+
 const maishiftProfileSchema = z.object({
   mode: z.enum(['oauth', 'handle']).optional(),
   handle: z.string().optional(),
