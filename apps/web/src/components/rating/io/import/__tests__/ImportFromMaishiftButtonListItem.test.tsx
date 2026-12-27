@@ -23,12 +23,29 @@ const sessionPayload = {
   },
 }
 
+/** The answer of a backend without a maishift API key, as oRPC sends it (DXRATING-BACKEND-3B) */
+const notConfiguredAnswer = () =>
+  Response.json(
+    {
+      defined: false,
+      code: 'SERVICE_UNAVAILABLE',
+      status: 503,
+      message: 'maishift integration is not configured on this server',
+      data: { reason: 'not_configured' },
+    },
+    { status: 503 },
+  )
+
 const stubSessionAndNetwork = ({
   signedIn,
   statusResponse = { connected: false, handle: null, configured: true, oauthConfigured: true },
+  publicRecordsResponse,
 }: {
   signedIn: boolean
-  statusResponse?: { connected: boolean; handle: string | null; configured: boolean; oauthConfigured: boolean }
+  statusResponse?:
+    | { connected: boolean; handle: string | null; configured: boolean; oauthConfigured: boolean }
+    | (() => Response)
+  publicRecordsResponse?: () => Response
 }) => {
   vi.spyOn(authClient, 'useSession').mockReturnValue({
     data: signedIn ? sessionPayload : null,
@@ -38,7 +55,10 @@ const stubSessionAndNetwork = ({
   vi.stubGlobal('fetch', (async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input)
     if (url.includes('/api/v1/io/import/maishift/status')) {
-      return Response.json(statusResponse)
+      return typeof statusResponse === 'function' ? statusResponse() : Response.json(statusResponse)
+    }
+    if (url.includes('/api/v1/io/import/maishift/public-records') && publicRecordsResponse) {
+      return publicRecordsResponse()
     }
     throw new Error(`Unexpected fetch in ImportFromMaishiftButtonListItem.test: ${url}`)
   }) as typeof fetch)
@@ -105,5 +125,43 @@ describe('maishift import menu item', () => {
     })
     expect(screen.getByRole('button', { name: 'Import from account' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy()
+  })
+
+  it('disables the @handle import once the server answers that maishift is not configured', async () => {
+    stubSessionAndNetwork({ signedIn: false, publicRecordsResponse: notConfiguredAnswer })
+    renderItem()
+    fireEvent.click(screen.getByRole('menuitem', { name: /maishift/ }))
+
+    const field = screen.getByLabelText('maishift @handle')
+    expect(screen.queryByText('maishift integration is not configured on this server.')).toBeNull()
+    fireEvent.change(field, { target: { value: '@alice' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Import from @handle' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('maishift integration is not configured on this server.')).toBeTruthy()
+    })
+    expect((screen.getByLabelText('maishift @handle') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Import from @handle' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('does not claim the server is set up when the status call fails', async () => {
+    stubSessionAndNetwork({
+      signedIn: true,
+      statusResponse: notConfiguredAnswer,
+      publicRecordsResponse: notConfiguredAnswer,
+    })
+    renderItem()
+    fireEvent.click(screen.getByRole('menuitem', { name: /maishift/ }))
+
+    // The status is unknown: the account shows as not connected and an import may still be tried
+    const connect = await screen.findByRole('button', { name: 'Connect maishift' })
+    expect((connect as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText('maishift @handle'), { target: { value: 'alice' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Import from @handle' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('maishift integration is not configured on this server.')).toBeTruthy()
+    })
+    expect(screen.queryByRole('button', { name: 'Connect maishift' })).toBeNull()
   })
 })

@@ -172,7 +172,13 @@ export async function importFromMaishift(
   } catch (error) {
     const failure = proberFailureOf('maishift', error)
     if (account && failure) recordProberFailure('maishift', account, failure)
-    analytics.failed(isMaishiftReconnectError(error) ? 'reconnect_required' : 'upstream_error')
+    analytics.failed(
+      isMaishiftReconnectError(error)
+        ? 'reconnect_required'
+        : isMaishiftNotConfiguredError(error)
+          ? 'not_configured'
+          : 'upstream_error',
+    )
     if (!isMaishiftReconnectError(error) && !isMaishiftNotConfiguredError(error)) {
       Sentry.captureException(error)
     }

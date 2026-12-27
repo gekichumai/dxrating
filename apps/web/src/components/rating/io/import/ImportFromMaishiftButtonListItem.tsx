@@ -55,7 +55,32 @@ type OAuthStatus = {
   oauthConfigured: boolean
 }
 
-type StatusState = { kind: 'signed-out' } | { kind: 'loading' } | { kind: 'ready'; status: OAuthStatus }
+/** `unknown`: signed in, but the status call failed, so nothing is known about the server's maishift setup */
+type StatusState =
+  | { kind: 'signed-out' }
+  | { kind: 'loading' }
+  | { kind: 'unknown' }
+  | { kind: 'ready'; status: OAuthStatus }
+
+/**
+ * What the server's `not_configured` answers showed. A signed-out visitor can't read `maishift.status`, so the first
+ * import try is the only way to learn that this server has no maishift key (DXRATING-BACKEND-3B).
+ */
+type NotConfigured = { server: boolean; oauth: boolean }
+
+const NOTHING_LEARNED: NotConfigured = { server: false, oauth: false }
+
+/** The setup the dialog acts on: the status when it was read, and anything a `not_configured` answer showed. */
+function maishiftAvailability(
+  statusState: StatusState,
+  notConfigured: NotConfigured,
+): { serverConfigured: boolean; oauthConfigured: boolean } {
+  const status = statusState.kind === 'ready' ? statusState.status : null
+  // Without a status, an import may be tried: the server's answer says whether it is set up.
+  const serverConfigured = !notConfigured.server && (status?.configured ?? true)
+  const oauthConfigured = serverConfigured && !notConfigured.oauth && (status?.oauthConfigured ?? true)
+  return { serverConfigured, oauthConfigured }
+}
 
 const MaishiftImportDialogContent: FC<{
   onClose: () => void
@@ -64,7 +89,18 @@ const MaishiftImportDialogContent: FC<{
   openLoginDialog: () => void
   statusState: StatusState
   onStatusChange: (next: StatusState) => void
-}> = ({ onClose, userId, isAuthenticated, openLoginDialog, statusState, onStatusChange }) => {
+  notConfigured: NotConfigured
+  onNotConfigured: (next: NotConfigured) => void
+}> = ({
+  onClose,
+  userId,
+  isAuthenticated,
+  openLoginDialog,
+  statusState,
+  onStatusChange,
+  notConfigured,
+  onNotConfigured,
+}) => {
   const locale = useLocale()
   const repository = useScoreRepository()
   const loadCatalog = useSongCatalogLoader()
@@ -98,7 +134,12 @@ const MaishiftImportDialogContent: FC<{
     onClose()
   }
 
-  const showImportError = (error: unknown) => {
+  const showImportError = (error: unknown, mode: 'handle' | 'oauth') => {
+    if (isMaishiftNotConfiguredError(error)) {
+      // The alert in the dialog says it and the form is disabled; a toast would repeat it
+      onNotConfigured(mode === 'handle' ? { server: true, oauth: true } : { ...notConfigured, oauth: true })
+      return
+    }
     if (isMaishiftReconnectError(error) && statusState.kind === 'ready') {
       onStatusChange({ kind: 'ready', status: { ...statusState.status, connected: false, handle: null } })
     }
@@ -132,7 +173,7 @@ const MaishiftImportDialogContent: FC<{
       })
       handleImportOutcome(outcome)
     } catch (error) {
-      showImportError(error)
+      showImportError(error, 'handle')
     } finally {
       setBusy(null)
     }
@@ -145,7 +186,7 @@ const MaishiftImportDialogContent: FC<{
       window.location.href = result.url
     } catch (error) {
       if (isMaishiftNotConfiguredError(error)) {
-        toast.error(m.ratingCalculator_io_import_maishift_oauthNotConfigured({}, { locale }))
+        onNotConfigured({ ...notConfigured, oauth: true })
       } else {
         toast.error(m.ratingCalculator_io_import_maishift_error({ error: formatErrorMessage(error) }, { locale }))
       }
@@ -165,7 +206,7 @@ const MaishiftImportDialogContent: FC<{
       })
       handleImportOutcome(outcome)
     } catch (error) {
-      showImportError(error)
+      showImportError(error, 'oauth')
     } finally {
       setBusy(null)
     }
@@ -194,8 +235,14 @@ const MaishiftImportDialogContent: FC<{
     }
   }
 
-  const serverConfigured = statusState.kind === 'ready' ? statusState.status.configured : true
-  const oauthConfigured = statusState.kind === 'ready' ? statusState.status.oauthConfigured : true
+  const { serverConfigured, oauthConfigured } = maishiftAvailability(statusState, notConfigured)
+  // The status as read, or, when the status call failed, an account shown as not connected
+  const shownStatus =
+    statusState.kind === 'ready'
+      ? statusState.status
+      : statusState.kind === 'unknown'
+        ? { connected: false, handle: null }
+        : null
 
   return (
     <>
@@ -278,23 +325,17 @@ const MaishiftImportDialogContent: FC<{
             </div>
           )}
 
-          {isAuthenticated &&
-            statusState.kind === 'ready' &&
-            !statusState.status.oauthConfigured &&
-            serverConfigured && (
-              <Alert severity="info">{m.ratingCalculator_io_import_maishift_oauthNotConfigured({}, { locale })}</Alert>
-            )}
+          {isAuthenticated && shownStatus && !oauthConfigured && serverConfigured && (
+            <Alert severity="info">{m.ratingCalculator_io_import_maishift_oauthNotConfigured({}, { locale })}</Alert>
+          )}
 
-          {isAuthenticated && statusState.kind === 'ready' && statusState.status.oauthConfigured && (
+          {isAuthenticated && shownStatus && oauthConfigured && (
             <>
-              {statusState.status.connected ? (
+              {shownStatus.connected ? (
                 <div className="flex flex-col gap-2">
                   <p className="text-sm text-green-700 m-0">
-                    {statusState.status.handle
-                      ? m.ratingCalculator_io_import_maishift_connectedAs(
-                          { handle: statusState.status.handle },
-                          { locale },
-                        )
+                    {shownStatus.handle
+                      ? m.ratingCalculator_io_import_maishift_connectedAs({ handle: shownStatus.handle }, { locale })
                       : m.ratingCalculator_io_import_maishift_connected({}, { locale })}
                   </p>
                   <div className="flex items-center gap-2">
@@ -353,6 +394,7 @@ export const ImportFromMaishiftButtonListItem: FC<{
   const { isAuthenticated, user, openLoginDialog, loginDialog } = useAuth()
   const [open, setOpen] = useState(false)
   const [statusState, setStatusState] = useState<StatusState>({ kind: 'signed-out' })
+  const [notConfigured, setNotConfigured] = useState<NotConfigured>(NOTHING_LEARNED)
 
   const loadStatus = async () => {
     if (!isAuthenticated) {
@@ -364,10 +406,7 @@ export const ImportFromMaishiftButtonListItem: FC<{
       const status = await apiClient.maishift.status()
       setStatusState({ kind: 'ready', status })
     } catch {
-      setStatusState({
-        kind: 'ready',
-        status: { connected: false, handle: null, configured: true, oauthConfigured: true },
-      })
+      setStatusState({ kind: 'unknown' })
     }
   }
 
@@ -426,6 +465,8 @@ export const ImportFromMaishiftButtonListItem: FC<{
             openLoginDialog={openLoginDialog}
             statusState={statusState}
             onStatusChange={setStatusState}
+            notConfigured={notConfigured}
+            onNotConfigured={setNotConfigured}
           />
         </Dialog>
       )}
