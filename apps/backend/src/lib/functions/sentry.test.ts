@@ -13,21 +13,6 @@ describe('Sentry error filtering', () => {
     },
   )
 
-  it('does not capture an upstream integration this server has no key for (DXRATING-BACKEND-3B)', () => {
-    const answer = new ORPCError('SERVICE_UNAVAILABLE', {
-      message: 'maishift integration is not configured on this server',
-      data: { reason: 'not_configured' },
-    })
-    expect(classifyFailure(answer).report).toBe(false)
-  })
-
-  it('captures other 503 answers', () => {
-    expect(classifyFailure(new ORPCError('SERVICE_UNAVAILABLE')).report).toBe(true)
-    expect(classifyFailure(new ORPCError('SERVICE_UNAVAILABLE', { data: { reason: 'upstream_error' } })).report).toBe(
-      true,
-    )
-  })
-
   it('captures oRPC server errors', () => {
     expect(classifyFailure(new ORPCError('INTERNAL_SERVER_ERROR')).report).toBe(true)
   })

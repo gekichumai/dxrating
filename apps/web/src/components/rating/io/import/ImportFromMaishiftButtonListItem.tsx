@@ -405,6 +405,8 @@ export const ImportFromMaishiftButtonListItem: FC<{
     try {
       const status = await apiClient.maishift.status()
       setStatusState({ kind: 'ready', status })
+      // A status read is the server's word on its setup; it replaces what earlier answers showed
+      setNotConfigured(NOTHING_LEARNED)
     } catch {
       setStatusState({ kind: 'unknown' })
     }

@@ -144,10 +144,14 @@ describe('maishift import menu item', () => {
     expect((screen.getByRole('button', { name: 'Import from @handle' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('does not claim the server is set up when the status call fails', async () => {
+  it('treats a failed status read as unknown until an import answers not_configured', async () => {
     stubSessionAndNetwork({
       signedIn: true,
-      statusResponse: notConfiguredAnswer,
+      statusResponse: () =>
+        Response.json(
+          { defined: false, code: 'INTERNAL_SERVER_ERROR', status: 500, message: 'Internal server error' },
+          { status: 500 },
+        ),
       publicRecordsResponse: notConfiguredAnswer,
     })
     renderItem()

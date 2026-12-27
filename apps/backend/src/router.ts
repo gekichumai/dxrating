@@ -3,6 +3,7 @@ import { TAG_SONG_HIDDEN_SCORE_THRESHOLD } from '@gekichumai/api-contract'
 import { appContract } from './contract'
 import { Database } from './db/index'
 import { captureWithoutRequest, reportFailure, Sentry } from './lib/functions/sentry'
+import { mapUpstreamImportError } from './lib/upstream-import-errors'
 import {
   COMMENT_DUPLICATE_WINDOW_MS,
   COMMENT_MAX_CROSS_CHART_REPEATS,
@@ -1461,36 +1462,6 @@ const lxnsHandler = {
       return { success: true }
     }),
   ),
-}
-
-const mapUpstreamImportError = (error: {
-  readonly message: string
-  readonly reason?: string
-  readonly retryAfter?: number
-}) => {
-  const reason = error.reason ?? 'upstream_error'
-  const data = {
-    reason,
-    ...(error.retryAfter !== undefined ? { retryAfter: error.retryAfter } : {}),
-  }
-  switch (reason) {
-    case 'not_configured':
-      return new ORPCError('SERVICE_UNAVAILABLE', { message: error.message, data })
-    case 'not_connected':
-      return new ORPCError('PRECONDITION_FAILED', { message: error.message, data })
-    case 'connection_expired':
-      return new ORPCError('UNAUTHORIZED', { message: error.message, data })
-    case 'not_public':
-      return new ORPCError('FORBIDDEN', { message: error.message, data })
-    case 'not_found':
-      return new ORPCError('NOT_FOUND', { message: error.message, data })
-    case 'invalid_handle':
-      return new ORPCError('BAD_REQUEST', { message: error.message, data })
-    case 'rate_limited':
-      return new ORPCError('TOO_MANY_REQUESTS', { message: error.message, data })
-    default:
-      return new ORPCError('BAD_GATEWAY', { message: error.message, data })
-  }
 }
 
 const catchOAuthStateErrors = <A, E, R>(

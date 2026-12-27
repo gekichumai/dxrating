@@ -5,6 +5,7 @@ import { config, currentEnvironment } from '../../config'
 import { DatabaseError } from '../../db/errors'
 import { isExpectedRequestEnd } from '../../request-runner'
 import { WalletUnavailable } from '../../services/wallet/errors'
+import { IntegrationNotConfigured } from '../upstream-import-errors'
 import { NetImportError, type NetImportErrorCode } from './client'
 import {
   isCredentialPath,
@@ -47,21 +48,14 @@ const causeChain = (error: unknown): unknown[] => {
 const isExpectedLink = (link: unknown) =>
   isExpectedRequestEnd(link) ||
   link instanceof WalletUnavailable ||
+  link instanceof IntegrationNotConfigured ||
   (link instanceof NetImportError && EXPECTED_NET_CODES.has(link.code)) ||
   (link instanceof Error && EXPECTED_MESSAGES.some((message) => link.message.includes(message)))
 
 /**
- * An upstream integration this server has no credentials for (maishift, LXNS, Diving-Fish, Kamaitachi without their
- * keys), answered 503 with `data.reason: 'not_configured'`. It is the server's configuration, not a failure: every try
- * answers the same until an operator sets the key (DXRATING-BACKEND-3B).
- */
-const isNotConfiguredAnswer = (error: ORPCError<string, unknown>) =>
-  error.code === 'SERVICE_UNAVAILABLE' && (error.data as { reason?: unknown } | undefined)?.reason === 'not_configured'
-
-/**
  * Decides whether a failure reaches Sentry. The outermost error is what the client was answered, so an `ORPCError`
  * with a 4xx status is not reported. Neither is a failure with an expected one anywhere in its cause chain: the client
- * left, the server is shutting down, a maimai NET account state, no Wallet certificate, invalid input. A reported failure is tagged with the
+ * left, the server is shutting down, a maimai NET account state, no Wallet certificate, an integration without its key, invalid input. A reported failure is tagged with the
  * database operation and failure reason (a `DatabaseError` holds nothing else) and with the maimai NET code, step and
  * error code found down its chain. No tag holds query text, parameters, URLs or credentials.
  */
@@ -69,7 +63,6 @@ export function classifyFailure(error: unknown): FailureClass {
   if (error instanceof ORPCError) {
     const status = COMMON_ERROR_STATUS_MAP[error.code as keyof typeof COMMON_ERROR_STATUS_MAP] ?? 500
     if (status >= 400 && status < 500) return { report: false }
-    if (isNotConfiguredAnswer(error)) return { report: false }
   }
   const chain = causeChain(error)
   if (chain.some(isExpectedLink)) return { report: false }
