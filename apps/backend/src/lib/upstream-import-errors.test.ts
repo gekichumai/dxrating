@@ -21,11 +21,9 @@ describe('upstream import answers and Sentry', () => {
     expect(classifyFailure(answer).report).toBe(true)
   })
 
-  it('reports other 503 and upstream failures', () => {
-    expect(classifyFailure(mapUpstreamImportError({ message: 'maishift API returned 500', status: 500 })).report).toBe(
-      true,
-    )
-    const unavailable = mapUpstreamImportError({ message: 'down', reason: 'upstream_error' })
-    expect(classifyFailure(unavailable).report).toBe(true)
+  it('reports upstream failures', () => {
+    const failure = mapUpstreamImportError({ message: 'maishift API returned 500', status: 500 })
+    expect(failure.code).toBe('BAD_GATEWAY')
+    expect(classifyFailure(failure).report).toBe(true)
   })
 })

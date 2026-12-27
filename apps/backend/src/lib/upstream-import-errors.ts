@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/server'
 
 /**
- * This server has no credentials for an upstream integration (maishift, LXNS, Diving-Fish, Kamaitachi without their
+ * This server has no credentials for an upstream integration (maishift, Diving-Fish or Kamaitachi without their
  * keys). Every try answers the same 503 `not_configured` until an operator sets the key, so it is the server's setup,
  * not a failure, and Sentry leaves it out (DXRATING-BACKEND-3B). An upstream that rejects the key we do have (maishift's
  * `invalid_api_key` or `app_suspended`, answered with an HTTP status) is still reported.
