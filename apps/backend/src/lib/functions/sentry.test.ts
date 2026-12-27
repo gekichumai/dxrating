@@ -13,6 +13,13 @@ describe('Sentry error filtering', () => {
     },
   )
 
+  it('captures a 503 answer that names no missing key', () => {
+    expect(classifyFailure(new ORPCError('SERVICE_UNAVAILABLE')).report).toBe(true)
+    expect(classifyFailure(new ORPCError('SERVICE_UNAVAILABLE', { data: { reason: 'not_configured' } })).report).toBe(
+      true,
+    )
+  })
+
   it('captures oRPC server errors', () => {
     expect(classifyFailure(new ORPCError('INTERNAL_SERVER_ERROR')).report).toBe(true)
   })

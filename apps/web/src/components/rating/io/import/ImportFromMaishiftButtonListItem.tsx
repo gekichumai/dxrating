@@ -40,7 +40,6 @@ import {
   importFromMaishift,
   isMaishiftNotConfiguredError,
   type MaishiftNotConfigured,
-  NOTHING_LEARNED,
   maishiftErrorMessage,
   normalizeMaishiftHandleInput,
   storedMaishiftProfile,
@@ -386,7 +385,7 @@ export const ImportFromMaishiftButtonListItem: FC<{
   /** Kept by the import menu, which outlives this item */
   notConfigured: MaishiftNotConfigured
   onNotConfigured: (next: MaishiftNotConfigured) => void
-}> = ({ onClose, notConfigured, onNotConfigured: setNotConfigured }) => {
+}> = ({ onClose, notConfigured, onNotConfigured }) => {
   const locale = useLocale()
   const { isAuthenticated, user, openLoginDialog, loginDialog } = useAuth()
   const [open, setOpen] = useState(false)
@@ -400,9 +399,8 @@ export const ImportFromMaishiftButtonListItem: FC<{
     setStatusState({ kind: 'loading' })
     try {
       const status = await apiClient.maishift.status()
+      // An import's not_configured answer stands even when the status says the key is set: maishift may have rejected it
       setStatusState({ kind: 'ready', status })
-      // A status read is the server's word on its setup; it replaces what earlier answers showed
-      setNotConfigured(NOTHING_LEARNED)
     } catch {
       setStatusState({ kind: 'unknown' })
     }
@@ -464,7 +462,7 @@ export const ImportFromMaishiftButtonListItem: FC<{
             statusState={statusState}
             onStatusChange={setStatusState}
             notConfigured={notConfigured}
-            onNotConfigured={setNotConfigured}
+            onNotConfigured={onNotConfigured}
           />
         </Dialog>
       )}
