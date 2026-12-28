@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/components/rating/io/import/ImportFromMaishiftButtonListItem.tsx b/apps/web/src/components/rating/io/import/ImportFromMaishiftButtonListItem.tsx
+index b7b9c88589d143d183b613c64415bc76c7e24dec..e867f887490f0a0ab6ff910a81c95a309215172d 100644
+--- a/apps/web/src/components/rating/io/import/ImportFromMaishiftButtonListItem.tsx
++++ b/apps/web/src/components/rating/io/import/ImportFromMaishiftButtonListItem.tsx
+@@ -385,7 +385,8 @@ export const ImportFromMaishiftButtonListItem: FC<{
+   /** Kept by the import menu, which outlives this item */
+   notConfigured: MaishiftNotConfigured
+   onNotConfigured: (next: MaishiftNotConfigured) => void
+-}> = ({ onClose, notConfigured, onNotConfigured }) => {
++}> = ({ onClose }) => {
++  const [notConfigured, onNotConfigured] = useState<MaishiftNotConfigured>({ server: false, oauth: false })
+   const locale = useLocale()
+   const { isAuthenticated, user, openLoginDialog, loginDialog } = useAuth()
+   const [open, setOpen] = useState(false)

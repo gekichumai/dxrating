@@ -1,0 +1,9 @@
+{
+  "mistake": "The maishift item kept what a not_configured answer showed in its own state, so closing the import menu (which unmounts the item) lost it and the @handle import was offered again.",
+  "history": [
+    "gekichumai/dxrating#870 (meta#120): fixed by keeping the state in ImportMenu; Pullfrog asked for a test through the real ImportMenu, added in gekichumai/dxrating#872"
+  ],
+  "guard": "apps/web/src/components/rating/io/__tests__/ImportMenu.test.tsx reopens the real ImportMenu after the item unmounts and checks the @handle import stays disabled",
+  "check": "pnpm --filter @gekichumai/dxrating-web exec vp test run src/components/rating/io/__tests__/ImportMenu.test.tsx",
+  "expect": "keeps the maishift @handle import disabled after a not_configured answer when the menu is opened again"
+}
