@@ -21,12 +21,12 @@
     "@orpc/tanstack-query": "catalog:",
     "@tanstack/react-query": "^5.100.11",
     "react": "catalog:",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.2",
     "@types/react": "catalog:",
-    "@types/react-dom": "^19.2.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "happy-dom": "^20.9.0",
     "typescript": "7.0.2",
