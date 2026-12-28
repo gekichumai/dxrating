@@ -1,7 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { authClient } from '@/lib/auth-client'
 import { NetImportSettingsProvider } from '../import/NetImportSettingsContext'
 import { ImportMenu } from '../ImportMenu'
 
@@ -27,17 +26,23 @@ afterEach(() => {
   localStorage.clear()
 })
 
+/** Renders the real menu signed out (the shared auth double), answering only the requests it is expected to send */
 const renderMenu = () => {
-  vi.spyOn(authClient, 'useSession').mockReturnValue({
-    data: null,
-    isPending: false,
-  } as unknown as ReturnType<typeof authClient.useSession>)
   const requests: string[] = []
+  const unexpected: string[] = []
   vi.stubGlobal('fetch', (async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input)
     requests.push(url)
     if (url.includes('/api/v1/io/import/maishift/public-records')) return notConfiguredAnswer()
-    throw new Error(`Unexpected fetch in ImportMenu.test: ${url}`)
+    // The NET records item asks for maimai NET's status when the menu opens
+    if (url.includes('/api/v1/io/import/maimai-net/status')) {
+      return Response.json({
+        intl: { status: 'ok', checkedAt: '2026-12-27T08:00:00.000Z' },
+        jp: { status: 'ok', checkedAt: '2026-12-27T08:00:00.000Z' },
+      })
+    }
+    unexpected.push(url)
+    return Response.json({ message: 'unexpected request' }, { status: 500 })
   }) as typeof fetch)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -47,12 +52,12 @@ const renderMenu = () => {
       </NetImportSettingsProvider>
     </QueryClientProvider>,
   )
-  return { requests }
+  return { requests, unexpected }
 }
 
 describe('ImportMenu', () => {
   it('keeps the maishift @handle import disabled after a not_configured answer when the menu is opened again', async () => {
-    const { requests } = renderMenu()
+    const { requests, unexpected } = renderMenu()
     const trigger = screen.getByRole('button', { name: 'Import…' })
 
     fireEvent.click(trigger)
@@ -61,9 +66,12 @@ describe('ImportMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import from @handle' }))
     await screen.findByText(notConfiguredText)
 
-    // Closing the dialog closes the menu, and with it the maishift item unmounts
+    // Closing the dialog closes the menu; once its exit transition ends the maishift item is unmounted, so only
+    // ImportMenu can still know what the server answered
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('menuitem', { name: /maishift/ })).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: /maishift/, hidden: true })).toBeNull()
+    })
 
     fireEvent.click(trigger)
     fireEvent.click(await screen.findByRole('menuitem', { name: /maishift/ }))
@@ -75,5 +83,6 @@ describe('ImportMenu', () => {
       true,
     )
     expect(requests.filter((url) => url.includes('/maishift/public-records'))).toHaveLength(1)
+    expect(unexpected).toEqual([])
   })
 })
