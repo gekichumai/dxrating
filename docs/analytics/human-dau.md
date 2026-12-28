@@ -30,8 +30,18 @@ All three count person-days in the project time zone (Asia/Singapore), PostHog p
 | Surface | Events | A person-day counts when |
 |---|---|---|
 | Web | `$lib = 'web'` and `$host = 'dxrating.net'` | the web rule below holds (v2 for the headline; from the review of 12-25, posted 12-26, only `web_v1_nofleet` as a one-line check), and the person-day matches no fleet exclusion clause |
-| iOS | `$lib = 'posthog-ios'` and `deployment = 'production'` | any event. TestFlight (`deployment = 'preview'`) is reported beside it, not added. Simulator and debug builds send `development` and are left out. |
+| iOS | `$lib = 'posthog-ios'` and `deployment = 'production'`, on an app version that is on the App Store | any event. TestFlight (`deployment = 'preview'`, and `production` on a version not yet on the App Store) is reported beside it, not added. Simulator and debug builds send `development` and are left out. |
 | MCP | `event = 'mcp_tool_called'` | the caller called a tool that day. The MCP server's other events are mostly probes from directories and crawlers. |
+
+**iOS versions not yet on the App Store.** The app picks `deployment` at launch from the receipt's file name
+(`AnalyticsDeployment.resolve` in dxrating-ios `Core/Analytics/AnalyticsStore.swift`): `sandboxReceipt` sends
+`preview` and anything else sends `production`. Some TestFlight installs and App Review devices still send
+`production`: on 2026-12-27, 0.7.2 had 8 persons on `production` while it was WAITING_FOR_REVIEW (meta#154). So the
+query counts `production` on a version still waiting for the App Store as `ios_testflight`. The list is the
+`NOT IN (...)` on the `'ios'` line. A version goes on it when its first TestFlight build reaches testers and comes off on
+the day it is READY_FOR_SALE (meta#111 records each state). Change it here and in the growth review's Q1 together.
+Before 2026-12-27 these person-days were inside `ios_prod`, at most 7 a day (about 1% of the headline). Earlier days
+and the baselines are not restated.
 
 Human DAU is the sum of the three: **web v2 + iOS production + MCP callers** (from 2026-12-19; before that, web v1
 without the Linux fleet). A person who uses
@@ -201,8 +211,9 @@ SELECT d,
 FROM (
   SELECT toDate(timestamp) AS d, person_id AS pid,
     multiIf(event = 'mcp_tool_called', 'mcp',
-      properties.$lib = 'posthog-ios' AND properties.deployment = 'production', 'ios',
-      properties.$lib = 'posthog-ios' AND properties.deployment = 'preview', 'ios_tf',
+      properties.$lib = 'posthog-ios' AND properties.deployment = 'production'
+        AND properties.$app_version NOT IN ('0.7.2', '0.7.3'), 'ios',
+      properties.$lib = 'posthog-ios' AND properties.deployment IN ('preview', 'production'), 'ios_tf',
       properties.$lib = 'web' AND properties.$host = 'dxrating.net', 'web', 'x') AS s,
     sum(event = '$pageview') AS pv,
     sum(NOT startsWith(event, '$')) AS cust,
