@@ -13,8 +13,8 @@
   "dependencies": {
     "@gekichumai/admin-api": "workspace:*",
     "@gekichumai/api-contract": "workspace:*",
-    "@mantine/core": "9.9.1",
-    "@mantine/hooks": "9.9.1",
+    "@mantine/core": "9.9.2",
+    "@mantine/hooks": "9.9.2",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/openapi": "catalog:",
@@ -27,11 +27,11 @@
     "@testing-library/react": "^16.3.2",
     "@types/react": "catalog:",
     "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "happy-dom": "^20.9.0",
     "typescript": "7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.177.0"
   }
 }
