@@ -14,12 +14,12 @@ import { type DailyPuzzleStreak } from './dailyPuzzleState'
  * Device-local state for the daily chart puzzle (gekichumai/meta#144).
  * Stored independently from the daily song puzzle (`dxrating-daily-puzzle`) so each mode keeps its own board & streak.
  */
-/** The web's switch for the chart puzzle (`VITE_CHART_PUZZLE_ENABLED`, set at build time) */
-export const isChartPuzzleEnabled = (): boolean => import.meta.env.VITE_CHART_PUZZLE_ENABLED === 'true'
-
 export const CHART_PUZZLE_STORAGE_KEY = 'dxrating-chart-puzzle'
 
 export const CHART_PUZZLE_HASHTAG = '#DXRatingChart'
+
+/** The web's switch for the chart puzzle (`VITE_CHART_PUZZLE_ENABLED`, set at build time) */
+export const isChartPuzzleEnabled = (): boolean => import.meta.env.VITE_CHART_PUZZLE_ENABLED === 'true'
 
 export const chartPuzzleShareUrl = (source: 'chart_share' | 'x'): string =>
   `https://dxrating.net/daily/chart?utm_source=${source}&utm_medium=share&utm_campaign=chart_puzzle`

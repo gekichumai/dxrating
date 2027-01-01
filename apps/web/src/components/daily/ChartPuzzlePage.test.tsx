@@ -108,6 +108,21 @@ describe('ChartPuzzlePage', () => {
     )
   })
 
+  it('reports a view opened from the song puzzle’s card as entry daily', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
+    fetchToday.mockResolvedValueOnce(Response.json(puzzle(12)))
+
+    renderApp('/daily/chart?from=daily')
+    await waitFor(() =>
+      expect(capture).toHaveBeenCalledWith('chart_puzzle_viewed', {
+        puzzle_number: 12,
+        status: 'new',
+        entry: 'daily',
+      }),
+    )
+    await waitFor(() => expect(window.location.search).toBe(''))
+  })
+
   it('shows stage toggle and unlocked clues, toggles stage, and shares spoiler-free result on completion', async () => {
     vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
     const solvedGuess = {
