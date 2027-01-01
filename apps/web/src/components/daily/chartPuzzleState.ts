@@ -18,6 +18,9 @@ export const CHART_PUZZLE_STORAGE_KEY = 'dxrating-chart-puzzle'
 
 export const CHART_PUZZLE_HASHTAG = '#DXRatingChart'
 
+/** The web's switch for the chart puzzle (`VITE_CHART_PUZZLE_ENABLED`, set at build time) */
+export const isChartPuzzleEnabled = (): boolean => import.meta.env.VITE_CHART_PUZZLE_ENABLED === 'true'
+
 export const chartPuzzleShareUrl = (source: 'chart_share' | 'x'): string =>
   `https://dxrating.net/daily/chart?utm_source=${source}&utm_medium=share&utm_campaign=chart_puzzle`
 

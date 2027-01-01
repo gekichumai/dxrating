@@ -104,6 +104,20 @@ describe('DailyPuzzlePage loading and views', () => {
     expect(viewedEvents()).toEqual([])
   })
 
+  it('links to the chart puzzle while the song puzzle is being played', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
+    renderApp('/daily', puzzle(12))
+    const link = await screen.findByRole('link', { name: /Daily chart puzzle/ })
+    expect(link.getAttribute('href')).toBe('/daily/chart?from=daily')
+  })
+
+  it('shows no chart puzzle link while the chart puzzle is off', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'false')
+    renderApp('/daily', puzzle(12))
+    await screen.findByText(/Puzzle #12/)
+    expect(screen.queryByRole('link', { name: /Daily chart puzzle/ })).toBeNull()
+  })
+
   it('reports the first view once, with the entry it came through', async () => {
     renderApp('/daily?from=home', puzzle(12))
     await settled()
@@ -188,11 +202,21 @@ describe('DailyPuzzlePage sharing a result', () => {
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     resetCommunityListsForTests()
   })
 
   const today = { number: 12, maxGuesses: 8, nextPuzzleAt: '2026-12-07T00:00:00.000Z' } as DailyPuzzleToday
+
+  it('links to the chart puzzle below the result', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
+    renderApp('/daily', today)
+    const link = await screen.findByRole('link', { name: /Daily chart puzzle/ })
+    expect(link.getAttribute('href')).toBe('/daily/chart?from=daily')
+    const result = screen.getByRole('heading', { name: 'Solved in 1/8' })
+    expect(result.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 
   it('links to X’s composer with the spoiler-free result, the hashtag and the X-tagged link', async () => {
     renderApp('/daily', today)

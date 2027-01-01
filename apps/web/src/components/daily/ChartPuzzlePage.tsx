@@ -41,6 +41,7 @@ import {
   chartPuzzleShareText,
   claimChartPuzzleView,
   emptyChartPuzzleGame,
+  isChartPuzzleEnabled,
   latestChartPuzzleState,
   markChartUsedWide,
   readChartPuzzleEntry,
@@ -50,8 +51,6 @@ import {
 } from './chartPuzzleState'
 
 const loadChartPuzzleApi = () => import('@/lib/dailyPuzzleApi').then((module) => module.dailyPuzzleApiClient)
-
-export const isChartPuzzleEnabled = (): boolean => import.meta.env.VITE_CHART_PUZZLE_ENABLED === 'true'
 
 export const chartPuzzleTodayQuery = requestQuery('chartPuzzle.today', {}, async () =>
   (await loadChartPuzzleApi()).chartPuzzle.today(),
