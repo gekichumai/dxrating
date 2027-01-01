@@ -108,7 +108,7 @@ describe('ChartPuzzlePage', () => {
     )
   })
 
-  it('reports a view opened from the song puzzle’s card as entry daily', async () => {
+  it('reports entry daily for a view of the from=daily address, then drops from', async () => {
     vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'true')
     fetchToday.mockResolvedValueOnce(Response.json(puzzle(12)))
 

@@ -112,6 +112,7 @@ describe('DailyPuzzlePage loading and views', () => {
   })
 
   it('shows no chart puzzle link while the chart puzzle is off', async () => {
+    vi.stubEnv('VITE_CHART_PUZZLE_ENABLED', 'false')
     renderApp('/daily', puzzle(12))
     await screen.findByText(/Puzzle #12/)
     expect(screen.queryByRole('link', { name: /Daily chart puzzle/ })).toBeNull()
@@ -213,7 +214,8 @@ describe('DailyPuzzlePage sharing a result', () => {
     renderApp('/daily', today)
     const link = await screen.findByRole('link', { name: /Daily chart puzzle/ })
     expect(link.getAttribute('href')).toBe('/daily/chart?from=daily')
-    expect(screen.getByRole('heading', { name: 'Solved in 1/8' })).toBeTruthy()
+    const result = screen.getByRole('heading', { name: 'Solved in 1/8' })
+    expect(result.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('links to X’s composer with the spoiler-free result, the hashtag and the X-tagged link', async () => {
