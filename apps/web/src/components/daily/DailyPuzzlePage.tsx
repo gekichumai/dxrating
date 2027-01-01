@@ -7,6 +7,7 @@ import { type FC, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import IconXLogo from '~icons/simple-icons/x'
 import { MaterialSurface } from '@/components/global/MaterialSurface'
+import { DailyChartPuzzleEntry } from './DailyChartPuzzleEntry'
 import { GuessBoard, SongGuessInput } from './DailyGuessBoard'
 import { DailyPuzzleHintPanel } from './DailyPuzzleHintPanel'
 import { ScorePageFrame, ScorePageHeader } from '@/components/scores/ScorePage'
@@ -138,7 +139,10 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday; entry: DailyPuzzleEntry }> 
       </p>
 
       {over ? (
-        <DailyPuzzleResult today={today} state={state} />
+        <>
+          <DailyPuzzleResult today={today} state={state} />
+          <DailyChartPuzzleEntry />
+        </>
       ) : (
         <MaterialSurface className="flex flex-col gap-2 p-4">
           <SongGuessInput
@@ -160,6 +164,7 @@ const DailyPuzzleGame: FC<{ today: DailyPuzzleToday; entry: DailyPuzzleEntry }> 
       {!over && <DailyPuzzleHintPanel puzzleNumber={today.number} guesses={game.guesses} />}
       {game.guesses.length > 0 && <GuessBoard guesses={game.guesses} />}
       <p className="m-0 text-xs leading-normal text-fg-2 text-pretty">{m.daily_legend({}, { locale })}</p>
+      {!over && <DailyChartPuzzleEntry />}
     </div>
   )
 }

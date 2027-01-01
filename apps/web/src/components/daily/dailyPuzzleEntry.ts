@@ -6,9 +6,12 @@ import { ORPCError } from '@orpc/client'
  * `utm_source` that names where it was shared (DAILY_PUZZLE_SHARE_SOURCES); those stay in the address for PostHog's own
  * page view.
  */
-export const DAILY_PUZZLE_LINK_ENTRIES = ['home', 'rating', 'recap', 'hub'] as const
+export const DAILY_PUZZLE_LINK_ENTRIES = ['home', 'rating', 'recap', 'hub', 'daily'] as const
 
-/** A link inside the app that opens the puzzle: the home card, the /rating entry, the import recap, a song hub */
+/**
+ * A link inside the app that opens the puzzle: the home card, the /rating entry, the import recap, a song hub, or the
+ * song puzzle's card for the chart puzzle
+ */
 export type DailyPuzzleLinkEntry = (typeof DAILY_PUZZLE_LINK_ENTRIES)[number]
 
 /** `share`: a link from a shared result; `direct`: anything else (a bookmark, a typed or pasted address) */

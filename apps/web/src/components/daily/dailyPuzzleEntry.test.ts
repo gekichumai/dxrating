@@ -14,6 +14,7 @@ describe('readDailyPuzzleEntry', () => {
     expect(readDailyPuzzleEntry('?from=rating')).toBe('rating')
     expect(readDailyPuzzleEntry('?from=recap')).toBe('recap')
     expect(readDailyPuzzleEntry('?from=hub')).toBe('hub')
+    expect(readDailyPuzzleEntry('?from=daily')).toBe('daily')
   })
 
   it('tags each shared link with where it was shared', () => {
