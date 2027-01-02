@@ -44,6 +44,9 @@ READY_FOR_SALE (meta#111 records each state), that time becomes its release time
 out, so a rerun over earlier days gives the same numbers. Change them here and in the growth review's Q1 together.
 Before 2026-12-27 these person-days were inside `ios_prod`, at most 7 a day (about 1% of the headline). Earlier days
 and the baselines are not restated.
+If a version is clearly on sale but meta#111 has no READY_FOR_SALE time for it, its entry may be set from PostHog
+adoption and marked as an estimate in the query: 0.7.2's `2026-12-29 00:00:00` is when new 0.7.2 `production`
+persons went from 0-3 an hour to 1-5 almost every hour while 0.7.1 fell. Replace it once meta#111 has the time.
 
 Human DAU is the sum of the three: **web v2 + iOS production + MCP callers** (from 2026-12-19; before that, web v1
 without the Linux fleet). A person who uses
@@ -215,7 +218,7 @@ FROM (
     multiIf(event = 'mcp_tool_called', 'mcp',
       properties.$lib = 'posthog-ios' AND properties.deployment = 'production'
         AND NOT ifNull(
-          (properties.$app_version = '0.7.2' AND timestamp < toDateTime('2099-01-01 00:00:00'))
+          (properties.$app_version = '0.7.2' AND timestamp < toDateTime('2026-12-29 00:00:00')) -- estimated from PostHog adoption; replace with the meta#111 READY_FOR_SALE time if it is posted
           OR (properties.$app_version = '0.7.3' AND timestamp < toDateTime('2099-01-01 00:00:00')), 0), 'ios',
       properties.$lib = 'posthog-ios' AND properties.deployment IN ('preview', 'production'), 'ios_tf',
       properties.$lib = 'web' AND properties.$host = 'dxrating.net', 'web', 'x') AS s,
