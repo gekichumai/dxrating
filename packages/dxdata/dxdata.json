@@ -271254,7 +271254,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "8",
-                    "internalLevelValue": 8.0,
+                    "internalLevelValue": 8.3,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271281,7 +271281,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "12",
-                    "internalLevelValue": 12.0,
+                    "internalLevelValue": 12.2,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271375,7 +271375,7 @@
                     "type": "dx",
                     "difficulty": "advanced",
                     "level": "8",
-                    "internalLevelValue": 8.0,
+                    "internalLevelValue": 8.5,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271402,7 +271402,7 @@
                     "type": "dx",
                     "difficulty": "expert",
                     "level": "11+",
-                    "internalLevelValue": 11.6,
+                    "internalLevelValue": 11.7,
                     "noteDesigner": "-",
                     "noteCounts": {
                         "tap": null,
@@ -271917,5 +271917,5 @@
             "name": "中国版 (舞萌DX)"
         }
     ],
-    "updateTime": "2027-01-02T07:00:43.276060471+00:00"
+    "updateTime": "2027-01-02T17:01:48.425243207+00:00"
 }
